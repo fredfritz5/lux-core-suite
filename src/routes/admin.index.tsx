@@ -97,7 +97,7 @@ function AdminDashboard() {
                     fontSize: 12,
                   }}
                   labelStyle={{ color: "rgba(255,255,255,0.6)" }}
-                  formatter={(v: number) => [currency(v), "Revenue"]}
+                  formatter={(v: unknown) => [currency(Number(v)), "Revenue"] as [string, string]}
                 />
                 <Area type="monotone" dataKey="revenue" stroke="var(--emerald)" strokeWidth={2} fill="url(#grad)" />
               </AreaChart>
