@@ -84,14 +84,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "Hospitality Core is the operations platform for modern hotels, resorts and villa operators. Reservations, front desk, housekeeping, revenue and multi-property analytics — in one premium enterprise system.",
       },
       { name: "theme-color", content: "#0A0F1E" },
-      { property: "og:title", content: "Hospitality Core" },
+      { property: "og:title", content: "Hospitality Core — Enterprise hotel operations platform" },
       {
         property: "og:description",
         content:
-          "Enterprise hotel operations, revenue and guest experience — reimagined.",
+          "Hospitality Core is the operations platform for modern hotels, resorts and villa operators. Reservations, front desk, housekeeping, revenue and multi-property analytics — in one premium enterprise system.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Hospitality Core — Enterprise hotel operations platform" },
+      { name: "twitter:description", content: "Hospitality Core is the operations platform for modern hotels, resorts and villa operators. Reservations, front desk, housekeeping, revenue and multi-property analytics — in one premium enterprise system." },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/378e3204-6c88-4264-82f4-d3a01ece90d0/id-preview-9b60c154--48f6bb79-99f8-452e-b178-3d2dbe695f1e.lovable.app-1784146819550.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/378e3204-6c88-4264-82f4-d3a01ece90d0/id-preview-9b60c154--48f6bb79-99f8-452e-b178-3d2dbe695f1e.lovable.app-1784146819550.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
