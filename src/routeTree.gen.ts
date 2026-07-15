@@ -9,9 +9,13 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as SuperRouteImport } from './routes/super'
+import { Route as OwnerRouteImport } from './routes/owner'
 import { Route as BookRouteImport } from './routes/book'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SuperIndexRouteImport } from './routes/super.index'
+import { Route as OwnerIndexRouteImport } from './routes/owner.index'
 import { Route as BookIndexRouteImport } from './routes/book.index'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as BookConfirmationRouteImport } from './routes/book.confirmation'
@@ -21,6 +25,16 @@ import { Route as AdminReservationsRouteImport } from './routes/admin.reservatio
 import { Route as AdminHousekeepingRouteImport } from './routes/admin.housekeeping'
 import { Route as BookRoomsIdRouteImport } from './routes/book.rooms.$id'
 
+const SuperRoute = SuperRouteImport.update({
+  id: '/super',
+  path: '/super',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OwnerRoute = OwnerRouteImport.update({
+  id: '/owner',
+  path: '/owner',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BookRoute = BookRouteImport.update({
   id: '/book',
   path: '/book',
@@ -35,6 +49,16 @@ const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
+} as any)
+const SuperIndexRoute = SuperIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SuperRoute,
+} as any)
+const OwnerIndexRoute = OwnerIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => OwnerRoute,
 } as any)
 const BookIndexRoute = BookIndexRouteImport.update({
   id: '/',
@@ -81,6 +105,8 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/book': typeof BookRouteWithChildren
+  '/owner': typeof OwnerRouteWithChildren
+  '/super': typeof SuperRouteWithChildren
   '/admin/housekeeping': typeof AdminHousekeepingRoute
   '/admin/reservations': typeof AdminReservationsRoute
   '/admin/rooms': typeof AdminRoomsRoute
@@ -88,6 +114,8 @@ export interface FileRoutesByFullPath {
   '/book/confirmation': typeof BookConfirmationRoute
   '/admin/': typeof AdminIndexRoute
   '/book/': typeof BookIndexRoute
+  '/owner/': typeof OwnerIndexRoute
+  '/super/': typeof SuperIndexRoute
   '/book/rooms/$id': typeof BookRoomsIdRoute
 }
 export interface FileRoutesByTo {
@@ -99,6 +127,8 @@ export interface FileRoutesByTo {
   '/book/confirmation': typeof BookConfirmationRoute
   '/admin': typeof AdminIndexRoute
   '/book': typeof BookIndexRoute
+  '/owner': typeof OwnerIndexRoute
+  '/super': typeof SuperIndexRoute
   '/book/rooms/$id': typeof BookRoomsIdRoute
 }
 export interface FileRoutesById {
@@ -106,6 +136,8 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/book': typeof BookRouteWithChildren
+  '/owner': typeof OwnerRouteWithChildren
+  '/super': typeof SuperRouteWithChildren
   '/admin/housekeeping': typeof AdminHousekeepingRoute
   '/admin/reservations': typeof AdminReservationsRoute
   '/admin/rooms': typeof AdminRoomsRoute
@@ -113,6 +145,8 @@ export interface FileRoutesById {
   '/book/confirmation': typeof BookConfirmationRoute
   '/admin/': typeof AdminIndexRoute
   '/book/': typeof BookIndexRoute
+  '/owner/': typeof OwnerIndexRoute
+  '/super/': typeof SuperIndexRoute
   '/book/rooms/$id': typeof BookRoomsIdRoute
 }
 export interface FileRouteTypes {
@@ -121,6 +155,8 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/book'
+    | '/owner'
+    | '/super'
     | '/admin/housekeeping'
     | '/admin/reservations'
     | '/admin/rooms'
@@ -128,6 +164,8 @@ export interface FileRouteTypes {
     | '/book/confirmation'
     | '/admin/'
     | '/book/'
+    | '/owner/'
+    | '/super/'
     | '/book/rooms/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -139,12 +177,16 @@ export interface FileRouteTypes {
     | '/book/confirmation'
     | '/admin'
     | '/book'
+    | '/owner'
+    | '/super'
     | '/book/rooms/$id'
   id:
     | '__root__'
     | '/'
     | '/admin'
     | '/book'
+    | '/owner'
+    | '/super'
     | '/admin/housekeeping'
     | '/admin/reservations'
     | '/admin/rooms'
@@ -152,6 +194,8 @@ export interface FileRouteTypes {
     | '/book/confirmation'
     | '/admin/'
     | '/book/'
+    | '/owner/'
+    | '/super/'
     | '/book/rooms/$id'
   fileRoutesById: FileRoutesById
 }
@@ -159,10 +203,26 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRouteWithChildren
   BookRoute: typeof BookRouteWithChildren
+  OwnerRoute: typeof OwnerRouteWithChildren
+  SuperRoute: typeof SuperRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/super': {
+      id: '/super'
+      path: '/super'
+      fullPath: '/super'
+      preLoaderRoute: typeof SuperRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/owner': {
+      id: '/owner'
+      path: '/owner'
+      fullPath: '/owner'
+      preLoaderRoute: typeof OwnerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/book': {
       id: '/book'
       path: '/book'
@@ -183,6 +243,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/super/': {
+      id: '/super/'
+      path: '/'
+      fullPath: '/super/'
+      preLoaderRoute: typeof SuperIndexRouteImport
+      parentRoute: typeof SuperRoute
+    }
+    '/owner/': {
+      id: '/owner/'
+      path: '/'
+      fullPath: '/owner/'
+      preLoaderRoute: typeof OwnerIndexRouteImport
+      parentRoute: typeof OwnerRoute
     }
     '/book/': {
       id: '/book/'
@@ -275,10 +349,32 @@ const BookRouteChildren: BookRouteChildren = {
 
 const BookRouteWithChildren = BookRoute._addFileChildren(BookRouteChildren)
 
+interface OwnerRouteChildren {
+  OwnerIndexRoute: typeof OwnerIndexRoute
+}
+
+const OwnerRouteChildren: OwnerRouteChildren = {
+  OwnerIndexRoute: OwnerIndexRoute,
+}
+
+const OwnerRouteWithChildren = OwnerRoute._addFileChildren(OwnerRouteChildren)
+
+interface SuperRouteChildren {
+  SuperIndexRoute: typeof SuperIndexRoute
+}
+
+const SuperRouteChildren: SuperRouteChildren = {
+  SuperIndexRoute: SuperIndexRoute,
+}
+
+const SuperRouteWithChildren = SuperRoute._addFileChildren(SuperRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
   BookRoute: BookRouteWithChildren,
+  OwnerRoute: OwnerRouteWithChildren,
+  SuperRoute: SuperRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
