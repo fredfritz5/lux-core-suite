@@ -2,11 +2,11 @@
 @source "../src";
 @import "tw-animate-css";
 
-/* Hospitality Core — Polished Stone & Brass
+/* Hospitality Core — Premium Light
  *
- * A single dark theme. Deep navy canvas, emerald as "positive/active",
- * warm gold as rare accent for emphasis (VIP, gain, revenue).
- * Layered backgrounds + glass panels over darkened hospitality imagery.
+ * Soft layered light interface. Slate-blue primary, indigo secondary.
+ * No gold, no teal. Legacy token names (emerald/gold) are kept and
+ * remapped so existing components adopt the new palette automatically.
  */
 
 @theme inline {
@@ -44,6 +44,7 @@
   --color-navy-deep: var(--navy-deep);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  /* Legacy names remapped: emerald → slate-blue primary, gold → indigo secondary */
   --color-emerald: var(--emerald);
   --color-emerald-soft: var(--emerald-soft);
   --color-gold: var(--gold);
@@ -52,56 +53,58 @@
   --color-danger: var(--danger);
 
   --shadow-glass:
-    0 1px 0 0 rgb(255 255 255 / 0.04) inset,
-    0 20px 40px -20px rgb(0 0 0 / 0.6);
+    0 1px 0 0 rgb(255 255 255 / 0.6) inset,
+    0 10px 30px -18px rgb(17 24 39 / 0.15);
 }
 
 :root {
-  --radius: 0.75rem;
+  --radius: 0.875rem;
 
-  /* Base */
-  --navy-deep: oklch(0.14 0.03 260); /* #0A0F1E-ish */
-  --navy: oklch(0.19 0.035 260); /* #0F172A */
-  --surface: oklch(0.24 0.032 260); /* elevated glass */
-  --surface-2: oklch(0.29 0.03 260);
+  /* Surfaces */
+  --background: #f7f8fa;          /* main app bg */
+  --section: #f1f3f5;             /* section bands */
+  --card: #ffffff;                /* card */
+  --surface: #ffffff;             /* elevated */
+  --surface-2: #fcfcfd;           /* raised */
+  --navy: #ffffff;                /* legacy alias — nav / sidebar */
+  --navy-deep: #f7f8fa;           /* legacy alias — page bg */
 
-  --background: var(--navy-deep);
-  --foreground: oklch(0.96 0.005 260);
+  /* Text */
+  --foreground: #111827;
+  --card-foreground: #111827;
+  --popover: #ffffff;
+  --popover-foreground: #111827;
+  --muted: #f1f3f5;
+  --muted-foreground: #6B7280;
+  --accent: #EEF2F7;
+  --accent-foreground: #111827;
+  --secondary-foreground: #111827;
 
-  --card: oklch(0.22 0.032 260 / 0.55);
-  --card-foreground: oklch(0.96 0.005 260);
+  /* Primary — Slate Blue */
+  --primary: #3B5BDB;
+  --primary-foreground: #ffffff;
 
-  --popover: oklch(0.22 0.032 260);
-  --popover-foreground: oklch(0.96 0.005 260);
+  /* Secondary — Indigo */
+  --secondary: #5C6AC4;
 
-  /* Emerald primary (Luxury Emerald #0F766E) */
-  --emerald: oklch(0.55 0.09 175);
-  --emerald-soft: oklch(0.55 0.09 175 / 0.15);
-  --primary: var(--emerald);
-  --primary-foreground: oklch(0.98 0 0);
+  /* Legacy "emerald" token → slate blue (primary) so existing
+     text-emerald / bg-emerald-soft / ring-emerald pick up the new brand */
+  --emerald: #3B5BDB;
+  --emerald-soft: rgb(59 91 219 / 0.10);
 
-  /* Warm gold #D4AF37 */
-  --gold: oklch(0.78 0.13 85);
-  --gold-soft: oklch(0.78 0.13 85 / 0.15);
+  /* Legacy "gold" token → indigo (secondary accent) */
+  --gold: #5C6AC4;
+  --gold-soft: rgb(92 106 196 / 0.10);
 
-  --amber: oklch(0.78 0.16 70);
-  --danger: oklch(0.62 0.22 25);
+  /* Status */
+  --amber: #F59E0B;
+  --danger: #EF4444;
+  --destructive: #EF4444;
+  --destructive-foreground: #ffffff;
 
-  --secondary: oklch(0.26 0.03 260);
-  --secondary-foreground: oklch(0.96 0.005 260);
-
-  --muted: oklch(0.26 0.03 260);
-  --muted-foreground: oklch(0.68 0.02 260);
-
-  --accent: oklch(0.28 0.035 260);
-  --accent-foreground: oklch(0.96 0.005 260);
-
-  --destructive: var(--danger);
-  --destructive-foreground: oklch(0.98 0 0);
-
-  --border: oklch(1 0 0 / 0.08);
-  --input: oklch(1 0 0 / 0.08);
-  --ring: var(--emerald);
+  --border: #E5E7EB;
+  --input: #E5E7EB;
+  --ring: #3B5BDB;
 }
 
 @layer base {
@@ -116,43 +119,44 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
-  ::selection {
-    background: color-mix(in oklab, var(--gold) 35%, transparent);
-    color: oklch(0.98 0 0);
+  body {
+    background-image:
+      radial-gradient(1200px 600px at 100% -10%, rgb(59 91 219 / 0.06), transparent 60%),
+      radial-gradient(900px 500px at -10% 10%, rgb(92 106 196 / 0.05), transparent 60%);
+    background-attachment: fixed;
   }
-  h1,
-  h2,
-  h3,
-  h4 {
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 25%, transparent);
+    color: var(--foreground);
+  }
+  h1, h2, h3, h4 {
     font-family: var(--font-display);
     letter-spacing: -0.02em;
+    color: var(--foreground);
   }
-  .font-mono,
-  .font-display {
+  .font-mono, .font-display {
     font-feature-settings: "ss01", "tnum";
   }
 }
 
 @utility glass-panel {
-  background: color-mix(in oklab, var(--surface) 55%, transparent);
+  background: rgb(255 255 255 / 0.75);
   backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
-  border: 1px solid oklch(1 0 0 / 0.06);
+  border: 1px solid #EEF2F7;
   box-shadow: var(--shadow-glass);
   border-radius: var(--radius-lg);
 }
 
 @utility glass-panel-strong {
-  background: color-mix(in oklab, var(--surface) 80%, transparent);
+  background: rgb(255 255 255 / 0.92);
   backdrop-filter: blur(28px) saturate(160%);
-  -webkit-backdrop-filter: blur(28px) saturate(160%);
-  border: 1px solid oklch(1 0 0 / 0.08);
-  box-shadow: var(--shadow-glass);
+  border: 1px solid #E5E7EB;
+  box-shadow: 0 20px 50px -24px rgb(17 24 39 / 0.18);
   border-radius: var(--radius-lg);
 }
 
 @utility hairline {
-  border: 1px solid oklch(1 0 0 / 0.06);
+  border: 1px solid #EEF2F7;
 }
 
 @utility text-eyebrow {
@@ -164,43 +168,24 @@
 }
 
 @utility ring-gold {
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--gold) 45%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--secondary) 45%, transparent);
 }
 
 @utility gradient-brand {
-  background: linear-gradient(
-    135deg,
-    color-mix(in oklab, var(--emerald) 90%, black) 0%,
-    color-mix(in oklab, var(--emerald) 70%, black) 100%
-  );
+  background: linear-gradient(135deg, #3B5BDB 0%, #5C6AC4 100%);
 }
 
 @utility gradient-gold {
-  background: linear-gradient(
-    135deg,
-    color-mix(in oklab, var(--gold) 95%, black) 0%,
-    color-mix(in oklab, var(--gold) 75%, #6b4a00) 100%
-  );
+  background: linear-gradient(135deg, #5C6AC4 0%, #3B5BDB 100%);
 }
 
 @keyframes hc-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
 }
 @keyframes hc-shimmer {
-  0%,
-  100% {
-    opacity: 0.6;
-  }
-  50% {
-    opacity: 1;
-  }
+  0%, 100% { opacity: 0.6; }
+  50%      { opacity: 1; }
 }
 
 @utility animate-fade-up {
@@ -211,17 +196,7 @@
 }
 
 /* Scrollbar */
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: oklch(1 0 0 / 0.06);
-  border-radius: 10px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: oklch(1 0 0 / 0.12);
-}
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #E5E7EB; border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: #CBD5E1; }
