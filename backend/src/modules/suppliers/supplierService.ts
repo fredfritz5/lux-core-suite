@@ -1,0 +1,44 @@
+import { PurchaseOrderStatus } from "@prisma/client";
+import { withTenant } from "../../shared/db/tenantContext.js";
+import { assertValidPurchaseOrderTransition } from "./purchaseOrderStateMachine.js";
+
+export async function listSuppliers(tenantId: string) {
+  return withTenant(tenantId, (tx) => tx.supplier.findMany({ orderBy: { name: "asc" } }));
+}
+
+export async function createSupplier(
+  tenantId: string,
+  input: { name: string; phone?: string; email?: string; category: "FOOD" | "LINEN" | "MAINTENANCE" | "OTHER" },
+) {
+  return withTenant(tenantId, (tx) => tx.supplier.create({ data: { tenantId, ...input } }));
+}
+
+export async function listPurchaseOrders(tenantId: string) {
+  return withTenant(tenantId, (tx) =>
+    tx.purchaseOrder.findMany({ include: { supplier: true }, orderBy: { createdAt: "desc" } }),
+  );
+}
+
+export async function createPurchaseOrder(
+  tenantId: string,
+  input: { supplierId: string; description: string; amount: number },
+) {
+  return withTenant(tenantId, (tx) => tx.purchaseOrder.create({ data: { tenantId, ...input } }));
+}
+
+async function transitionPurchaseOrder(tenantId: string, orderId: string, to: PurchaseOrderStatus) {
+  return withTenant(tenantId, async (tx) => {
+    const order = await tx.purchaseOrder.findUniqueOrThrow({ where: { id: orderId } });
+    assertValidPurchaseOrderTransition(order.status, to);
+    return tx.purchaseOrder.update({ where: { id: orderId }, data: { status: to } });
+  });
+}
+
+export const markOrdered = (tenantId: string, orderId: string) =>
+  transitionPurchaseOrder(tenantId, orderId, "ORDERED");
+
+export const markReceived = (tenantId: string, orderId: string) =>
+  transitionPurchaseOrder(tenantId, orderId, "RECEIVED");
+
+export const markPaid = (tenantId: string, orderId: string) =>
+  transitionPurchaseOrder(tenantId, orderId, "PAID");

@@ -1,0 +1,55 @@
+import { Router } from "express";
+import { Prisma } from "@prisma/client";
+import {
+  startCleaning,
+  submitForInspection,
+  passInspection,
+  failInspection,
+  flagOutOfService,
+  markBackInService,
+} from "./roomStatusService.js";
+import { InvalidRoomStatusTransitionError } from "./roomStatusStateMachine.js";
+import { asyncHandler } from "../../shared/http/asyncHandler.js";
+import { requireAuth, requireRole } from "../auth/authMiddleware.js";
+
+const router = Router();
+
+function isNotFoundError(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
+}
+
+function registerTransitionRoute(
+  path: string,
+  transition: (tenantId: string, roomId: string) => Promise<unknown>,
+) {
+  router.patch(
+    path,
+    requireAuth,
+    requireRole("OWNER", "GM", "HOUSEKEEPING"),
+    asyncHandler(async (req, res) => {
+      try {
+        const room = await transition(req.auth!.tenantId, req.params.id);
+        res.json(room);
+      } catch (error) {
+        if (isNotFoundError(error)) {
+          res.status(404).json({ error: "Room not found" });
+          return;
+        }
+        if (error instanceof InvalidRoomStatusTransitionError) {
+          res.status(409).json({ error: error.message });
+          return;
+        }
+        throw error;
+      }
+    }),
+  );
+}
+
+registerTransitionRoute("/rooms/:id/start-cleaning", startCleaning);
+registerTransitionRoute("/rooms/:id/submit-for-inspection", submitForInspection);
+registerTransitionRoute("/rooms/:id/pass-inspection", passInspection);
+registerTransitionRoute("/rooms/:id/fail-inspection", failInspection);
+registerTransitionRoute("/rooms/:id/flag-out-of-service", flagOutOfService);
+registerTransitionRoute("/rooms/:id/mark-back-in-service", markBackInService);
+
+export default router;

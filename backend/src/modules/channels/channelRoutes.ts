@@ -1,0 +1,79 @@
+import { Router } from "express";
+import { z } from "zod";
+import { Prisma } from "@prisma/client";
+import { listChannels, createChannel, deleteChannel, getRoomAvailabilityIcs } from "./channelService.js";
+import { asyncHandler } from "../../shared/http/asyncHandler.js";
+import { requireAuth, requireRole } from "../auth/authMiddleware.js";
+
+const router = Router();
+
+function isNotFoundError(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
+}
+
+// Public export feed: polled by an external OTA server, not a browser — no
+// session, no Origin header, so tenant/room can't be resolved any other way
+// than having it encoded right in the URL (same pattern the M-Pesa callback
+// route already uses for the same reason).
+router.get(
+  "/calendar/:tenantId/:roomId.ics",
+  asyncHandler(async (req, res) => {
+    const ics = await getRoomAvailabilityIcs(req.params.tenantId, req.params.roomId);
+    if (ics === null) {
+      res.status(404).send("Room not found");
+      return;
+    }
+    res.set("Content-Type", "text/calendar; charset=utf-8");
+    res.send(ics);
+  }),
+);
+
+router.get(
+  "/channels",
+  requireAuth,
+  requireRole("OWNER", "GM"),
+  asyncHandler(async (req, res) => {
+    res.json(await listChannels(req.auth!.tenantId));
+  }),
+);
+
+const createChannelSchema = z.object({
+  roomId: z.string(),
+  platform: z.enum(["BOOKING_COM", "AIRBNB", "OTHER"]),
+  importUrl: z.string().url(),
+});
+
+router.post(
+  "/channels",
+  requireAuth,
+  requireRole("OWNER", "GM"),
+  asyncHandler(async (req, res) => {
+    const parsed = createChannelSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    const channel = await createChannel(req.auth!.tenantId, parsed.data);
+    res.status(201).json(channel);
+  }),
+);
+
+router.delete(
+  "/channels/:id",
+  requireAuth,
+  requireRole("OWNER", "GM"),
+  asyncHandler(async (req, res) => {
+    try {
+      await deleteChannel(req.auth!.tenantId, req.params.id);
+      res.status(204).end();
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        res.status(404).json({ error: "Channel not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+export default router;

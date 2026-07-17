@@ -1,0 +1,112 @@
+import { Router } from "express";
+import { z } from "zod";
+import { Prisma } from "@prisma/client";
+import {
+  createPurchaseOrder,
+  createSupplier,
+  listPurchaseOrders,
+  listSuppliers,
+  markOrdered,
+  markReceived,
+  markPaid,
+} from "./supplierService.js";
+import { InvalidPurchaseOrderTransitionError } from "./purchaseOrderStateMachine.js";
+import { asyncHandler } from "../../shared/http/asyncHandler.js";
+import { requireAuth, requireRole } from "../auth/authMiddleware.js";
+
+const router = Router();
+
+function isNotFoundError(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
+}
+
+router.get(
+  "/suppliers",
+  requireAuth,
+  requireRole("OWNER", "GM", "ACCOUNTING"),
+  asyncHandler(async (req, res) => {
+    res.json(await listSuppliers(req.auth!.tenantId));
+  }),
+);
+
+const createSupplierSchema = z.object({
+  name: z.string().min(1),
+  phone: z.string().optional(),
+  email: z.string().email().optional(),
+  category: z.enum(["FOOD", "LINEN", "MAINTENANCE", "OTHER"]).default("OTHER"),
+});
+
+router.post(
+  "/suppliers",
+  requireAuth,
+  requireRole("OWNER", "GM", "ACCOUNTING"),
+  asyncHandler(async (req, res) => {
+    const parsed = createSupplierSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    const supplier = await createSupplier(req.auth!.tenantId, parsed.data);
+    res.status(201).json(supplier);
+  }),
+);
+
+router.get(
+  "/purchase-orders",
+  requireAuth,
+  requireRole("OWNER", "GM", "ACCOUNTING"),
+  asyncHandler(async (req, res) => {
+    res.json(await listPurchaseOrders(req.auth!.tenantId));
+  }),
+);
+
+const createPurchaseOrderSchema = z.object({
+  supplierId: z.string(),
+  description: z.string().min(1),
+  amount: z.coerce.number().positive(),
+});
+
+router.post(
+  "/purchase-orders",
+  requireAuth,
+  requireRole("OWNER", "GM", "ACCOUNTING"),
+  asyncHandler(async (req, res) => {
+    const parsed = createPurchaseOrderSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    const order = await createPurchaseOrder(req.auth!.tenantId, parsed.data);
+    res.status(201).json(order);
+  }),
+);
+
+function registerTransitionRoute(path: string, transition: (tenantId: string, id: string) => Promise<unknown>) {
+  router.patch(
+    path,
+    requireAuth,
+    requireRole("OWNER", "GM", "ACCOUNTING"),
+    asyncHandler(async (req, res) => {
+      try {
+        const order = await transition(req.auth!.tenantId, req.params.id);
+        res.json(order);
+      } catch (error) {
+        if (isNotFoundError(error)) {
+          res.status(404).json({ error: "Purchase order not found" });
+          return;
+        }
+        if (error instanceof InvalidPurchaseOrderTransitionError) {
+          res.status(409).json({ error: error.message });
+          return;
+        }
+        throw error;
+      }
+    }),
+  );
+}
+
+registerTransitionRoute("/purchase-orders/:id/mark-ordered", markOrdered);
+registerTransitionRoute("/purchase-orders/:id/mark-received", markReceived);
+registerTransitionRoute("/purchase-orders/:id/mark-paid", markPaid);
+
+export default router;

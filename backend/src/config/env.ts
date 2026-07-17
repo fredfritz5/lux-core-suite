@@ -1,0 +1,50 @@
+import "dotenv/config";
+
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
+  return value;
+}
+
+export const env = {
+    port: Number(process.env.PORT ?? 4000),
+    databaseUrl: required("DATABASE_URL"),
+    redisUrl: required("REDIS_URL"),
+    jwtSecret: required("JWT_SECRET"),
+    // The one shared root domain across all three subdomains (hotel.com /
+    // admin.hotel.com / frontdesk.hotel.com) — drives both which browser
+    // origins CORS accepts and which domain the session cookie is scoped
+    // to, so a single login works across all three.
+    siteDomain: process.env.SITE_DOMAIN ?? "localhost",
+    mpesa: {
+        consumerKey: required("MPESA_CONSUMER_KEY"),
+        consumerSecret: required("MPESA_CONSUMER_SECRET"),
+        shortcode: required("MPESA_SHORTCODE"),
+        passkey: required("MPESA_PASSKEY"),
+        environment: required("MPESA_ENVIRONMENT"),
+        callbackBaseUrl: required("MPESA_CALLBACK_BASE_URL"),
+    },
+    // Whichever of these three is actually active is chosen by LLM_PROVIDER
+    // alone — switching providers (e.g. when cost or quality tips the
+    // balance) is a one-line env change, never a code change. Only the
+    // selected provider's own API key is required; the other two stay
+    // optional so setting up Gemini doesn't also demand a Groq/Anthropic key
+    // nobody's using yet.
+    llm: {
+        provider: (process.env.LLM_PROVIDER ?? "gemini") as "gemini" | "groq" | "anthropic",
+        gemini: {
+            apiKey: process.env.GEMINI_API_KEY,
+            model: process.env.GEMINI_MODEL ?? "gemini-2.5-flash",
+        },
+        groq: {
+            apiKey: process.env.GROQ_API_KEY,
+            model: process.env.GROQ_MODEL ?? "openai/gpt-oss-120b",
+        },
+        anthropic: {
+            apiKey: process.env.ANTHROPIC_API_KEY,
+            model: process.env.ANTHROPIC_MODEL ?? "claude-opus-4-8",
+        },
+    },
+};

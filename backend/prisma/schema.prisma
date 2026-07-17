@@ -1,0 +1,507 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_DATABASE_URL")
+}
+
+model Tenant {
+  id          String    @id @default(cuid())
+  name        String
+  // Auto-generated at signup from the property name (e.g. "Baraka Suites"
+  // -> "baraka-suites") — this is what makes the public site exist
+  // immediately, at {slug}.{platform domain}, with zero setup. Always
+  // present; a tenant is never without a working public site.
+  slug        String    @unique
+  // The hotel's OWN real-world domain (e.g. "barakasuites.co.ke"), set
+  // later and optionally, once they actually own one — an upgrade from the
+  // slug subdomain, never a requirement to get started.
+  domain      String?   @unique
+  createdAt   DateTime  @default(now())
+  // Set by a Super Admin to freeze a non-paying/offboarded tenant — blocks
+  // staff login and the public booking API both, since the point of
+  // suspension is "this account isn't operational," not just "staff can't
+  // log in but guests can still book and pay."
+  suspendedAt DateTime?
+
+  properties      Property[]
+  users           User[]
+  events          EventLog[]
+  guests          Guest[]
+  menuItems       MenuItem[]
+  kitchenOrders   KitchenOrder[]
+  laundryRequests LaundryRequest[]
+  securityLogs    SecurityLog[]
+  suppliers       Supplier[]
+  purchaseOrders  PurchaseOrder[]
+  expenses        Expense[]
+  notifications   Notification[]
+  channels        Channel[]
+
+  @@map("tenants")
+}
+
+model Guest {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  phone     String?
+  email     String?
+  createdAt DateTime @default(now())
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id])
+  reservations Reservation[]
+
+  @@index([tenantId])
+  @@map("guests")
+}
+
+model EventLog {
+  id          String    @id @default(cuid())
+  tenantId    String
+  type        String
+  payload     Json
+  createdAt   DateTime  @default(now())
+  processedAt DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([processedAt, createdAt])
+  @@map("event_log")
+}
+
+enum UserRole {
+  OWNER
+  GM
+  FRONT_DESK
+  HOUSEKEEPING
+  KITCHEN
+  LAUNDRY
+  SECURITY
+  ACCOUNTING
+  AI_SERVICE
+}
+
+model User {
+  id           String   @id @default(cuid())
+  tenantId     String
+  email        String   @unique
+  passwordHash String
+  role         UserRole
+  createdAt    DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@map("users")
+}
+
+model Property {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  createdAt DateTime @default(now())
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id])
+  roomTypes       RoomType[]
+  rooms           Room[]
+  reservations    Reservation[]
+  menuItems       MenuItem[]
+  kitchenOrders   KitchenOrder[]
+  laundryRequests LaundryRequest[]
+  securityLogs    SecurityLog[]
+
+  @@index([tenantId])
+  @@map("properties")
+}
+
+model RoomType {
+  id         String   @id @default(cuid())
+  tenantId   String
+  propertyId String
+  name       String
+  basePrice  Decimal  @db.Decimal(10, 2)
+  createdAt  DateTime @default(now())
+
+  property Property @relation(fields: [propertyId], references: [id])
+  rooms    Room[]
+
+  @@index([tenantId])
+  @@map("room_types")
+}
+
+enum RoomStatus {
+  DIRTY
+  CLEANING
+  INSPECTION
+  READY
+  OCCUPIED
+  OUT_OF_SERVICE
+}
+
+model Room {
+  id         String     @id @default(cuid())
+  tenantId   String
+  propertyId String
+  roomTypeId String
+  label      String
+  // READY, not DIRTY: DIRTY means "just vacated, needs cleaning before the
+  // next guest" — it doesn't describe a brand-new room that's never been
+  // used. Defaulting new rooms to DIRTY meant a freshly-added room could be
+  // booked and checked in, but OCCUPIED is only reachable from READY, so
+  // the room's status would silently fail to update with no error surfaced
+  // to whoever checked the guest in.
+  status     RoomStatus @default(READY)
+  createdAt  DateTime   @default(now())
+
+  property        Property         @relation(fields: [propertyId], references: [id])
+  roomType        RoomType         @relation(fields: [roomTypeId], references: [id])
+  reservations    Reservation[]
+  kitchenOrders   KitchenOrder[]
+  laundryRequests LaundryRequest[]
+  channels        Channel[]
+
+  @@index([tenantId])
+  @@map("rooms")
+}
+
+enum ReservationStatus {
+  CONFIRMED
+  CHECKED_IN
+  CHECKED_OUT
+  CANCELLED
+  NO_SHOW
+}
+
+enum ReservationSource {
+  DIRECT
+  WALK_IN
+  EXTERNAL_CHANNEL
+}
+
+model Reservation {
+  id          String            @id @default(cuid())
+  tenantId    String
+  propertyId  String
+  roomId      String
+  guestId     String
+  checkIn     DateTime          @db.Date
+  checkOut    DateTime          @db.Date
+  status      ReservationStatus @default(CONFIRMED)
+  source      ReservationSource @default(DIRECT)
+  // The iCal VEVENT UID this reservation was imported from, when
+  // source = EXTERNAL_CHANNEL — how the OTA sync poller recognizes "already
+  // imported this one" on the next poll instead of creating a duplicate.
+  externalUid String?           @unique
+  createdAt   DateTime          @default(now())
+
+  property Property  @relation(fields: [propertyId], references: [id])
+  room     Room      @relation(fields: [roomId], references: [id])
+  guest    Guest     @relation(fields: [guestId], references: [id])
+  payments Payment[]
+
+  @@index([tenantId])
+  @@map("reservations")
+}
+
+enum PaymentMethod {
+  MPESA
+  CASH
+  CARD
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+model Payment {
+  id                 String        @id @default(cuid())
+  tenantId           String
+  reservationId      String
+  amount             Decimal       @db.Decimal(10, 2)
+  method             PaymentMethod
+  status             PaymentStatus @default(PENDING)
+  phoneNumber        String?
+  checkoutRequestId  String?       @unique
+  merchantRequestId  String?
+  mpesaReceiptNumber String?
+  failureReason      String?
+  createdAt          DateTime      @default(now())
+
+  reservation Reservation @relation(fields: [reservationId], references: [id])
+
+  @@index([tenantId])
+  @@map("payments")
+}
+
+// --- Kitchen ---
+
+enum MenuItemCategory {
+  FOOD
+  BEVERAGE
+  OTHER
+}
+
+model MenuItem {
+  id         String           @id @default(cuid())
+  tenantId   String
+  propertyId String
+  name       String
+  price      Decimal          @db.Decimal(10, 2)
+  category   MenuItemCategory @default(FOOD)
+  available  Boolean          @default(true)
+  createdAt  DateTime         @default(now())
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id])
+  property   Property           @relation(fields: [propertyId], references: [id])
+  orderItems KitchenOrderItem[]
+
+  @@index([tenantId])
+  @@map("menu_items")
+}
+
+enum KitchenOrderStatus {
+  PENDING
+  PREPARING
+  READY
+  DELIVERED
+  CANCELLED
+}
+
+model KitchenOrder {
+  id         String             @id @default(cuid())
+  tenantId   String
+  propertyId String
+  roomId     String?
+  guestName  String
+  status     KitchenOrderStatus @default(PENDING)
+  notes      String?
+  createdAt  DateTime           @default(now())
+
+  tenant   Tenant             @relation(fields: [tenantId], references: [id])
+  property Property           @relation(fields: [propertyId], references: [id])
+  room     Room?              @relation(fields: [roomId], references: [id])
+  items    KitchenOrderItem[]
+
+  @@index([tenantId])
+  @@map("kitchen_orders")
+}
+
+model KitchenOrderItem {
+  id             String @id @default(cuid())
+  tenantId       String
+  kitchenOrderId String
+  menuItemId     String
+  quantity       Int
+
+  kitchenOrder KitchenOrder @relation(fields: [kitchenOrderId], references: [id])
+  menuItem     MenuItem     @relation(fields: [menuItemId], references: [id])
+
+  @@index([tenantId])
+  @@map("kitchen_order_items")
+}
+
+// --- Laundry ---
+
+enum LaundryStatus {
+  REQUESTED
+  IN_PROGRESS
+  READY
+  DELIVERED
+}
+
+model LaundryRequest {
+  id               String        @id @default(cuid())
+  tenantId         String
+  propertyId       String
+  roomId           String
+  itemsDescription String
+  status           LaundryStatus @default(REQUESTED)
+  createdAt        DateTime      @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+  room     Room     @relation(fields: [roomId], references: [id])
+
+  @@index([tenantId])
+  @@map("laundry_requests")
+}
+
+// --- Security ---
+
+enum SecurityLogType {
+  VISITOR
+  INCIDENT
+  PATROL
+}
+
+model SecurityLog {
+  id          String          @id @default(cuid())
+  tenantId    String
+  propertyId  String
+  type        SecurityLogType
+  description String
+  resolvedAt  DateTime?
+  createdAt   DateTime        @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@index([tenantId])
+  @@map("security_logs")
+}
+
+// --- Suppliers / procurement ---
+
+enum SupplierCategory {
+  FOOD
+  LINEN
+  MAINTENANCE
+  OTHER
+}
+
+model Supplier {
+  id        String           @id @default(cuid())
+  tenantId  String
+  name      String
+  phone     String?
+  email     String?
+  category  SupplierCategory @default(OTHER)
+  createdAt DateTime         @default(now())
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id])
+  purchaseOrders PurchaseOrder[]
+
+  @@index([tenantId])
+  @@map("suppliers")
+}
+
+enum PurchaseOrderStatus {
+  REQUESTED
+  ORDERED
+  RECEIVED
+  PAID
+}
+
+model PurchaseOrder {
+  id          String              @id @default(cuid())
+  tenantId    String
+  supplierId  String
+  description String
+  amount      Decimal             @db.Decimal(10, 2)
+  status      PurchaseOrderStatus @default(REQUESTED)
+  createdAt   DateTime            @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  supplier Supplier @relation(fields: [supplierId], references: [id])
+
+  @@index([tenantId])
+  @@map("purchase_orders")
+}
+
+// --- Accounting ---
+
+enum ExpenseCategory {
+  SUPPLIES
+  UTILITIES
+  PAYROLL
+  MAINTENANCE
+  OTHER
+}
+
+model Expense {
+  id          String          @id @default(cuid())
+  tenantId    String
+  category    ExpenseCategory
+  description String
+  amount      Decimal         @db.Decimal(10, 2)
+  createdAt   DateTime        @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@map("expenses")
+}
+
+// --- Notifications ---
+
+enum NotificationChannel {
+  IN_APP
+  SMS
+  EMAIL
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model Notification {
+  id        String              @id @default(cuid())
+  tenantId  String
+  channel   NotificationChannel
+  type      String
+  title     String
+  body      String
+  // The guest's phone/email for SMS/EMAIL channel notifications — not a FK
+  // to Guest, since the destination itself (not the guest record) is what
+  // matters once a message is sent. Unused for IN_APP.
+  recipient String?
+  status    NotificationStatus  @default(PENDING)
+  readAt    DateTime?
+  createdAt DateTime            @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@map("notifications")
+}
+
+// --- OTA channel sync ---
+
+enum ChannelPlatform {
+  BOOKING_COM
+  AIRBNB
+  OTHER
+}
+
+model Channel {
+  id            String          @id @default(cuid())
+  tenantId      String
+  roomId        String
+  platform      ChannelPlatform
+  // The OTA's own calendar feed URL — we poll this to learn about bookings
+  // made on their platform. Our own availability is exposed the other
+  // direction via GET /calendar/:roomId.ics, which needs no record here;
+  // it just reads straight from the reservation ledger.
+  importUrl     String
+  lastSyncAt    DateTime?
+  lastSyncError String?
+  createdAt     DateTime        @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  room   Room   @relation(fields: [roomId], references: [id])
+
+  @@index([tenantId])
+  @@map("channels")
+}
+
+// Deliberately NOT a UserRole on the tenant-scoped User model — a super
+// admin doesn't belong to any tenant at all, so it needs its own separate
+// identity table entirely, the same way tenants/users already have no RLS
+// (this table needs even less: it's not tenant data in any sense, it's the
+// operator identity that sits above every tenant).
+model SuperAdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  @@map("super_admin_users")
+}

@@ -1,0 +1,94 @@
+import ical from "node-ical";
+import { prisma } from "../../shared/db/prisma.js";
+import { withTenant } from "../../shared/db/tenantContext.js";
+import { createReservation, RoomNotAvailableError } from "../reservations/reservationService.js";
+import { RoomLockError } from "../../shared/redis/roomLock.js";
+
+const POLL_INTERVAL_MS = 15 * 60 * 1000;
+
+// Every OTA-imported booking needs a guest record, but a calendar feed
+// rarely includes real guest identity (Booking.com's own export, for
+// instance, just says "Reserved" or similar) — this is an honest
+// placeholder name, not a guess at a real one, findOrCreateGuest already
+// dedupes by phone so a phone-less placeholder just creates a fresh row
+// each time, which is correct: these aren't the same person.
+function placeholderGuestName(platform: string): string {
+  return `${platform.replace("_", ".")} guest`;
+}
+
+// channels has RLS like every other tenant-owned table, so this can't just
+// query across all tenants directly the way the (deliberately RLS-exempt)
+// event dispatcher does — instead, get the tenant list (tenants has no
+// RLS, same bootstrapping reason logins need it) and scope each tenant's
+// own channels correctly through withTenant.
+export async function syncAllChannels(): Promise<void> {
+  const tenants = await prisma.tenant.findMany({ select: { id: true } });
+
+  for (const { id: tenantId } of tenants) {
+    const channels = await withTenant(tenantId, (tx) =>
+      tx.channel.findMany({ include: { room: true } }),
+    );
+
+    for (const channel of channels) {
+      try {
+        const feed = await ical.fromURL(channel.importUrl);
+
+        for (const key of Object.keys(feed)) {
+          const event = feed[key];
+          if (!event || event.type !== "VEVENT" || !event.start || !event.end) continue;
+
+          const externalUid = `${channel.id}:${event.uid}`;
+
+          try {
+            await createReservation({
+              tenantId,
+              propertyId: channel.room.propertyId,
+              roomId: channel.roomId,
+              guest: { name: placeholderGuestName(channel.platform) },
+              checkIn: event.start,
+              checkOut: event.end,
+              source: "EXTERNAL_CHANNEL",
+              externalUid,
+            });
+            console.log(`[ota-sync] imported ${externalUid} for room ${channel.room.label}`);
+          } catch (error) {
+            // Already imported (externalUid unique constraint) or the
+            // dates are already blocked by something else — both are
+            // completely expected on every poll after the first; only a
+            // genuinely new event should ever create a new reservation.
+            if (
+              error instanceof RoomNotAvailableError ||
+              error instanceof RoomLockError ||
+              (error instanceof Error && error.message.includes("Unique constraint"))
+            ) {
+              continue;
+            }
+            throw error;
+          }
+        }
+
+        await withTenant(tenantId, (tx) =>
+          tx.channel.update({
+            where: { id: channel.id },
+            data: { lastSyncAt: new Date(), lastSyncError: null },
+          }),
+        );
+      } catch (error) {
+        console.error(`[ota-sync] failed to sync channel ${channel.id}`, error);
+        await withTenant(tenantId, (tx) =>
+          tx.channel.update({
+            where: { id: channel.id },
+            data: { lastSyncAt: new Date(), lastSyncError: (error as Error).message },
+          }),
+        ).catch(() => {});
+      }
+    }
+  }
+}
+
+export function startOtaSyncPoller(): void {
+  setInterval(() => {
+    syncAllChannels().catch((err) => console.error("[ota-sync] poll cycle error", err));
+  }, POLL_INTERVAL_MS);
+  console.log("[ota-sync] poller started");
+}

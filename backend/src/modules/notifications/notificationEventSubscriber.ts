@@ -1,0 +1,115 @@
+import { redis } from "../../shared/redis/redis.js";
+import { DOMAIN_EVENTS_STREAM } from "../../shared/events/dispatcher.js";
+import { notifyGuest, notifyStaff } from "./notificationService.js";
+
+const currencyKsh = (amount: number) => `KSh ${amount.toLocaleString("en-KE", { maximumFractionDigits: 0 })}`;
+
+// A separate consumer group from housekeeping's — Redis Streams consumer
+// groups each get their own independent copy of every message, so this
+// subscriber reacts to the exact same events without the two ever
+// interfering with each other or racing over the same delivery.
+const CONSUMER_GROUP = "notifications";
+const CONSUMER_NAME = "notifications-1";
+
+const blockingRedis = redis.duplicate();
+
+type StreamEntries = [string, [string, string[]][]][];
+
+async function ensureConsumerGroup(): Promise<void> {
+  try {
+    await redis.xgroup("CREATE", DOMAIN_EVENTS_STREAM, CONSUMER_GROUP, "$", "MKSTREAM");
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.includes("BUSYGROUP")) {
+      throw error;
+    }
+  }
+}
+
+async function handleEvent(type: string, tenantId: string, payload: Record<string, unknown>): Promise<void> {
+  if (type === "reservation.created") {
+    const guestName = payload.guestName as string;
+    const roomLabel = payload.roomLabel as string;
+    const checkIn = new Date(payload.checkIn as string).toLocaleDateString();
+    const checkOut = new Date(payload.checkOut as string).toLocaleDateString();
+
+    await notifyStaff(tenantId, {
+      type,
+      title: "New reservation",
+      body: `${guestName} · Room ${roomLabel} · ${checkIn} → ${checkOut}`,
+    });
+
+    await notifyGuest(tenantId, {
+      type,
+      title: "Reservation confirmed",
+      body: `Hi ${guestName}, your reservation is confirmed for ${checkIn} to ${checkOut}. We look forward to hosting you.`,
+      phone: payload.guestPhone as string | null,
+      email: payload.guestEmail as string | null,
+    });
+  } else if (type === "payment.completed") {
+    const guestName = payload.guestName as string;
+    const amount = Number(payload.amount);
+    const method = payload.method as string;
+
+    await notifyStaff(tenantId, {
+      type,
+      title: "Payment received",
+      body: `${currencyKsh(amount)} from ${guestName} via ${method}`,
+    });
+  } else if (type === "kitchen_order.ready") {
+    const guestName = payload.guestName as string;
+    const roomLabel = payload.roomLabel as string | null;
+
+    await notifyStaff(tenantId, {
+      type,
+      title: "Order ready",
+      body: roomLabel ? `${guestName}'s order for Room ${roomLabel} is ready` : `${guestName}'s order is ready`,
+    });
+  }
+}
+
+async function pollOnce(): Promise<void> {
+  const results = (await blockingRedis.xreadgroup(
+    "GROUP",
+    CONSUMER_GROUP,
+    CONSUMER_NAME,
+    "COUNT",
+    10,
+    "BLOCK",
+    5000,
+    "STREAMS",
+    DOMAIN_EVENTS_STREAM,
+    ">",
+  )) as StreamEntries | null;
+
+  if (!results) return;
+
+  for (const [, messages] of results) {
+    for (const [messageId, fields] of messages) {
+      const data: Record<string, string> = {};
+      for (let i = 0; i < fields.length; i += 2) {
+        data[fields[i]] = fields[i + 1];
+      }
+
+      try {
+        await handleEvent(data.type, data.tenantId, JSON.parse(data.payload));
+      } catch (error) {
+        console.error("[notifications] error handling event", data, error);
+      } finally {
+        await redis.xack(DOMAIN_EVENTS_STREAM, CONSUMER_GROUP, messageId);
+      }
+    }
+  }
+}
+
+export async function startNotificationEventSubscriber(): Promise<void> {
+  await ensureConsumerGroup();
+
+  async function loop(): Promise<void> {
+    for (;;) {
+      await pollOnce();
+    }
+  }
+
+  loop().catch((err) => console.error("[notifications] subscriber loop crashed", err));
+  console.log("[notifications] event subscriber started");
+}
