@@ -20,6 +20,9 @@ dist-ssr
 .wrangler/
 .dev.vars
 
+# Local environment — never commit real credentials/config
+.env
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

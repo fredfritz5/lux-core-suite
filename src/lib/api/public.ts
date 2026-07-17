@@ -1,0 +1,45 @@
+import { api } from "./client";
+import type { Property, Reservation, RoomType } from "./types";
+
+// No tenant id anywhere here on purpose — the backend figures out which
+// hotel this is from the browser's own page origin (see
+// resolvePublicTenantId in publicRoutes.ts). Every hotel's public site is
+// the exact same build; nothing here needs to be configured per tenant.
+
+export function listPublicProperties() {
+  return api.get<Property[]>("/public/properties");
+}
+
+export function listPublicRoomTypes() {
+  return api.get<RoomType[]>("/public/room-types");
+}
+
+export function checkAvailability(input: { roomTypeId: string; checkIn: string; checkOut: string }) {
+  const params = new URLSearchParams(input);
+  return api.get<{ available: boolean; roomsAvailable: number }>(
+    `/public/availability?${params.toString()}`,
+  );
+}
+
+export interface CreatePublicReservationInput {
+  propertyId: string;
+  roomTypeId: string;
+  guest: { name: string; phone?: string; email?: string };
+  checkIn: string;
+  checkOut: string;
+}
+
+export function createPublicReservation(input: CreatePublicReservationInput) {
+  return api.post<Reservation>("/public/reservations", input);
+}
+
+export function getPublicReservation(id: string) {
+  return api.get<Reservation>(`/public/reservations/${id}`);
+}
+
+export function payPublicReservationWithMpesa(
+  reservationId: string,
+  input: { phoneNumber: string; amount: number },
+) {
+  return api.post(`/public/reservations/${reservationId}/pay/mpesa`, input);
+}

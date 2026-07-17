@@ -1,0 +1,282 @@
+export type UserRole =
+  | "OWNER"
+  | "GM"
+  | "FRONT_DESK"
+  | "HOUSEKEEPING"
+  | "KITCHEN"
+  | "LAUNDRY"
+  | "SECURITY"
+  | "ACCOUNTING"
+  | "AI_SERVICE";
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  role: UserRole;
+  tenantId?: string;
+}
+
+export interface TenantSettings {
+  id: string;
+  name: string;
+  slug: string;
+  domain: string | null;
+}
+
+export interface Property {
+  id: string;
+  tenantId: string;
+  name: string;
+  createdAt: string;
+}
+
+// Prisma serializes Decimal fields as strings over JSON — never trust these
+// to already be numbers; run them through Number(...) before doing math.
+export interface RoomType {
+  id: string;
+  tenantId: string;
+  propertyId: string;
+  name: string;
+  basePrice: string;
+  createdAt: string;
+}
+
+export type RoomStatus =
+  | "DIRTY"
+  | "CLEANING"
+  | "INSPECTION"
+  | "READY"
+  | "OCCUPIED"
+  | "OUT_OF_SERVICE";
+
+export interface Room {
+  id: string;
+  tenantId: string;
+  propertyId: string;
+  roomTypeId: string;
+  label: string;
+  status: RoomStatus;
+  createdAt: string;
+  roomType?: RoomType;
+  property?: Property;
+}
+
+export interface Guest {
+  id: string;
+  tenantId: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  createdAt: string;
+  reservations?: Reservation[];
+}
+
+export type ReservationStatus =
+  | "CONFIRMED"
+  | "CHECKED_IN"
+  | "CHECKED_OUT"
+  | "CANCELLED"
+  | "NO_SHOW";
+
+export type ReservationSource = "DIRECT" | "WALK_IN" | "EXTERNAL_CHANNEL";
+
+export interface Reservation {
+  id: string;
+  tenantId: string;
+  propertyId: string;
+  roomId: string;
+  guestId: string;
+  checkIn: string;
+  checkOut: string;
+  status: ReservationStatus;
+  source: ReservationSource;
+  createdAt: string;
+  guest?: Guest;
+  room?: Room;
+  property?: Property;
+  payments?: Payment[];
+}
+
+export type PaymentMethod = "MPESA" | "CASH" | "CARD";
+export type PaymentStatus = "PENDING" | "COMPLETED" | "FAILED";
+
+export interface Payment {
+  id: string;
+  tenantId: string;
+  reservationId: string;
+  amount: string;
+  method: PaymentMethod;
+  status: PaymentStatus;
+  phoneNumber: string | null;
+  checkoutRequestId: string | null;
+  merchantRequestId: string | null;
+  mpesaReceiptNumber: string | null;
+  failureReason: string | null;
+  createdAt: string;
+  reservation?: Reservation;
+}
+
+export interface StaffUser {
+  id: string;
+  email: string;
+  role: UserRole;
+  createdAt: string;
+}
+
+export interface DashboardReport {
+  occupancy: number;
+  adr: number;
+  revpar: number;
+  revenueToday: number;
+  totalRooms: number;
+  occupiedRooms: number;
+  revenueByDay: { day: string; revenue: number; rooms: number }[];
+  bookingSources: { source: ReservationSource; count: number }[];
+}
+
+// --- Kitchen ---
+
+export type MenuItemCategory = "FOOD" | "BEVERAGE" | "OTHER";
+
+export interface MenuItem {
+  id: string;
+  tenantId: string;
+  propertyId: string;
+  name: string;
+  price: string;
+  category: MenuItemCategory;
+  available: boolean;
+  createdAt: string;
+}
+
+export type KitchenOrderStatus = "PENDING" | "PREPARING" | "READY" | "DELIVERED" | "CANCELLED";
+
+export interface KitchenOrderItem {
+  id: string;
+  kitchenOrderId: string;
+  menuItemId: string;
+  quantity: number;
+  menuItem?: MenuItem;
+}
+
+export interface KitchenOrder {
+  id: string;
+  tenantId: string;
+  propertyId: string;
+  roomId: string | null;
+  guestName: string;
+  status: KitchenOrderStatus;
+  notes: string | null;
+  createdAt: string;
+  room?: Room;
+  items?: KitchenOrderItem[];
+}
+
+// --- Laundry ---
+
+export type LaundryStatus = "REQUESTED" | "IN_PROGRESS" | "READY" | "DELIVERED";
+
+export interface LaundryRequest {
+  id: string;
+  tenantId: string;
+  propertyId: string;
+  roomId: string;
+  itemsDescription: string;
+  status: LaundryStatus;
+  createdAt: string;
+  room?: Room;
+}
+
+// --- Security ---
+
+export type SecurityLogType = "VISITOR" | "INCIDENT" | "PATROL";
+
+export interface SecurityLog {
+  id: string;
+  tenantId: string;
+  propertyId: string;
+  type: SecurityLogType;
+  description: string;
+  resolvedAt: string | null;
+  createdAt: string;
+}
+
+// --- Suppliers ---
+
+export type SupplierCategory = "FOOD" | "LINEN" | "MAINTENANCE" | "OTHER";
+
+export interface Supplier {
+  id: string;
+  tenantId: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  category: SupplierCategory;
+  createdAt: string;
+}
+
+export type PurchaseOrderStatus = "REQUESTED" | "ORDERED" | "RECEIVED" | "PAID";
+
+export interface PurchaseOrder {
+  id: string;
+  tenantId: string;
+  supplierId: string;
+  description: string;
+  amount: string;
+  status: PurchaseOrderStatus;
+  createdAt: string;
+  supplier?: Supplier;
+}
+
+// --- Accounting ---
+
+export type ExpenseCategory = "SUPPLIES" | "UTILITIES" | "PAYROLL" | "MAINTENANCE" | "OTHER";
+
+export interface Expense {
+  id: string;
+  tenantId: string;
+  category: ExpenseCategory;
+  description: string;
+  amount: string;
+  createdAt: string;
+}
+
+export interface AccountingSummary {
+  totalRevenue: number;
+  totalExpenses: number;
+  netIncome: number;
+}
+
+// --- Notifications ---
+
+export type NotificationChannel = "IN_APP" | "SMS" | "EMAIL";
+export type NotificationStatus = "PENDING" | "SENT" | "FAILED";
+
+export interface Notification {
+  id: string;
+  tenantId: string;
+  channel: NotificationChannel;
+  type: string;
+  title: string;
+  body: string;
+  recipient: string | null;
+  status: NotificationStatus;
+  readAt: string | null;
+  createdAt: string;
+}
+
+// --- OTA Channels ---
+
+export type ChannelPlatform = "BOOKING_COM" | "AIRBNB" | "OTHER";
+
+export interface Channel {
+  id: string;
+  tenantId: string;
+  roomId: string;
+  platform: ChannelPlatform;
+  importUrl: string;
+  lastSyncAt: string | null;
+  lastSyncError: string | null;
+  createdAt: string;
+  room?: Room;
+}

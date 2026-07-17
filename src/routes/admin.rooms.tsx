@@ -1,83 +1,111 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
 import { GlassPanel } from "@/components/hospitality/glass-panel";
 import { PageHeader } from "@/components/hospitality/app-shell";
-import { roomInventory } from "@/lib/mock-data";
+import { listProperties, listRooms } from "@/lib/api/tenants";
+import type { Room, RoomStatus } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/rooms")({
   component: Rooms,
 });
 
-// Simulate multiple floors
-const floors = [4, 3, 2, 1].map((f) => ({
-  floor: f,
-  rooms: roomInventory.map((r) => ({
-    ...r,
-    number: `${f}${r.number.slice(1)}`,
-    status:
-      Math.random() > 0.4
-        ? "occupied"
-        : Math.random() > 0.5
-          ? "vacant-ready"
-          : Math.random() > 0.5
-            ? "vacant-dirty"
-            : ("ooo" as const),
-  })),
-}));
+const tileStyle: Record<RoomStatus, string> = {
+  OCCUPIED: "bg-emerald-soft text-emerald ring-emerald/30",
+  READY: "bg-white/[0.03] text-muted-foreground ring-white/10",
+  DIRTY: "bg-amber/10 text-amber ring-amber/30",
+  CLEANING: "bg-amber/10 text-amber ring-amber/30",
+  INSPECTION: "bg-gold-soft text-gold ring-gold/40",
+  OUT_OF_SERVICE: "bg-danger/10 text-danger ring-danger/40",
+};
 
 function Rooms() {
+  const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties });
+  const rooms = useQuery({ queryKey: ["rooms"], queryFn: listRooms });
+
+  const isLoading = properties.isLoading || rooms.isLoading;
+  const all = rooms.data ?? [];
+
+  const counts = {
+    occupied: all.filter((r) => r.status === "OCCUPIED").length,
+    ready: all.filter((r) => r.status === "READY").length,
+    needsCleaning: all.filter((r) => (["DIRTY", "CLEANING", "INSPECTION"] as RoomStatus[]).includes(r.status)).length,
+    ooo: all.filter((r) => r.status === "OUT_OF_SERVICE").length,
+  };
+
+  const byProperty = (properties.data ?? []).map((p) => ({
+    property: p,
+    rooms: all.filter((r) => r.propertyId === p.id),
+  }));
+
   return (
     <div className="mx-auto max-w-[1600px] px-6 py-8 md:px-10">
       <PageHeader
         eyebrow="Inventory"
         title="Rooms"
-        description="Live floor map across all four floors. Click a tile to open the folio."
+        description="Live status across every room in your portfolio. Add new rooms and room types from the Property page."
       />
 
-      <div className="grid gap-3 md:grid-cols-4">
-        {[
-          { label: "Occupied", value: "112", tone: "text-emerald" },
-          { label: "Vacant ready", value: "26", tone: "text-foreground" },
-          { label: "Vacant dirty", value: "8", tone: "text-amber" },
-          { label: "Out of order", value: "2", tone: "text-danger" },
-        ].map((s) => (
-          <GlassPanel key={s.label} className="p-5">
-            <div className="text-eyebrow">{s.label}</div>
-            <div className={cn("mt-1 font-display text-3xl font-medium tabular-nums", s.tone)}>
-              {s.value}
-            </div>
-          </GlassPanel>
-        ))}
-      </div>
-
-      <div className="mt-8 space-y-8">
-        {floors.map((f) => (
-          <GlassPanel key={f.floor} className="p-6">
-            <div className="mb-5 flex items-center justify-between">
-              <h2 className="font-display text-lg font-medium">Floor {f.floor}</h2>
-              <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
-                32 rooms
-              </span>
-            </div>
-            <div className="grid grid-cols-8 gap-2 md:grid-cols-16">
-              {f.rooms.map((r) => (
-                <div
-                  key={r.number}
-                  className={cn(
-                    "aspect-square cursor-pointer rounded-md p-2 text-[10px] font-semibold ring-1 transition-all hover:scale-105",
-                    r.status === "occupied" && "bg-emerald-soft text-emerald ring-emerald/30",
-                    r.status === "vacant-ready" && "bg-white/[0.03] text-muted-foreground ring-white/10",
-                    r.status === "vacant-dirty" && "bg-amber/10 text-amber ring-amber/30",
-                    r.status === "ooo" && "bg-danger/10 text-danger ring-danger/40",
-                  )}
-                >
-                  {r.number}
+      {isLoading ? (
+        <div className="grid h-64 place-items-center">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-3 md:grid-cols-4">
+            {[
+              { label: "Occupied", value: counts.occupied, tone: "text-emerald" },
+              { label: "Ready", value: counts.ready, tone: "text-foreground" },
+              { label: "Needs cleaning", value: counts.needsCleaning, tone: "text-amber" },
+              { label: "Out of service", value: counts.ooo, tone: "text-danger" },
+            ].map((s) => (
+              <GlassPanel key={s.label} className="p-5">
+                <div className="text-eyebrow">{s.label}</div>
+                <div className={cn("mt-1 font-display text-3xl font-medium tabular-nums", s.tone)}>
+                  {s.value}
                 </div>
-              ))}
-            </div>
-          </GlassPanel>
-        ))}
-      </div>
+              </GlassPanel>
+            ))}
+          </div>
+
+          <div className="mt-8 space-y-8">
+            {byProperty.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                No properties set up yet — head to the Property page to add your first one.
+              </p>
+            )}
+            {byProperty.map(({ property, rooms: propertyRooms }) => (
+              <GlassPanel key={property.id} className="p-6">
+                <div className="mb-5 flex items-center justify-between">
+                  <h2 className="font-display text-lg font-medium">{property.name}</h2>
+                  <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                    {propertyRooms.length} rooms
+                  </span>
+                </div>
+                {propertyRooms.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No rooms added for this property yet.</p>
+                ) : (
+                  <div className="grid grid-cols-8 gap-2 md:grid-cols-16">
+                    {propertyRooms.map((r: Room) => (
+                      <div
+                        key={r.id}
+                        title={`${r.roomType?.name ?? ""} · ${r.status}`}
+                        className={cn(
+                          "aspect-square cursor-pointer rounded-md p-2 text-[10px] font-semibold ring-1 transition-all hover:scale-105",
+                          tileStyle[r.status],
+                        )}
+                      >
+                        {r.label}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </GlassPanel>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

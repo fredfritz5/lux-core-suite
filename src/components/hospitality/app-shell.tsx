@@ -5,6 +5,7 @@ import { type ReactNode } from "react";
 import { Atmosphere } from "./atmosphere";
 import { BrandLockup } from "./brand-mark";
 import { cn } from "@/lib/utils";
+import type { UserRole } from "@/lib/api/types";
 
 export interface NavItem {
   to: string;
@@ -12,6 +13,10 @@ export interface NavItem {
   icon: LucideIcon;
   section?: string;
   badge?: string;
+  // Omit to show to every authenticated role in this zone. Set when the
+  // backend itself restricts the page's data to specific roles — showing
+  // the link to someone who'll just get a 403 is worse than not showing it.
+  roles?: UserRole[];
 }
 
 export function AppShell({
@@ -21,6 +26,7 @@ export function AppShell({
   userName,
   userRole,
   topBarRight,
+  notificationBell,
   children,
 }: {
   nav: NavItem[];
@@ -28,6 +34,7 @@ export function AppShell({
   atmosphere?: "lobby" | "corridor" | "skyline";
   userName: string;
   userRole: string;
+  notificationBell?: ReactNode;
   topBarRight?: ReactNode;
   children: ReactNode;
 }) {
@@ -120,10 +127,11 @@ export function AppShell({
           </div>
           <div className="flex items-center gap-4">
             {topBarRight}
-            <button className="relative rounded-md p-2 text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground">
-              <Bell className="h-4 w-4" />
-              <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-gold" />
-            </button>
+            {notificationBell ?? (
+              <button className="relative rounded-md p-2 text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground">
+                <Bell className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </header>
         <div className="flex-1 overflow-y-auto">{children}</div>

@@ -1,20 +1,20 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowUpRight, Building2, Compass, LineChart, Server } from "lucide-react";
+import { ArrowUpRight, Building2, Compass, LineChart, Server, UserCircle2 } from "lucide-react";
 import { Atmosphere } from "@/components/hospitality/atmosphere";
 import { BrandLockup } from "@/components/hospitality/brand-mark";
 import { GlassPanel } from "@/components/hospitality/glass-panel";
 import { PrimaryButton } from "@/components/hospitality/primary-button";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/platform")({
   component: Portal,
 });
 
 const apps = [
   {
-    to: "/book",
+    to: "/",
     eyebrow: "Guests",
     title: "Direct Booking",
-    body: "The public-facing booking experience your guests fall in love with. Skyline hero, live availability, one-tap checkout.",
+    body: "The public-facing booking experience your guests fall in love with. Skyline hero, live availability, one-tap checkout. Lives at the hotel's own domain, e.g. hotel.com.",
     icon: Compass,
     accent: "gold" as const,
   },
@@ -22,8 +22,16 @@ const apps = [
     to: "/admin",
     eyebrow: "Front of house",
     title: "Hotel Operations",
-    body: "The command center for reception, front desk, and housekeeping. Dense, keyboard-first, built for speed under pressure.",
+    body: "The full command center — reservations, rooms, housekeeping, payments, analytics. Meant for admin.hotel.com.",
     icon: Building2,
+    accent: "emerald" as const,
+  },
+  {
+    to: "/frontdesk",
+    eyebrow: "Front of house",
+    title: "Front Desk",
+    body: "A lean, standalone screen for check-ins, check-outs and walk-ins — nothing else. Meant for frontdesk.hotel.com.",
+    icon: UserCircle2,
     accent: "emerald" as const,
   },
   {
@@ -56,7 +64,7 @@ function Portal() {
             <a href="#platform" className="hover:text-foreground">Platform</a>
             <a href="#modules" className="hover:text-foreground">Modules</a>
             <a href="#trust" className="hover:text-foreground">Trust</a>
-            <Link to="/book" className="text-gold">Book a stay →</Link>
+            <Link to="/" className="text-gold">Book a stay →</Link>
           </nav>
         </header>
 
@@ -76,7 +84,7 @@ function Portal() {
               <Link to="/admin">
                 <PrimaryButton variant="emerald" size="lg">Enter operations</PrimaryButton>
               </Link>
-              <Link to="/book">
+              <Link to="/">
                 <PrimaryButton variant="ghost" size="lg">
                   See the guest experience
                   <ArrowUpRight className="h-4 w-4" />
@@ -89,13 +97,13 @@ function Portal() {
         <section id="modules" className="mx-auto max-w-7xl px-6 pb-24 md:px-10 md:pb-32">
           <div className="mb-10 flex items-end justify-between">
             <div>
-              <div className="text-eyebrow">Four surfaces · One platform</div>
+              <div className="text-eyebrow">Five surfaces · One platform</div>
               <h2 className="mt-2 font-display text-2xl font-medium tracking-tight md:text-3xl">
                 Choose an experience
               </h2>
             </div>
             <div className="hidden text-xs uppercase tracking-widest text-muted-foreground md:block">
-              Live preview · mock data
+              Live · connected to your data
             </div>
           </div>
 
@@ -150,14 +158,11 @@ function Portal() {
 
         <footer className="border-t border-white/5 bg-background/60 backdrop-blur">
           <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-6 py-8 text-xs uppercase tracking-widest text-muted-foreground md:flex-row md:items-center md:px-10">
-            <div>© 2026 Hospitality Core · Terminal v4.2.0</div>
-            <div className="flex items-center gap-6">
-              <span className="inline-flex items-center gap-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald animate-shimmer" />
-                All systems operational · 99.98%
-              </span>
-              <span>SOC 2 · GDPR · PCI-DSS</span>
-            </div>
+            <div>© 2026 Hospitality Core</div>
+            <span className="inline-flex items-center gap-2">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald animate-shimmer" />
+              Reservations · Front desk · Housekeeping · Payments
+            </span>
           </div>
         </footer>
       </div>
