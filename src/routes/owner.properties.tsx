@@ -61,7 +61,7 @@ function OwnerProperties() {
                     return (
                       <li
                         key={t.id}
-                        className="flex items-center justify-between rounded-md bg-white/[0.03] px-3 py-2 text-sm ring-1 ring-white/5"
+                        className="flex items-center justify-between rounded-md bg-white/[0.03] px-3 py-2 text-sm ring-1 ring-border"
                       >
                         <span>
                           {t.name} <span className="text-muted-foreground">· {count} rooms</span>

@@ -128,7 +128,7 @@ export function AppShell({
           <div className="flex items-center gap-4">
             {topBarRight}
             {notificationBell ?? (
-              <button className="relative rounded-md p-2 text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground">
+              <button className="relative rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
                 <Bell className="h-4 w-4" />
               </button>
             )}

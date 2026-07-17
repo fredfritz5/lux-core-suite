@@ -36,7 +36,7 @@ export function NotificationBell() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button className="relative rounded-md p-2 text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground">
+        <button className="relative rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
           <Bell className="h-4 w-4" />
           {unreadCount > 0 && (
             <span className="absolute right-1 top-1 grid h-3.5 w-3.5 place-items-center rounded-full bg-gold text-[9px] font-semibold text-background">

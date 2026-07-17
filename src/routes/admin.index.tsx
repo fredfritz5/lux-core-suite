@@ -39,7 +39,7 @@ function downloadCsv(filename: string, rows: (string | number)[][]) {
 
 const roomTile: Record<RoomStatus, { className: string; textClassName: string; label: string }> = {
   OCCUPIED: { className: "bg-emerald-soft ring-emerald/30 hover:bg-emerald/25", textClassName: "text-emerald", label: "Occupied" },
-  READY: { className: "bg-white/[0.03] ring-white/10 hover:bg-white/[0.06]", textClassName: "text-muted-foreground", label: "Ready" },
+  READY: { className: "bg-white/[0.03] ring-border hover:bg-white/[0.06]", textClassName: "text-muted-foreground", label: "Ready" },
   DIRTY: { className: "bg-amber/10 ring-amber/30 hover:bg-amber/20", textClassName: "text-amber", label: "Dirty" },
   CLEANING: { className: "bg-amber/10 ring-amber/30 hover:bg-amber/20", textClassName: "text-amber", label: "Cleaning" },
   INSPECTION: { className: "bg-gold-soft ring-gold/40 hover:bg-gold/20", textClassName: "text-gold", label: "Inspection" },
@@ -115,7 +115,7 @@ function AdminDashboard() {
           href={getPublicSiteUrl() ?? "/"}
           target="_blank"
           rel="noreferrer"
-          className="group flex items-center justify-between rounded-md bg-white/[0.03] p-4 ring-1 ring-white/5 transition-colors hover:bg-white/[0.06]"
+          className="group flex items-center justify-between rounded-md bg-white/[0.03] p-4 ring-1 ring-border transition-colors hover:bg-white/[0.06]"
         >
           <div>
             <div className="text-eyebrow">Guests see this</div>
@@ -127,7 +127,7 @@ function AdminDashboard() {
           href={getFrontDeskUrl() ?? "/frontdesk"}
           target="_blank"
           rel="noreferrer"
-          className="group flex items-center justify-between rounded-md bg-white/[0.03] p-4 ring-1 ring-white/5 transition-colors hover:bg-white/[0.06]"
+          className="group flex items-center justify-between rounded-md bg-white/[0.03] p-4 ring-1 ring-border transition-colors hover:bg-white/[0.06]"
         >
           <div>
             <div className="text-eyebrow">Your team sees this</div>
@@ -209,7 +209,7 @@ function AdminDashboard() {
 
         {/* Arrivals */}
         <GlassPanel className="flex flex-col p-0">
-          <div className="flex items-center justify-between border-b border-white/5 p-5">
+          <div className="flex items-center justify-between border-b border-border p-5">
             <div>
               <div className="text-eyebrow">Today</div>
               <h2 className="mt-1 font-display text-lg font-medium">Arrivals</h2>
@@ -223,8 +223,8 @@ function AdminDashboard() {
           ) : (
             <ul className="divide-y divide-white/5">
               {arrivals.map((r) => (
-                <li key={r.id} className="flex items-center gap-3 p-4 transition-colors hover:bg-white/5">
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-xs font-medium ring-1 ring-white/10">
+                <li key={r.id} className="flex items-center gap-3 p-4 transition-colors hover:bg-muted">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted text-xs font-medium ring-1 ring-border">
                     {(r.guest?.name ?? "?")
                       .split(" ")
                       .map((s) => s[0])

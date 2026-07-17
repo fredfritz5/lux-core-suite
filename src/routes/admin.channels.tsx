@@ -187,7 +187,7 @@ function Channels() {
 
       <div className="grid gap-6 xl:grid-cols-2">
         <GlassPanel className="overflow-hidden">
-          <div className="border-b border-white/5 p-5">
+          <div className="border-b border-border p-5">
             <div className="text-eyebrow">Connected calendars</div>
             <h2 className="mt-1 font-display text-lg font-medium">Importing from</h2>
           </div>
@@ -232,7 +232,7 @@ function Channels() {
         </GlassPanel>
 
         <GlassPanel className="overflow-hidden">
-          <div className="border-b border-white/5 p-5">
+          <div className="border-b border-border p-5">
             <div className="text-eyebrow">Export</div>
             <h2 className="mt-1 font-display text-lg font-medium">Give OTAs your availability</h2>
             <p className="mt-1 text-xs text-muted-foreground">

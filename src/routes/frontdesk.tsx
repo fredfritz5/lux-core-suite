@@ -37,13 +37,13 @@ function FrontDeskSite() {
     <div className="relative min-h-dvh">
       <Atmosphere variant="corridor" intensity={0.15} />
       <div className="relative z-10">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-white/5 bg-background/70 px-6 backdrop-blur-xl md:px-10">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-white/85 px-6 backdrop-blur-xl md:px-10">
           <BrandLockup subtitle="Front desk" />
           <div className="flex items-center gap-4">
             <span className="text-xs text-muted-foreground">{user!.email}</span>
             <button
               onClick={() => logout.mutate()}
-              className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
+              className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               title="Sign out"
             >
               <LogOut className="h-4 w-4" />

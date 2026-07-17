@@ -6,8 +6,8 @@ const variants: Record<Variant, string> = {
   emerald:
     "gradient-brand text-primary-foreground shadow-[0_10px_30px_-12px_color-mix(in_oklab,var(--emerald)_60%,transparent)] hover:brightness-110",
   gold: "gradient-gold text-background shadow-[0_10px_30px_-12px_color-mix(in_oklab,var(--gold)_60%,transparent)] hover:brightness-110",
-  ghost: "bg-white/5 text-foreground hover:bg-white/10 ring-1 ring-white/10",
-  outline: "border border-white/15 text-foreground hover:bg-white/5",
+  ghost: "bg-muted text-foreground hover:bg-muted ring-1 ring-border",
+  outline: "border border-border text-foreground hover:bg-muted",
 };
 
 export const PrimaryButton = forwardRef<

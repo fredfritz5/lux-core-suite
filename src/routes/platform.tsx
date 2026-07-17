@@ -144,7 +144,7 @@ function Portal() {
                     </div>
                     <p className="mt-6 text-sm leading-relaxed text-muted-foreground">{app.body}</p>
                   </div>
-                  <div className="relative mt-8 flex items-center justify-between border-t border-white/5 pt-4 text-xs">
+                  <div className="relative mt-8 flex items-center justify-between border-t border-border pt-4 text-xs">
                     <span className="uppercase tracking-widest text-muted-foreground">
                       Open surface
                     </span>
@@ -156,7 +156,7 @@ function Portal() {
           </div>
         </section>
 
-        <footer className="border-t border-white/5 bg-background/60 backdrop-blur">
+        <footer className="border-t border-border bg-white/80 backdrop-blur">
           <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-6 py-8 text-xs uppercase tracking-widest text-muted-foreground md:flex-row md:items-center md:px-10">
             <div>© 2026 Hospitality Core</div>
             <span className="inline-flex items-center gap-2">

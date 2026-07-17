@@ -13,7 +13,7 @@ export const Route = createFileRoute("/admin/rooms")({
 
 const tileStyle: Record<RoomStatus, string> = {
   OCCUPIED: "bg-emerald-soft text-emerald ring-emerald/30",
-  READY: "bg-white/[0.03] text-muted-foreground ring-white/10",
+  READY: "bg-white/[0.03] text-muted-foreground ring-border",
   DIRTY: "bg-amber/10 text-amber ring-amber/30",
   CLEANING: "bg-amber/10 text-amber ring-amber/30",
   INSPECTION: "bg-gold-soft text-gold ring-gold/40",
