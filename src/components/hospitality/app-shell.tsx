@@ -43,18 +43,18 @@ export function AppShell({
 
   return (
     <div className="flex min-h-dvh text-foreground">
-      <Atmosphere variant={atmosphere} intensity={0.18} />
+      <Atmosphere variant={atmosphere} intensity={0.06} />
 
       {/* Sidebar */}
-      <aside className="relative z-10 hidden w-64 shrink-0 flex-col border-r border-white/5 bg-background/40 backdrop-blur-xl md:flex">
-        <div className="flex h-16 items-center border-b border-white/5 px-6">
+      <aside className="relative z-10 hidden w-64 shrink-0 flex-col border-r border-border bg-white/85 backdrop-blur-xl md:flex">
+        <div className="flex h-16 items-center border-b border-border px-6">
           <BrandLockup subtitle={brandSubtitle} />
         </div>
         <nav className="flex-1 space-y-6 px-4 py-6">
           {groups.map((g) => (
             <div key={g.name} className="space-y-0.5">
               {g.name !== "_" && (
-                <div className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground/70">
+                <div className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground/80">
                   {g.name}
                 </div>
               )}
@@ -68,21 +68,21 @@ export function AppShell({
                     key={item.to}
                     to={item.to}
                     className={cn(
-                      "group flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+                      "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
                       active
-                        ? "bg-white/5 text-foreground ring-1 ring-white/10"
-                        : "text-muted-foreground hover:bg-white/5 hover:text-foreground",
+                        ? "bg-primary/8 text-primary ring-1 ring-primary/15"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >
                     <item.icon
                       className={cn(
                         "h-4 w-4 shrink-0",
-                        active ? "text-emerald" : "text-muted-foreground group-hover:text-foreground",
+                        active ? "text-primary" : "text-muted-foreground group-hover:text-foreground",
                       )}
                     />
                     <span className="flex-1 font-medium">{item.label}</span>
                     {item.badge && (
-                      <span className="rounded-full bg-gold/15 px-1.5 py-0.5 text-[9px] font-semibold text-gold">
+                      <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold text-primary">
                         {item.badge}
                       </span>
                     )}
@@ -92,9 +92,9 @@ export function AppShell({
             </div>
           ))}
         </nav>
-        <div className="border-t border-white/5 p-4">
+        <div className="border-t border-border p-4">
           <div className="flex items-center gap-3 rounded-md px-2 py-2">
-            <div className="grid h-8 w-8 place-items-center rounded-full bg-surface-2 text-xs font-medium ring-1 ring-white/10">
+            <div className="grid h-8 w-8 place-items-center rounded-full bg-muted text-xs font-medium ring-1 ring-border text-foreground">
               {userName
                 .split(" ")
                 .map((s) => s[0])
@@ -113,22 +113,22 @@ export function AppShell({
 
       {/* Main */}
       <main className="relative z-10 flex min-h-dvh flex-1 flex-col overflow-hidden">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-white/5 bg-background/40 px-6 backdrop-blur-xl md:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-white/85 px-6 backdrop-blur-xl md:px-8">
           <div className="relative w-full max-w-md">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
               placeholder="Search guests, rooms, folios…"
-              className="w-full rounded-md border-0 bg-white/5 py-1.5 pl-9 pr-16 text-sm ring-1 ring-white/10 placeholder:text-muted-foreground/70 focus:bg-white/[0.08] focus:outline-none focus:ring-emerald/40"
+              className="w-full rounded-lg border-0 bg-muted py-1.5 pl-9 pr-16 text-sm ring-1 ring-border placeholder:text-muted-foreground focus:bg-white focus:outline-none focus:ring-primary/40"
             />
-            <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground md:inline">
+            <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-border bg-white px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground md:inline">
               ⌘K
             </kbd>
           </div>
           <div className="flex items-center gap-4">
             {topBarRight}
             {notificationBell ?? (
-              <button className="relative rounded-md p-2 text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground">
+              <button className="relative rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
                 <Bell className="h-4 w-4" />
               </button>
             )}

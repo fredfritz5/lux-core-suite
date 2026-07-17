@@ -158,7 +158,7 @@ export function StaffManagement({ eyebrow = "Setup" }: { eyebrow?: string }) {
               </thead>
               <tbody className="divide-y divide-white/5">
                 {(staff.data ?? []).map((s) => (
-                  <tr key={s.id} className="transition-colors hover:bg-white/5">
+                  <tr key={s.id} className="transition-colors hover:bg-muted">
                     <td className="px-4 py-3 font-medium">{s.email}</td>
                     <td className="px-4 py-3">
                       <StatusPill tone={s.role === "OWNER" ? "gold" : "muted"}>{roleLabel(s.role)}</StatusPill>

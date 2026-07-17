@@ -1,11 +1,11 @@
 import { cn } from "@/lib/utils";
 
 const tones = {
-  emerald: "bg-emerald-soft text-emerald ring-emerald/30",
-  gold: "bg-gold-soft text-gold ring-gold/40",
-  amber: "bg-amber/15 text-amber ring-amber/30",
-  danger: "bg-danger/15 text-danger ring-danger/30",
-  muted: "bg-white/5 text-muted-foreground ring-white/10",
+  emerald: "bg-emerald-soft text-emerald ring-emerald/20",
+  gold: "bg-gold-soft text-gold ring-gold/25",
+  amber: "bg-amber/10 text-amber ring-amber/25",
+  danger: "bg-danger/10 text-danger ring-danger/25",
+  muted: "bg-muted text-muted-foreground ring-border",
 } as const;
 
 export function StatusPill({

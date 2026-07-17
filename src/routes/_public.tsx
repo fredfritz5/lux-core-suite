@@ -39,7 +39,7 @@ function BookLayout() {
     <div className="relative min-h-dvh">
       <Atmosphere variant="skyline" intensity={0.15} />
       <div className="relative z-10">
-        <header className="sticky top-0 z-30 border-b border-white/5 bg-background/70 backdrop-blur-xl">
+        <header className="sticky top-0 z-30 border-b border-border bg-white/85 backdrop-blur-xl">
           <div className="mx-auto flex max-w-[1400px] items-center justify-between px-6 py-4 md:px-10">
             <Link to="/">
               {propertyName ? (
@@ -53,7 +53,7 @@ function BookLayout() {
           </div>
         </header>
         <Outlet />
-        <footer className="mt-24 border-t border-white/5 bg-background/60">
+        <footer className="mt-24 border-t border-border bg-white/80">
           <div className="mx-auto max-w-[1400px] px-6 py-10 md:px-10">
             {propertyName && (
               <div className="font-display text-lg font-medium tracking-tight text-foreground">
@@ -64,7 +64,7 @@ function BookLayout() {
               Book your stay directly — no third-party fees, and payment happens right here via M-Pesa.
             </p>
           </div>
-          <div className="border-t border-white/5">
+          <div className="border-t border-border">
             <div className="mx-auto flex max-w-[1400px] items-center justify-between px-6 py-6 text-[10px] uppercase tracking-widest text-muted-foreground md:px-10">
               <span>Powered by Hospitality Core</span>
               {!isEmbed && (

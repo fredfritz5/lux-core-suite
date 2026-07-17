@@ -45,7 +45,7 @@ function SuperOverview() {
       </div>
 
       <GlassPanel className="mt-8 overflow-hidden">
-        <div className="border-b border-white/5 p-5">
+        <div className="border-b border-border p-5">
           <div className="text-eyebrow">All tenants</div>
           <h2 className="mt-1 font-display text-lg font-medium">Accounts</h2>
         </div>
@@ -72,7 +72,7 @@ function SuperOverview() {
               </thead>
               <tbody className="divide-y divide-white/5">
                 {rows.map((t) => (
-                  <tr key={t.id} className="transition-colors hover:bg-white/5">
+                  <tr key={t.id} className="transition-colors hover:bg-muted">
                     <td className="px-5 py-3">
                       <div className="font-medium">{t.name}</div>
                       <div className="text-[11px] text-muted-foreground">{t.domain ?? `${t.slug}.*`}</div>

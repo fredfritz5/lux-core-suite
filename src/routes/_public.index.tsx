@@ -57,7 +57,7 @@ function BookHome() {
 
         {/* Search widget */}
         <div className="relative mx-auto -mt-24 max-w-[900px] px-6 md:px-10">
-          <GlassPanel strong className="grid grid-cols-1 gap-px overflow-hidden bg-white/5 md:grid-cols-[1fr_1fr_auto]">
+          <GlassPanel strong className="grid grid-cols-1 gap-px overflow-hidden bg-muted md:grid-cols-[1fr_1fr_auto]">
             <Field
               icon={<Calendar className="h-4 w-4" />}
               label="Check-in"
@@ -70,7 +70,7 @@ function BookHome() {
               value={checkOut}
               onChange={setCheckOut}
             />
-            <div className="flex items-stretch bg-background/40 p-2">
+            <div className="flex items-stretch bg-white/85 p-2">
               <a href="#rooms" className="w-full">
                 <PrimaryButton variant="gold" className="h-full w-full">
                   See rooms
@@ -108,11 +108,11 @@ function BookHome() {
                 className="group animate-fade-up"
                 style={{ animationDelay: `${i * 100}ms` }}
               >
-                <article className="flex h-full flex-col justify-between overflow-hidden rounded-xl border border-white/5 bg-surface/40 p-6 backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-white/15">
+                <article className="flex h-full flex-col justify-between overflow-hidden rounded-xl border border-border bg-surface/40 p-6 backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-border">
                   <div>
                     <div className="font-display text-xl font-medium text-foreground">{r.name}</div>
                   </div>
-                  <div className="mt-6 flex items-end justify-between border-t border-white/5 pt-4">
+                  <div className="mt-6 flex items-end justify-between border-t border-border pt-4">
                     <div>
                       <div className="text-[10px] uppercase tracking-widest text-muted-foreground">From</div>
                       <div className="font-display text-xl text-foreground">
@@ -151,8 +151,8 @@ function Field({
   onChange: (v: string) => void;
 }) {
   return (
-    <div className="flex items-center gap-3 bg-background/40 p-4 md:p-5">
-      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-white/5 text-muted-foreground ring-1 ring-white/10">
+    <div className="flex items-center gap-3 bg-white/85 p-4 md:p-5">
+      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground ring-1 ring-border">
         {icon}
       </div>
       <div className="min-w-0 flex-1">

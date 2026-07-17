@@ -170,7 +170,7 @@ function OwnerDashboard() {
       </div>
 
       <GlassPanel className="mt-8 overflow-hidden">
-        <div className="border-b border-white/5 p-6">
+        <div className="border-b border-border p-6">
           <div className="text-eyebrow">Property performance</div>
           <h2 className="mt-1 font-display text-xl font-medium">Live</h2>
         </div>
@@ -189,12 +189,12 @@ function OwnerDashboard() {
               </thead>
               <tbody className="divide-y divide-white/5">
                 {rows.map(({ property: p, rooms: roomCount, occupancy, revenue }) => (
-                  <tr key={p.id} className="transition-colors hover:bg-white/5">
+                  <tr key={p.id} className="transition-colors hover:bg-muted">
                     <td className="px-6 py-4 font-medium">{p.name}</td>
                     <td className="px-6 py-4 tabular-nums">{roomCount}</td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="h-1 w-24 overflow-hidden rounded-full bg-white/5">
+                        <div className="h-1 w-24 overflow-hidden rounded-full bg-muted">
                           <div className="h-full bg-emerald" style={{ width: `${occupancy}%` }} />
                         </div>
                         <span className="w-12 tabular-nums text-muted-foreground">{occupancy.toFixed(1)}%</span>

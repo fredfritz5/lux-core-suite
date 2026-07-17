@@ -308,7 +308,7 @@ function YourSitePanel() {
               navigator.clipboard.writeText(siteUrl);
               toast.success("Link copied");
             }}
-            className="flex shrink-0 items-center gap-2 rounded-md bg-white/5 px-3 py-2 font-mono text-xs text-foreground ring-1 ring-white/10 transition-colors hover:bg-white/10"
+            className="flex shrink-0 items-center gap-2 rounded-md bg-muted px-3 py-2 font-mono text-xs text-foreground ring-1 ring-border transition-colors hover:bg-muted"
           >
             {siteUrl}
             <Copy className="h-3.5 w-3.5 text-muted-foreground" />
@@ -321,7 +321,7 @@ function YourSitePanel() {
         </div>
       </div>
 
-      <div className="mt-4 border-t border-white/5 pt-4">
+      <div className="mt-4 border-t border-border pt-4">
         {tenant.data.domain ? (
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
             <Globe className="h-3.5 w-3.5 text-emerald" />
@@ -375,7 +375,7 @@ function WidgetPanel() {
       </div>
 
       <div className="mt-4 flex items-start gap-2">
-        <pre className="min-w-0 flex-1 overflow-x-auto rounded-md bg-white/5 p-3 font-mono text-[11px] leading-relaxed text-foreground ring-1 ring-white/10">
+        <pre className="min-w-0 flex-1 overflow-x-auto rounded-md bg-muted p-3 font-mono text-[11px] leading-relaxed text-foreground ring-1 ring-border">
           {snippet}
         </pre>
         <PrimaryButton
@@ -450,7 +450,7 @@ function PropertySetup() {
                       {types.map((t) => (
                         <li
                           key={t.id}
-                          className="flex items-center justify-between rounded-md bg-white/[0.03] px-3 py-2 text-sm ring-1 ring-white/5"
+                          className="flex items-center justify-between rounded-md bg-white/[0.03] px-3 py-2 text-sm ring-1 ring-border"
                         >
                           <span>{t.name}</span>
                           <span className="font-display tabular-nums text-muted-foreground">
@@ -470,7 +470,7 @@ function PropertySetup() {
                       {propertyRooms.map((r) => (
                         <span
                           key={r.id}
-                          className="rounded-md bg-white/[0.03] px-2.5 py-1 text-xs ring-1 ring-white/5"
+                          className="rounded-md bg-white/[0.03] px-2.5 py-1 text-xs ring-1 ring-border"
                         >
                           {r.label}
                         </span>

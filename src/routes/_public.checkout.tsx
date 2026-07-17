@@ -139,7 +139,7 @@ function Checkout() {
 
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <GlassPanel strong className="overflow-hidden">
-            <div className="border-b border-white/5 p-5">
+            <div className="border-b border-border p-5">
               <div className="text-[10px] uppercase tracking-widest text-gold/80">{property.name}</div>
               <div className="font-display text-lg font-medium">{room.name}</div>
               <div className="mt-1 text-[11px] text-muted-foreground">
@@ -148,7 +148,7 @@ function Checkout() {
             </div>
             <div className="space-y-2 p-5 text-sm">
               <Row label={`${currency(basePrice)} × ${n} nights`} value={currency(total)} />
-              <div className="my-3 h-px bg-white/5" />
+              <div className="my-3 h-px bg-muted" />
               <Row
                 label={<span className="font-medium">Total</span>}
                 value={<span className="font-display text-xl text-foreground">{currency(total)}</span>}

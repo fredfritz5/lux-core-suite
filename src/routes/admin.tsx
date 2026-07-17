@@ -182,7 +182,7 @@ function AdminLayout() {
           </Link>
           <button
             onClick={() => logout.mutate()}
-            className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
+            className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             title="Sign out"
           >
             <LogOut className="h-4 w-4" />
