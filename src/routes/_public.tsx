@@ -44,7 +44,7 @@ function MarketingHome() {
     <div className="relative min-h-dvh">
       <Atmosphere variant="lobby" intensity={0.2} />
       <div className="relative z-10">
-        <header className="border-b border-white/5 bg-background/70 backdrop-blur-xl">
+        <header className="border-b border-border bg-white/85 backdrop-blur-xl">
           <div className="mx-auto flex max-w-[1200px] items-center justify-between px-6 py-4 md:px-10">
             <BrandLockup subtitle="Hotel operations, run properly" />
             <div className="flex items-center gap-3">
@@ -103,7 +103,7 @@ function MarketingHome() {
           </div>
         </main>
 
-        <footer className="border-t border-white/5 bg-background/60">
+        <footer className="border-t border-border bg-white/80">
           <div className="mx-auto px-6 py-6 text-[10px] uppercase tracking-widest text-muted-foreground md:px-10">
             © Hospitality Core
           </div>

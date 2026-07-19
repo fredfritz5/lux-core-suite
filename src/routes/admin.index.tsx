@@ -195,17 +195,17 @@ function AdminDashboard() {
                       <stop offset="100%" stopColor="var(--emerald)" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid stroke="rgba(255,255,255,0.05)" vertical={false} />
+                  <CartesianGrid stroke="var(--border)" vertical={false} />
                   <XAxis
                     dataKey="day"
-                    stroke="rgba(255,255,255,0.35)"
+                    stroke="var(--muted-foreground)"
                     fontSize={10}
                     tickLine={false}
                     axisLine={false}
                     tickFormatter={(v) => new Date(v).toLocaleDateString(undefined, { weekday: "short" })}
                   />
                   <YAxis
-                    stroke="rgba(255,255,255,0.35)"
+                    stroke="var(--muted-foreground)"
                     fontSize={10}
                     tickLine={false}
                     axisLine={false}
@@ -213,12 +213,12 @@ function AdminDashboard() {
                   />
                   <Tooltip
                     contentStyle={{
-                      background: "oklch(0.19 0.035 260)",
-                      border: "1px solid rgba(255,255,255,0.1)",
+                      background: "var(--popover)",
+                      border: "1px solid var(--border)",
                       borderRadius: 8,
                       fontSize: 12,
                     }}
-                    labelStyle={{ color: "rgba(255,255,255,0.6)" }}
+                    labelStyle={{ color: "var(--muted-foreground)" }}
                     formatter={(v: unknown) => [currency(Number(v)), "Revenue"] as [string, string]}
                   />
                   <Area type="monotone" dataKey="revenue" stroke="var(--emerald)" strokeWidth={2} fill="url(#grad)" />
@@ -278,7 +278,7 @@ function AdminDashboard() {
             </div>
             <div className="flex flex-wrap gap-4 text-[10px] uppercase tracking-widest text-muted-foreground">
               <Legend color="var(--emerald)" label="Occupied" />
-              <Legend color="rgba(255,255,255,0.15)" label="Ready" />
+              <Legend color="var(--border)" label="Ready" />
               <Legend color="var(--amber)" label="Needs cleaning" />
               <Legend color="var(--danger)" label="OOO" />
             </div>

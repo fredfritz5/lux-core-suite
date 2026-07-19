@@ -409,7 +409,7 @@ function Facilities() {
 
       <div className="grid gap-6 xl:grid-cols-3">
         <GlassPanel className="overflow-hidden xl:col-span-1">
-          <div className="border-b border-white/5 p-5">
+          <div className="border-b border-border p-5">
             <div className="text-eyebrow">Inventory</div>
             <h2 className="mt-1 font-display text-lg font-medium">Facilities</h2>
           </div>
@@ -446,7 +446,7 @@ function Facilities() {
         </GlassPanel>
 
         <GlassPanel className="overflow-hidden xl:col-span-2">
-          <div className="flex items-center justify-between border-b border-white/5 p-5">
+          <div className="flex items-center justify-between border-b border-border p-5">
             <div>
               <div className="text-eyebrow">Schedule</div>
               <h2 className="mt-1 font-display text-lg font-medium">Bookings</h2>

@@ -96,20 +96,20 @@ function OwnerDashboard() {
             {report.data && report.data.revenueByDay.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={report.data.revenueByDay} margin={{ left: -20, right: 8, top: 8, bottom: 0 }}>
-                  <CartesianGrid stroke="rgba(255,255,255,0.05)" vertical={false} />
+                  <CartesianGrid stroke="var(--border)" vertical={false} />
                   <XAxis
                     dataKey="day"
-                    stroke="rgba(255,255,255,0.35)"
+                    stroke="var(--muted-foreground)"
                     fontSize={10}
                     tickLine={false}
                     axisLine={false}
                     tickFormatter={(v) => new Date(v).toLocaleDateString(undefined, { weekday: "short" })}
                   />
-                  <YAxis stroke="rgba(255,255,255,0.35)" fontSize={10} tickLine={false} axisLine={false} />
+                  <YAxis stroke="var(--muted-foreground)" fontSize={10} tickLine={false} axisLine={false} />
                   <Tooltip
                     contentStyle={{
-                      background: "oklch(0.19 0.035 260)",
-                      border: "1px solid rgba(255,255,255,0.1)",
+                      background: "var(--popover)",
+                      border: "1px solid var(--border)",
                       borderRadius: 8,
                       fontSize: 12,
                     }}
