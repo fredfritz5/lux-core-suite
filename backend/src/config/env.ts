@@ -21,6 +21,20 @@ export const env = {
     // guest site is a completely separate domain, never a subdomain of
     // this one.
     siteDomain: process.env.SITE_DOMAIN ?? "localhost",
+    // Explicit CORS allowlist for frontend origins that aren't a subdomain
+    // of siteDomain and aren't a tenant's own domain — the situation when
+    // admin/frontdesk/super deploy as three separate Vercel projects (see
+    // VITE_FORCE_ZONE), each with its own unrelated *.vercel.app hostname
+    // no pattern match or DB lookup could ever recognize. Comma-separated,
+    // full origins (e.g. "https://razzo-admin.vercel.app,https://razzo-frontdesk.vercel.app").
+    additionalAllowedOrigins: (process.env.ADDITIONAL_ALLOWED_ORIGINS ?? "")
+        .split(",")
+        .map((o) => o.trim())
+        .filter(Boolean),
+    // Set when the frontend deployment(s) share no domain at all with this
+    // backend or each other (see sessionCookieOptions.ts for why that
+    // changes the session cookie's SameSite/Domain settings).
+    crossSiteCookies: process.env.CROSS_SITE_COOKIES === "true",
     mpesa: {
         consumerKey: required("MPESA_CONSUMER_KEY"),
         consumerSecret: required("MPESA_CONSUMER_SECRET"),

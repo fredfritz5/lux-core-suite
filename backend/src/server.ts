@@ -37,6 +37,10 @@ import { startOtaSyncPoller } from "./modules/channels/otaSyncPoller.js";
 // Requests with no Origin header at all (curl, server-to-server) are left to
 // pass through — browsers only enforce CORS when Origin is actually present.
 async function isAllowedOrigin(origin: string): Promise<boolean> {
+  if (env.additionalAllowedOrigins.includes(origin)) {
+    return true;
+  }
+
   let hostname: string;
   try {
     hostname = new URL(origin).hostname;

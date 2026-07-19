@@ -5,18 +5,14 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../../shared/db/prisma.js";
 import { env } from "../../config/env.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
+import { sessionCookieOptions } from "../../shared/http/sessionCookieOptions.js";
 import { SUPER_SESSION_COOKIE_NAME, requireSuperAdmin } from "./superAdminMiddleware.js";
 
 const router = Router();
 
 const SESSION_MAX_AGE_MS = 8 * 60 * 60 * 1000;
 
-const SUPER_SESSION_COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "lax" as const,
-  domain: `.${env.siteDomain}`,
-};
+const SUPER_SESSION_COOKIE_OPTIONS = sessionCookieOptions();
 
 const loginSchema = z.object({
   email: z.string().email(),

@@ -5,24 +5,16 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../../shared/db/prisma.js";
 import { env } from "../../config/env.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
+import { sessionCookieOptions } from "../../shared/http/sessionCookieOptions.js";
 import { SESSION_COOKIE_NAME, requireAuth } from "./authMiddleware.js";
 
 const router = Router();
 
 const SESSION_MAX_AGE_MS = 8 * 60 * 60 * 1000;
 
-// A leading dot on the cookie's Domain scopes it to the site's root domain
-// *and every subdomain of it* — this is what lets one login work across
-// the bare platform domain, frontdesk.{domain}, and super.{domain} instead
-// of each needing its own separate sign-in. clearCookie must be given the
-// exact same options used to set it, or the browser won't recognize it as
-// the same cookie to remove.
-const SESSION_COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "lax" as const,
-  domain: `.${env.siteDomain}`,
-};
+// clearCookie must be given the exact same options used to set it, or the
+// browser won't recognize it as the same cookie to remove.
+const SESSION_COOKIE_OPTIONS = sessionCookieOptions();
 
 const loginSchema = z.object({
   email: z.string().email(),
