@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { Prisma } from "@prisma/client";
+import { z } from "zod";
 import {
   startCleaning,
   submitForInspection,
@@ -7,6 +8,7 @@ import {
   failInspection,
   flagOutOfService,
   markBackInService,
+  assignRoom,
 } from "./roomStatusService.js";
 import { InvalidRoomStatusTransitionError } from "./roomStatusStateMachine.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
@@ -51,5 +53,32 @@ registerTransitionRoute("/rooms/:id/pass-inspection", passInspection);
 registerTransitionRoute("/rooms/:id/fail-inspection", failInspection);
 registerTransitionRoute("/rooms/:id/flag-out-of-service", flagOutOfService);
 registerTransitionRoute("/rooms/:id/mark-back-in-service", markBackInService);
+
+const assignRoomSchema = z.object({ userId: z.string().nullable() });
+
+// Assigning a task is a supervisor action, not something housekeeping
+// staff do to themselves — deliberately excludes the HOUSEKEEPING role.
+router.patch(
+  "/rooms/:id/assign",
+  requireAuth,
+  requireRole("OWNER", "GM"),
+  asyncHandler(async (req, res) => {
+    const parsed = assignRoomSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const room = await assignRoom(req.auth!.tenantId, req.params.id, parsed.data.userId);
+      res.json(room);
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        res.status(404).json({ error: "Room not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
 
 export default router;

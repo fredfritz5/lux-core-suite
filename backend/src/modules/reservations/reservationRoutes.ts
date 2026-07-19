@@ -8,6 +8,7 @@ import {
   checkOutReservation,
   cancelReservation,
   markNoShow,
+  completeRegistration,
 } from "./reservationService.js";
 import { InvalidStatusTransitionError } from "./reservationStateMachine.js";
 import { RoomLockError } from "../../shared/redis/roomLock.js";
@@ -66,13 +67,43 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
+    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
     const reservations = await withTenant(tenantId, (tx) =>
       tx.reservation.findMany({
+        where: propertyId ? { propertyId } : undefined,
         include: { guest: true, room: { include: { roomType: true } }, property: true },
         orderBy: { checkIn: "desc" },
       }),
     );
     res.json(reservations);
+  }),
+);
+
+const registrationSchema = z.object({
+  idType: z.enum(["NATIONAL_ID", "PASSPORT", "DRIVING_LICENSE", "OTHER"]),
+  idNumber: z.string().min(1),
+});
+
+router.patch(
+  "/reservations/:id/registration",
+  requireAuth,
+  requireRole("OWNER", "GM", "FRONT_DESK"),
+  asyncHandler(async (req, res) => {
+    const parsed = registrationSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const reservation = await completeRegistration(req.auth!.tenantId, req.params.id, parsed.data);
+      res.json(reservation);
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        res.status(404).json({ error: "Reservation not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -100,13 +131,25 @@ router.get(
   }),
 );
 
+const checkInSchema = z.object({ keyLabel: z.string().optional() });
+
 router.patch(
   "/reservations/:id/check-in",
   requireAuth,
   requireRole("OWNER", "GM", "FRONT_DESK"),
   asyncHandler(async (req, res) => {
+    const parsed = checkInSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
     try {
-      const reservation = await checkInReservation(req.auth!.tenantId, req.params.id);
+      const reservation = await checkInReservation(
+        req.auth!.tenantId,
+        req.params.id,
+        parsed.data.keyLabel,
+        req.auth!.userId,
+      );
       res.json(reservation);
     } catch (error) {
       if (isNotFoundError(error)) {

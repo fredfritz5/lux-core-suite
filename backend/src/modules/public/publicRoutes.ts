@@ -6,12 +6,18 @@ import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { env } from "../../config/env.js";
 import {
+  completeRegistration,
   createPublicReservation,
   findAvailableRoomIds,
   NoRoomsAvailableError,
 } from "../reservations/reservationService.js";
-import { RoomLockError } from "../../shared/redis/roomLock.js";
+import { RoomLockError, FacilityLockError } from "../../shared/redis/roomLock.js";
 import { initiateMpesaPayment } from "../payments/paymentService.js";
+import {
+  checkFacilityAvailability,
+  createFacilityBooking,
+  FacilityNotAvailableError,
+} from "../facilities/facilityService.js";
 
 declare global {
   namespace Express {
@@ -183,6 +189,36 @@ router.get(
   }),
 );
 
+const publicRegistrationSchema = z.object({
+  idType: z.enum(["NATIONAL_ID", "PASSPORT", "DRIVING_LICENSE", "OTHER"]),
+  idNumber: z.string().min(1),
+});
+
+// The pre-arrival part of digital check-in: a guest fills this in themselves
+// on their own confirmation page, before ever physically arriving — so
+// front desk's actual check-in becomes a real one-click "express" action
+// for anyone who already did this, instead of asking the same questions
+// again at the desk. withTenant() (inside completeRegistration) already
+// confirms this reservation actually belongs to the resolved tenant, so a
+// guest can't touch another tenant's reservation by guessing an ID.
+router.patch(
+  "/public/reservations/:id/registration",
+  writeLimiter,
+  asyncHandler(async (req, res) => {
+    const parsed = publicRegistrationSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const reservation = await completeRegistration(req.publicTenantId!, req.params.id, parsed.data);
+      res.json(reservation);
+    } catch {
+      res.status(404).json({ error: "Reservation not found" });
+    }
+  }),
+);
+
 const publicMpesaSchema = z.object({
   phoneNumber: z.string().regex(/^254\d{9}$/, "Phone number must be in format 2547XXXXXXXX"),
   amount: z.coerce.number().positive(),
@@ -207,6 +243,90 @@ router.post(
     });
 
     res.status(202).json(payment);
+  }),
+);
+
+// Only facilities of a type the tenant actually has enabled ever surface
+// here — a facility created before its type was disabled again (or one
+// left over from a downgraded plan) doesn't leak through to guests just
+// because the row itself still exists.
+router.get(
+  "/public/facilities",
+  browseLimiter,
+  asyncHandler(async (req, res) => {
+    const facilities = await withTenant(req.publicTenantId!, async (tx) => {
+      const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: req.publicTenantId! } });
+      return tx.facility.findMany({
+        where: { type: { in: tenant.enabledFacilityTypes } },
+        orderBy: { createdAt: "asc" },
+      });
+    });
+    res.json(facilities);
+  }),
+);
+
+const facilityAvailabilitySchema = z.object({
+  facilityId: z.string(),
+  startsAt: z.coerce.date(),
+  endsAt: z.coerce.date(),
+});
+
+router.get(
+  "/public/facilities/availability",
+  browseLimiter,
+  asyncHandler(async (req, res) => {
+    const parsed = facilityAvailabilitySchema.safeParse(req.query);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    const available = await checkFacilityAvailability(
+      req.publicTenantId!,
+      parsed.data.facilityId,
+      parsed.data.startsAt,
+      parsed.data.endsAt,
+    );
+    res.json({ available });
+  }),
+);
+
+const createPublicFacilityBookingSchema = z.object({
+  facilityId: z.string(),
+  guest: z.object({
+    name: z.string().min(1),
+    phone: z.string().min(1).optional(),
+    email: z.string().email().optional(),
+  }),
+  startsAt: z.coerce.date(),
+  endsAt: z.coerce.date(),
+});
+
+router.post(
+  "/public/facility-bookings",
+  writeLimiter,
+  asyncHandler(async (req, res) => {
+    const parsed = createPublicFacilityBookingSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+
+    try {
+      const booking = await createFacilityBooking({
+        tenantId: req.publicTenantId!,
+        facilityId: parsed.data.facilityId,
+        guest: parsed.data.guest,
+        startsAt: parsed.data.startsAt,
+        endsAt: parsed.data.endsAt,
+      });
+      res.status(201).json(booking);
+    } catch (error) {
+      if (error instanceof FacilityNotAvailableError || error instanceof FacilityLockError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 

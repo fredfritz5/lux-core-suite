@@ -10,7 +10,8 @@ router.get(
   requireAuth,
   requireRole("OWNER", "GM"),
   asyncHandler(async (req, res) => {
-    const report = await getDashboardReport(req.auth!.tenantId);
+    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
+    const report = await getDashboardReport(req.auth!.tenantId, propertyId);
     res.json(report);
   }),
 );

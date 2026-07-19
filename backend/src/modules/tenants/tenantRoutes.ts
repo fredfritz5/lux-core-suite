@@ -158,8 +158,9 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
+    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
     const roomTypes = await withTenant(tenantId, (tx) =>
-      tx.roomType.findMany({ orderBy: { createdAt: "asc" } }),
+      tx.roomType.findMany({ where: propertyId ? { propertyId } : undefined, orderBy: { createdAt: "asc" } }),
     );
     res.json(roomTypes);
   }),
@@ -191,9 +192,15 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
+    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
     const rooms = await withTenant(tenantId, (tx) =>
       tx.room.findMany({
-        include: { roomType: true, property: true },
+        where: propertyId ? { propertyId } : undefined,
+        include: {
+          roomType: true,
+          property: true,
+          assignedTo: { select: { id: true, email: true } },
+        },
         orderBy: { label: "asc" },
       }),
     );

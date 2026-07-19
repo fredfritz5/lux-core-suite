@@ -21,20 +21,21 @@ import notificationRoutes from "./modules/notifications/notificationRoutes.js";
 import channelRoutes from "./modules/channels/channelRoutes.js";
 import superAdminAuthRoutes from "./modules/superAdmin/superAdminAuthRoutes.js";
 import superAdminRoutes from "./modules/superAdmin/superAdminRoutes.js";
+import facilityRoutes from "./modules/facilities/facilityRoutes.js";
 import { startEventDispatcher } from "./shared/events/dispatcher.js";
 import { startReservationEventSubscriber } from "./modules/housekeeping/reservationEventSubscriber.js";
 import { startNotificationEventSubscriber } from "./modules/notifications/notificationEventSubscriber.js";
 import { startOtaSyncPoller } from "./modules/channels/otaSyncPoller.js";
 
-// Accepts the bare platform domain and any subdomain of it (hotel.com,
-// admin.hotel.com, frontdesk.hotel.com, and every tenant's {slug}.hotel.com
-// public site — any port), since all of these share the same backend and,
-// where relevant, the same login session. Also accepts any tenant's own
-// custom domain once they've set one (Tenant.domain) — that's a real,
-// different domain entirely, so it can't be recognized by pattern matching
-// alone and needs an actual lookup. Requests with no Origin header at all
-// (curl, server-to-server) are left to pass through — browsers only
-// enforce CORS when Origin is actually present.
+// Accepts the bare platform domain and its two staff subdomains
+// (hotel-operations.com, frontdesk.hotel-operations.com,
+// super.hotel-operations.com — any port), since all of these share the same
+// backend and the same login session. Also accepts any tenant's own
+// connected domain (Tenant.domain) — a real, separate domain entirely (every
+// tenant's guest site lives on one, never a subdomain of ours), so it can't
+// be recognized by pattern matching alone and needs an actual lookup.
+// Requests with no Origin header at all (curl, server-to-server) are left to
+// pass through — browsers only enforce CORS when Origin is actually present.
 async function isAllowedOrigin(origin: string): Promise<boolean> {
   let hostname: string;
   try {
@@ -92,6 +93,7 @@ async function main() {
   app.use(channelRoutes);
   app.use(superAdminAuthRoutes);
   app.use(superAdminRoutes);
+  app.use(facilityRoutes);
 
   startEventDispatcher();
   await startReservationEventSubscriber();

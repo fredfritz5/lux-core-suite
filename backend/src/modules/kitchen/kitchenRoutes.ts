@@ -26,7 +26,8 @@ router.get(
   "/menu-items",
   requireAuth,
   asyncHandler(async (req, res) => {
-    res.json(await listMenuItems(req.auth!.tenantId));
+    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
+    res.json(await listMenuItems(req.auth!.tenantId, propertyId));
   }),
 );
 
@@ -71,7 +72,8 @@ router.get(
   "/kitchen-orders",
   requireAuth,
   asyncHandler(async (req, res) => {
-    res.json(await listKitchenOrders(req.auth!.tenantId));
+    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
+    res.json(await listKitchenOrders(req.auth!.tenantId, propertyId));
   }),
 );
 

@@ -1,4 +1,4 @@
-import { Bell, CreditCard, UtensilsCrossed, CalendarPlus, Info } from "lucide-react";
+import { Bell, CreditCard, UtensilsCrossed, CalendarPlus, CalendarX, BedDouble, Info } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   DropdownMenu,
@@ -15,6 +15,9 @@ const ICONS: Record<string, typeof Bell> = {
   "reservation.created": CalendarPlus,
   "payment.completed": CreditCard,
   "kitchen_order.ready": UtensilsCrossed,
+  "room.ready": BedDouble,
+  "reservation.cancelled": CalendarX,
+  "reservation.no_show": CalendarX,
 };
 
 export function NotificationBell() {

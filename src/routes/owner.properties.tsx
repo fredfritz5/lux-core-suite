@@ -13,8 +13,8 @@ export const Route = createFileRoute("/owner/properties")({
 
 function OwnerProperties() {
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties });
-  const roomTypes = useQuery({ queryKey: ["room-types"], queryFn: listRoomTypes });
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: listRooms });
+  const roomTypes = useQuery({ queryKey: ["room-types"], queryFn: () => listRoomTypes() });
+  const rooms = useQuery({ queryKey: ["rooms"], queryFn: () => listRooms() });
 
   const isLoading = properties.isLoading || roomTypes.isLoading || rooms.isLoading;
 

@@ -58,18 +58,29 @@ function looksLikeAsset(pathname: string): boolean {
   );
 }
 
-// One codebase, three subdomains: the bare/apex host (hotel.com) is the
-// public booking site by default (it's the real root route, "/"), while
-// admin.hotel.com and frontdesk.hotel.com are the same build, restricted to
-// their own zone's paths — not just redirected from "/". Locally, any
-// "admin.localhost" / "frontdesk.localhost" host works out of the box, no
-// hosts-file edits needed.
-//
-// This is deliberately a real allowlist, not just a root-path redirect:
-// the first version of this only rewrote the bare "/", which meant typing
-// (or pasting, or autocompleting from history) "frontdesk.localhost/admin"
-// directly served the full admin console — nothing was actually stopping
-// a disallowed path on a given host, only steering people away from "/".
+// The platform's own bare domain (e.g. razzorisiti.co.ke, or "localhost" in
+// dev) — this is what an owner logs into and manages their business from.
+// Every tenant's actual guest site lives on ITS OWN separate domain
+// (required at signup, never a subdomain of this one), so there's no
+// collision between "our domain" and "a tenant's domain" to worry about.
+const PLATFORM_DOMAIN = import.meta.env.VITE_SITE_DOMAIN ?? "localhost";
+
+// Four zones on one codebase:
+//  - the bare platform domain: marketing home, login/signup, and the
+//    tenant's own management console (/admin, /owner) — no restrictive
+//    allowlist needed here, since every admin/owner page already gates
+//    itself with its own auth check (useRequireAuth) regardless of host;
+//    there's no "wrong thing to leak" the way there was on a dedicated
+//    admin subdomain.
+//  - frontdesk.{domain}: a lean, separate staff view — still needs a real
+//    allowlist, since visiting any other path here should never render the
+//    full admin console.
+//  - super.{domain}: platform-operator oversight — its own identity
+//    entirely, same real-allowlist reasoning as frontdesk.
+//  - anything else (any hostname that isn't the platform domain or one of
+//    its two staff subdomains) is assumed to be a tenant's own connected
+//    domain — the public, unauthenticated guest booking site. No allowlist
+//    needed; that's already the least-privileged zone.
 function resolveZoneRedirect(request: Request): string | null {
   const url = new URL(request.url);
   const pathname = url.pathname;
@@ -82,29 +93,31 @@ function resolveZoneRedirect(request: Request): string | null {
 
   const hostname = (request.headers.get("host") ?? "").split(":")[0];
 
-  if (hostname.startsWith("admin.")) {
-    const allowed =
-      pathname === "/admin" ||
-      pathname.startsWith("/admin/") ||
-      pathname === "/owner" ||
-      pathname.startsWith("/owner/") ||
-      pathname === "/login";
-    return allowed ? null : "/admin";
+  // Compatibility redirect: admin.{domain} was the management console's
+  // home for this entire project until now — forward it to the bare
+  // domain (same path) rather than silently breaking every bookmark and
+  // saved login from before this change.
+  if (hostname === `admin.${PLATFORM_DOMAIN}`) {
+    url.hostname = PLATFORM_DOMAIN;
+    return url.toString();
+  }
+
+  if (hostname === PLATFORM_DOMAIN) {
+    return null;
   }
 
   if (hostname.startsWith("frontdesk.")) {
     const allowed = pathname === "/frontdesk" || pathname === "/login";
-    return allowed ? null : "/frontdesk";
+    if (allowed) return null;
+    url.pathname = "/frontdesk";
+    return url.toString();
   }
 
-  // A completely separate identity/session from admin/frontdesk (its own
-  // cookie, its own backend table) — but the same "real allowlist, not a
-  // root-redirect" reasoning applies: without this, typing
-  // "super.hotel.com/admin" would render the full staff console on the
-  // platform-operator subdomain.
   if (hostname.startsWith("super.")) {
     const allowed = pathname === "/super" || pathname.startsWith("/super/") || pathname === "/super-login";
-    return allowed ? null : "/super";
+    if (allowed) return null;
+    url.pathname = "/super";
+    return url.toString();
   }
 
   return null;
@@ -119,7 +132,7 @@ function resolveZoneRedirect(request: Request): string | null {
 function applyFrameSecurity(request: Request, response: Response): Response {
   const hostname = (request.headers.get("host") ?? "").split(":")[0];
   const isStaffZone =
-    hostname.startsWith("admin.") || hostname.startsWith("frontdesk.") || hostname.startsWith("super.");
+    hostname === PLATFORM_DOMAIN || hostname.startsWith("frontdesk.") || hostname.startsWith("super.");
   if (!isStaffZone) return response;
 
   const headers = new Headers(response.headers);
@@ -133,9 +146,7 @@ export default {
     try {
       const zoneRedirect = resolveZoneRedirect(request);
       if (zoneRedirect) {
-        const url = new URL(request.url);
-        url.pathname = zoneRedirect;
-        return Response.redirect(url.toString(), 302);
+        return Response.redirect(zoneRedirect, 302);
       }
 
       const handler = await getServerEntry();

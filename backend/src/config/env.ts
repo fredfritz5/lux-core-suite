@@ -13,10 +13,13 @@ export const env = {
     databaseUrl: required("DATABASE_URL"),
     redisUrl: required("REDIS_URL"),
     jwtSecret: required("JWT_SECRET"),
-    // The one shared root domain across all three subdomains (hotel.com /
-    // admin.hotel.com / frontdesk.hotel.com) — drives both which browser
-    // origins CORS accepts and which domain the session cookie is scoped
-    // to, so a single login works across all three.
+    // The platform's own bare domain (hotel-operations.com, say) — the
+    // management console lives here directly, frontdesk./super. are its
+    // only subdomains. Drives both which browser origins CORS accepts and
+    // which domain the session cookie is scoped to, so a single login
+    // works across the bare domain and its staff subdomains. A tenant's own
+    // guest site is a completely separate domain, never a subdomain of
+    // this one.
     siteDomain: process.env.SITE_DOMAIN ?? "localhost",
     mpesa: {
         consumerKey: required("MPESA_CONSUMER_KEY"),

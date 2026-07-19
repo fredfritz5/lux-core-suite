@@ -3,8 +3,10 @@ import { withTenant } from "../../shared/db/tenantContext.js";
 import { publishEvent } from "../../shared/events/outbox.js";
 import { assertValidKitchenOrderTransition } from "./kitchenOrderStateMachine.js";
 
-export async function listMenuItems(tenantId: string) {
-  return withTenant(tenantId, (tx) => tx.menuItem.findMany({ orderBy: { name: "asc" } }));
+export async function listMenuItems(tenantId: string, propertyId?: string) {
+  return withTenant(tenantId, (tx) =>
+    tx.menuItem.findMany({ where: propertyId ? { propertyId } : undefined, orderBy: { name: "asc" } }),
+  );
 }
 
 export async function createMenuItem(
@@ -20,9 +22,10 @@ export async function setMenuItemAvailability(tenantId: string, menuItemId: stri
   );
 }
 
-export async function listKitchenOrders(tenantId: string) {
+export async function listKitchenOrders(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, (tx) =>
     tx.kitchenOrder.findMany({
+      where: propertyId ? { propertyId } : undefined,
       include: { room: true, items: { include: { menuItem: true } } },
       orderBy: { createdAt: "desc" },
     }),

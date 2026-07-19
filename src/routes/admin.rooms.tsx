@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/hospitality/app-shell";
 import { listProperties, listRooms } from "@/lib/api/tenants";
 import type { Room, RoomStatus } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
+import { usePropertyContext } from "@/hooks/use-property-context";
 
 export const Route = createFileRoute("/admin/rooms")({
   component: Rooms,
@@ -21,8 +22,12 @@ const tileStyle: Record<RoomStatus, string> = {
 };
 
 function Rooms() {
+  const { selectedPropertyId } = usePropertyContext();
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties });
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: listRooms });
+  const rooms = useQuery({
+    queryKey: ["rooms", selectedPropertyId],
+    queryFn: () => listRooms(selectedPropertyId),
+  });
 
   const isLoading = properties.isLoading || rooms.isLoading;
   const all = rooms.data ?? [];

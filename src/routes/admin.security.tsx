@@ -25,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { createSecurityLog, listSecurityLogs, resolveSecurityLog } from "@/lib/api/security";
 import { listProperties } from "@/lib/api/tenants";
 import { formatDate } from "@/lib/format";
+import { usePropertyContext } from "@/hooks/use-property-context";
 
 export const Route = createFileRoute("/admin/security")({
   component: Security,
@@ -133,7 +134,11 @@ function NewLogDialog() {
 
 function Security() {
   const queryClient = useQueryClient();
-  const logs = useQuery({ queryKey: ["security-logs"], queryFn: listSecurityLogs });
+  const { selectedPropertyId } = usePropertyContext();
+  const logs = useQuery({
+    queryKey: ["security-logs", selectedPropertyId],
+    queryFn: () => listSecurityLogs(selectedPropertyId),
+  });
 
   const resolve = useMutation({
     mutationFn: resolveSecurityLog,

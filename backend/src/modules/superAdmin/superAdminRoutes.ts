@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { z } from "zod";
 import { prisma } from "../../shared/db/prisma.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
@@ -44,6 +45,7 @@ router.get(
           domain: tenant.domain,
           createdAt: tenant.createdAt,
           suspendedAt: tenant.suspendedAt,
+          enabledFacilityTypes: tenant.enabledFacilityTypes,
           ...stats,
         };
       }),
@@ -72,6 +74,33 @@ router.patch(
     const tenant = await prisma.tenant.update({
       where: { id: req.params.id },
       data: { suspendedAt: null },
+    });
+    res.json(tenant);
+  }),
+);
+
+const facilityTypesSchema = z.object({
+  enabledFacilityTypes: z.array(
+    z.enum(["EVENT_SPACE", "CONFERENCE_ROOM", "POOL", "GYM", "SPA", "RESTAURANT_TABLE", "OTHER"]),
+  ),
+});
+
+// The plan/tier-gating lever: which facility types a tenant is even allowed
+// to use. Setting the whole list at once (rather than one toggle-single-type
+// endpoint) keeps this simple — the frontend just adds/removes one type from
+// the array it already has and PATCHes the result.
+router.patch(
+  "/super-admin/tenants/:id/facility-types",
+  requireSuperAdmin,
+  asyncHandler(async (req, res) => {
+    const parsed = facilityTypesSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    const tenant = await prisma.tenant.update({
+      where: { id: req.params.id },
+      data: { enabledFacilityTypes: parsed.data.enabledFacilityTypes },
     });
     res.json(tenant);
   }),

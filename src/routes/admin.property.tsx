@@ -33,7 +33,6 @@ import {
 } from "@/lib/api/tenants";
 import { ApiError } from "@/lib/api/client";
 import { currency } from "@/lib/format";
-import { getPublicSiteUrl, getTenantSiteUrl } from "@/lib/site-urls";
 
 export const Route = createFileRoute("/admin/property")({
   component: PropertySetup,
@@ -178,7 +177,7 @@ type RoomForm = z.infer<typeof roomSchema>;
 function NewRoomDialog({ propertyId, roomTypeIds }: { propertyId: string; roomTypeIds: string[] }) {
   const [open, setOpen] = useState(false);
   const invalidate = useInvalidateAll();
-  const roomTypes = useQuery({ queryKey: ["room-types"], queryFn: listRoomTypes, enabled: open });
+  const roomTypes = useQuery({ queryKey: ["room-types"], queryFn: () => listRoomTypes(), enabled: open });
   const {
     handleSubmit,
     control,
@@ -289,9 +288,7 @@ function YourSitePanel() {
 
   if (tenant.isLoading || !tenant.data) return null;
 
-  const siteUrl = tenant.data.domain
-    ? `https://${tenant.data.domain}`
-    : (getTenantSiteUrl(tenant.data.slug) ?? `https://${tenant.data.slug}`);
+  const siteUrl = tenant.data.domain ? `https://${tenant.data.domain}` : null;
 
   return (
     <GlassPanel className="mb-8 p-4">
@@ -299,26 +296,30 @@ function YourSitePanel() {
         <div className="min-w-0">
           <div className="text-eyebrow">Your public site</div>
           <p className="mt-1 text-xs text-muted-foreground">
-            Live the moment you signed up — guests can already book here.
+            {siteUrl
+              ? "Guests can book here right now."
+              : "Not live yet — connect your domain below to go live."}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => {
-              navigator.clipboard.writeText(siteUrl);
-              toast.success("Link copied");
-            }}
-            className="flex shrink-0 items-center gap-2 rounded-md bg-white/5 px-3 py-2 font-mono text-xs text-foreground ring-1 ring-white/10 transition-colors hover:bg-white/10"
-          >
-            {siteUrl}
-            <Copy className="h-3.5 w-3.5 text-muted-foreground" />
-          </button>
-          <a href={siteUrl} target="_blank" rel="noreferrer">
-            <PrimaryButton variant="ghost" size="sm">
-              <ExternalLink className="h-3.5 w-3.5" /> Visit
-            </PrimaryButton>
-          </a>
-        </div>
+        {siteUrl && (
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(siteUrl);
+                toast.success("Link copied");
+              }}
+              className="flex shrink-0 items-center gap-2 rounded-md bg-white/5 px-3 py-2 font-mono text-xs text-foreground ring-1 ring-white/10 transition-colors hover:bg-white/10"
+            >
+              {siteUrl}
+              <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+            </button>
+            <a href={siteUrl} target="_blank" rel="noreferrer">
+              <PrimaryButton variant="ghost" size="sm">
+                <ExternalLink className="h-3.5 w-3.5" /> Visit
+              </PrimaryButton>
+            </a>
+          </div>
+        )}
       </div>
 
       <div className="mt-4 border-t border-white/5 pt-4">
@@ -331,12 +332,12 @@ function YourSitePanel() {
           <form onSubmit={handleSubmit((v) => saveDomain.mutate(v))} className="flex items-end gap-2">
             <div className="flex-1 space-y-1.5">
               <Label htmlFor="domain" className="text-xs">
-                Already own a domain? Connect it (optional)
+                Your domain (required to go live)
               </Label>
               <Input id="domain" placeholder="barakasuites.co.ke" {...register("domain")} />
               {errors.domain && <p className="text-xs text-danger">{errors.domain.message}</p>}
             </div>
-            <PrimaryButton type="submit" variant="ghost" size="sm" disabled={saveDomain.isPending}>
+            <PrimaryButton type="submit" variant="emerald" size="sm" disabled={saveDomain.isPending}>
               {saveDomain.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Connect
             </PrimaryButton>
@@ -347,56 +348,10 @@ function YourSitePanel() {
   );
 }
 
-// For hotels that already have their own website and won't want to replace
-// it — this is the actual adoption-friction fix: a small snippet that adds
-// a "Book Direct" button to THEIR site, opening our already-built booking
-// flow in a modal instead of asking guests to go somewhere new. widget.js
-// is one universal static file (web/public/widget.js) — the tenant-specific
-// part is entirely in this snippet's data-src attribute, generated here.
-function WidgetPanel() {
-  const tenant = useQuery({ queryKey: ["tenant", "me"], queryFn: getMyTenant });
-  if (tenant.isLoading || !tenant.data) return null;
-
-  const siteUrl = tenant.data.domain
-    ? `https://${tenant.data.domain}`
-    : (getTenantSiteUrl(tenant.data.slug) ?? `https://${tenant.data.slug}`);
-  const scriptOrigin = getPublicSiteUrl() ?? siteUrl;
-
-  const snippet = `<script src="${scriptOrigin}/widget.js" data-src="${siteUrl}/?embed=1" data-label="Book Direct" async></script>`;
-
-  return (
-    <GlassPanel className="mb-8 p-4">
-      <div className="min-w-0">
-        <div className="text-eyebrow">Website widget</div>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Already have your own website? Paste this snippet onto any page — it adds a floating "Book Direct" button
-          that opens your booking flow in a window, right on your own site.
-        </p>
-      </div>
-
-      <div className="mt-4 flex items-start gap-2">
-        <pre className="min-w-0 flex-1 overflow-x-auto rounded-md bg-white/5 p-3 font-mono text-[11px] leading-relaxed text-foreground ring-1 ring-white/10">
-          {snippet}
-        </pre>
-        <PrimaryButton
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            navigator.clipboard.writeText(snippet);
-            toast.success("Snippet copied");
-          }}
-        >
-          <Copy className="h-3.5 w-3.5" /> Copy
-        </PrimaryButton>
-      </div>
-    </GlassPanel>
-  );
-}
-
 function PropertySetup() {
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties });
-  const roomTypes = useQuery({ queryKey: ["room-types"], queryFn: listRoomTypes });
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: listRooms });
+  const roomTypes = useQuery({ queryKey: ["room-types"], queryFn: () => listRoomTypes() });
+  const rooms = useQuery({ queryKey: ["rooms"], queryFn: () => listRooms() });
 
   const isLoading = properties.isLoading || roomTypes.isLoading || rooms.isLoading;
 
@@ -420,7 +375,6 @@ function PropertySetup() {
       />
 
       <YourSitePanel />
-      <WidgetPanel />
 
       {isLoading ? (
         <div className="grid h-64 place-items-center">

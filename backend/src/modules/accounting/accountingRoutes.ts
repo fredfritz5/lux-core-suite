@@ -6,16 +6,21 @@ import { requireAuth, requireRole } from "../auth/authMiddleware.js";
 
 const router = Router();
 
+function propertyIdFilter(req: { query: Record<string, unknown> }): string | undefined {
+  return typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
+}
+
 router.get(
   "/expenses",
   requireAuth,
   requireRole("OWNER", "GM", "ACCOUNTING"),
   asyncHandler(async (req, res) => {
-    res.json(await listExpenses(req.auth!.tenantId));
+    res.json(await listExpenses(req.auth!.tenantId, propertyIdFilter(req)));
   }),
 );
 
 const createExpenseSchema = z.object({
+  propertyId: z.string(),
   category: z.enum(["SUPPLIES", "UTILITIES", "PAYROLL", "MAINTENANCE", "OTHER"]),
   description: z.string().min(1),
   amount: z.coerce.number().positive(),
@@ -41,7 +46,7 @@ router.get(
   requireAuth,
   requireRole("OWNER", "GM", "ACCOUNTING"),
   asyncHandler(async (req, res) => {
-    res.json(await getAccountingSummary(req.auth!.tenantId));
+    res.json(await getAccountingSummary(req.auth!.tenantId, propertyIdFilter(req)));
   }),
 );
 

@@ -1,8 +1,8 @@
 import { api } from "./client";
 import type { LaundryRequest } from "./types";
 
-export function listLaundryRequests() {
-  return api.get<LaundryRequest[]>("/laundry-requests");
+export function listLaundryRequests(propertyId?: string) {
+  return api.get<LaundryRequest[]>(propertyId ? `/laundry-requests?propertyId=${propertyId}` : "/laundry-requests");
 }
 
 export function createLaundryRequest(input: { propertyId: string; roomId: string; itemsDescription: string }) {

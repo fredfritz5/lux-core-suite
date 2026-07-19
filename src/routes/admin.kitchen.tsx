@@ -36,6 +36,7 @@ import {
 import { listProperties, listRooms } from "@/lib/api/tenants";
 import { currency } from "@/lib/format";
 import type { KitchenOrderStatus } from "@/lib/api/types";
+import { usePropertyContext } from "@/hooks/use-property-context";
 
 export const Route = createFileRoute("/admin/kitchen")({
   component: Kitchen,
@@ -168,8 +169,8 @@ function NewOrderDialog() {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: open });
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: listRooms, enabled: open });
-  const menuItems = useQuery({ queryKey: ["menu-items"], queryFn: listMenuItems, enabled: open });
+  const rooms = useQuery({ queryKey: ["rooms"], queryFn: () => listRooms(), enabled: open });
+  const menuItems = useQuery({ queryKey: ["menu-items"], queryFn: () => listMenuItems(), enabled: open });
   const {
     register,
     handleSubmit,
@@ -302,8 +303,15 @@ function NewOrderDialog() {
 
 function Kitchen() {
   const queryClient = useQueryClient();
-  const orders = useQuery({ queryKey: ["kitchen-orders"], queryFn: listKitchenOrders });
-  const menuItems = useQuery({ queryKey: ["menu-items"], queryFn: listMenuItems });
+  const { selectedPropertyId } = usePropertyContext();
+  const orders = useQuery({
+    queryKey: ["kitchen-orders", selectedPropertyId],
+    queryFn: () => listKitchenOrders(selectedPropertyId),
+  });
+  const menuItems = useQuery({
+    queryKey: ["menu-items", selectedPropertyId],
+    queryFn: () => listMenuItems(selectedPropertyId),
+  });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["kitchen-orders"] });
   const onError = (error: unknown) =>

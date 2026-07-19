@@ -46,8 +46,8 @@ export function NewReservationDialog({ trigger }: { trigger?: React.ReactNode })
   const queryClient = useQueryClient();
 
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: open });
-  const roomTypes = useQuery({ queryKey: ["room-types"], queryFn: listRoomTypes, enabled: open });
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: listRooms, enabled: open });
+  const roomTypes = useQuery({ queryKey: ["room-types"], queryFn: () => listRoomTypes(), enabled: open });
+  const rooms = useQuery({ queryKey: ["rooms"], queryFn: () => listRooms(), enabled: open });
 
   const {
     register,

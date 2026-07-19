@@ -1,8 +1,8 @@
 import { api } from "./client";
 import type { KitchenOrder, MenuItem, MenuItemCategory } from "./types";
 
-export function listMenuItems() {
-  return api.get<MenuItem[]>("/menu-items");
+export function listMenuItems(propertyId?: string) {
+  return api.get<MenuItem[]>(propertyId ? `/menu-items?propertyId=${propertyId}` : "/menu-items");
 }
 
 export function createMenuItem(input: { propertyId: string; name: string; price: number; category: MenuItemCategory }) {
@@ -13,8 +13,8 @@ export function setMenuItemAvailability(menuItemId: string, available: boolean) 
   return api.patch<MenuItem>(`/menu-items/${menuItemId}/availability`, { available });
 }
 
-export function listKitchenOrders() {
-  return api.get<KitchenOrder[]>("/kitchen-orders");
+export function listKitchenOrders(propertyId?: string) {
+  return api.get<KitchenOrder[]>(propertyId ? `/kitchen-orders?propertyId=${propertyId}` : "/kitchen-orders");
 }
 
 export interface CreateKitchenOrderInput {

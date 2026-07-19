@@ -31,6 +31,7 @@ import {
 } from "@/lib/api/laundry";
 import { listProperties, listRooms } from "@/lib/api/tenants";
 import type { LaundryStatus } from "@/lib/api/types";
+import { usePropertyContext } from "@/hooks/use-property-context";
 
 export const Route = createFileRoute("/admin/laundry")({
   component: Laundry,
@@ -54,7 +55,7 @@ function NewRequestDialog() {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: open });
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: listRooms, enabled: open });
+  const rooms = useQuery({ queryKey: ["rooms"], queryFn: () => listRooms(), enabled: open });
   const {
     register,
     handleSubmit,
@@ -152,7 +153,11 @@ function NewRequestDialog() {
 
 function Laundry() {
   const queryClient = useQueryClient();
-  const requests = useQuery({ queryKey: ["laundry-requests"], queryFn: listLaundryRequests });
+  const { selectedPropertyId } = usePropertyContext();
+  const requests = useQuery({
+    queryKey: ["laundry-requests", selectedPropertyId],
+    queryFn: () => listLaundryRequests(selectedPropertyId),
+  });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["laundry-requests"] });
   const onError = (error: unknown) =>

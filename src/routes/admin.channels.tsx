@@ -157,7 +157,7 @@ function Channels() {
   const allowed = auth?.user.role === "OWNER" || auth?.user.role === "GM";
   const tenantId = auth?.user.tenantId;
 
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: listRooms, enabled: allowed });
+  const rooms = useQuery({ queryKey: ["rooms"], queryFn: () => listRooms(), enabled: allowed });
   const channels = useQuery({ queryKey: ["channels"], queryFn: listChannels, enabled: allowed });
   const queryClient = useQueryClient();
 

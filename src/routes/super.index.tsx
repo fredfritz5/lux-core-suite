@@ -1,18 +1,115 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { Loader2, Settings2 } from "lucide-react";
 import { GlassPanel } from "@/components/hospitality/glass-panel";
 import { KpiCard } from "@/components/hospitality/kpi-card";
 import { PageHeader } from "@/components/hospitality/app-shell";
 import { PrimaryButton } from "@/components/hospitality/primary-button";
 import { StatusPill } from "@/components/hospitality/status-pill";
-import { listTenantsWithHealth, reactivateTenant, suspendTenant } from "@/lib/api/super-admin";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import {
+  listTenantsWithHealth,
+  reactivateTenant,
+  setTenantFacilityTypes,
+  suspendTenant,
+  type TenantHealth,
+} from "@/lib/api/super-admin";
 import { currency, formatDate } from "@/lib/format";
+import type { FacilityType } from "@/lib/api/types";
 
 export const Route = createFileRoute("/super/")({
   component: SuperOverview,
 });
+
+const ALL_FACILITY_TYPES: { value: FacilityType; label: string }[] = [
+  { value: "EVENT_SPACE", label: "Event space" },
+  { value: "CONFERENCE_ROOM", label: "Conference room" },
+  { value: "POOL", label: "Pool" },
+  { value: "GYM", label: "Gym" },
+  { value: "SPA", label: "Spa" },
+  { value: "RESTAURANT_TABLE", label: "Restaurant table" },
+  { value: "OTHER", label: "Other" },
+];
+
+// The single-click plan/tier gate: which facility types a tenant is even
+// allowed to use. The tenant's own admin still has to actually create one
+// for it to show up anywhere — this only controls whether the option
+// exists at all.
+function FacilityTypesDialog({ tenant }: { tenant: TenantHealth }) {
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<FacilityType[]>(tenant.enabledFacilityTypes);
+  const queryClient = useQueryClient();
+
+  const save = useMutation({
+    mutationFn: () => setTenantFacilityTypes(tenant.id, selected),
+    onSuccess: () => {
+      toast.success("Facility types updated");
+      queryClient.invalidateQueries({ queryKey: ["super-admin", "tenants"] });
+      setOpen(false);
+    },
+    onError: () => toast.error("Could not update facility types. Please try again."),
+  });
+
+  const toggle = (type: FacilityType) => {
+    setSelected((prev) => (prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]));
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) setSelected(tenant.enabledFacilityTypes);
+      }}
+    >
+      <DialogTrigger asChild>
+        <PrimaryButton variant="ghost" size="sm">
+          <Settings2 className="h-3.5 w-3.5" /> Facilities
+        </PrimaryButton>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Facility types for {tenant.name}</DialogTitle>
+          <DialogDescription>
+            Which amenity types this tenant can create and offer to guests — event space, pool, gym, and so on.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          {ALL_FACILITY_TYPES.map((t) => (
+            <div key={t.value} className="flex items-center gap-2">
+              <Checkbox
+                id={`facility-${t.value}`}
+                checked={selected.includes(t.value)}
+                onCheckedChange={() => toggle(t.value)}
+              />
+              <Label htmlFor={`facility-${t.value}`} className="text-sm font-normal">
+                {t.label}
+              </Label>
+            </div>
+          ))}
+        </div>
+        <DialogFooter>
+          <PrimaryButton variant="emerald" size="sm" onClick={() => save.mutate()} disabled={save.isPending}>
+            {save.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            Save
+          </PrimaryButton>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 function SuperOverview() {
   const queryClient = useQueryClient();
@@ -75,7 +172,7 @@ function SuperOverview() {
                   <tr key={t.id} className="transition-colors hover:bg-white/5">
                     <td className="px-5 py-3">
                       <div className="font-medium">{t.name}</div>
-                      <div className="text-[11px] text-muted-foreground">{t.domain ?? `${t.slug}.*`}</div>
+                      <div className="text-[11px] text-muted-foreground">{t.domain ?? "Not connected"}</div>
                     </td>
                     <td className="px-5 py-3 text-muted-foreground">{formatDate(t.createdAt)}</td>
                     <td className="px-5 py-3 tabular-nums">{t.propertyCount}</td>
@@ -87,25 +184,28 @@ function SuperOverview() {
                       </StatusPill>
                     </td>
                     <td className="px-5 py-3 text-right">
-                      {t.suspendedAt ? (
-                        <PrimaryButton
-                          variant="emerald"
-                          size="sm"
-                          onClick={() => reactivate.mutate(t.id)}
-                          disabled={reactivate.isPending}
-                        >
-                          Reactivate
-                        </PrimaryButton>
-                      ) : (
-                        <PrimaryButton
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => suspend.mutate(t.id)}
-                          disabled={suspend.isPending}
-                        >
-                          Suspend
-                        </PrimaryButton>
-                      )}
+                      <div className="flex items-center justify-end gap-2">
+                        <FacilityTypesDialog tenant={t} />
+                        {t.suspendedAt ? (
+                          <PrimaryButton
+                            variant="emerald"
+                            size="sm"
+                            onClick={() => reactivate.mutate(t.id)}
+                            disabled={reactivate.isPending}
+                          >
+                            Reactivate
+                          </PrimaryButton>
+                        ) : (
+                          <PrimaryButton
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => suspend.mutate(t.id)}
+                            disabled={suspend.isPending}
+                          >
+                            Suspend
+                          </PrimaryButton>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

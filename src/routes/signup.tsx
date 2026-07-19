@@ -62,9 +62,9 @@ function SignupPage() {
         { email: values.ownerEmail, password: values.ownerPassword },
         {
           onSuccess: () => {
-            toast.success("Account created — your public site is already live");
-            // Property page shows the new site's real link right away —
-            // the whole point is nothing here needed a separate setup step.
+            toast.success("Account created — connect your domain to go live");
+            // Property page is where the domain gets connected — the one
+            // remaining step before guests can actually book.
             navigate({ to: "/admin/property" });
           },
           onError: () => {

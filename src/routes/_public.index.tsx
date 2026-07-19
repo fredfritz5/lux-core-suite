@@ -1,12 +1,41 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, Calendar, Loader2, MapPin } from "lucide-react";
+import { toast } from "sonner";
 import heroHotel from "@/assets/hero-hotel.jpg";
 import { GlassPanel } from "@/components/hospitality/glass-panel";
 import { PrimaryButton } from "@/components/hospitality/primary-button";
-import { listPublicProperties, listPublicRoomTypes } from "@/lib/api/public";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  createPublicFacilityBooking,
+  listPublicFacilities,
+  listPublicProperties,
+  listPublicRoomTypes,
+} from "@/lib/api/public";
+import { ApiError } from "@/lib/api/client";
 import { currency } from "@/lib/format";
+import type { Facility } from "@/lib/api/types";
+
+const FACILITY_TYPE_LABELS: Record<Facility["type"], string> = {
+  EVENT_SPACE: "Event space",
+  CONFERENCE_ROOM: "Conference room",
+  POOL: "Pool",
+  GYM: "Gym",
+  SPA: "Spa",
+  RESTAURANT_TABLE: "Restaurant table",
+  OTHER: "Facility",
+};
 
 export const Route = createFileRoute("/_public/")({
   component: BookHome,
@@ -18,9 +47,101 @@ function defaultDate(offsetDays: number) {
   return d.toISOString().slice(0, 10);
 }
 
+function BookFacilityDialog({ facility }: { facility: Facility }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [date, setDate] = useState(defaultDate(1));
+  const [startTime, setStartTime] = useState("14:00");
+  const [endTime, setEndTime] = useState("16:00");
+  const queryClient = useQueryClient();
+
+  const book = useMutation({
+    mutationFn: () =>
+      createPublicFacilityBooking({
+        facilityId: facility.id,
+        guest: { name, phone: phone || undefined },
+        startsAt: new Date(`${date}T${startTime}`).toISOString(),
+        endsAt: new Date(`${date}T${endTime}`).toISOString(),
+      }),
+    onSuccess: () => {
+      toast.success("Booked — see you then!");
+      queryClient.invalidateQueries({ queryKey: ["public", "facilities"] });
+      setOpen(false);
+    },
+    onError: (error) => {
+      toast.error(
+        error instanceof ApiError && error.status === 409
+          ? error.message
+          : "Could not complete the booking. Please try again.",
+      );
+    },
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <PrimaryButton variant="gold" size="sm">
+          Reserve
+        </PrimaryButton>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Book {facility.name}</DialogTitle>
+          <DialogDescription>
+            {FACILITY_TYPE_LABELS[facility.type]} · {currency(facility.basePrice)}
+            {facility.pricingMode === "HOURLY" ? " / hour" : ""}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="fb-name">Your name</Label>
+            <Input id="fb-name" value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="fb-phone">Phone</Label>
+            <Input
+              id="fb-phone"
+              placeholder="2547XXXXXXXX"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="fb-date">Date</Label>
+              <Input id="fb-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="fb-start">Start</Label>
+              <Input id="fb-start" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="fb-end">End</Label>
+              <Input id="fb-end" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
+            </div>
+          </div>
+        </div>
+        <DialogFooter>
+          <PrimaryButton
+            variant="gold"
+            className="w-full"
+            disabled={!name || book.isPending}
+            onClick={() => book.mutate()}
+          >
+            {book.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+            Confirm booking
+          </PrimaryButton>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function BookHome() {
   const properties = useQuery({ queryKey: ["public", "properties"], queryFn: listPublicProperties });
   const roomTypes = useQuery({ queryKey: ["public", "room-types"], queryFn: listPublicRoomTypes });
+  const facilities = useQuery({ queryKey: ["public", "facilities"], queryFn: listPublicFacilities });
 
   const [checkIn, setCheckIn] = useState(defaultDate(1));
   const [checkOut, setCheckOut] = useState(defaultDate(3));
@@ -128,6 +249,48 @@ function BookHome() {
           </div>
         )}
       </section>
+
+      {/* Facilities — only shown when the tenant actually has any; most
+          won't, since a facility type has to be enabled by Super Admin and
+          then created by the property before it ever appears here. */}
+      {(facilities.data ?? []).length > 0 && (
+        <section className="mx-auto max-w-[1400px] px-6 pb-24 md:px-10">
+          <div className="mb-10">
+            <div className="text-eyebrow">Facilities</div>
+            <h2 className="mt-2 font-display text-3xl font-medium tracking-tight md:text-4xl">
+              Book a space
+            </h2>
+          </div>
+          <div className="grid gap-6 md:grid-cols-3">
+            {(facilities.data ?? []).map((f) => (
+              <article
+                key={f.id}
+                className="flex h-full flex-col justify-between overflow-hidden rounded-xl border border-white/5 bg-surface/40 p-6 backdrop-blur-md"
+              >
+                <div>
+                  <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                    {FACILITY_TYPE_LABELS[f.type]}
+                  </div>
+                  <div className="mt-1 font-display text-xl font-medium text-foreground">{f.name}</div>
+                  {f.capacity && (
+                    <p className="mt-2 text-xs text-muted-foreground">Up to {f.capacity} people</p>
+                  )}
+                </div>
+                <div className="mt-6 flex items-end justify-between border-t border-white/5 pt-4">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Price</div>
+                    <div className="font-display text-xl text-foreground">
+                      {currency(f.basePrice)}
+                      {f.pricingMode === "HOURLY" && <span className="text-xs text-muted-foreground"> / hour</span>}
+                    </div>
+                  </div>
+                  <BookFacilityDialog facility={f} />
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="mx-auto max-w-[1400px] px-6 pb-24 md:px-10">
         <GlassPanel className="flex items-center gap-3 p-6">

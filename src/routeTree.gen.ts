@@ -41,6 +41,7 @@ import { Route as AdminInvoicesRouteImport } from './routes/admin.invoices'
 import { Route as AdminHousekeepingRouteImport } from './routes/admin.housekeeping'
 import { Route as AdminGuestsRouteImport } from './routes/admin.guests'
 import { Route as AdminFrontdeskRouteImport } from './routes/admin.frontdesk'
+import { Route as AdminFacilitiesRouteImport } from './routes/admin.facilities'
 import { Route as AdminChannelsRouteImport } from './routes/admin.channels'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as AdminAccountingRouteImport } from './routes/admin.accounting'
@@ -207,6 +208,11 @@ const AdminFrontdeskRoute = AdminFrontdeskRouteImport.update({
   path: '/frontdesk',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminFacilitiesRoute = AdminFacilitiesRouteImport.update({
+  id: '/facilities',
+  path: '/facilities',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminChannelsRoute = AdminChannelsRouteImport.update({
   id: '/channels',
   path: '/channels',
@@ -253,6 +259,7 @@ export interface FileRoutesByFullPath {
   '/admin/accounting': typeof AdminAccountingRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/channels': typeof AdminChannelsRoute
+  '/admin/facilities': typeof AdminFacilitiesRoute
   '/admin/frontdesk': typeof AdminFrontdeskRoute
   '/admin/guests': typeof AdminGuestsRoute
   '/admin/housekeeping': typeof AdminHousekeepingRoute
@@ -288,6 +295,7 @@ export interface FileRoutesByTo {
   '/admin/accounting': typeof AdminAccountingRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/channels': typeof AdminChannelsRoute
+  '/admin/facilities': typeof AdminFacilitiesRoute
   '/admin/frontdesk': typeof AdminFrontdeskRoute
   '/admin/guests': typeof AdminGuestsRoute
   '/admin/housekeeping': typeof AdminHousekeepingRoute
@@ -329,6 +337,7 @@ export interface FileRoutesById {
   '/admin/accounting': typeof AdminAccountingRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/channels': typeof AdminChannelsRoute
+  '/admin/facilities': typeof AdminFacilitiesRoute
   '/admin/frontdesk': typeof AdminFrontdeskRoute
   '/admin/guests': typeof AdminGuestsRoute
   '/admin/housekeeping': typeof AdminHousekeepingRoute
@@ -371,6 +380,7 @@ export interface FileRouteTypes {
     | '/admin/accounting'
     | '/admin/analytics'
     | '/admin/channels'
+    | '/admin/facilities'
     | '/admin/frontdesk'
     | '/admin/guests'
     | '/admin/housekeeping'
@@ -406,6 +416,7 @@ export interface FileRouteTypes {
     | '/admin/accounting'
     | '/admin/analytics'
     | '/admin/channels'
+    | '/admin/facilities'
     | '/admin/frontdesk'
     | '/admin/guests'
     | '/admin/housekeeping'
@@ -446,6 +457,7 @@ export interface FileRouteTypes {
     | '/admin/accounting'
     | '/admin/analytics'
     | '/admin/channels'
+    | '/admin/facilities'
     | '/admin/frontdesk'
     | '/admin/guests'
     | '/admin/housekeeping'
@@ -710,6 +722,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminFrontdeskRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/facilities': {
+      id: '/admin/facilities'
+      path: '/facilities'
+      fullPath: '/admin/facilities'
+      preLoaderRoute: typeof AdminFacilitiesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/channels': {
       id: '/admin/channels'
       path: '/channels'
@@ -776,6 +795,7 @@ interface AdminRouteChildren {
   AdminAccountingRoute: typeof AdminAccountingRoute
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminChannelsRoute: typeof AdminChannelsRoute
+  AdminFacilitiesRoute: typeof AdminFacilitiesRoute
   AdminFrontdeskRoute: typeof AdminFrontdeskRoute
   AdminGuestsRoute: typeof AdminGuestsRoute
   AdminHousekeepingRoute: typeof AdminHousekeepingRoute
@@ -797,6 +817,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAccountingRoute: AdminAccountingRoute,
   AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminChannelsRoute: AdminChannelsRoute,
+  AdminFacilitiesRoute: AdminFacilitiesRoute,
   AdminFrontdeskRoute: AdminFrontdeskRoute,
   AdminGuestsRoute: AdminGuestsRoute,
   AdminHousekeepingRoute: AdminHousekeepingRoute,

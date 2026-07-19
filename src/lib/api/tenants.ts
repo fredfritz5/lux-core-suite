@@ -21,16 +21,16 @@ export function createProperty(name: string) {
   return api.post<Property>("/properties", { name });
 }
 
-export function listRoomTypes() {
-  return api.get<RoomType[]>("/room-types");
+export function listRoomTypes(propertyId?: string) {
+  return api.get<RoomType[]>(propertyId ? `/room-types?propertyId=${propertyId}` : "/room-types");
 }
 
 export function createRoomType(input: { propertyId: string; name: string; basePrice: number }) {
   return api.post<RoomType>("/room-types", input);
 }
 
-export function listRooms() {
-  return api.get<Room[]>("/rooms");
+export function listRooms(propertyId?: string) {
+  return api.get<Room[]>(propertyId ? `/rooms?propertyId=${propertyId}` : "/rooms");
 }
 
 export function createRoom(input: { propertyId: string; roomTypeId: string; label: string }) {

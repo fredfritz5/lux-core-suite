@@ -3,6 +3,8 @@ import { withTenant } from "../../shared/db/tenantContext.js";
 import { withRoomLock, RoomLockError } from "../../shared/redis/roomLock.js";
 import { assertValidTransition } from "./reservationStateMachine.js";
 import { publishEvent } from "../../shared/events/outbox.js";
+import { logStaffActivity } from "../../shared/staffActivity/staffActivityLog.js";
+import { findOrCreateGuest, type GuestInput } from "../guests/guestService.js";
 
 const EXCLUSION_VIOLATION_SQLSTATE = "23P01";
 
@@ -18,12 +20,6 @@ export class NoRoomsAvailableError extends Error {
   }
 }
 
-interface GuestInput {
-  name: string;
-  phone?: string;
-  email?: string;
-}
-
 interface CreateReservationInput {
   tenantId: string;
   propertyId: string;
@@ -37,20 +33,6 @@ interface CreateReservationInput {
   // imported this one" on the next poll via the unique constraint rather
   // than needing its own separate bookkeeping table.
   externalUid?: string;
-}
-
-// Dedupe returning guests by phone number, since that's the one contact
-// detail almost every guest actually provides in this market (M-Pesa is
-// phone-number-based). No phone match, or no phone at all, just creates a
-// new guest record.
-async function findOrCreateGuest(tx: Prisma.TransactionClient, tenantId: string, guest: GuestInput) {
-  if (guest.phone) {
-    const existing = await tx.guest.findFirst({ where: { tenantId, phone: guest.phone } });
-    if (existing) return existing;
-  }
-  return tx.guest.create({
-    data: { tenantId, name: guest.name, phone: guest.phone, email: guest.email },
-  });
 }
 
 export async function createReservation(input: CreateReservationInput) {
@@ -176,21 +158,64 @@ export async function createPublicReservation(input: CreatePublicReservationInpu
   throw new NoRoomsAvailableError(input.roomTypeId);
 }
 
-async function transitionReservation(tenantId: string, reservationId: string, to: ReservationStatus) {
+async function transitionReservation(
+  tenantId: string,
+  reservationId: string,
+  to: ReservationStatus,
+  extra?: { keyLabel?: string; actorUserId?: string },
+) {
   return withTenant(tenantId, async (tx) => {
-    const reservation = await tx.reservation.findUniqueOrThrow({ where: { id: reservationId } });
+    const reservation = await tx.reservation.findUniqueOrThrow({
+      where: { id: reservationId },
+      include: { guest: true, room: true },
+    });
     assertValidTransition(reservation.status, to);
-    const updated = await tx.reservation.update({ where: { id: reservationId }, data: { status: to } });
+
+    const data: Prisma.ReservationUpdateInput = { status: to };
+    // Key issuance/return is a plain log, not a real electronic lock — just
+    // a timestamp and an optional label ("Key #12"), recorded automatically
+    // alongside the status transition it actually corresponds to.
+    if (to === "CHECKED_IN") {
+      data.keyIssuedAt = new Date();
+      if (extra?.keyLabel) data.keyLabel = extra.keyLabel;
+    } else if (to === "CHECKED_OUT") {
+      data.keyReturnedAt = new Date();
+    }
+
+    const updated = await tx.reservation.update({ where: { id: reservationId }, data });
 
     if (to === "CHECKED_IN") {
       await publishEvent(tx, tenantId, "reservation.checked_in", {
         reservationId,
         roomId: updated.roomId,
       });
+
+      // Whoever is logged in performing the check-in gets the productivity
+      // credit — the one reservation transition with an unambiguous actor,
+      // since it's always a staff member acting on their own session, never
+      // a background job or the public API.
+      if (extra?.actorUserId) {
+        await logStaffActivity(tx, {
+          tenantId,
+          propertyId: reservation.propertyId,
+          userId: extra.actorUserId,
+          action: "reservation.checked_in",
+        });
+      }
     } else if (to === "CHECKED_OUT") {
       await publishEvent(tx, tenantId, "reservation.checked_out", {
         reservationId,
         roomId: updated.roomId,
+      });
+    } else if (to === "CANCELLED" || to === "NO_SHOW") {
+      // A cancellation/no-show frees the room unexpectedly — front desk
+      // needs to know, the same way they'd notice a walk-in cancellation
+      // verbally at the desk. Reuses the guest/room already fetched above
+      // rather than a second query.
+      await publishEvent(tx, tenantId, to === "CANCELLED" ? "reservation.cancelled" : "reservation.no_show", {
+        reservationId,
+        guestName: reservation.guest.name,
+        roomLabel: reservation.room.label,
       });
     }
 
@@ -198,8 +223,12 @@ async function transitionReservation(tenantId: string, reservationId: string, to
   });
 }
 
-export const checkInReservation = (tenantId: string, reservationId: string) =>
-  transitionReservation(tenantId, reservationId, "CHECKED_IN");
+export const checkInReservation = (
+  tenantId: string,
+  reservationId: string,
+  keyLabel?: string,
+  actorUserId?: string,
+) => transitionReservation(tenantId, reservationId, "CHECKED_IN", { keyLabel, actorUserId });
 
 export const checkOutReservation = (tenantId: string, reservationId: string) =>
   transitionReservation(tenantId, reservationId, "CHECKED_OUT");
@@ -209,3 +238,25 @@ export const cancelReservation = (tenantId: string, reservationId: string) =>
 
 export const markNoShow = (tenantId: string, reservationId: string) =>
   transitionReservation(tenantId, reservationId, "NO_SHOW");
+
+interface RegistrationInput {
+  idType: "NATIONAL_ID" | "PASSPORT" | "DRIVING_LICENSE" | "OTHER";
+  idNumber: string;
+}
+
+// Deliberately callable both by staff (front desk, filling it in on a
+// walk-in's behalf) and by the guest themselves, pre-arrival, from their
+// own confirmation page — same function either way, since a completed
+// registration means the same thing regardless of who filled it in.
+export async function completeRegistration(
+  tenantId: string,
+  reservationId: string,
+  input: RegistrationInput,
+) {
+  return withTenant(tenantId, (tx) =>
+    tx.reservation.update({
+      where: { id: reservationId },
+      data: { ...input, registrationCompletedAt: new Date() },
+    }),
+  );
+}

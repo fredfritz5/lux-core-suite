@@ -16,14 +16,25 @@ export const getPublicSiteName = createServerFn({ method: "GET" }).handler(async
   const host = getRequestHost();
   const apiUrl = import.meta.env.VITE_API_URL ?? "http://localhost:4001";
 
+  // The bare platform domain (e.g. razzorisiti.co.ke, "localhost" in dev) is
+  // never a tenant's own domain — it's where the marketing homepage lives
+  // instead of a guest booking site. Every tenant's real guest site is
+  // required to be on its own separate domain, so this is a plain equality
+  // check, not a pattern match.
+  const platformDomain = import.meta.env.VITE_SITE_DOMAIN ?? "localhost";
+  const hostname = host.split(":")[0];
+  if (hostname === platformDomain) {
+    return { propertyName: null as string | null, isPlatformDomain: true };
+  }
+
   try {
     const res = await fetch(`${apiUrl}/public/properties`, {
       headers: { Origin: `http://${host}` },
     });
-    if (!res.ok) return { propertyName: null as string | null };
+    if (!res.ok) return { propertyName: null as string | null, isPlatformDomain: false };
     const properties = (await res.json()) as { name: string }[];
-    return { propertyName: properties[0]?.name ?? null };
+    return { propertyName: properties[0]?.name ?? null, isPlatformDomain: false };
   } catch {
-    return { propertyName: null as string | null };
+    return { propertyName: null as string | null, isPlatformDomain: false };
   }
 });

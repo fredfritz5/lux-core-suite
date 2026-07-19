@@ -1,8 +1,10 @@
 import { SecurityLogType } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 
-export async function listSecurityLogs(tenantId: string) {
-  return withTenant(tenantId, (tx) => tx.securityLog.findMany({ orderBy: { createdAt: "desc" } }));
+export async function listSecurityLogs(tenantId: string, propertyId?: string) {
+  return withTenant(tenantId, (tx) =>
+    tx.securityLog.findMany({ where: propertyId ? { propertyId } : undefined, orderBy: { createdAt: "desc" } }),
+  );
 }
 
 export async function createSecurityLog(

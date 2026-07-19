@@ -33,10 +33,13 @@ const SOURCE_COLORS: Record<string, string> = {
 };
 
 function OwnerDashboard() {
+  // Deliberately unscoped by property — this is the cross-portfolio view,
+  // the one place a multi-property owner is meant to see every property
+  // side by side (broken out per-property in the table below).
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties });
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: listRooms });
-  const payments = useQuery({ queryKey: ["payments"], queryFn: listPayments });
-  const report = useQuery({ queryKey: ["reports", "dashboard"], queryFn: getDashboardReport });
+  const rooms = useQuery({ queryKey: ["rooms"], queryFn: () => listRooms() });
+  const payments = useQuery({ queryKey: ["payments"], queryFn: () => listPayments() });
+  const report = useQuery({ queryKey: ["reports", "dashboard"], queryFn: () => getDashboardReport() });
 
   const isLoading = properties.isLoading || rooms.isLoading || payments.isLoading || report.isLoading;
 

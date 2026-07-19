@@ -8,6 +8,7 @@ import { StatusPill } from "@/components/hospitality/status-pill";
 import { listReservations } from "@/lib/api/reservations";
 import { listPayments } from "@/lib/api/payments";
 import { currency, formatDate } from "@/lib/format";
+import { usePropertyContext } from "@/hooks/use-property-context";
 
 export const Route = createFileRoute("/admin/invoices")({
   component: Invoices,
@@ -19,8 +20,15 @@ function nights(checkIn: string, checkOut: string) {
 }
 
 function Invoices() {
-  const reservations = useQuery({ queryKey: ["reservations"], queryFn: listReservations });
-  const payments = useQuery({ queryKey: ["payments"], queryFn: listPayments });
+  const { selectedPropertyId } = usePropertyContext();
+  const reservations = useQuery({
+    queryKey: ["reservations", selectedPropertyId],
+    queryFn: () => listReservations(selectedPropertyId),
+  });
+  const payments = useQuery({
+    queryKey: ["payments", selectedPropertyId],
+    queryFn: () => listPayments(selectedPropertyId),
+  });
 
   const isLoading = reservations.isLoading || payments.isLoading;
 

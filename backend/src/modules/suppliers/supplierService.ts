@@ -13,15 +13,19 @@ export async function createSupplier(
   return withTenant(tenantId, (tx) => tx.supplier.create({ data: { tenantId, ...input } }));
 }
 
-export async function listPurchaseOrders(tenantId: string) {
+export async function listPurchaseOrders(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, (tx) =>
-    tx.purchaseOrder.findMany({ include: { supplier: true }, orderBy: { createdAt: "desc" } }),
+    tx.purchaseOrder.findMany({
+      where: propertyId ? { propertyId } : undefined,
+      include: { supplier: true },
+      orderBy: { createdAt: "desc" },
+    }),
   );
 }
 
 export async function createPurchaseOrder(
   tenantId: string,
-  input: { supplierId: string; description: string; amount: number },
+  input: { propertyId: string; supplierId: string; description: string; amount: number },
 ) {
   return withTenant(tenantId, (tx) => tx.purchaseOrder.create({ data: { tenantId, ...input } }));
 }

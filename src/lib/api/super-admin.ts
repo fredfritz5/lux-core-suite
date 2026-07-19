@@ -1,4 +1,5 @@
 import { api } from "./client";
+import type { FacilityType } from "./types";
 
 export interface SuperAdmin {
   id: string;
@@ -12,6 +13,7 @@ export interface TenantHealth {
   domain: string | null;
   createdAt: string;
   suspendedAt: string | null;
+  enabledFacilityTypes: FacilityType[];
   propertyCount: number;
   roomCount: number;
   reservationCount: number;
@@ -40,4 +42,8 @@ export function suspendTenant(id: string) {
 
 export function reactivateTenant(id: string) {
   return api.patch<TenantHealth>(`/super-admin/tenants/${id}/reactivate`);
+}
+
+export function setTenantFacilityTypes(id: string, enabledFacilityTypes: FacilityType[]) {
+  return api.patch<TenantHealth>(`/super-admin/tenants/${id}/facility-types`, { enabledFacilityTypes });
 }

@@ -10,3 +10,6 @@ export const passInspection = (roomId: string) => transition(roomId, "pass-inspe
 export const failInspection = (roomId: string) => transition(roomId, "fail-inspection");
 export const flagOutOfService = (roomId: string) => transition(roomId, "flag-out-of-service");
 export const markBackInService = (roomId: string) => transition(roomId, "mark-back-in-service");
+
+export const assignRoom = (roomId: string, userId: string | null) =>
+  api.patch<Room>(`/rooms/${roomId}/assign`, { userId });

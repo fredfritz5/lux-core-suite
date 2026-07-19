@@ -18,6 +18,7 @@ import { KpiCard } from "@/components/hospitality/kpi-card";
 import { PageHeader } from "@/components/hospitality/app-shell";
 import { RestrictedNotice } from "@/components/hospitality/restricted-notice";
 import { useAuth } from "@/hooks/use-auth";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import { getDashboardReport } from "@/lib/api/reports";
 import { currency } from "@/lib/format";
 
@@ -40,10 +41,11 @@ const SOURCE_LABELS: Record<string, string> = {
 function Analytics() {
   const { data: auth } = useAuth();
   const allowed = auth?.user.role === "OWNER" || auth?.user.role === "GM";
+  const { selectedPropertyId } = usePropertyContext();
 
   const report = useQuery({
-    queryKey: ["reports", "dashboard"],
-    queryFn: getDashboardReport,
+    queryKey: ["reports", "dashboard", selectedPropertyId],
+    queryFn: () => getDashboardReport(selectedPropertyId),
     enabled: allowed,
   });
 
@@ -59,8 +61,20 @@ function Analytics() {
     );
   }
 
-  const { occupancy, adr, revpar, revenueToday, revenueByDay, bookingSources } = report.data;
+  const {
+    occupancy,
+    adr,
+    revpar,
+    revenueToday,
+    revenueByDay,
+    bookingSources,
+    cancellationAnalysis,
+    staffProductivity,
+  } = report.data;
   const totalBookings = bookingSources.reduce((sum, s) => sum + s.count, 0);
+  const sortedStaff = [...staffProductivity].sort(
+    (a, b) => b.roomsCleaned + b.checkInsHandled - (a.roomsCleaned + a.checkInsHandled),
+  );
 
   return (
     <div className="mx-auto max-w-[1600px] px-6 py-8 md:px-10">
@@ -169,6 +183,76 @@ function Analytics() {
                 ))}
               </ul>
             </>
+          )}
+        </GlassPanel>
+      </div>
+
+      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+        <GlassPanel className="p-6">
+          <div className="mb-6">
+            <div className="text-eyebrow">Last 30 days</div>
+            <h2 className="mt-1 font-display text-lg font-medium">Cancellation analysis</h2>
+          </div>
+          {cancellationAnalysis.totalReservations === 0 ? (
+            <p className="text-sm text-muted-foreground">No reservations in the last 30 days yet.</p>
+          ) : (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <div className="text-eyebrow">Cancellation rate</div>
+                  <div className="mt-1 font-display text-2xl font-medium tabular-nums">
+                    {cancellationAnalysis.cancellationRate}%
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-muted-foreground">
+                    {cancellationAnalysis.cancelled} of {cancellationAnalysis.totalReservations}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-eyebrow">No-show rate</div>
+                  <div className="mt-1 font-display text-2xl font-medium tabular-nums">
+                    {cancellationAnalysis.noShowRate}%
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-muted-foreground">
+                    {cancellationAnalysis.noShow} of {cancellationAnalysis.totalReservations}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </GlassPanel>
+
+        <GlassPanel className="p-6 xl:col-span-2">
+          <div className="mb-6">
+            <div className="text-eyebrow">Last 30 days</div>
+            <h2 className="mt-1 font-display text-lg font-medium">Staff productivity</h2>
+          </div>
+          {sortedStaff.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No completed staff work (rooms cleaned, check-ins processed) in the last 30 days yet.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-[10px] uppercase tracking-widest text-muted-foreground">
+                    <th className="py-2 pr-4">Staff member</th>
+                    <th className="py-2 pr-4">Role</th>
+                    <th className="py-2 pr-4 text-right">Rooms cleaned</th>
+                    <th className="py-2 text-right">Check-ins handled</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {sortedStaff.map((s) => (
+                    <tr key={s.userId}>
+                      <td className="py-2 pr-4 font-medium">{s.email}</td>
+                      <td className="py-2 pr-4 text-muted-foreground">{s.role.replace("_", " ")}</td>
+                      <td className="py-2 pr-4 text-right tabular-nums">{s.roomsCleaned}</td>
+                      <td className="py-2 text-right tabular-nums">{s.checkInsHandled}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </GlassPanel>
       </div>

@@ -1,8 +1,8 @@
 import { api } from "./client";
-import type { Reservation, ReservationSource } from "./types";
+import type { IdType, Reservation, ReservationSource } from "./types";
 
-export function listReservations() {
-  return api.get<Reservation[]>("/reservations");
+export function listReservations(propertyId?: string) {
+  return api.get<Reservation[]>(propertyId ? `/reservations?propertyId=${propertyId}` : "/reservations");
 }
 
 export function getReservation(id: string) {
@@ -22,8 +22,12 @@ export function createReservation(input: CreateReservationInput) {
   return api.post<Reservation>("/reservations", input);
 }
 
-export function checkInReservation(id: string) {
-  return api.patch<Reservation>(`/reservations/${id}/check-in`);
+export function checkInReservation(id: string, keyLabel?: string) {
+  return api.patch<Reservation>(`/reservations/${id}/check-in`, keyLabel ? { keyLabel } : undefined);
+}
+
+export function completeRegistration(id: string, input: { idType: IdType; idNumber: string }) {
+  return api.patch<Reservation>(`/reservations/${id}/registration`, input);
 }
 
 export function checkOutReservation(id: string) {

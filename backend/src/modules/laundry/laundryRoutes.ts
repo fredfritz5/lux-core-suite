@@ -22,7 +22,8 @@ router.get(
   "/laundry-requests",
   requireAuth,
   asyncHandler(async (req, res) => {
-    res.json(await listLaundryRequests(req.auth!.tenantId));
+    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
+    res.json(await listLaundryRequests(req.auth!.tenantId, propertyId));
   }),
 );
 

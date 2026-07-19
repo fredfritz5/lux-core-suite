@@ -23,6 +23,7 @@ import {
 import type { Reservation, ReservationStatus } from "@/lib/api/types";
 import { currency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { usePropertyContext } from "@/hooks/use-property-context";
 
 export const Route = createFileRoute("/admin/reservations")({
   component: Reservations,
@@ -62,14 +63,18 @@ function matchesTab(r: Reservation, tab: Tab, today: string) {
 function Reservations() {
   const [tab, setTab] = useState<Tab>("All");
   const queryClient = useQueryClient();
+  const { selectedPropertyId } = usePropertyContext();
 
-  const reservations = useQuery({ queryKey: ["reservations"], queryFn: listReservations });
+  const reservations = useQuery({
+    queryKey: ["reservations", selectedPropertyId],
+    queryFn: () => listReservations(selectedPropertyId),
+  });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["reservations"] });
   const onError = (error: unknown) =>
     toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
 
-  const checkIn = useMutation({ mutationFn: checkInReservation, onSuccess: invalidate, onError });
+  const checkIn = useMutation({ mutationFn: (id: string) => checkInReservation(id), onSuccess: invalidate, onError });
   const checkOut = useMutation({ mutationFn: checkOutReservation, onSuccess: invalidate, onError });
   const cancel = useMutation({ mutationFn: cancelReservation, onSuccess: invalidate, onError });
   const noShow = useMutation({ mutationFn: markNoShow, onSuccess: invalidate, onError });

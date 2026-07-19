@@ -1,8 +1,8 @@
 import { api } from "./client";
 import type { Payment } from "./types";
 
-export function listPayments() {
-  return api.get<Payment[]>("/payments");
+export function listPayments(propertyId?: string) {
+  return api.get<Payment[]>(propertyId ? `/payments?propertyId=${propertyId}` : "/payments");
 }
 
 export function payWithMpesa(reservationId: string, input: { phoneNumber: string; amount: number }) {

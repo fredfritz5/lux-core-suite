@@ -16,7 +16,8 @@ router.get(
   requireAuth,
   requireRole("OWNER", "GM", "SECURITY"),
   asyncHandler(async (req, res) => {
-    res.json(await listSecurityLogs(req.auth!.tenantId));
+    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
+    res.json(await listSecurityLogs(req.auth!.tenantId, propertyId));
   }),
 );
 

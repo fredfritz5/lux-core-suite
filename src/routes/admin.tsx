@@ -4,6 +4,7 @@ import {
   Bed,
   Building2,
   CalendarDays,
+  CalendarRange,
   ClipboardList,
   Compass,
   CreditCard,
@@ -34,9 +35,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useLogout, useRequireAuth } from "@/hooks/use-auth";
-import { listProperties } from "@/lib/api/tenants";
+import { PropertyProvider } from "@/hooks/use-property-context";
+import { PropertySwitcher } from "@/components/hospitality/property-switcher";
+import { getMyTenant, listProperties } from "@/lib/api/tenants";
 import { roleLabel } from "@/lib/format";
-import { getFrontDeskUrl, getPublicSiteUrl } from "@/lib/site-urls";
+import { getFrontDeskUrl } from "@/lib/site-urls";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -60,6 +63,13 @@ const nav: NavItem[] = [
   { to: "/admin/housekeeping", label: "Housekeeping", icon: Sparkles, section: "Operations" },
   { to: "/admin/frontdesk", label: "Front Desk", icon: UserCircle2, section: "Operations" },
   { to: "/admin/guests", label: "Guests", icon: Users, section: "Operations" },
+  {
+    to: "/admin/facilities",
+    label: "Facilities",
+    icon: CalendarRange,
+    section: "Operations",
+    roles: ["OWNER", "GM", "FRONT_DESK"],
+  },
   {
     to: "/admin/kitchen",
     label: "Kitchen",
@@ -126,6 +136,7 @@ function AdminLayout() {
   ]);
   const logout = useLogout();
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: isReady });
+  const tenant = useQuery({ queryKey: ["tenant", "me"], queryFn: getMyTenant, enabled: isReady });
 
   if (isLoading || !isReady) {
     return (
@@ -139,7 +150,8 @@ function AdminLayout() {
   const visibleNav = nav.filter((item) => !item.roles || item.roles.includes(user!.role));
 
   return (
-    <AppShell
+    <PropertyProvider>
+      <AppShell
       nav={visibleNav}
       brandSubtitle={brandSubtitle}
       atmosphere="corridor"
@@ -148,6 +160,7 @@ function AdminLayout() {
       notificationBell={<NotificationBell />}
       topBarRight={
         <div className="hidden items-center gap-4 md:flex">
+          <PropertySwitcher />
           <div className="text-right">
             <div className="text-xs font-medium text-foreground">
               {new Date().toLocaleDateString(undefined, {
@@ -167,9 +180,17 @@ function AdminLayout() {
               </PrimaryButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => window.open(getPublicSiteUrl() ?? "/", "_blank")}>
-                <ExternalLink className="mr-2 h-3.5 w-3.5" /> Guest booking site
-              </DropdownMenuItem>
+              {tenant.data?.domain ? (
+                <DropdownMenuItem onClick={() => window.open(`https://${tenant.data!.domain}`, "_blank")}>
+                  <ExternalLink className="mr-2 h-3.5 w-3.5" /> Guest booking site
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem asChild>
+                  <Link to="/admin/property">
+                    <ExternalLink className="mr-2 h-3.5 w-3.5" /> Connect your domain to go live
+                  </Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={() => window.open(getFrontDeskUrl() ?? "/frontdesk", "_blank")}>
                 <ExternalLink className="mr-2 h-3.5 w-3.5" /> Front desk
               </DropdownMenuItem>
@@ -189,8 +210,9 @@ function AdminLayout() {
           </button>
         </div>
       }
-    >
-      <Outlet />
-    </AppShell>
+      >
+        <Outlet />
+      </AppShell>
+    </PropertyProvider>
   );
 }

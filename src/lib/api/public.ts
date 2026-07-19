@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { Property, Reservation, RoomType } from "./types";
+import type { Facility, FacilityBooking, IdType, Property, Reservation, RoomType } from "./types";
 
 // No tenant id anywhere here on purpose — the backend figures out which
 // hotel this is from the browser's own page origin (see
@@ -37,9 +37,33 @@ export function getPublicReservation(id: string) {
   return api.get<Reservation>(`/public/reservations/${id}`);
 }
 
+export function completePublicRegistration(id: string, input: { idType: IdType; idNumber: string }) {
+  return api.patch<Reservation>(`/public/reservations/${id}/registration`, input);
+}
+
 export function payPublicReservationWithMpesa(
   reservationId: string,
   input: { phoneNumber: string; amount: number },
 ) {
   return api.post(`/public/reservations/${reservationId}/pay/mpesa`, input);
+}
+
+export function listPublicFacilities() {
+  return api.get<Facility[]>("/public/facilities");
+}
+
+export function checkFacilityAvailability(input: { facilityId: string; startsAt: string; endsAt: string }) {
+  const params = new URLSearchParams(input);
+  return api.get<{ available: boolean }>(`/public/facilities/availability?${params.toString()}`);
+}
+
+export interface CreatePublicFacilityBookingInput {
+  facilityId: string;
+  guest: { name: string; phone?: string; email?: string };
+  startsAt: string;
+  endsAt: string;
+}
+
+export function createPublicFacilityBooking(input: CreatePublicFacilityBookingInput) {
+  return api.post<FacilityBooking>("/public/facility-bookings", input);
 }

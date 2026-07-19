@@ -1,8 +1,8 @@
 import { api } from "./client";
 import type { SecurityLog, SecurityLogType } from "./types";
 
-export function listSecurityLogs() {
-  return api.get<SecurityLog[]>("/security-logs");
+export function listSecurityLogs(propertyId?: string) {
+  return api.get<SecurityLog[]>(propertyId ? `/security-logs?propertyId=${propertyId}` : "/security-logs");
 }
 
 export function createSecurityLog(input: { propertyId: string; type: SecurityLogType; description: string }) {

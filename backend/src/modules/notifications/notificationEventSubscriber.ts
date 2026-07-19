@@ -64,6 +64,25 @@ async function handleEvent(type: string, tenantId: string, payload: Record<strin
       title: "Order ready",
       body: roomLabel ? `${guestName}'s order for Room ${roomLabel} is ready` : `${guestName}'s order is ready`,
     });
+  } else if (type === "room.ready") {
+    const roomLabel = payload.roomLabel as string;
+
+    await notifyStaff(tenantId, {
+      type,
+      title: "Room ready",
+      body: `Room ${roomLabel} has passed inspection and is ready for guests`,
+    });
+  } else if (type === "reservation.cancelled" || type === "reservation.no_show") {
+    const guestName = payload.guestName as string;
+    const roomLabel = payload.roomLabel as string;
+
+    await notifyStaff(tenantId, {
+      type,
+      title: type === "reservation.cancelled" ? "Reservation cancelled" : "Guest no-show",
+      body: `${guestName}'s reservation for Room ${roomLabel} ${
+        type === "reservation.cancelled" ? "was cancelled" : "was marked as a no-show"
+      }`,
+    });
   }
 }
 

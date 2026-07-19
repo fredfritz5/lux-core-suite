@@ -13,8 +13,10 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
+    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
     const payments = await withTenant(tenantId, (tx) =>
       tx.payment.findMany({
+        where: propertyId ? { reservation: { propertyId } } : undefined,
         include: { reservation: { include: { guest: true, room: true } } },
         orderBy: { createdAt: "desc" },
       }),

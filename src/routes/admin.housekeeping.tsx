@@ -1,13 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { Loader2, UserCircle2 } from "lucide-react";
 import { GlassPanel } from "@/components/hospitality/glass-panel";
 import { PageHeader } from "@/components/hospitality/app-shell";
 import { StatusPill } from "@/components/hospitality/status-pill";
 import { PrimaryButton } from "@/components/hospitality/primary-button";
-import { listRooms } from "@/lib/api/tenants";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { listRooms, listStaff } from "@/lib/api/tenants";
+import { usePropertyContext } from "@/hooks/use-property-context";
+import { useAuth } from "@/hooks/use-auth";
 import {
+  assignRoom,
   failInspection,
   flagOutOfService,
   markBackInService,
@@ -29,9 +33,25 @@ const columns: { key: RoomStatus; label: string; tone: "amber" | "emerald" | "go
   { key: "OUT_OF_SERVICE", label: "Out of service", tone: "danger" },
 ];
 
+const UNASSIGNED = "unassigned";
+
 function Housekeeping() {
   const queryClient = useQueryClient();
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: listRooms });
+  const { selectedPropertyId } = usePropertyContext();
+  const { data: auth } = useAuth();
+  const canAssign = auth?.user.role === "OWNER" || auth?.user.role === "GM";
+
+  const rooms = useQuery({
+    queryKey: ["rooms", selectedPropertyId],
+    queryFn: () => listRooms(selectedPropertyId),
+  });
+
+  const staff = useQuery({
+    queryKey: ["staff"],
+    queryFn: listStaff,
+    enabled: canAssign,
+  });
+  const housekeepers = (staff.data ?? []).filter((s) => s.role === "HOUSEKEEPING");
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["rooms"] });
   const onError = (error: unknown) =>
@@ -43,6 +63,11 @@ function Housekeeping() {
   const doFailInspection = useMutation({ mutationFn: failInspection, onSuccess: invalidate, onError });
   const doFlagOutOfService = useMutation({ mutationFn: flagOutOfService, onSuccess: invalidate, onError });
   const doMarkBackInService = useMutation({ mutationFn: markBackInService, onSuccess: invalidate, onError });
+  const doAssign = useMutation({
+    mutationFn: ({ roomId, userId }: { roomId: string; userId: string | null }) => assignRoom(roomId, userId),
+    onSuccess: invalidate,
+    onError,
+  });
 
   const all = rooms.data ?? [];
 
@@ -78,6 +103,39 @@ function Housekeeping() {
                     >
                       <div className="font-mono text-xs font-semibold text-foreground">Room {r.label}</div>
                       <div className="mt-1 text-[11px] text-muted-foreground">{r.roomType?.name}</div>
+
+                      {col.key !== "READY" && col.key !== "OUT_OF_SERVICE" && (
+                        <div className="mt-2">
+                          {canAssign ? (
+                            <Select
+                              value={r.assignedToUserId ?? UNASSIGNED}
+                              onValueChange={(value) =>
+                                doAssign.mutate({ roomId: r.id, userId: value === UNASSIGNED ? null : value })
+                              }
+                            >
+                              <SelectTrigger className="h-7 text-[11px]">
+                                <SelectValue placeholder="Unassigned" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+                                {housekeepers.map((h) => (
+                                  <SelectItem key={h.id} value={h.id}>
+                                    {h.email}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          ) : r.assignedTo ? (
+                            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                              <UserCircle2 className="h-3.5 w-3.5" />
+                              {r.assignedTo.email}
+                            </div>
+                          ) : (
+                            <div className="text-[11px] text-muted-foreground">Unassigned</div>
+                          )}
+                        </div>
+                      )}
+
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         {col.key === "DIRTY" && (
                           <PrimaryButton

@@ -33,6 +33,7 @@ import {
 } from "@/lib/api/suppliers";
 import { currency, formatDate } from "@/lib/format";
 import type { PurchaseOrderStatus } from "@/lib/api/types";
+import { usePropertyContext } from "@/hooks/use-property-context";
 
 export const Route = createFileRoute("/admin/suppliers")({
   component: Suppliers,
@@ -137,7 +138,7 @@ const poSchema = z.object({
 });
 type PoForm = z.infer<typeof poSchema>;
 
-function NewPurchaseOrderDialog({ supplierIds }: { supplierIds: string[] }) {
+function NewPurchaseOrderDialog({ supplierIds, propertyId }: { supplierIds: string[]; propertyId: string }) {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   const suppliers = useQuery({ queryKey: ["suppliers"], queryFn: listSuppliers, enabled: open });
@@ -150,7 +151,7 @@ function NewPurchaseOrderDialog({ supplierIds }: { supplierIds: string[] }) {
   } = useForm<PoForm>({ resolver: zodResolver(poSchema) });
 
   const create = useMutation({
-    mutationFn: (v: PoForm) => createPurchaseOrder({ ...v, amount: Number(v.amount) }),
+    mutationFn: (v: PoForm) => createPurchaseOrder({ ...v, propertyId, amount: Number(v.amount) }),
     onSuccess: () => {
       toast.success("Purchase order created");
       queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
@@ -228,8 +229,12 @@ const poTone: Record<PurchaseOrderStatus, "amber" | "gold" | "emerald" | "muted"
 
 function Suppliers() {
   const queryClient = useQueryClient();
+  const { selectedPropertyId } = usePropertyContext();
   const suppliers = useQuery({ queryKey: ["suppliers"], queryFn: listSuppliers });
-  const purchaseOrders = useQuery({ queryKey: ["purchase-orders"], queryFn: listPurchaseOrders });
+  const purchaseOrders = useQuery({
+    queryKey: ["purchase-orders", selectedPropertyId],
+    queryFn: () => listPurchaseOrders(selectedPropertyId),
+  });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
   const onError = (error: unknown) =>
@@ -248,7 +253,12 @@ function Suppliers() {
         actions={
           <>
             <NewSupplierDialog />
-            <NewPurchaseOrderDialog supplierIds={(suppliers.data ?? []).map((s) => s.id)} />
+            {selectedPropertyId && (
+              <NewPurchaseOrderDialog
+                supplierIds={(suppliers.data ?? []).map((s) => s.id)}
+                propertyId={selectedPropertyId}
+              />
+            )}
           </>
         }
       />

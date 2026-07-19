@@ -27,6 +27,7 @@ import { listReservations } from "@/lib/api/reservations";
 import { ApiError } from "@/lib/api/client";
 import type { PaymentStatus } from "@/lib/api/types";
 import { currency, formatDate } from "@/lib/format";
+import { usePropertyContext } from "@/hooks/use-property-context";
 
 export const Route = createFileRoute("/admin/payments")({
   component: Payments,
@@ -57,7 +58,7 @@ type FormValues = z.infer<typeof schema>;
 function RecordPaymentDialog() {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
-  const reservations = useQuery({ queryKey: ["reservations"], queryFn: listReservations, enabled: open });
+  const reservations = useQuery({ queryKey: ["reservations"], queryFn: () => listReservations(), enabled: open });
 
   const active = useMemo(
     () => (reservations.data ?? []).filter((r) => r.status === "CONFIRMED" || r.status === "CHECKED_IN"),
@@ -183,7 +184,11 @@ function RecordPaymentDialog() {
 }
 
 function Payments() {
-  const payments = useQuery({ queryKey: ["payments"], queryFn: listPayments });
+  const { selectedPropertyId } = usePropertyContext();
+  const payments = useQuery({
+    queryKey: ["payments", selectedPropertyId],
+    queryFn: () => listPayments(selectedPropertyId),
+  });
   const all = payments.data ?? [];
 
   const totals = useMemo(

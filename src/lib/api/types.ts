@@ -56,9 +56,11 @@ export interface Room {
   roomTypeId: string;
   label: string;
   status: RoomStatus;
+  assignedToUserId: string | null;
   createdAt: string;
   roomType?: RoomType;
   property?: Property;
+  assignedTo?: { id: string; email: string } | null;
 }
 
 export interface Guest {
@@ -80,6 +82,8 @@ export type ReservationStatus =
 
 export type ReservationSource = "DIRECT" | "WALK_IN" | "EXTERNAL_CHANNEL";
 
+export type IdType = "NATIONAL_ID" | "PASSPORT" | "DRIVING_LICENSE" | "OTHER";
+
 export interface Reservation {
   id: string;
   tenantId: string;
@@ -91,6 +95,12 @@ export interface Reservation {
   status: ReservationStatus;
   source: ReservationSource;
   createdAt: string;
+  idType: IdType | null;
+  idNumber: string | null;
+  registrationCompletedAt: string | null;
+  keyLabel: string | null;
+  keyIssuedAt: string | null;
+  keyReturnedAt: string | null;
   guest?: Guest;
   room?: Room;
   property?: Property;
@@ -130,6 +140,20 @@ export interface DashboardReport {
   revenueToday: number;
   totalRooms: number;
   occupiedRooms: number;
+  cancellationAnalysis: {
+    totalReservations: number;
+    cancelled: number;
+    noShow: number;
+    cancellationRate: number;
+    noShowRate: number;
+  };
+  staffProductivity: {
+    userId: string;
+    email: string;
+    role: UserRole;
+    roomsCleaned: number;
+    checkInsHandled: number;
+  }[];
   revenueByDay: { day: string; revenue: number; rooms: number }[];
   bookingSources: { source: ReservationSource; count: number }[];
 }
@@ -279,4 +303,47 @@ export interface Channel {
   lastSyncError: string | null;
   createdAt: string;
   room?: Room;
+}
+
+// --- Facilities ---
+
+export type FacilityType =
+  | "EVENT_SPACE"
+  | "CONFERENCE_ROOM"
+  | "POOL"
+  | "GYM"
+  | "SPA"
+  | "RESTAURANT_TABLE"
+  | "OTHER";
+
+export type FacilityPricingMode = "HOURLY" | "FLAT";
+
+export interface Facility {
+  id: string;
+  tenantId: string;
+  propertyId: string;
+  type: FacilityType;
+  name: string;
+  description: string | null;
+  capacity: number | null;
+  settings: Record<string, unknown> | null;
+  pricingMode: FacilityPricingMode;
+  basePrice: string;
+  createdAt: string;
+  property?: Property;
+}
+
+export type FacilityBookingStatus = "CONFIRMED" | "CANCELLED";
+
+export interface FacilityBooking {
+  id: string;
+  tenantId: string;
+  facilityId: string;
+  guestId: string;
+  startsAt: string;
+  endsAt: string;
+  status: FacilityBookingStatus;
+  createdAt: string;
+  facility?: Facility;
+  guest?: Guest;
 }

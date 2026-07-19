@@ -9,11 +9,16 @@ export function createSupplier(input: { name: string; phone?: string; email?: st
   return api.post<Supplier>("/suppliers", input);
 }
 
-export function listPurchaseOrders() {
-  return api.get<PurchaseOrder[]>("/purchase-orders");
+export function listPurchaseOrders(propertyId?: string) {
+  return api.get<PurchaseOrder[]>(propertyId ? `/purchase-orders?propertyId=${propertyId}` : "/purchase-orders");
 }
 
-export function createPurchaseOrder(input: { supplierId: string; description: string; amount: number }) {
+export function createPurchaseOrder(input: {
+  propertyId: string;
+  supplierId: string;
+  description: string;
+  amount: number;
+}) {
   return api.post<PurchaseOrder>("/purchase-orders", input);
 }
 

@@ -2,9 +2,13 @@ import { LaundryStatus } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertValidLaundryTransition } from "./laundryStateMachine.js";
 
-export async function listLaundryRequests(tenantId: string) {
+export async function listLaundryRequests(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, (tx) =>
-    tx.laundryRequest.findMany({ include: { room: true }, orderBy: { createdAt: "desc" } }),
+    tx.laundryRequest.findMany({
+      where: propertyId ? { propertyId } : undefined,
+      include: { room: true },
+      orderBy: { createdAt: "desc" },
+    }),
   );
 }
 

@@ -56,11 +56,13 @@ router.get(
   requireAuth,
   requireRole("OWNER", "GM", "ACCOUNTING"),
   asyncHandler(async (req, res) => {
-    res.json(await listPurchaseOrders(req.auth!.tenantId));
+    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
+    res.json(await listPurchaseOrders(req.auth!.tenantId, propertyId));
   }),
 );
 
 const createPurchaseOrderSchema = z.object({
+  propertyId: z.string(),
   supplierId: z.string(),
   description: z.string().min(1),
   amount: z.coerce.number().positive(),

@@ -16,11 +16,12 @@ import { PageHeader } from "@/components/hospitality/app-shell";
 import { PrimaryButton } from "@/components/hospitality/primary-button";
 import { getDashboardReport } from "@/lib/api/reports";
 import { listReservations } from "@/lib/api/reservations";
-import { listRooms } from "@/lib/api/tenants";
+import { getMyTenant, listRooms } from "@/lib/api/tenants";
 import { currency } from "@/lib/format";
-import { getFrontDeskUrl, getPublicSiteUrl } from "@/lib/site-urls";
+import { getFrontDeskUrl } from "@/lib/site-urls";
 import { cn } from "@/lib/utils";
 import type { Room, RoomStatus } from "@/lib/api/types";
+import { usePropertyContext } from "@/hooks/use-property-context";
 
 export const Route = createFileRoute("/admin/")({
   component: AdminDashboard,
@@ -48,10 +49,21 @@ const roomTile: Record<RoomStatus, { className: string; textClassName: string; l
 
 function AdminDashboard() {
   const queryClient = useQueryClient();
+  const { selectedPropertyId } = usePropertyContext();
 
-  const report = useQuery({ queryKey: ["reports", "dashboard"], queryFn: getDashboardReport });
-  const reservations = useQuery({ queryKey: ["reservations"], queryFn: listReservations });
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: listRooms });
+  const report = useQuery({
+    queryKey: ["reports", "dashboard", selectedPropertyId],
+    queryFn: () => getDashboardReport(selectedPropertyId),
+  });
+  const reservations = useQuery({
+    queryKey: ["reservations", selectedPropertyId],
+    queryFn: () => listReservations(selectedPropertyId),
+  });
+  const rooms = useQuery({
+    queryKey: ["rooms", selectedPropertyId],
+    queryFn: () => listRooms(selectedPropertyId),
+  });
+  const tenant = useQuery({ queryKey: ["tenant", "me"], queryFn: getMyTenant });
 
   const isLoading = report.isLoading || reservations.isLoading || rooms.isLoading;
 
@@ -111,18 +123,31 @@ function AdminDashboard() {
 
       {/* Quick access to the other two sites */}
       <div className="mb-8 grid gap-3 md:grid-cols-2">
-        <a
-          href={getPublicSiteUrl() ?? "/"}
-          target="_blank"
-          rel="noreferrer"
-          className="group flex items-center justify-between rounded-md bg-white/[0.03] p-4 ring-1 ring-white/5 transition-colors hover:bg-white/[0.06]"
-        >
-          <div>
-            <div className="text-eyebrow">Guests see this</div>
-            <div className="mt-1 text-sm font-medium">Guest booking site</div>
-          </div>
-          <ExternalLink className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-foreground" />
-        </a>
+        {tenant.data?.domain ? (
+          <a
+            href={`https://${tenant.data.domain}`}
+            target="_blank"
+            rel="noreferrer"
+            className="group flex items-center justify-between rounded-md bg-white/[0.03] p-4 ring-1 ring-white/5 transition-colors hover:bg-white/[0.06]"
+          >
+            <div>
+              <div className="text-eyebrow">Guests see this</div>
+              <div className="mt-1 text-sm font-medium">Guest booking site</div>
+            </div>
+            <ExternalLink className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-foreground" />
+          </a>
+        ) : (
+          <a
+            href="/admin/property"
+            className="group flex items-center justify-between rounded-md bg-white/[0.03] p-4 ring-1 ring-white/5 transition-colors hover:bg-white/[0.06]"
+          >
+            <div>
+              <div className="text-eyebrow">Not live yet</div>
+              <div className="mt-1 text-sm font-medium">Connect your domain</div>
+            </div>
+            <ChevronRight className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-foreground" />
+          </a>
+        )}
         <a
           href={getFrontDeskUrl() ?? "/frontdesk"}
           target="_blank"

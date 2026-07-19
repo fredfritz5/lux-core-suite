@@ -9,37 +9,47 @@ datasource db {
 }
 
 model Tenant {
-  id          String    @id @default(cuid())
-  name        String
-  // Auto-generated at signup from the property name (e.g. "Baraka Suites"
-  // -> "baraka-suites") — this is what makes the public site exist
-  // immediately, at {slug}.{platform domain}, with zero setup. Always
-  // present; a tenant is never without a working public site.
-  slug        String    @unique
-  // The hotel's OWN real-world domain (e.g. "barakasuites.co.ke"), set
-  // later and optionally, once they actually own one — an upgrade from the
-  // slug subdomain, never a requirement to get started.
-  domain      String?   @unique
-  createdAt   DateTime  @default(now())
+  id                   String         @id @default(cuid())
+  name                 String
+  // Kept as an internal identifier only (was briefly used to build a free
+  // {slug}.platform-domain guest site — that model was abandoned 2026-07-17
+  // in favor of every tenant requiring a real connected domain). Still
+  // unique, still auto-generated at signup, just no longer a live URL.
+  slug                 String         @unique
+  // The tenant's real domain — required for their guest site to actually go
+  // live (either brought by the tenant, or bought for them as a paid setup
+  // step). Nullable only for the brief window between signup and that step
+  // being completed, not because it's optional long-term.
+  domain               String?        @unique
+  createdAt            DateTime       @default(now())
   // Set by a Super Admin to freeze a non-paying/offboarded tenant — blocks
   // staff login and the public booking API both, since the point of
   // suspension is "this account isn't operational," not just "staff can't
   // log in but guests can still book and pay."
-  suspendedAt DateTime?
+  suspendedAt          DateTime?
+  // Which facility types (event space, pool, gym, spa...) this tenant is
+  // even allowed to use — the Super Admin's plan/tier-gating lever. The
+  // tenant's own admin still has to actually create a Facility of an
+  // enabled type for it to appear anywhere; enabling a type alone shows
+  // nothing by itself.
+  enabledFacilityTypes FacilityType[]
 
-  properties      Property[]
-  users           User[]
-  events          EventLog[]
-  guests          Guest[]
-  menuItems       MenuItem[]
-  kitchenOrders   KitchenOrder[]
-  laundryRequests LaundryRequest[]
-  securityLogs    SecurityLog[]
-  suppliers       Supplier[]
-  purchaseOrders  PurchaseOrder[]
-  expenses        Expense[]
-  notifications   Notification[]
-  channels        Channel[]
+  properties        Property[]
+  users             User[]
+  events            EventLog[]
+  guests            Guest[]
+  menuItems         MenuItem[]
+  kitchenOrders     KitchenOrder[]
+  laundryRequests   LaundryRequest[]
+  securityLogs      SecurityLog[]
+  suppliers         Supplier[]
+  purchaseOrders    PurchaseOrder[]
+  expenses          Expense[]
+  notifications     Notification[]
+  channels          Channel[]
+  facilities        Facility[]
+  facilityBookings  FacilityBooking[]
+  staffActivityLogs StaffActivityLog[]
 
   @@map("tenants")
 }
@@ -52,8 +62,9 @@ model Guest {
   email     String?
   createdAt DateTime @default(now())
 
-  tenant       Tenant        @relation(fields: [tenantId], references: [id])
-  reservations Reservation[]
+  tenant           Tenant            @relation(fields: [tenantId], references: [id])
+  reservations     Reservation[]
+  facilityBookings FacilityBooking[]
 
   @@index([tenantId])
   @@map("guests")
@@ -93,7 +104,9 @@ model User {
   role         UserRole
   createdAt    DateTime @default(now())
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
+  tenant            Tenant             @relation(fields: [tenantId], references: [id])
+  assignedRooms     Room[]             @relation("RoomAssignee")
+  staffActivityLogs StaffActivityLog[]
 
   @@index([tenantId])
   @@map("users")
@@ -105,14 +118,18 @@ model Property {
   name      String
   createdAt DateTime @default(now())
 
-  tenant          Tenant           @relation(fields: [tenantId], references: [id])
-  roomTypes       RoomType[]
-  rooms           Room[]
-  reservations    Reservation[]
-  menuItems       MenuItem[]
-  kitchenOrders   KitchenOrder[]
-  laundryRequests LaundryRequest[]
-  securityLogs    SecurityLog[]
+  tenant            Tenant             @relation(fields: [tenantId], references: [id])
+  roomTypes         RoomType[]
+  rooms             Room[]
+  reservations      Reservation[]
+  menuItems         MenuItem[]
+  kitchenOrders     KitchenOrder[]
+  laundryRequests   LaundryRequest[]
+  securityLogs      SecurityLog[]
+  facilities        Facility[]
+  purchaseOrders    PurchaseOrder[]
+  expenses          Expense[]
+  staffActivityLogs StaffActivityLog[]
 
   @@index([tenantId])
   @@map("properties")
@@ -143,19 +160,23 @@ enum RoomStatus {
 }
 
 model Room {
-  id         String     @id @default(cuid())
-  tenantId   String
-  propertyId String
-  roomTypeId String
-  label      String
+  id               String     @id @default(cuid())
+  tenantId         String
+  propertyId       String
+  roomTypeId       String
+  label            String
   // READY, not DIRTY: DIRTY means "just vacated, needs cleaning before the
   // next guest" — it doesn't describe a brand-new room that's never been
   // used. Defaulting new rooms to DIRTY meant a freshly-added room could be
   // booked and checked in, but OCCUPIED is only reachable from READY, so
   // the room's status would silently fail to update with no error surfaced
   // to whoever checked the guest in.
-  status     RoomStatus @default(READY)
-  createdAt  DateTime   @default(now())
+  status           RoomStatus @default(READY)
+  createdAt        DateTime   @default(now())
+  // Which housekeeping staff member this room's current cleaning task is
+  // assigned to — cleared automatically once the room passes inspection
+  // (the task is done), not a permanent "owner" of the room.
+  assignedToUserId String?
 
   property        Property         @relation(fields: [propertyId], references: [id])
   roomType        RoomType         @relation(fields: [roomTypeId], references: [id])
@@ -163,6 +184,7 @@ model Room {
   kitchenOrders   KitchenOrder[]
   laundryRequests LaundryRequest[]
   channels        Channel[]
+  assignedTo      User?            @relation("RoomAssignee", fields: [assignedToUserId], references: [id])
 
   @@index([tenantId])
   @@map("rooms")
@@ -182,6 +204,13 @@ enum ReservationSource {
   EXTERNAL_CHANNEL
 }
 
+enum IdType {
+  NATIONAL_ID
+  PASSPORT
+  DRIVING_LICENSE
+  OTHER
+}
+
 model Reservation {
   id          String            @id @default(cuid())
   tenantId    String
@@ -197,6 +226,21 @@ model Reservation {
   // imported this one" on the next poll instead of creating a duplicate.
   externalUid String?           @unique
   createdAt   DateTime          @default(now())
+
+  // Digital pre-arrival check-in: a guest can fill this in themselves right
+  // after booking (on the confirmation page), before ever physically
+  // arriving — so front desk's check-in becomes a real one-click "express"
+  // action instead of re-asking questions already answered. No ID photo
+  // storage — deliberately just a type + number, not a document scan.
+  idType                  IdType?
+  idNumber                String?
+  registrationCompletedAt DateTime?
+  // A plain log, not a real electronic lock integration — "Key #12 issued"
+  // / "returned," tracked by timestamp. Works for any hotel regardless of
+  // what physical lock hardware (if any) they actually use.
+  keyLabel                String?
+  keyIssuedAt             DateTime?
+  keyReturnedAt           DateTime?
 
   property Property  @relation(fields: [propertyId], references: [id])
   room     Room      @relation(fields: [roomId], references: [id])
@@ -391,6 +435,7 @@ enum PurchaseOrderStatus {
 model PurchaseOrder {
   id          String              @id @default(cuid())
   tenantId    String
+  propertyId  String
   supplierId  String
   description String
   amount      Decimal             @db.Decimal(10, 2)
@@ -398,6 +443,7 @@ model PurchaseOrder {
   createdAt   DateTime            @default(now())
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
   supplier Supplier @relation(fields: [supplierId], references: [id])
 
   @@index([tenantId])
@@ -417,12 +463,14 @@ enum ExpenseCategory {
 model Expense {
   id          String          @id @default(cuid())
   tenantId    String
+  propertyId  String
   category    ExpenseCategory
   description String
   amount      Decimal         @db.Decimal(10, 2)
   createdAt   DateTime        @default(now())
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
 
   @@index([tenantId])
   @@map("expenses")
@@ -504,4 +552,103 @@ model SuperAdminUser {
   createdAt    DateTime @default(now())
 
   @@map("super_admin_users")
+}
+
+// --- Facilities (event space, pool, gym, spa, conference room, etc.) ---
+//
+// Every one of these is really the same underlying problem the reservation
+// ledger already solves for rooms: a bookable resource, a time range, and a
+// guarantee two bookings can't overlap. Rather than a separate hardcoded
+// system per amenity type, this is one generalized model reusing the exact
+// same Postgres exclusion-constraint mechanism as Room/Reservation — see
+// the facility_bookings migration for the constraint itself.
+
+enum FacilityType {
+  EVENT_SPACE
+  CONFERENCE_ROOM
+  POOL
+  GYM
+  SPA
+  RESTAURANT_TABLE
+  OTHER
+}
+
+enum FacilityPricingMode {
+  HOURLY
+  FLAT
+}
+
+model Facility {
+  id          String              @id @default(cuid())
+  tenantId    String
+  propertyId  String
+  // Must be one of the tenant's own Tenant.enabledFacilityTypes — enforced
+  // in the service layer (Super Admin's per-tenant gate), not the DB, since
+  // that gate can change independently of any facility already created.
+  type        FacilityType
+  name        String
+  description String?
+  capacity    Int?
+  // Per-type default settings, editable per instance when creating one — a
+  // conference room's settings (seating layout, AV equipment, catering)
+  // look nothing like a pool's (operating hours, lifeguard required) or a
+  // gym's (equipment list, trainer add-on). One flexible field instead of a
+  // rigid schema trying to fit every type equally badly.
+  settings    Json?
+  pricingMode FacilityPricingMode @default(HOURLY)
+  basePrice   Decimal             @db.Decimal(10, 2)
+  createdAt   DateTime            @default(now())
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id])
+  property Property          @relation(fields: [propertyId], references: [id])
+  bookings FacilityBooking[]
+
+  @@index([tenantId])
+  @@map("facilities")
+}
+
+enum FacilityBookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model FacilityBooking {
+  id         String                @id @default(cuid())
+  tenantId   String
+  facilityId String
+  guestId    String
+  startsAt   DateTime
+  endsAt     DateTime
+  status     FacilityBookingStatus @default(CONFIRMED)
+  createdAt  DateTime              @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  facility Facility @relation(fields: [facilityId], references: [id])
+  guest    Guest    @relation(fields: [guestId], references: [id])
+
+  @@index([tenantId])
+  @@map("facility_bookings")
+}
+
+// A real, append-only record of completed staff work — the source of
+// truth for "staff productivity" on the Operations Intelligence
+// Dashboard. Deliberately narrow (an action string, not a generic event
+// blob) so every entry can only mean "this person did this specific
+// thing," not something inferred or approximated after the fact.
+model StaffActivityLog {
+  id         String   @id @default(cuid())
+  tenantId   String
+  propertyId String
+  userId     String
+  // "room.cleaned" | "reservation.checked_in" — new action types are
+  // additive, not a schema change.
+  action     String
+  createdAt  DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+  user     User     @relation(fields: [userId], references: [id])
+
+  @@index([tenantId, propertyId, createdAt])
+  @@map("staff_activity_logs")
 }

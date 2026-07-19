@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createExpense, getAccountingSummary, listExpenses } from "@/lib/api/accounting";
 import { currency, formatDate } from "@/lib/format";
+import { usePropertyContext } from "@/hooks/use-property-context";
 
 export const Route = createFileRoute("/admin/accounting")({
   component: Accounting,
@@ -35,7 +36,7 @@ const schema = z.object({
 });
 type FormValues = z.infer<typeof schema>;
 
-function NewExpenseDialog() {
+function NewExpenseDialog({ propertyId }: { propertyId: string }) {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   const {
@@ -47,7 +48,7 @@ function NewExpenseDialog() {
   } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { category: "SUPPLIES" } });
 
   const create = useMutation({
-    mutationFn: (v: FormValues) => createExpense({ ...v, amount: Number(v.amount) }),
+    mutationFn: (v: FormValues) => createExpense({ ...v, propertyId, amount: Number(v.amount) }),
     onSuccess: () => {
       toast.success("Expense recorded");
       queryClient.invalidateQueries({ queryKey: ["expenses"] });
@@ -115,8 +116,17 @@ function NewExpenseDialog() {
 }
 
 function Accounting() {
-  const summary = useQuery({ queryKey: ["accounting", "summary"], queryFn: getAccountingSummary });
-  const expenses = useQuery({ queryKey: ["expenses"], queryFn: listExpenses });
+  const { selectedPropertyId } = usePropertyContext();
+  const summary = useQuery({
+    queryKey: ["accounting", "summary", selectedPropertyId],
+    queryFn: () => getAccountingSummary(selectedPropertyId),
+    enabled: Boolean(selectedPropertyId),
+  });
+  const expenses = useQuery({
+    queryKey: ["expenses", selectedPropertyId],
+    queryFn: () => listExpenses(selectedPropertyId),
+    enabled: Boolean(selectedPropertyId),
+  });
 
   return (
     <div className="mx-auto max-w-[1600px] px-6 py-8 md:px-10">
@@ -124,7 +134,7 @@ function Accounting() {
         eyebrow="Finance"
         title="Accounting"
         description="Revenue collected, money spent, and the difference."
-        actions={<NewExpenseDialog />}
+        actions={selectedPropertyId && <NewExpenseDialog propertyId={selectedPropertyId} />}
       />
 
       {summary.isLoading || !summary.data ? (
