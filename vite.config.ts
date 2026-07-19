@@ -12,4 +12,9 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  // The wrapper's own fallback (used only when Nitro can't auto-detect a
+  // target) defaults to Cloudflare — explicit here since we deploy to
+  // Vercel, rather than relying on Nitro's auto-detection of Vercel's own
+  // build-time env vars to silently do the right thing.
+  nitro: { preset: "vercel" },
 });

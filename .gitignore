@@ -20,6 +20,10 @@ dist-ssr
 .wrangler/
 .dev.vars
 
+# Vercel build output (generated locally by `vite build` with the vercel
+# nitro preset, or by Vercel's own build — never something to commit)
+.vercel/
+
 # Local environment — never commit real credentials/config
 .env
 
