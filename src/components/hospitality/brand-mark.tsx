@@ -4,14 +4,14 @@ export function BrandMark({ className, size = 32 }: { className?: string; size?:
   return (
     <div
       className={cn(
-        "grid place-items-center rounded-sm gradient-gold shadow-[0_2px_10px_-2px_color-mix(in_oklab,var(--gold)_60%,transparent)]",
+        "relative grid place-items-center rounded-lg gradient-brand shadow-[0_4px_14px_-4px_color-mix(in_oklab,var(--primary)_55%,transparent)]",
         className,
       )}
       style={{ width: size, height: size }}
     >
       <div
-        className="rotate-45 border-2 border-background"
-        style={{ width: size / 2.4, height: size / 2.4 }}
+        className="rounded-[3px] bg-white/95"
+        style={{ width: size / 3, height: size / 3 }}
       />
     </div>
   );
@@ -22,11 +22,11 @@ export function BrandLockup({ subtitle }: { subtitle?: string }) {
     <div className="flex items-center gap-3">
       <BrandMark />
       <div>
-        <div className="font-display text-sm font-medium tracking-tight text-foreground">
-          Hospitality<span className="text-gold">Core</span>
+        <div className="font-display text-[15px] font-semibold tracking-tight text-foreground">
+          Hospitality<span className="text-primary">Core</span>
         </div>
         {subtitle && (
-          <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+          <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
             {subtitle}
           </div>
         )}
@@ -34,3 +34,4 @@ export function BrandLockup({ subtitle }: { subtitle?: string }) {
     </div>
   );
 }
+

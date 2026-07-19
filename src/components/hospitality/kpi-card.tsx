@@ -46,7 +46,7 @@ export function KpiCard({
         </span>
       </div>
       {progress !== undefined && (
-        <div className="mt-4 h-1 w-full overflow-hidden rounded-full bg-white/5">
+        <div className="mt-4 h-1 w-full overflow-hidden rounded-full bg-muted">
           <div
             className="h-full rounded-full bg-emerald transition-[width] duration-1000"
             style={{ width: `${Math.min(100, progress)}%` }}

@@ -169,7 +169,7 @@ export function FrontDeskConsole() {
       ) : (
         <div className="grid gap-6 xl:grid-cols-3">
           <GlassPanel className="flex flex-col p-0">
-            <div className="border-b border-white/5 p-5">
+            <div className="border-b border-border p-5">
               <div className="text-eyebrow">Expected today</div>
               <h2 className="mt-1 font-display text-lg font-medium">Arrivals · {arrivals.length}</h2>
             </div>
@@ -200,7 +200,7 @@ export function FrontDeskConsole() {
           </GlassPanel>
 
           <GlassPanel className="flex flex-col p-0">
-            <div className="border-b border-white/5 p-5">
+            <div className="border-b border-border p-5">
               <div className="text-eyebrow">Expected today</div>
               <h2 className="mt-1 font-display text-lg font-medium">Departures · {departures.length}</h2>
             </div>
@@ -232,7 +232,7 @@ export function FrontDeskConsole() {
           </GlassPanel>
 
           <GlassPanel className="flex flex-col p-0">
-            <div className="border-b border-white/5 p-5">
+            <div className="border-b border-border p-5">
               <div className="text-eyebrow">Right now</div>
               <h2 className="mt-1 font-display text-lg font-medium">In-house · {inHouse.length}</h2>
             </div>

@@ -130,10 +130,10 @@ function Guests() {
               </thead>
               <tbody className="divide-y divide-white/5">
                 {(guests.data ?? []).map((g) => (
-                  <tr key={g.id} className="transition-colors hover:bg-white/5">
+                  <tr key={g.id} className="transition-colors hover:bg-muted">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
-                        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-2 text-[10px] font-medium ring-1 ring-white/10">
+                        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-muted text-[10px] font-medium ring-1 ring-border">
                           {g.name
                             .split(" ")
                             .map((s) => s[0])

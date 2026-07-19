@@ -249,7 +249,7 @@ function Payments() {
               </thead>
               <tbody className="divide-y divide-white/5">
                 {all.map((p) => (
-                  <tr key={p.id} className="transition-colors hover:bg-white/5">
+                  <tr key={p.id} className="transition-colors hover:bg-muted">
                     <td className="px-4 py-3 font-medium">{p.reservation?.guest?.name ?? "—"}</td>
                     <td className="px-4 py-3 text-muted-foreground">{p.reservation?.room?.label ?? "—"}</td>
                     <td className="px-4 py-3 text-muted-foreground">{p.method}</td>

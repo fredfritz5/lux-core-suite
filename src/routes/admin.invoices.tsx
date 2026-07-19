@@ -76,7 +76,7 @@ function Invoices() {
               </thead>
               <tbody className="divide-y divide-white/5">
                 {folios.map(({ reservation: r, nights: n, estimatedTotal, paid, balance }) => (
-                  <tr key={r.id} className="transition-colors hover:bg-white/5">
+                  <tr key={r.id} className="transition-colors hover:bg-muted">
                     <td className="px-4 py-3 font-medium">{r.guest?.name}</td>
                     <td className="px-4 py-3 text-muted-foreground">{r.room?.label}</td>
                     <td className="px-4 py-3 text-muted-foreground">

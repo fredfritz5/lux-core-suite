@@ -265,7 +265,7 @@ function Suppliers() {
 
       <div className="grid gap-6 xl:grid-cols-3">
         <GlassPanel className="overflow-hidden xl:col-span-1">
-          <div className="border-b border-white/5 p-5">
+          <div className="border-b border-border p-5">
             <div className="text-eyebrow">Vendors</div>
             <h2 className="mt-1 font-display text-lg font-medium">Suppliers</h2>
           </div>
@@ -290,7 +290,7 @@ function Suppliers() {
         </GlassPanel>
 
         <GlassPanel className="overflow-hidden xl:col-span-2">
-          <div className="border-b border-white/5 p-5">
+          <div className="border-b border-border p-5">
             <div className="text-eyebrow">Procurement</div>
             <h2 className="mt-1 font-display text-lg font-medium">Purchase orders</h2>
           </div>

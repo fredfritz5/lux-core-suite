@@ -165,7 +165,7 @@ function Accounting() {
       )}
 
       <GlassPanel className="mt-8 overflow-hidden">
-        <div className="border-b border-white/5 p-5">
+        <div className="border-b border-border p-5">
           <div className="text-eyebrow">Ledger</div>
           <h2 className="mt-1 font-display text-lg font-medium">Expenses</h2>
         </div>
@@ -188,7 +188,7 @@ function Accounting() {
               </thead>
               <tbody className="divide-y divide-white/5">
                 {(expenses.data ?? []).map((e) => (
-                  <tr key={e.id} className="transition-colors hover:bg-white/5">
+                  <tr key={e.id} className="transition-colors hover:bg-muted">
                     <td className="px-4 py-3 font-medium">{e.description}</td>
                     <td className="px-4 py-3 text-muted-foreground">{e.category}</td>
                     <td className="px-4 py-3 text-muted-foreground">{formatDate(e.createdAt)}</td>

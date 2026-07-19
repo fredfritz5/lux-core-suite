@@ -96,7 +96,7 @@ function RoomDetail() {
                   className={
                     "rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1 " +
                     (availability.isLoading
-                      ? "bg-white/5 text-muted-foreground ring-white/10"
+                      ? "bg-muted text-muted-foreground ring-border"
                       : isAvailable
                         ? "bg-emerald-soft text-emerald ring-emerald/30"
                         : "bg-danger/15 text-danger ring-danger/30")
@@ -107,7 +107,7 @@ function RoomDetail() {
               )}
             </div>
 
-            <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-md bg-white/5">
+            <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-md bg-muted">
               <FieldSmall label="Check-in" value={checkIn || "—"} />
               <FieldSmall label="Check-out" value={checkOut || "—"} />
               <FieldSmall label="Nights" value={n > 0 ? String(n) : "—"} />
@@ -117,7 +117,7 @@ function RoomDetail() {
             {n > 0 && (
               <div className="mt-6 space-y-2 text-sm">
                 <Row label={`${currency(basePrice)} × ${n} nights`} value={currency(total)} />
-                <div className="my-3 h-px bg-white/5" />
+                <div className="my-3 h-px bg-muted" />
                 <Row
                   label={<span className="font-medium">Total</span>}
                   value={<span className="font-display text-lg text-foreground">{currency(total)}</span>}
@@ -153,7 +153,7 @@ function RoomDetail() {
 
 function FieldSmall({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-background/40 p-3">
+    <div className="bg-white/85 p-3">
       <div className="text-[9px] uppercase tracking-widest text-muted-foreground">{label}</div>
       <div className="mt-0.5 text-sm text-foreground">{value}</div>
     </div>

@@ -188,7 +188,7 @@ function Laundry() {
             const items = all.filter((r) => r.status === col.key);
             return (
               <GlassPanel key={col.key} className="flex flex-col p-4">
-                <div className="mb-4 flex items-center justify-between border-b border-white/5 pb-3">
+                <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
                   <div className="flex items-center gap-2">
                     <StatusPill tone={col.tone}>{col.label}</StatusPill>
                     <span className="text-xs text-muted-foreground">{items.length}</span>
@@ -198,7 +198,7 @@ function Laundry() {
                   {items.map((r) => (
                     <div
                       key={r.id}
-                      className="rounded-md bg-white/[0.03] p-3 ring-1 ring-white/5 transition-colors hover:bg-white/[0.06]"
+                      className="rounded-md bg-white/[0.03] p-3 ring-1 ring-border transition-colors hover:bg-white/[0.06]"
                     >
                       <div className="text-sm font-semibold text-foreground">Room {r.room?.label}</div>
                       <div className="mt-1 text-[11px] text-muted-foreground">{r.itemsDescription}</div>
@@ -222,7 +222,7 @@ function Laundry() {
                     </div>
                   ))}
                   {items.length === 0 && (
-                    <div className="rounded-md border border-dashed border-white/10 p-6 text-center text-xs text-muted-foreground">
+                    <div className="rounded-md border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
                       Nothing here
                     </div>
                   )}

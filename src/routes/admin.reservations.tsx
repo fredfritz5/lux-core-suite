@@ -118,15 +118,15 @@ function Reservations() {
       </div>
 
       <GlassPanel className="mt-8 overflow-hidden">
-        <div className="flex items-center gap-2 border-b border-white/5 p-4">
-          <div className="flex gap-1 rounded-md bg-white/5 p-1 ring-1 ring-white/10">
+        <div className="flex items-center gap-2 border-b border-border p-4">
+          <div className="flex gap-1 rounded-md bg-muted p-1 ring-1 ring-border">
             {tabs.map((t) => (
               <button
                 key={t}
                 onClick={() => setTab(t)}
                 className={cn(
                   "rounded px-3 py-1 text-[11px] font-medium",
-                  t === tab ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground",
+                  t === tab ? "bg-muted/70 text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {t}
@@ -165,10 +165,10 @@ function Reservations() {
                   const n = nights(r.checkIn, r.checkOut);
                   const basePrice = Number(r.room?.roomType?.basePrice ?? 0);
                   return (
-                    <tr key={r.id} className="transition-colors hover:bg-white/5">
+                    <tr key={r.id} className="transition-colors hover:bg-muted">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-2 text-[10px] font-medium ring-1 ring-white/10">
+                          <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-muted text-[10px] font-medium ring-1 ring-border">
                             {(r.guest?.name ?? "?")
                               .split(" ")
                               .map((s) => s[0])
@@ -194,7 +194,7 @@ function Reservations() {
                       </td>
                       <td className="px-4 py-3">
                         <DropdownMenu>
-                          <DropdownMenuTrigger className="rounded p-1.5 text-muted-foreground hover:bg-white/5 hover:text-foreground">
+                          <DropdownMenuTrigger className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
                             <MoreHorizontal className="h-4 w-4" />
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">

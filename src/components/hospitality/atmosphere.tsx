@@ -10,7 +10,7 @@ const map = {
 
 export function Atmosphere({
   variant = "lobby",
-  intensity = 0.22,
+  intensity = 0.06,
 }: {
   variant?: keyof typeof map;
   intensity?: number;
@@ -24,14 +24,14 @@ export function Atmosphere({
         height={1080}
         loading="eager"
         className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl"
-        style={{ opacity: intensity }}
+        style={{ opacity: intensity, filter: "saturate(0.5)" }}
       />
-      <div className="absolute inset-0 bg-gradient-to-b from-background/70 via-background/85 to-background" />
+      <div className="absolute inset-0 bg-gradient-to-b from-background/85 via-background/92 to-background" />
       <div
         className="absolute inset-0"
         style={{
           background:
-            "radial-gradient(ellipse at top, color-mix(in oklab, var(--emerald) 8%, transparent), transparent 60%)",
+            "radial-gradient(ellipse at top, color-mix(in oklab, var(--primary) 5%, transparent), transparent 60%)",
         }}
       />
     </div>
