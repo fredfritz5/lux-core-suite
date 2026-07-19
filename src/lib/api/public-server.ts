@@ -16,6 +16,13 @@ export const getPublicSiteName = createServerFn({ method: "GET" }).handler(async
   const host = getRequestHost();
   const apiUrl = import.meta.env.VITE_API_URL ?? "http://localhost:4001";
 
+  // A forced-zone deployment (see server.ts) never has a guest site to
+  // show — there's no tenant's domain it could be, it's always our own
+  // admin/frontdesk/super zone at some unrelated *.vercel.app address.
+  if (import.meta.env.VITE_FORCE_ZONE) {
+    return { propertyName: null as string | null, isPlatformDomain: true };
+  }
+
   // The bare platform domain (e.g. razzorisiti.co.ke, "localhost" in dev) is
   // never a tenant's own domain — it's where the marketing homepage lives
   // instead of a guest booking site. Every tenant's real guest site is

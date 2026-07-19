@@ -65,6 +65,15 @@ function looksLikeAsset(pathname: string): boolean {
 // collision between "our domain" and "a tenant's domain" to worry about.
 const PLATFORM_DOMAIN = import.meta.env.VITE_SITE_DOMAIN ?? "localhost";
 
+// Set only when this deployment is one of three separate Vercel projects
+// (one per zone) sharing a single backend, rather than one deployment
+// serving all zones off subdomains of one real domain — the situation
+// before a platform domain exists to hand out subdomains from. Each such
+// deployment has its own unrelated *.vercel.app hostname, so it can't be
+// told apart by Host header the way admin.{domain}/frontdesk.{domain}/
+// super.{domain} are — it has to be told directly which zone it is.
+const FORCE_ZONE = import.meta.env.VITE_FORCE_ZONE as "admin" | "frontdesk" | "super" | undefined;
+
 // Four zones on one codebase:
 //  - the bare platform domain: marketing home, login/signup, and the
 //    tenant's own management console (/admin, /owner) — no restrictive
@@ -90,6 +99,26 @@ function resolveZoneRedirect(request: Request): string | null {
   // client, HMR websocket, and module fetches never set this header.
   const fetchMode = request.headers.get("sec-fetch-mode");
   if (fetchMode && fetchMode !== "navigate") return null;
+
+  // A forced-zone deployment always behaves as that zone, full stop — the
+  // Host header is irrelevant to it (it's some unrelated *.vercel.app
+  // address, not a subdomain of PLATFORM_DOMAIN), so this branch replaces
+  // the hostname checks below entirely rather than adding to them.
+  if (FORCE_ZONE === "frontdesk") {
+    const allowed = pathname === "/frontdesk" || pathname === "/login";
+    if (allowed) return null;
+    url.pathname = "/frontdesk";
+    return url.toString();
+  }
+  if (FORCE_ZONE === "super") {
+    const allowed = pathname === "/super" || pathname.startsWith("/super/") || pathname === "/super-login";
+    if (allowed) return null;
+    url.pathname = "/super";
+    return url.toString();
+  }
+  if (FORCE_ZONE === "admin") {
+    return null;
+  }
 
   const hostname = (request.headers.get("host") ?? "").split(":")[0];
 
@@ -132,7 +161,10 @@ function resolveZoneRedirect(request: Request): string | null {
 function applyFrameSecurity(request: Request, response: Response): Response {
   const hostname = (request.headers.get("host") ?? "").split(":")[0];
   const isStaffZone =
-    hostname === PLATFORM_DOMAIN || hostname.startsWith("frontdesk.") || hostname.startsWith("super.");
+    FORCE_ZONE !== undefined ||
+    hostname === PLATFORM_DOMAIN ||
+    hostname.startsWith("frontdesk.") ||
+    hostname.startsWith("super.");
   if (!isStaffZone) return response;
 
   const headers = new Headers(response.headers);
