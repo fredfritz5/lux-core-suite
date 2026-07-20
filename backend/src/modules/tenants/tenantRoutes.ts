@@ -55,7 +55,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const tenant = await prisma.tenant.findUniqueOrThrow({
       where: { id: req.auth!.tenantId },
-      select: { id: true, name: true, slug: true, domain: true },
+      select: { id: true, name: true, slug: true, domain: true, enabledFacilityTypes: true },
     });
     res.json(tenant);
   }),

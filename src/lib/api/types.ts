@@ -21,6 +21,7 @@ export interface TenantSettings {
   name: string;
   slug: string;
   domain: string | null;
+  enabledFacilityTypes: FacilityType[];
 }
 
 export interface Property {

@@ -33,7 +33,7 @@ import {
   listFacilities,
   listFacilityBookings,
 } from "@/lib/api/facilities";
-import { listProperties } from "@/lib/api/tenants";
+import { getMyTenant, listProperties } from "@/lib/api/tenants";
 import { currency, formatDate } from "@/lib/format";
 import type { FacilityType } from "@/lib/api/types";
 import { usePropertyContext } from "@/hooks/use-property-context";
@@ -358,6 +358,7 @@ function Facilities() {
   });
   const bookings = useQuery({ queryKey: ["facility-bookings"], queryFn: () => listFacilityBookings() });
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties });
+  const tenant = useQuery({ queryKey: ["tenant", "me"], queryFn: getMyTenant });
 
   const remove = useMutation({
     mutationFn: deleteFacility,
@@ -383,13 +384,12 @@ function Facilities() {
   }
 
   const facilityRows = facilities.data ?? [];
-  // enabledFacilityTypes isn't exposed on this endpoint directly (that's a
-  // Super Admin concern) — but a tenant can only ever have created
-  // facilities of types it was enabled for, so the union of types already
-  // in use is a reasonable proxy for "what this tenant can add more of."
-  // If nothing's been created yet, the create button simply won't offer any
-  // options until Super Admin enables at least one type.
-  const enabledTypes = Array.from(new Set(facilityRows.map((f) => f.type)));
+  // The tenant's real enabledFacilityTypes, straight from /tenants/me — not
+  // derived from facilities that already exist. Deriving it from existing
+  // rows was a real bug: a newly-enabled type with zero facilities created
+  // yet would show an empty list, hiding the "Add facility" button and
+  // making it impossible to ever create the first one of that type.
+  const enabledTypes = tenant.data?.enabledFacilityTypes ?? [];
 
   return (
     <div className="mx-auto max-w-[1600px] px-6 py-8 md:px-10">
@@ -419,7 +419,9 @@ function Facilities() {
             </div>
           ) : facilityRows.length === 0 ? (
             <p className="p-5 text-sm text-muted-foreground">
-              No facilities yet. Ask a Super Admin to enable a facility type for this account, then add one here.
+              {enabledTypes.length === 0
+                ? "No facility types enabled yet. Ask a Super Admin to enable one for this account (event space, pool, gym, etc.), then come back here to add it."
+                : "No facilities yet — click \"Facility\" above to add your first one."}
             </p>
           ) : (
             <div className="divide-y divide-white/5">
