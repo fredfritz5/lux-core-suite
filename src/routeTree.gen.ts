@@ -47,6 +47,7 @@ import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as AdminAccountingRouteImport } from './routes/admin.accounting'
 import { Route as PublicConfirmationRouteImport } from './routes/_public.confirmation'
 import { Route as PublicCheckoutRouteImport } from './routes/_public.checkout'
+import { Route as AdminPropertyPreviewRouteImport } from './routes/admin.property.preview'
 import { Route as PublicRoomsIdRouteImport } from './routes/_public.rooms.$id'
 
 const SuperLoginRoute = SuperLoginRouteImport.update({
@@ -238,6 +239,11 @@ const PublicCheckoutRoute = PublicCheckoutRouteImport.update({
   path: '/checkout',
   getParentRoute: () => PublicRoute,
 } as any)
+const AdminPropertyPreviewRoute = AdminPropertyPreviewRouteImport.update({
+  id: '/preview',
+  path: '/preview',
+  getParentRoute: () => AdminPropertyRoute,
+} as any)
 const PublicRoomsIdRoute = PublicRoomsIdRouteImport.update({
   id: '/rooms/$id',
   path: '/rooms/$id',
@@ -267,7 +273,7 @@ export interface FileRoutesByFullPath {
   '/admin/kitchen': typeof AdminKitchenRoute
   '/admin/laundry': typeof AdminLaundryRoute
   '/admin/payments': typeof AdminPaymentsRoute
-  '/admin/property': typeof AdminPropertyRoute
+  '/admin/property': typeof AdminPropertyRouteWithChildren
   '/admin/reports': typeof AdminReportsRoute
   '/admin/reservations': typeof AdminReservationsRoute
   '/admin/rooms': typeof AdminRoomsRoute
@@ -283,6 +289,7 @@ export interface FileRoutesByFullPath {
   '/owner/': typeof OwnerIndexRoute
   '/super/': typeof SuperIndexRoute
   '/rooms/$id': typeof PublicRoomsIdRoute
+  '/admin/property/preview': typeof AdminPropertyPreviewRoute
 }
 export interface FileRoutesByTo {
   '/frontdesk': typeof FrontdeskRoute
@@ -303,7 +310,7 @@ export interface FileRoutesByTo {
   '/admin/kitchen': typeof AdminKitchenRoute
   '/admin/laundry': typeof AdminLaundryRoute
   '/admin/payments': typeof AdminPaymentsRoute
-  '/admin/property': typeof AdminPropertyRoute
+  '/admin/property': typeof AdminPropertyRouteWithChildren
   '/admin/reports': typeof AdminReportsRoute
   '/admin/reservations': typeof AdminReservationsRoute
   '/admin/rooms': typeof AdminRoomsRoute
@@ -320,6 +327,7 @@ export interface FileRoutesByTo {
   '/owner': typeof OwnerIndexRoute
   '/super': typeof SuperIndexRoute
   '/rooms/$id': typeof PublicRoomsIdRoute
+  '/admin/property/preview': typeof AdminPropertyPreviewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -345,7 +353,7 @@ export interface FileRoutesById {
   '/admin/kitchen': typeof AdminKitchenRoute
   '/admin/laundry': typeof AdminLaundryRoute
   '/admin/payments': typeof AdminPaymentsRoute
-  '/admin/property': typeof AdminPropertyRoute
+  '/admin/property': typeof AdminPropertyRouteWithChildren
   '/admin/reports': typeof AdminReportsRoute
   '/admin/reservations': typeof AdminReservationsRoute
   '/admin/rooms': typeof AdminRoomsRoute
@@ -362,6 +370,7 @@ export interface FileRoutesById {
   '/owner/': typeof OwnerIndexRoute
   '/super/': typeof SuperIndexRoute
   '/_public/rooms/$id': typeof PublicRoomsIdRoute
+  '/admin/property/preview': typeof AdminPropertyPreviewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -404,6 +413,7 @@ export interface FileRouteTypes {
     | '/owner/'
     | '/super/'
     | '/rooms/$id'
+    | '/admin/property/preview'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/frontdesk'
@@ -441,6 +451,7 @@ export interface FileRouteTypes {
     | '/owner'
     | '/super'
     | '/rooms/$id'
+    | '/admin/property/preview'
   id:
     | '__root__'
     | '/_public'
@@ -482,6 +493,7 @@ export interface FileRouteTypes {
     | '/owner/'
     | '/super/'
     | '/_public/rooms/$id'
+    | '/admin/property/preview'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -764,6 +776,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicCheckoutRouteImport
       parentRoute: typeof PublicRoute
     }
+    '/admin/property/preview': {
+      id: '/admin/property/preview'
+      path: '/preview'
+      fullPath: '/admin/property/preview'
+      preLoaderRoute: typeof AdminPropertyPreviewRouteImport
+      parentRoute: typeof AdminPropertyRoute
+    }
     '/_public/rooms/$id': {
       id: '/_public/rooms/$id'
       path: '/rooms/$id'
@@ -791,6 +810,18 @@ const PublicRouteChildren: PublicRouteChildren = {
 const PublicRouteWithChildren =
   PublicRoute._addFileChildren(PublicRouteChildren)
 
+interface AdminPropertyRouteChildren {
+  AdminPropertyPreviewRoute: typeof AdminPropertyPreviewRoute
+}
+
+const AdminPropertyRouteChildren: AdminPropertyRouteChildren = {
+  AdminPropertyPreviewRoute: AdminPropertyPreviewRoute,
+}
+
+const AdminPropertyRouteWithChildren = AdminPropertyRoute._addFileChildren(
+  AdminPropertyRouteChildren,
+)
+
 interface AdminRouteChildren {
   AdminAccountingRoute: typeof AdminAccountingRoute
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
@@ -803,7 +834,7 @@ interface AdminRouteChildren {
   AdminKitchenRoute: typeof AdminKitchenRoute
   AdminLaundryRoute: typeof AdminLaundryRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
-  AdminPropertyRoute: typeof AdminPropertyRoute
+  AdminPropertyRoute: typeof AdminPropertyRouteWithChildren
   AdminReportsRoute: typeof AdminReportsRoute
   AdminReservationsRoute: typeof AdminReservationsRoute
   AdminRoomsRoute: typeof AdminRoomsRoute
@@ -825,7 +856,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminKitchenRoute: AdminKitchenRoute,
   AdminLaundryRoute: AdminLaundryRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
-  AdminPropertyRoute: AdminPropertyRoute,
+  AdminPropertyRoute: AdminPropertyRouteWithChildren,
   AdminReportsRoute: AdminReportsRoute,
   AdminReservationsRoute: AdminReservationsRoute,
   AdminRoomsRoute: AdminRoomsRoute,

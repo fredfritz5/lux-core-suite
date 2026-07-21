@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Copy, ExternalLink, Globe, Loader2, Plus } from "lucide-react";
+import { Copy, ExternalLink, Eye, Globe, Loader2, Plus } from "lucide-react";
 import { GlassPanel } from "@/components/hospitality/glass-panel";
 import { PageHeader } from "@/components/hospitality/app-shell";
 import { PrimaryButton } from "@/components/hospitality/primary-button";
@@ -301,25 +301,36 @@ function YourSitePanel() {
               : "Not live yet — connect your domain below to go live."}
           </p>
         </div>
-        {siteUrl && (
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => {
-                navigator.clipboard.writeText(siteUrl);
-                toast.success("Link copied");
-              }}
-              className="flex shrink-0 items-center gap-2 rounded-md bg-muted px-3 py-2 font-mono text-xs text-foreground ring-1 ring-border transition-colors hover:bg-muted"
-            >
-              {siteUrl}
-              <Copy className="h-3.5 w-3.5 text-muted-foreground" />
-            </button>
-            <a href={siteUrl} target="_blank" rel="noreferrer">
-              <PrimaryButton variant="ghost" size="sm">
-                <ExternalLink className="h-3.5 w-3.5" /> Visit
-              </PrimaryButton>
-            </a>
-          </div>
-        )}
+        <div className="flex items-center gap-2">
+          {siteUrl && (
+            <>
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(siteUrl);
+                  toast.success("Link copied");
+                }}
+                className="flex shrink-0 items-center gap-2 rounded-md bg-muted px-3 py-2 font-mono text-xs text-foreground ring-1 ring-border transition-colors hover:bg-muted"
+              >
+                {siteUrl}
+                <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+              </button>
+              <a href={siteUrl} target="_blank" rel="noreferrer">
+                <PrimaryButton variant="ghost" size="sm">
+                  <ExternalLink className="h-3.5 w-3.5" /> Visit
+                </PrimaryButton>
+              </a>
+            </>
+          )}
+          {/* Not gated behind having a domain — this is exactly the "see
+              what it'll look like before you've connected/bought a domain"
+              path, since there's otherwise no way to see the guest site at
+              all pre-domain. */}
+          <Link to="/admin/property/preview">
+            <PrimaryButton variant="gold" size="sm">
+              <Eye className="h-3.5 w-3.5" /> Preview
+            </PrimaryButton>
+          </Link>
+        </div>
       </div>
 
       <div className="mt-4 border-t border-border pt-4">
