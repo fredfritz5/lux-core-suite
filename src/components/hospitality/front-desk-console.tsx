@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NewReservationDialog } from "@/components/hospitality/new-reservation-dialog";
 import {
+  beginCheckIn,
   checkInReservation,
   checkOutReservation,
   completeRegistration,
@@ -146,10 +147,13 @@ export function FrontDeskConsole() {
     toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
 
   const checkOut = useMutation({ mutationFn: checkOutReservation, onSuccess: invalidate, onError });
+  const startCheckIn = useMutation({ mutationFn: beginCheckIn, onSuccess: invalidate, onError });
 
   const today = new Date().toDateString();
   const all = reservations.data ?? [];
-  const arrivals = all.filter((r) => r.status === "CONFIRMED" && new Date(r.checkIn).toDateString() === today);
+  const arrivals = all.filter(
+    (r) => (r.status === "CONFIRMED" || r.status === "CHECKING_IN") && new Date(r.checkIn).toDateString() === today,
+  );
   const departures = all.filter((r) => r.status === "CHECKED_IN" && new Date(r.checkOut).toDateString() === today);
   const inHouse = all.filter((r) => r.status === "CHECKED_IN");
 
@@ -184,15 +188,30 @@ export function FrontDeskConsole() {
                       <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                         {r.room?.roomType?.name} · Room {r.room?.label}
                       </div>
-                      {r.registrationCompletedAt ? (
-                        <StatusPill tone="emerald">
-                          <IdCard className="mr-1 h-3 w-3" /> Registered
-                        </StatusPill>
-                      ) : (
-                        <StatusPill tone="amber">Not registered</StatusPill>
-                      )}
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        {r.status === "CHECKING_IN" && <StatusPill tone="amber">Checking in…</StatusPill>}
+                        {r.registrationCompletedAt ? (
+                          <StatusPill tone="emerald">
+                            <IdCard className="mr-1 h-3 w-3" /> Registered
+                          </StatusPill>
+                        ) : (
+                          <StatusPill tone="amber">Not registered</StatusPill>
+                        )}
+                      </div>
                     </div>
-                    <CheckInDialog reservation={r} />
+                    <div className="flex shrink-0 items-center gap-2">
+                      {r.status === "CONFIRMED" && (
+                        <PrimaryButton
+                          variant="outline"
+                          size="sm"
+                          onClick={() => startCheckIn.mutate(r.id)}
+                          disabled={startCheckIn.isPending}
+                        >
+                          Start check-in
+                        </PrimaryButton>
+                      )}
+                      <CheckInDialog reservation={r} />
+                    </div>
                   </li>
                 ))}
               </ul>

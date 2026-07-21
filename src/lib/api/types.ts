@@ -77,6 +77,7 @@ export interface Guest {
 
 export type ReservationStatus =
   | "CONFIRMED"
+  | "CHECKING_IN"
   | "CHECKED_IN"
   | "CHECKED_OUT"
   | "CANCELLED"

@@ -4,6 +4,7 @@ import { Prisma, ReservationSource } from "@prisma/client";
 import {
   createReservation,
   RoomNotAvailableError,
+  beginCheckIn,
   checkInReservation,
   checkOutReservation,
   cancelReservation,
@@ -128,6 +129,32 @@ router.get(
       return;
     }
     res.json(reservation);
+  }),
+);
+
+// Optional — reception doing a longer walk-in intake can mark "actively
+// working on this guest now" before the final check-in click, so anyone
+// else looking at the arrivals list can see that too. Not required: the
+// check-in route below still works directly from CONFIRMED.
+router.patch(
+  "/reservations/:id/begin-check-in",
+  requireAuth,
+  requireRole("OWNER", "GM", "FRONT_DESK"),
+  asyncHandler(async (req, res) => {
+    try {
+      const reservation = await beginCheckIn(req.auth!.tenantId, req.params.id);
+      res.json(reservation);
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        res.status(404).json({ error: "Reservation not found" });
+        return;
+      }
+      if (error instanceof InvalidStatusTransitionError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 

@@ -224,6 +224,12 @@ async function transitionReservation(
   });
 }
 
+// A real, visible "reception is working on this guest right now" state —
+// optional, not a required step (checkInReservation still works directly
+// from CONFIRMED for the express one-click path).
+export const beginCheckIn = (tenantId: string, reservationId: string) =>
+  transitionReservation(tenantId, reservationId, "CHECKING_IN");
+
 export const checkInReservation = (
   tenantId: string,
   reservationId: string,

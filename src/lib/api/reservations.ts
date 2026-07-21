@@ -22,6 +22,10 @@ export function createReservation(input: CreateReservationInput) {
   return api.post<Reservation>("/reservations", input);
 }
 
+export function beginCheckIn(id: string) {
+  return api.patch<Reservation>(`/reservations/${id}/begin-check-in`);
+}
+
 export function checkInReservation(id: string, keyLabel?: string) {
   return api.patch<Reservation>(`/reservations/${id}/check-in`, keyLabel ? { keyLabel } : undefined);
 }

@@ -199,6 +199,10 @@ model Room {
 
 enum ReservationStatus {
   CONFIRMED
+  // Reception is actively processing this guest right now — a real, visible
+  // intermediate state, distinct from the instant CONFIRMED → CHECKED_IN
+  // express path (used when a guest already pre-registered online).
+  CHECKING_IN
   CHECKED_IN
   CHECKED_OUT
   CANCELLED

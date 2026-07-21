@@ -1,7 +1,14 @@
 import { ReservationStatus } from "@prisma/client";
 
+// CHECKING_IN is a real, visible "reception is actively processing this
+// guest right now" state — not forced on every check-in, though: CONFIRMED
+// → CHECKED_IN directly is still allowed, for the express one-click path
+// (a guest who already completed pre-arrival registration online needs no
+// intermediate processing step). CHECKING_IN is for the walk-in/longer
+// case where that's actually true.
 const VALID_TRANSITIONS: Record<ReservationStatus, ReservationStatus[]> = {
-  CONFIRMED: ["CHECKED_IN", "CANCELLED", "NO_SHOW"],
+  CONFIRMED: ["CHECKING_IN", "CHECKED_IN", "CANCELLED", "NO_SHOW"],
+  CHECKING_IN: ["CHECKED_IN", "CANCELLED"],
   CHECKED_IN: ["CHECKED_OUT"],
   CHECKED_OUT: [],
   CANCELLED: [],

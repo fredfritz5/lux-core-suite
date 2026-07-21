@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  beginCheckIn,
   cancelReservation,
   checkInReservation,
   checkOutReservation,
@@ -31,6 +32,7 @@ export const Route = createFileRoute("/admin/reservations")({
 
 const toneMap: Record<ReservationStatus, "emerald" | "gold" | "amber" | "danger" | "muted"> = {
   CONFIRMED: "gold",
+  CHECKING_IN: "amber",
   CHECKED_IN: "emerald",
   CHECKED_OUT: "muted",
   CANCELLED: "danger",
@@ -48,7 +50,9 @@ function nights(checkIn: string, checkOut: string) {
 function matchesTab(r: Reservation, tab: Tab, today: string) {
   switch (tab) {
     case "Arrivals":
-      return r.status === "CONFIRMED" && new Date(r.checkIn).toDateString() === today;
+      return (
+        (r.status === "CONFIRMED" || r.status === "CHECKING_IN") && new Date(r.checkIn).toDateString() === today
+      );
     case "In-house":
       return r.status === "CHECKED_IN";
     case "Departures":
@@ -74,6 +78,7 @@ function Reservations() {
   const onError = (error: unknown) =>
     toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
 
+  const startCheckIn = useMutation({ mutationFn: beginCheckIn, onSuccess: invalidate, onError });
   const checkIn = useMutation({ mutationFn: (id: string) => checkInReservation(id), onSuccess: invalidate, onError });
   const checkOut = useMutation({ mutationFn: checkOutReservation, onSuccess: invalidate, onError });
   const cancel = useMutation({ mutationFn: cancelReservation, onSuccess: invalidate, onError });
@@ -200,11 +205,24 @@ function Reservations() {
                           <DropdownMenuContent align="end">
                             {r.status === "CONFIRMED" && (
                               <>
+                                <DropdownMenuItem onClick={() => startCheckIn.mutate(r.id)}>
+                                  Start check-in
+                                </DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => checkIn.mutate(r.id)}>
                                   Check in
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => noShow.mutate(r.id)}>
                                   Mark no-show
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => cancel.mutate(r.id)}>
+                                  Cancel
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                            {r.status === "CHECKING_IN" && (
+                              <>
+                                <DropdownMenuItem onClick={() => checkIn.mutate(r.id)}>
+                                  Complete check-in
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => cancel.mutate(r.id)}>
                                   Cancel
