@@ -9,6 +9,7 @@ import { PrimaryButton } from "@/components/hospitality/primary-button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { listRooms, listStaff } from "@/lib/api/tenants";
 import { listStaffActivity } from "@/lib/api/staff-activity";
+import { listReservations } from "@/lib/api/reservations";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -21,8 +22,22 @@ import {
   startCleaning,
   submitForInspection,
 } from "@/lib/api/housekeeping";
-import type { Room, RoomStatus } from "@/lib/api/types";
+import type { Reservation, Room, RoomStatus } from "@/lib/api/types";
 import { formatDate } from "@/lib/format";
+
+// Priority is driven by what the system already knows — whether a real
+// CONFIRMED reservation is checking into this exact room today — not a
+// fabricated urgency score. "high" always sorts to the top of its column,
+// so housekeeping works on the rooms that actually block an arriving
+// guest first, not whichever room happens to be dirtiest-looking.
+function roomUrgency(roomId: string, reservations: Reservation[]): "high" | "medium" | "low" {
+  const upcoming = reservations.filter((r) => r.roomId === roomId && r.status === "CONFIRMED");
+  const today = new Date().toDateString();
+  if (upcoming.some((r) => new Date(r.checkIn).toDateString() === today)) return "high";
+  return upcoming.length > 0 ? "medium" : "low";
+}
+
+const URGENCY_ORDER: Record<"high" | "medium" | "low", number> = { high: 0, medium: 1, low: 2 };
 
 const ACTIVITY_LABELS: Record<string, string> = {
   "room.cleaned": "Room cleaned",
@@ -53,6 +68,11 @@ function Housekeeping() {
   const rooms = useQuery({
     queryKey: ["rooms", selectedPropertyId],
     queryFn: () => listRooms(selectedPropertyId),
+  });
+
+  const reservations = useQuery({
+    queryKey: ["reservations", selectedPropertyId],
+    queryFn: () => listReservations(selectedPropertyId),
   });
 
   const staff = useQuery({
@@ -102,7 +122,15 @@ function Housekeeping() {
       ) : (
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-5">
           {columns.map((col) => {
-            const items = all.filter((r) => r.status === col.key);
+            const inPipeline = col.key === "DIRTY" || col.key === "CLEANING" || col.key === "INSPECTION";
+            const items = all
+              .filter((r) => r.status === col.key)
+              .sort((a, b) =>
+                inPipeline
+                  ? URGENCY_ORDER[roomUrgency(a.id, reservations.data ?? [])] -
+                    URGENCY_ORDER[roomUrgency(b.id, reservations.data ?? [])]
+                  : 0,
+              );
             return (
               <GlassPanel key={col.key} className="flex flex-col p-4">
                 <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
@@ -117,7 +145,12 @@ function Housekeeping() {
                       key={r.id}
                       className="rounded-md bg-white/[0.03] p-3 ring-1 ring-border transition-colors hover:bg-white/[0.06]"
                     >
-                      <div className="font-mono text-xs font-semibold text-foreground">Room {r.label}</div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="font-mono text-xs font-semibold text-foreground">Room {r.label}</div>
+                        {inPipeline && roomUrgency(r.id, reservations.data ?? []) === "high" && (
+                          <StatusPill tone="danger">Arrival today</StatusPill>
+                        )}
+                      </div>
                       <div className="mt-1 text-[11px] text-muted-foreground">{r.roomType?.name}</div>
 
                       {col.key !== "READY" && col.key !== "OUT_OF_SERVICE" && col.key !== "OUT_OF_ORDER" && (
