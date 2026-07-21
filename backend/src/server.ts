@@ -22,6 +22,7 @@ import channelRoutes from "./modules/channels/channelRoutes.js";
 import superAdminAuthRoutes from "./modules/superAdmin/superAdminAuthRoutes.js";
 import superAdminRoutes from "./modules/superAdmin/superAdminRoutes.js";
 import facilityRoutes from "./modules/facilities/facilityRoutes.js";
+import staffActivityRoutes from "./modules/staffActivity/staffActivityRoutes.js";
 import { startEventDispatcher } from "./shared/events/dispatcher.js";
 import { startReservationEventSubscriber } from "./modules/housekeeping/reservationEventSubscriber.js";
 import { startNotificationEventSubscriber } from "./modules/notifications/notificationEventSubscriber.js";
@@ -98,6 +99,7 @@ async function main() {
   app.use(superAdminAuthRoutes);
   app.use(superAdminRoutes);
   app.use(facilityRoutes);
+  app.use(staffActivityRoutes);
 
   startEventDispatcher();
   await startReservationEventSubscriber();

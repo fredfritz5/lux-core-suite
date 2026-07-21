@@ -134,6 +134,17 @@ export interface StaffUser {
   createdAt: string;
 }
 
+export interface StaffActivityLogEntry {
+  id: string;
+  tenantId: string;
+  propertyId: string;
+  userId: string;
+  action: string;
+  refLabel: string | null;
+  createdAt: string;
+  user?: { id: string; email: string };
+}
+
 export interface DashboardReport {
   occupancy: number;
   adr: number;

@@ -643,6 +643,12 @@ model StaffActivityLog {
   // "room.cleaned" | "reservation.checked_in" — new action types are
   // additive, not a schema change.
   action     String
+  // Human-readable label for whatever this entry is about — a room's
+  // label, a guest's name — not a foreign key, since different action
+  // types point at different kinds of things (a room for room.cleaned, a
+  // reservation for reservation.checked_in). Good enough for a history
+  // display; not meant to support querying "all logs for room X" directly.
+  refLabel   String?
   createdAt  DateTime @default(now())
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id])

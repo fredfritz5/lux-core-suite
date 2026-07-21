@@ -34,6 +34,7 @@ async function transitionRoomStatus(tenantId: string, roomId: string, to: RoomSt
           propertyId: room.propertyId,
           userId: room.assignedToUserId,
           action: "room.cleaned",
+          refLabel: `Room ${updated.label}`,
         });
       }
     }

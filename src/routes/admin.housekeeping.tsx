@@ -8,6 +8,7 @@ import { StatusPill } from "@/components/hospitality/status-pill";
 import { PrimaryButton } from "@/components/hospitality/primary-button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { listRooms, listStaff } from "@/lib/api/tenants";
+import { listStaffActivity } from "@/lib/api/staff-activity";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -20,6 +21,12 @@ import {
   submitForInspection,
 } from "@/lib/api/housekeeping";
 import type { Room, RoomStatus } from "@/lib/api/types";
+import { formatDate } from "@/lib/format";
+
+const ACTIVITY_LABELS: Record<string, string> = {
+  "room.cleaned": "Room cleaned",
+  "reservation.checked_in": "Guest checked in",
+};
 
 export const Route = createFileRoute("/admin/housekeeping")({
   component: Housekeeping,
@@ -52,6 +59,12 @@ function Housekeeping() {
     enabled: canAssign,
   });
   const housekeepers = (staff.data ?? []).filter((s) => s.role === "HOUSEKEEPING");
+
+  const activity = useQuery({
+    queryKey: ["staff-activity", selectedPropertyId],
+    queryFn: () => listStaffActivity(selectedPropertyId),
+    enabled: canAssign,
+  });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["rooms"] });
   const onError = (error: unknown) =>
@@ -204,6 +217,42 @@ function Housekeeping() {
             );
           })}
         </div>
+      )}
+
+      {canAssign && (
+        <GlassPanel className="mt-6 overflow-hidden">
+          <div className="border-b border-border p-5">
+            <div className="text-eyebrow">Audit trail</div>
+            <h2 className="mt-1 font-display text-lg font-medium">Recent activity</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              A real record of completed work — who cleaned a room, who checked a guest in, and when.
+            </p>
+          </div>
+          {activity.isLoading ? (
+            <div className="grid h-24 place-items-center">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            </div>
+          ) : (activity.data ?? []).length === 0 ? (
+            <p className="p-5 text-sm text-muted-foreground">No completed work logged yet.</p>
+          ) : (
+            <div className="divide-y divide-white/5">
+              {(activity.data ?? []).map((entry) => (
+                <div key={entry.id} className="flex items-center justify-between gap-3 p-4">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium">
+                      {ACTIVITY_LABELS[entry.action] ?? entry.action}
+                      {entry.refLabel && <span className="text-muted-foreground"> · {entry.refLabel}</span>}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-muted-foreground">{entry.user?.email}</div>
+                  </div>
+                  <div className="shrink-0 text-[11px] text-muted-foreground">
+                    {formatDate(entry.createdAt, "MMM d, HH:mm")}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </GlassPanel>
       )}
     </div>
   );

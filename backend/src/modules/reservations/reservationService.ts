@@ -200,6 +200,7 @@ async function transitionReservation(
           propertyId: reservation.propertyId,
           userId: extra.actorUserId,
           action: "reservation.checked_in",
+          refLabel: `${reservation.guest.name} · Room ${reservation.room.label}`,
         });
       }
     } else if (to === "CHECKED_OUT") {

@@ -5,6 +5,7 @@ interface LogStaffActivityInput {
   propertyId: string;
   userId: string;
   action: string;
+  refLabel?: string;
 }
 
 // Called inside the same transaction as the real action it's recording —
