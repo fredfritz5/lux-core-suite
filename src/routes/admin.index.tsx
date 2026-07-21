@@ -111,7 +111,7 @@ function AdminDashboard() {
         description="Everything happening across your property right now — arrivals, revenue pace, room status and the housekeeping queue."
         actions={
           <>
-            <PrimaryButton variant="ghost" size="sm" onClick={handleExport}>
+            <PrimaryButton variant="gold" size="sm" onClick={handleExport}>
               Export arrivals
             </PrimaryButton>
             <PrimaryButton variant="emerald" size="sm" onClick={handleRefresh}>

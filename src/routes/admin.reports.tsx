@@ -112,7 +112,7 @@ function Reports() {
               <div className="text-eyebrow">{r.count} records</div>
               <h2 className="mt-1 font-display text-lg font-medium">{r.title}</h2>
               <p className="mt-2 flex-1 text-sm text-muted-foreground">{r.description}</p>
-              <PrimaryButton variant="ghost" size="sm" className="mt-4 w-fit" onClick={r.onExport}>
+              <PrimaryButton variant="gold" size="sm" className="mt-4 w-fit" onClick={r.onExport}>
                 <Download className="h-3.5 w-3.5" /> Export CSV
               </PrimaryButton>
             </GlassPanel>

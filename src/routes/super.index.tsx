@@ -75,7 +75,7 @@ function FacilityTypesDialog({ tenant }: { tenant: TenantHealth }) {
       }}
     >
       <DialogTrigger asChild>
-        <PrimaryButton variant="ghost" size="sm">
+        <PrimaryButton variant="gold" size="sm">
           <Settings2 className="h-3.5 w-3.5" /> Facilities
         </PrimaryButton>
       </DialogTrigger>

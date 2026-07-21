@@ -175,7 +175,7 @@ function AdminLayout() {
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <PrimaryButton variant="ghost" size="sm">
+              <PrimaryButton variant="gold" size="sm">
                 <Compass className="h-3.5 w-3.5" /> View sites
               </PrimaryButton>
             </DropdownMenuTrigger>
