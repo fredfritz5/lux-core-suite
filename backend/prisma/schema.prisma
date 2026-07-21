@@ -253,10 +253,12 @@ model Reservation {
   keyIssuedAt             DateTime?
   keyReturnedAt           DateTime?
 
-  property Property  @relation(fields: [propertyId], references: [id])
-  room     Room      @relation(fields: [roomId], references: [id])
-  guest    Guest     @relation(fields: [guestId], references: [id])
-  payments Payment[]
+  property        Property         @relation(fields: [propertyId], references: [id])
+  room            Room             @relation(fields: [roomId], references: [id])
+  guest           Guest            @relation(fields: [guestId], references: [id])
+  payments        Payment[]
+  kitchenOrders   KitchenOrder[]
+  laundryRequests LaundryRequest[]
 
   @@index([tenantId])
   @@map("reservations")
@@ -329,19 +331,26 @@ enum KitchenOrderStatus {
 }
 
 model KitchenOrder {
-  id         String             @id @default(cuid())
-  tenantId   String
-  propertyId String
-  roomId     String?
-  guestName  String
-  status     KitchenOrderStatus @default(PENDING)
-  notes      String?
-  createdAt  DateTime           @default(now())
+  id            String             @id @default(cuid())
+  tenantId      String
+  propertyId    String
+  roomId        String?
+  // The specific stay this order's charges belong to, so a checkout
+  // folio can query directly instead of guessing from room + date range.
+  // Nullable and never backfilled for historical rows — set automatically
+  // at creation time from whichever reservation currently has that room
+  // checked in, when one exists.
+  reservationId String?
+  guestName     String
+  status        KitchenOrderStatus @default(PENDING)
+  notes         String?
+  createdAt     DateTime           @default(now())
 
-  tenant   Tenant             @relation(fields: [tenantId], references: [id])
-  property Property           @relation(fields: [propertyId], references: [id])
-  room     Room?              @relation(fields: [roomId], references: [id])
-  items    KitchenOrderItem[]
+  tenant      Tenant             @relation(fields: [tenantId], references: [id])
+  property    Property           @relation(fields: [propertyId], references: [id])
+  room        Room?              @relation(fields: [roomId], references: [id])
+  reservation Reservation?       @relation(fields: [reservationId], references: [id])
+  items       KitchenOrderItem[]
 
   @@index([tenantId])
   @@map("kitchen_orders")
@@ -375,13 +384,21 @@ model LaundryRequest {
   tenantId         String
   propertyId       String
   roomId           String
+  // Same reasoning as KitchenOrder.reservationId — direct link to the
+  // stay this charge belongs to, set automatically at creation.
+  reservationId    String?
   itemsDescription String
+  // Flat price for the whole request, entered by whoever logs it —
+  // nullable since existing rows were never priced; a null price is
+  // honestly excluded from a checkout bill total, not treated as zero.
+  price            Decimal?      @db.Decimal(10, 2)
   status           LaundryStatus @default(REQUESTED)
   createdAt        DateTime      @default(now())
 
-  tenant   Tenant   @relation(fields: [tenantId], references: [id])
-  property Property @relation(fields: [propertyId], references: [id])
-  room     Room     @relation(fields: [roomId], references: [id])
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  property    Property     @relation(fields: [propertyId], references: [id])
+  room        Room         @relation(fields: [roomId], references: [id])
+  reservation Reservation? @relation(fields: [reservationId], references: [id])
 
   @@index([tenantId])
   @@map("laundry_requests")

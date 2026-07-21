@@ -31,6 +31,7 @@ const createLaundryRequestSchema = z.object({
   propertyId: z.string(),
   roomId: z.string(),
   itemsDescription: z.string().min(1),
+  price: z.coerce.number().positive().optional(),
 });
 
 router.post(

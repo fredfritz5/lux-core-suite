@@ -14,9 +14,21 @@ export async function listLaundryRequests(tenantId: string, propertyId?: string)
 
 export async function createLaundryRequest(
   tenantId: string,
-  input: { propertyId: string; roomId: string; itemsDescription: string },
+  input: { propertyId: string; roomId: string; itemsDescription: string; price?: number },
 ) {
-  return withTenant(tenantId, (tx) => tx.laundryRequest.create({ data: { tenantId, ...input } }));
+  return withTenant(tenantId, async (tx) => {
+    // Same attribution as kitchen orders — find whichever stay is
+    // currently occupying this room, so a checkout folio can find this
+    // charge directly.
+    const currentStay = await tx.reservation.findFirst({
+      where: { roomId: input.roomId, status: "CHECKED_IN" },
+      orderBy: { checkIn: "desc" },
+    });
+
+    return tx.laundryRequest.create({
+      data: { tenantId, ...input, reservationId: currentStay?.id },
+    });
+  });
 }
 
 async function transitionLaundryRequest(tenantId: string, requestId: string, to: LaundryStatus) {

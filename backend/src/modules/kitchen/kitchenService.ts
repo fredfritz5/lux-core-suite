@@ -41,12 +41,24 @@ interface CreateKitchenOrderInput {
 }
 
 export async function createKitchenOrder(tenantId: string, input: CreateKitchenOrderInput) {
-  return withTenant(tenantId, (tx) =>
-    tx.kitchenOrder.create({
+  return withTenant(tenantId, async (tx) => {
+    // Attribute the charge to whichever stay is actually occupying this
+    // room right now, so a checkout folio can find it directly later — no
+    // reservationId at all if the room isn't currently checked in (a
+    // lobby/restaurant walk-in order with no room, for instance).
+    const currentStay = input.roomId
+      ? await tx.reservation.findFirst({
+          where: { roomId: input.roomId, status: "CHECKED_IN" },
+          orderBy: { checkIn: "desc" },
+        })
+      : null;
+
+    return tx.kitchenOrder.create({
       data: {
         tenantId,
         propertyId: input.propertyId,
         roomId: input.roomId,
+        reservationId: currentStay?.id,
         guestName: input.guestName,
         notes: input.notes,
         items: {
@@ -58,8 +70,8 @@ export async function createKitchenOrder(tenantId: string, input: CreateKitchenO
         },
       },
       include: { items: { include: { menuItem: true } } },
-    }),
-  );
+    });
+  });
 }
 
 async function transitionKitchenOrder(tenantId: string, orderId: string, to: KitchenOrderStatus) {

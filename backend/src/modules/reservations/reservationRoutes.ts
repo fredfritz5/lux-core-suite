@@ -11,6 +11,7 @@ import {
   markNoShow,
   completeRegistration,
 } from "./reservationService.js";
+import { getReservationFolio } from "./folioService.js";
 import { InvalidStatusTransitionError } from "./reservationStateMachine.js";
 import { RoomLockError } from "../../shared/redis/roomLock.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
@@ -80,6 +81,39 @@ router.get(
   }),
 );
 
+// Registered before /reservations/:id so "search" is never swallowed as
+// an :id value. Searches across the tenant's full history, not just
+// today/this property — finding a past or future guest by any of these
+// is the actual point.
+router.get(
+  "/reservations/search",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    if (!q) {
+      res.json([]);
+      return;
+    }
+    const tenantId = req.auth!.tenantId;
+    const reservations = await withTenant(tenantId, (tx) =>
+      tx.reservation.findMany({
+        where: {
+          OR: [
+            { id: q },
+            { idNumber: q },
+            { guest: { name: { contains: q, mode: "insensitive" } } },
+            { guest: { phone: { contains: q } } },
+          ],
+        },
+        include: { guest: true, room: { include: { roomType: true } }, property: true },
+        orderBy: { checkIn: "desc" },
+        take: 20,
+      }),
+    );
+    res.json(reservations);
+  }),
+);
+
 const registrationSchema = z.object({
   idType: z.enum(["NATIONAL_ID", "PASSPORT", "DRIVING_LICENSE", "OTHER"]),
   idNumber: z.string().min(1),
@@ -129,6 +163,24 @@ router.get(
       return;
     }
     res.json(reservation);
+  }),
+);
+
+router.get(
+  "/reservations/:id/folio",
+  requireAuth,
+  requireRole("OWNER", "GM", "FRONT_DESK"),
+  asyncHandler(async (req, res) => {
+    try {
+      const folio = await getReservationFolio(req.auth!.tenantId, req.params.id);
+      res.json(folio);
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        res.status(404).json({ error: "Reservation not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
