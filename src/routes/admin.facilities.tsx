@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -37,6 +37,8 @@ import { getMyTenant, listProperties } from "@/lib/api/tenants";
 import { currency, formatDate } from "@/lib/format";
 import type { FacilityType } from "@/lib/api/types";
 import { usePropertyContext } from "@/hooks/use-property-context";
+import { FacilitySettingsFields } from "@/components/hospitality/facility-settings-fields";
+import { FACILITY_TYPE_FIELDS, type FacilitySettings } from "@/lib/facility-fields";
 
 export const Route = createFileRoute("/admin/facilities")({
   component: Facilities,
@@ -72,22 +74,42 @@ function NewFacilityDialog({
   enabledTypes: FacilityType[];
 }) {
   const [open, setOpen] = useState(false);
+  const [settingsValues, setSettingsValues] = useState<FacilitySettings>({});
   const queryClient = useQueryClient();
   const {
     register,
     handleSubmit,
     control,
     reset,
+    watch,
     formState: { errors },
   } = useForm<CreateFacilityForm>({
     resolver: zodResolver(createFacilitySchema),
     defaultValues: { pricingMode: "HOURLY" },
   });
 
+  const selectedType = watch("type");
+  const hasTypedFields = selectedType ? Boolean(FACILITY_TYPE_FIELDS[selectedType]) : false;
+
+  // Switching type mid-form (e.g. Pool → Gym) should never carry over the
+  // previous type's answers into the new one's fields.
+  useEffect(() => {
+    setSettingsValues({});
+  }, [selectedType]);
+
   const create = useMutation({
     mutationFn: (v: CreateFacilityForm) => {
       let settings: Record<string, unknown> | undefined;
-      if (v.settingsJson?.trim()) {
+      if (hasTypedFields) {
+        // Drop empty/unset values (an unchecked checkbox group, an untouched
+        // number field) rather than saving a settings object full of blanks.
+        const cleaned = Object.fromEntries(
+          Object.entries(settingsValues).filter(
+            ([, val]) => val !== undefined && val !== "" && !(Array.isArray(val) && val.length === 0),
+          ),
+        );
+        settings = Object.keys(cleaned).length > 0 ? cleaned : undefined;
+      } else if (v.settingsJson?.trim()) {
         try {
           settings = JSON.parse(v.settingsJson) as Record<string, unknown>;
         } catch {
@@ -109,6 +131,7 @@ function NewFacilityDialog({
       toast.success("Facility added");
       queryClient.invalidateQueries({ queryKey: ["facilities"] });
       reset({ pricingMode: "HOURLY" });
+      setSettingsValues({});
       setOpen(false);
     },
     onError: (error) =>
@@ -215,17 +238,21 @@ function NewFacilityDialog({
               <Label htmlFor="f-description">Description</Label>
               <Textarea id="f-description" rows={2} {...register("description")} />
             </div>
-            <div className="col-span-2 space-y-1.5">
-              <Label htmlFor="f-settings">
-                Additional settings <span className="text-muted-foreground">(optional JSON)</span>
-              </Label>
-              <Textarea
-                id="f-settings"
-                rows={2}
-                placeholder='{"seating": "Boardroom", "avEquipment": ["Projector", "Mic"]}'
-                {...register("settingsJson")}
-              />
-            </div>
+            {hasTypedFields ? (
+              <FacilitySettingsFields type={selectedType} values={settingsValues} onChange={setSettingsValues} />
+            ) : (
+              <div className="col-span-2 space-y-1.5">
+                <Label htmlFor="f-settings">
+                  Additional settings <span className="text-muted-foreground">(optional JSON)</span>
+                </Label>
+                <Textarea
+                  id="f-settings"
+                  rows={2}
+                  placeholder='{"seating": "Boardroom", "avEquipment": ["Projector", "Mic"]}'
+                  {...register("settingsJson")}
+                />
+              </div>
+            )}
           </div>
           <DialogFooter>
             <PrimaryButton type="submit" variant="emerald" disabled={create.isPending}>

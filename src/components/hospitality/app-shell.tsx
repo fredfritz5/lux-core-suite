@@ -45,16 +45,18 @@ export function AppShell({
     <div className="flex min-h-dvh text-foreground">
       <Atmosphere variant={atmosphere} intensity={0.06} />
 
-      {/* Sidebar */}
-      <aside className="relative z-10 hidden w-64 shrink-0 flex-col border-r border-border bg-white/85 backdrop-blur-xl md:flex">
-        <div className="flex h-16 items-center border-b border-border px-6">
-          <BrandLockup subtitle={brandSubtitle} />
+      {/* Sidebar — deep slate, deliberately dark against the rest of the
+          app's warm-white surfaces: the one place this accent gets a real,
+          structural job instead of a barely-visible thin border. */}
+      <aside className="relative z-10 hidden w-64 shrink-0 flex-col bg-secondary/97 backdrop-blur-xl md:flex">
+        <div className="flex h-16 items-center border-b border-white/10 px-6">
+          <BrandLockup subtitle={brandSubtitle} dark />
         </div>
         <nav className="flex-1 space-y-6 px-4 py-6">
           {groups.map((g) => (
             <div key={g.name} className="space-y-0.5">
               {g.name !== "_" && (
-                <div className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground/80">
+                <div className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">
                   {g.name}
                 </div>
               )}
@@ -70,19 +72,19 @@ export function AppShell({
                     className={cn(
                       "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
                       active
-                        ? "bg-primary/8 text-primary ring-1 ring-primary/15"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                        ? "bg-primary/20 text-white ring-1 ring-primary/40"
+                        : "text-white/60 hover:bg-white/10 hover:text-white",
                     )}
                   >
                     <item.icon
                       className={cn(
                         "h-4 w-4 shrink-0",
-                        active ? "text-primary" : "text-muted-foreground group-hover:text-foreground",
+                        active ? "text-primary" : "text-white/50 group-hover:text-white",
                       )}
                     />
                     <span className="flex-1 font-medium">{item.label}</span>
                     {item.badge && (
-                      <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold text-primary">
+                      <span className="rounded-full bg-primary/25 px-1.5 py-0.5 text-[9px] font-semibold text-white">
                         {item.badge}
                       </span>
                     )}
@@ -92,9 +94,9 @@ export function AppShell({
             </div>
           ))}
         </nav>
-        <div className="border-t border-border p-4">
+        <div className="border-t border-white/10 p-4">
           <div className="flex items-center gap-3 rounded-md px-2 py-2">
-            <div className="grid h-8 w-8 place-items-center rounded-full bg-muted text-xs font-medium ring-1 ring-border text-foreground">
+            <div className="grid h-8 w-8 place-items-center rounded-full bg-white/10 text-xs font-medium ring-1 ring-white/15 text-white">
               {userName
                 .split(" ")
                 .map((s) => s[0])
@@ -102,8 +104,8 @@ export function AppShell({
                 .join("")}
             </div>
             <div className="flex-1 overflow-hidden">
-              <div className="truncate text-xs font-medium text-foreground">{userName}</div>
-              <div className="truncate text-[10px] uppercase tracking-wider text-muted-foreground">
+              <div className="truncate text-xs font-medium text-white">{userName}</div>
+              <div className="truncate text-[10px] uppercase tracking-wider text-white/50">
                 {userRole}
               </div>
             </div>

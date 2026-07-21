@@ -17,16 +17,30 @@ export function BrandMark({ className, size = 32 }: { className?: string; size?:
   );
 }
 
-export function BrandLockup({ subtitle }: { subtitle?: string }) {
+// dark: for placement on the deep-slate sidebar (or any other dark-fill
+// surface) — swaps the light-background text tokens for readable ones,
+// since --foreground/--muted-foreground are calibrated for the warm-white
+// surfaces this component sits on everywhere else.
+export function BrandLockup({ subtitle, dark }: { subtitle?: string; dark?: boolean }) {
   return (
     <div className="flex items-center gap-3">
       <BrandMark />
       <div>
-        <div className="font-display text-[15px] font-semibold tracking-tight text-foreground">
+        <div
+          className={cn(
+            "font-display text-[15px] font-semibold tracking-tight",
+            dark ? "text-white" : "text-foreground",
+          )}
+        >
           Hospitality<span className="text-primary">Core</span>
         </div>
         {subtitle && (
-          <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+          <div
+            className={cn(
+              "text-[10px] font-medium uppercase tracking-[0.18em]",
+              dark ? "text-white/50" : "text-muted-foreground",
+            )}
+          >
             {subtitle}
           </div>
         )}
