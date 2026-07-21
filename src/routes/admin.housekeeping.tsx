@@ -14,6 +14,7 @@ import { useAuth } from "@/hooks/use-auth";
 import {
   assignRoom,
   failInspection,
+  flagOutOfOrder,
   flagOutOfService,
   markBackInService,
   passInspection,
@@ -37,6 +38,7 @@ const columns: { key: RoomStatus; label: string; tone: "amber" | "emerald" | "go
   { key: "CLEANING", label: "Cleaning", tone: "emerald" },
   { key: "INSPECTION", label: "Inspection", tone: "gold" },
   { key: "READY", label: "Ready", tone: "muted" },
+  { key: "OUT_OF_ORDER", label: "Out of order", tone: "danger" },
   { key: "OUT_OF_SERVICE", label: "Out of service", tone: "danger" },
 ];
 
@@ -75,6 +77,7 @@ function Housekeeping() {
   const doPassInspection = useMutation({ mutationFn: passInspection, onSuccess: invalidate, onError });
   const doFailInspection = useMutation({ mutationFn: failInspection, onSuccess: invalidate, onError });
   const doFlagOutOfService = useMutation({ mutationFn: flagOutOfService, onSuccess: invalidate, onError });
+  const doFlagOutOfOrder = useMutation({ mutationFn: flagOutOfOrder, onSuccess: invalidate, onError });
   const doMarkBackInService = useMutation({ mutationFn: markBackInService, onSuccess: invalidate, onError });
   const doAssign = useMutation({
     mutationFn: ({ roomId, userId }: { roomId: string; userId: string | null }) => assignRoom(roomId, userId),
@@ -117,7 +120,7 @@ function Housekeeping() {
                       <div className="font-mono text-xs font-semibold text-foreground">Room {r.label}</div>
                       <div className="mt-1 text-[11px] text-muted-foreground">{r.roomType?.name}</div>
 
-                      {col.key !== "READY" && col.key !== "OUT_OF_SERVICE" && (
+                      {col.key !== "READY" && col.key !== "OUT_OF_SERVICE" && col.key !== "OUT_OF_ORDER" && (
                         <div className="mt-2">
                           {canAssign ? (
                             <Select
@@ -186,7 +189,7 @@ function Housekeeping() {
                             </PrimaryButton>
                           </>
                         )}
-                        {col.key === "OUT_OF_SERVICE" && (
+                        {(col.key === "OUT_OF_SERVICE" || col.key === "OUT_OF_ORDER") && (
                           <PrimaryButton
                             variant="emerald"
                             size="sm"
@@ -195,14 +198,23 @@ function Housekeeping() {
                             Back in service
                           </PrimaryButton>
                         )}
-                        {col.key !== "OUT_OF_SERVICE" && col.key !== "READY" && (
-                          <PrimaryButton
-                            variant="outline"
-                            size="sm"
-                            onClick={() => doFlagOutOfService.mutate(r.id)}
-                          >
-                            Flag OOS
-                          </PrimaryButton>
+                        {col.key !== "OUT_OF_SERVICE" && col.key !== "OUT_OF_ORDER" && col.key !== "READY" && (
+                          <>
+                            <PrimaryButton
+                              variant="outline"
+                              size="sm"
+                              onClick={() => doFlagOutOfService.mutate(r.id)}
+                            >
+                              Flag OOS
+                            </PrimaryButton>
+                            <PrimaryButton
+                              variant="outline"
+                              size="sm"
+                              onClick={() => doFlagOutOfOrder.mutate(r.id)}
+                            >
+                              Flag OOO
+                            </PrimaryButton>
+                          </>
                         )}
                       </div>
                     </div>

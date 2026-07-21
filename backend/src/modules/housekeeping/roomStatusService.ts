@@ -58,6 +58,12 @@ export const failInspection = (tenantId: string, roomId: string) =>
 export const flagOutOfService = (tenantId: string, roomId: string) =>
   transitionRoomStatus(tenantId, roomId, "OUT_OF_SERVICE");
 
+// Unplanned — a broken AC, a flood — as opposed to flagOutOfService's
+// planned unavailability (renovation). Both return to DIRTY, not READY,
+// once resolved: the room still needs a real cleaning pass first.
+export const flagOutOfOrder = (tenantId: string, roomId: string) =>
+  transitionRoomStatus(tenantId, roomId, "OUT_OF_ORDER");
+
 export const markBackInService = (tenantId: string, roomId: string) =>
   transitionRoomStatus(tenantId, roomId, "DIRTY");
 

@@ -156,7 +156,14 @@ enum RoomStatus {
   INSPECTION
   READY
   OCCUPIED
+  // Planned unavailability — renovation, seasonal closure. Distinct from
+  // OUT_OF_ORDER (below) since neither the cause nor the urgency is the
+  // same: this one is scheduled, that one is a surprise.
   OUT_OF_SERVICE
+  // Unplanned — a broken AC, a flood, a broken door. Reachable from any
+  // status at any time, since a maintenance problem doesn't wait for a
+  // convenient moment in the cleaning cycle.
+  OUT_OF_ORDER
 }
 
 model Room {

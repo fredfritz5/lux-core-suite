@@ -7,6 +7,7 @@ import {
   passInspection,
   failInspection,
   flagOutOfService,
+  flagOutOfOrder,
   markBackInService,
   assignRoom,
 } from "./roomStatusService.js";
@@ -52,6 +53,7 @@ registerTransitionRoute("/rooms/:id/submit-for-inspection", submitForInspection)
 registerTransitionRoute("/rooms/:id/pass-inspection", passInspection);
 registerTransitionRoute("/rooms/:id/fail-inspection", failInspection);
 registerTransitionRoute("/rooms/:id/flag-out-of-service", flagOutOfService);
+registerTransitionRoute("/rooms/:id/flag-out-of-order", flagOutOfOrder);
 registerTransitionRoute("/rooms/:id/mark-back-in-service", markBackInService);
 
 const assignRoomSchema = z.object({ userId: z.string().nullable() });

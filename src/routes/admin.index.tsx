@@ -45,6 +45,7 @@ const roomTile: Record<RoomStatus, { className: string; textClassName: string; l
   CLEANING: { className: "bg-amber/10 ring-amber/30 hover:bg-amber/20", textClassName: "text-amber", label: "Cleaning" },
   INSPECTION: { className: "bg-gold-soft ring-gold/40 hover:bg-gold/20", textClassName: "text-gold", label: "Inspection" },
   OUT_OF_SERVICE: { className: "bg-danger/10 ring-danger/40 hover:bg-danger/20", textClassName: "text-danger", label: "Out of service" },
+  OUT_OF_ORDER: { className: "bg-danger/10 ring-danger/40 hover:bg-danger/20", textClassName: "text-danger", label: "Out of order" },
 };
 
 function AdminDashboard() {

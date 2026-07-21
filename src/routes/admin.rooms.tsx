@@ -19,6 +19,7 @@ const tileStyle: Record<RoomStatus, string> = {
   CLEANING: "bg-amber/10 text-amber ring-amber/30",
   INSPECTION: "bg-gold-soft text-gold ring-gold/40",
   OUT_OF_SERVICE: "bg-danger/10 text-danger ring-danger/40",
+  OUT_OF_ORDER: "bg-danger/10 text-danger ring-danger/40",
 };
 
 function Rooms() {
@@ -36,7 +37,7 @@ function Rooms() {
     occupied: all.filter((r) => r.status === "OCCUPIED").length,
     ready: all.filter((r) => r.status === "READY").length,
     needsCleaning: all.filter((r) => (["DIRTY", "CLEANING", "INSPECTION"] as RoomStatus[]).includes(r.status)).length,
-    ooo: all.filter((r) => r.status === "OUT_OF_SERVICE").length,
+    ooo: all.filter((r) => r.status === "OUT_OF_SERVICE" || r.status === "OUT_OF_ORDER").length,
   };
 
   const byProperty = (properties.data ?? []).map((p) => ({

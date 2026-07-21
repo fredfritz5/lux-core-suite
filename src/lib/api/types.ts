@@ -48,7 +48,8 @@ export type RoomStatus =
   | "INSPECTION"
   | "READY"
   | "OCCUPIED"
-  | "OUT_OF_SERVICE";
+  | "OUT_OF_SERVICE"
+  | "OUT_OF_ORDER";
 
 export interface Room {
   id: string;
