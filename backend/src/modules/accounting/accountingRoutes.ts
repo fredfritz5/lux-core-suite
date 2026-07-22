@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { createExpense, getAccountingSummary, listExpenses } from "./accountingService.js";
+import { createExpense, getAccountingSummary, getRevenueByDepartment, listExpenses } from "./accountingService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth, requireRole } from "../auth/authMiddleware.js";
 
@@ -47,6 +47,15 @@ router.get(
   requireRole("OWNER", "GM", "ACCOUNTING"),
   asyncHandler(async (req, res) => {
     res.json(await getAccountingSummary(req.auth!.tenantId, propertyIdFilter(req)));
+  }),
+);
+
+router.get(
+  "/accounting/revenue-by-department",
+  requireAuth,
+  requireRole("OWNER", "GM", "ACCOUNTING"),
+  asyncHandler(async (req, res) => {
+    res.json(await getRevenueByDepartment(req.auth!.tenantId, propertyIdFilter(req)));
   }),
 );
 

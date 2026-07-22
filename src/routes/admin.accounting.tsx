@@ -21,7 +21,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createExpense, getAccountingSummary, listExpenses } from "@/lib/api/accounting";
+import { createExpense, getAccountingSummary, getRevenueByDepartment, listExpenses } from "@/lib/api/accounting";
 import { currency, formatDate } from "@/lib/format";
 import { usePropertyContext } from "@/hooks/use-property-context";
 
@@ -127,6 +127,11 @@ function Accounting() {
     queryFn: () => listExpenses(selectedPropertyId),
     enabled: Boolean(selectedPropertyId),
   });
+  const byDepartment = useQuery({
+    queryKey: ["accounting", "revenue-by-department", selectedPropertyId],
+    queryFn: () => getRevenueByDepartment(selectedPropertyId),
+    enabled: Boolean(selectedPropertyId),
+  });
 
   return (
     <div className="mx-auto max-w-[1600px] px-6 py-8 md:px-10">
@@ -165,6 +170,38 @@ function Accounting() {
       )}
 
       <GlassPanel className="mt-8 overflow-hidden">
+        <div className="border-b border-border p-5">
+          <div className="text-eyebrow">By department</div>
+          <h2 className="mt-1 font-display text-lg font-medium">Revenue billed</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            What each department has charged for real stays and orders — not the same as revenue
+            collected above, since a guest can be billed before they've paid.
+          </p>
+        </div>
+        {byDepartment.isLoading || !byDepartment.data ? (
+          <div className="grid h-24 place-items-center">
+            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-px bg-border md:grid-cols-4">
+            {(
+              [
+                ["Room", byDepartment.data.room],
+                ["Kitchen", byDepartment.data.kitchen],
+                ["Laundry", byDepartment.data.laundry],
+                ["Facilities", byDepartment.data.facilities],
+              ] as const
+            ).map(([label, amount]) => (
+              <div key={label} className="bg-card p-5">
+                <div className="text-eyebrow">{label}</div>
+                <div className="mt-1 font-display text-lg font-medium tabular-nums">{currency(amount)}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </GlassPanel>
+
+      <GlassPanel className="mt-6 overflow-hidden">
         <div className="border-b border-border p-5">
           <div className="text-eyebrow">Ledger</div>
           <h2 className="mt-1 font-display text-lg font-medium">Expenses</h2>

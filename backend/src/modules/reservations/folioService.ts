@@ -1,9 +1,5 @@
 import { withTenant } from "../../shared/db/tenantContext.js";
-
-function nightsBetween(checkIn: Date, checkOut: Date): number {
-  const ms = checkOut.getTime() - checkIn.getTime();
-  return Math.max(1, Math.round(ms / (1000 * 60 * 60 * 24)));
-}
+import { facilityBookingAmount, nightsBetween } from "../../shared/billing/charges.js";
 
 // The real "outstanding bill" a front desk checkout needs — room charge
 // plus every department's real charges against this exact stay, minus
@@ -55,11 +51,14 @@ export async function getReservationFolio(tenantId: string, reservationId: strin
       },
       include: { facility: true },
     });
-    const facilityLineItems = facilityBookings.map((b) => {
-      const hours = Math.max(1, (b.endsAt.getTime() - b.startsAt.getTime()) / (1000 * 60 * 60));
-      const amount = b.facility.pricingMode === "HOURLY" ? Number(b.facility.basePrice) * hours : Number(b.facility.basePrice);
-      return { id: b.id, label: b.facility.name, amount };
-    });
+    const facilityLineItems = facilityBookings.map((b) => ({
+      id: b.id,
+      label: b.facility.name,
+      amount: facilityBookingAmount(
+        { pricingMode: b.facility.pricingMode, basePrice: Number(b.facility.basePrice) },
+        b,
+      ),
+    }));
 
     const charges = {
       room: { label: `Room (${nights} night${nights === 1 ? "" : "s"})`, amount: roomCharge },

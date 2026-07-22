@@ -287,6 +287,7 @@ export type ExpenseCategory = "SUPPLIES" | "UTILITIES" | "PAYROLL" | "MAINTENANC
 export interface Expense {
   id: string;
   tenantId: string;
+  propertyId: string;
   category: ExpenseCategory;
   description: string;
   amount: string;
@@ -297,6 +298,14 @@ export interface AccountingSummary {
   totalRevenue: number;
   totalExpenses: number;
   netIncome: number;
+}
+
+export interface RevenueByDepartment {
+  room: number;
+  kitchen: number;
+  laundry: number;
+  facilities: number;
+  total: number;
 }
 
 // --- Notifications ---
