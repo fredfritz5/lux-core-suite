@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { IdType, Reservation, ReservationSource } from "./types";
+import type { IdType, Reservation, ReservationFolio, ReservationSource } from "./types";
 
 export function listReservations(propertyId?: string) {
   return api.get<Reservation[]>(propertyId ? `/reservations?propertyId=${propertyId}` : "/reservations");
@@ -7,6 +7,14 @@ export function listReservations(propertyId?: string) {
 
 export function getReservation(id: string) {
   return api.get<Reservation>(`/reservations/${id}`);
+}
+
+export function getReservationFolio(id: string) {
+  return api.get<ReservationFolio>(`/reservations/${id}/folio`);
+}
+
+export function searchReservations(query: string) {
+  return api.get<Reservation[]>(`/reservations/search?q=${encodeURIComponent(query)}`);
 }
 
 export interface CreateReservationInput {

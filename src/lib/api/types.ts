@@ -110,6 +110,20 @@ export interface Reservation {
   payments?: Payment[];
 }
 
+export interface ReservationFolio {
+  reservationId: string;
+  charges: {
+    room: { label: string; amount: number };
+    kitchen: { id: string; label: string; amount: number }[];
+    laundry: { id: string; label: string; amount: number }[];
+    facilities: { id: string; label: string; amount: number }[];
+  };
+  totalCharges: number;
+  totalPaid: number;
+  outstanding: number;
+  unpricedLaundryCount: number;
+}
+
 export type PaymentMethod = "MPESA" | "CASH" | "CARD";
 export type PaymentStatus = "PENDING" | "COMPLETED" | "FAILED";
 
