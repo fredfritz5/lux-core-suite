@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SiteHeader } from "@/components/guest/site-header";
 import { SiteFooter } from "@/components/guest/site-footer";
+import { FacilityBookingPanel } from "@/components/guest/facility-booking-panel";
 import { useGuestLogout, useGuestUpdateProfile, useRequireGuestAuth } from "@/hooks/use-guest-auth";
 import { usePropertyName } from "@/hooks/use-property-name";
 import { cancelMyReservation, listMyReservations, getMyReservationFolio } from "@/lib/api/guest-portal";
@@ -313,7 +314,8 @@ function GuestDashboard() {
           </div>
         )}
 
-        <div className="mt-8">
+        <div className="mt-8 grid gap-8 lg:grid-cols-2">
+          <FacilityBookingPanel />
           <ProfilePanel guest={guest!} />
         </div>
 

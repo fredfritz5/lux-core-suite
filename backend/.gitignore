@@ -1,3 +1,6 @@
 node_modules/
 dist/
 .env
+# Local-disk upload stopgap (see modules/media/uploadStorage.ts) — never
+# committed, and doesn't survive a Render redeploy either.
+uploads/

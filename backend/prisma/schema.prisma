@@ -50,6 +50,7 @@ model Tenant {
   facilities        Facility[]
   facilityBookings  FacilityBooking[]
   staffActivityLogs StaffActivityLog[]
+  mediaAssets       MediaAsset[]
 
   @@map("tenants")
 }
@@ -694,4 +695,37 @@ model StaffActivityLog {
 
   @@index([tenantId, propertyId, createdAt])
   @@map("staff_activity_logs")
+}
+
+enum MediaCategory {
+  ROOM
+  FACILITY
+  GALLERY
+  PROFILE
+  HERO
+  OTHER
+}
+
+// The database never holds the actual file — only a record of it. The real
+// bytes live on disk today (uploads/{tenantId}/...), swappable for a real
+// object-storage provider (Cloudflare R2) later without touching this table
+// at all, since every consumer only ever reads `url`.
+model MediaAsset {
+  id       String        @id @default(cuid())
+  tenantId String
+  category MediaCategory
+  // What this photo is actually attached to (a room id, a facility id,
+  // a guest id for a profile photo, or null for a tenant-wide asset like
+  // a homepage hero image) — a plain label, not a per-category foreign
+  // key, same reasoning as StaffActivityLog.refLabel: different
+  // categories point at different kinds of things.
+  linkedToId String?
+  url        String
+  altText    String?
+  createdAt  DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, category])
+  @@map("media_assets")
 }

@@ -19,6 +19,8 @@ import {
   FacilityNotAvailableError,
 } from "../facilities/facilityService.js";
 import { notifyStaff } from "../notifications/notificationService.js";
+import { listMediaAssets } from "../media/mediaService.js";
+import { MediaCategory } from "@prisma/client";
 
 const router = Router();
 
@@ -304,6 +306,20 @@ router.post(
       body: `${message}\n\n— ${name} (${contactLine})`,
     });
     res.status(201).json({ ok: true });
+  }),
+);
+
+// Photos are meant to be seen by anyone browsing the guest site — no
+// auth here, same tenant-resolution-by-domain as everything else in
+// this router.
+router.get(
+  "/public/media",
+  browseLimiter,
+  asyncHandler(async (req, res) => {
+    const category = typeof req.query.category === "string" ? (req.query.category as MediaCategory) : undefined;
+    const linkedToId = typeof req.query.linkedToId === "string" ? req.query.linkedToId : undefined;
+    const assets = await listMediaAssets(req.publicTenantId!, { category, linkedToId });
+    res.json(assets);
   }),
 );
 
