@@ -32,7 +32,7 @@ model Tenant {
   // tenant's own admin still has to actually create a Facility of an
   // enabled type for it to appear anywhere; enabling a type alone shows
   // nothing by itself.
-  enabledFacilityTypes FacilityType[]
+  enabledFacilityTypes FacilityType[] @default([])
 
   properties        Property[]
   users             User[]
