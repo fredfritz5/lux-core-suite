@@ -1,9 +1,9 @@
-import { Router, type Request, type Response, type NextFunction } from "express";
+import { Router } from "express";
 import { z } from "zod";
 import rateLimit from "express-rate-limit";
-import { prisma } from "../../shared/db/prisma.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
+import { publicTenantMiddleware } from "../../shared/http/publicTenant.js";
 import { env } from "../../config/env.js";
 import {
   completeRegistration,
@@ -19,14 +19,6 @@ import {
   FacilityNotAvailableError,
 } from "../facilities/facilityService.js";
 
-declare global {
-  namespace Express {
-    interface Request {
-      publicTenantId?: string;
-    }
-  }
-}
-
 const router = Router();
 
 // This whole router is unauthenticated by design — a guest browsing or
@@ -36,55 +28,7 @@ const router = Router();
 const browseLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 300 });
 const writeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20 });
 
-// Every tenant gets a working public site the instant they sign up, at
-// {slug}.{platform domain} — no env var, no per-tenant deployment, no
-// developer step. The frontend for every hotel is the exact same build;
-// this is what tells the backend which hotel's data to serve on any given
-// request. The frontend and backend are different origins (the browser is
-// on e.g. baraka-suites.localhost:8080, the API is on localhost:4001), so
-// the backend can't get this from its own Host header — it reads the
-// browser's own Origin/Referer instead, which does carry the real page
-// origin on a cross-origin request.
-async function resolvePublicTenant(req: Request) {
-  // Dev/testing convenience only: lets a developer target a specific
-  // tenant without owning a real distinct domain locally. Harmless even in
-  // production — it can only select a tenant's already-public booking
-  // data, never bypass any authorization that isn't already public.
-  const explicit = req.header("x-tenant-id");
-  if (explicit) return prisma.tenant.findUnique({ where: { id: explicit } });
-
-  const originHeader = req.header("origin") ?? req.header("referer");
-  if (!originHeader) return null;
-
-  let hostname: string;
-  try {
-    hostname = new URL(originHeader).hostname;
-  } catch {
-    return null;
-  }
-
-  const byDomain = await prisma.tenant.findUnique({ where: { domain: hostname } });
-  if (byDomain) return byDomain;
-
-  const slug = hostname.split(".")[0];
-  return prisma.tenant.findUnique({ where: { slug } });
-}
-
-router.use("/public", async (req: Request, res: Response, next: NextFunction) => {
-  const tenant = await resolvePublicTenant(req);
-  if (!tenant) {
-    res.status(404).json({ error: "This site isn't connected to a property yet" });
-    return;
-  }
-  // A suspended tenant's guests can't book or pay either — suspension means
-  // the account isn't operational, not just "staff can't log in."
-  if (tenant.suspendedAt) {
-    res.status(403).json({ error: "This property is temporarily unavailable." });
-    return;
-  }
-  req.publicTenantId = tenant.id;
-  next();
-});
+router.use("/public", publicTenantMiddleware);
 
 router.get(
   "/public/properties",

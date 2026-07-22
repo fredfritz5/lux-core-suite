@@ -47,8 +47,11 @@ import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as AdminAccountingRouteImport } from './routes/admin.accounting'
 import { Route as PublicConfirmationRouteImport } from './routes/_public.confirmation'
 import { Route as PublicCheckoutRouteImport } from './routes/_public.checkout'
+import { Route as PublicAccountRouteImport } from './routes/_public.account'
 import { Route as AdminPropertyPreviewRouteImport } from './routes/admin.property.preview'
 import { Route as PublicRoomsIdRouteImport } from './routes/_public.rooms.$id'
+import { Route as PublicAccountRegisterRouteImport } from './routes/_public.account.register'
+import { Route as PublicAccountLoginRouteImport } from './routes/_public.account.login'
 
 const SuperLoginRoute = SuperLoginRouteImport.update({
   id: '/super-login',
@@ -239,6 +242,11 @@ const PublicCheckoutRoute = PublicCheckoutRouteImport.update({
   path: '/checkout',
   getParentRoute: () => PublicRoute,
 } as any)
+const PublicAccountRoute = PublicAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => PublicRoute,
+} as any)
 const AdminPropertyPreviewRoute = AdminPropertyPreviewRouteImport.update({
   id: '/preview',
   path: '/preview',
@@ -248,6 +256,16 @@ const PublicRoomsIdRoute = PublicRoomsIdRouteImport.update({
   id: '/rooms/$id',
   path: '/rooms/$id',
   getParentRoute: () => PublicRoute,
+} as any)
+const PublicAccountRegisterRoute = PublicAccountRegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => PublicAccountRoute,
+} as any)
+const PublicAccountLoginRoute = PublicAccountLoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => PublicAccountRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -260,6 +278,7 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/super': typeof SuperRouteWithChildren
   '/super-login': typeof SuperLoginRoute
+  '/account': typeof PublicAccountRouteWithChildren
   '/checkout': typeof PublicCheckoutRoute
   '/confirmation': typeof PublicConfirmationRoute
   '/admin/accounting': typeof AdminAccountingRoute
@@ -288,6 +307,8 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/owner/': typeof OwnerIndexRoute
   '/super/': typeof SuperIndexRoute
+  '/account/login': typeof PublicAccountLoginRoute
+  '/account/register': typeof PublicAccountRegisterRoute
   '/rooms/$id': typeof PublicRoomsIdRoute
   '/admin/property/preview': typeof AdminPropertyPreviewRoute
 }
@@ -297,6 +318,7 @@ export interface FileRoutesByTo {
   '/platform': typeof PlatformRoute
   '/signup': typeof SignupRoute
   '/super-login': typeof SuperLoginRoute
+  '/account': typeof PublicAccountRouteWithChildren
   '/checkout': typeof PublicCheckoutRoute
   '/confirmation': typeof PublicConfirmationRoute
   '/admin/accounting': typeof AdminAccountingRoute
@@ -326,6 +348,8 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/owner': typeof OwnerIndexRoute
   '/super': typeof SuperIndexRoute
+  '/account/login': typeof PublicAccountLoginRoute
+  '/account/register': typeof PublicAccountRegisterRoute
   '/rooms/$id': typeof PublicRoomsIdRoute
   '/admin/property/preview': typeof AdminPropertyPreviewRoute
 }
@@ -340,6 +364,7 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/super': typeof SuperRouteWithChildren
   '/super-login': typeof SuperLoginRoute
+  '/_public/account': typeof PublicAccountRouteWithChildren
   '/_public/checkout': typeof PublicCheckoutRoute
   '/_public/confirmation': typeof PublicConfirmationRoute
   '/admin/accounting': typeof AdminAccountingRoute
@@ -369,6 +394,8 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/owner/': typeof OwnerIndexRoute
   '/super/': typeof SuperIndexRoute
+  '/_public/account/login': typeof PublicAccountLoginRoute
+  '/_public/account/register': typeof PublicAccountRegisterRoute
   '/_public/rooms/$id': typeof PublicRoomsIdRoute
   '/admin/property/preview': typeof AdminPropertyPreviewRoute
 }
@@ -384,6 +411,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/super'
     | '/super-login'
+    | '/account'
     | '/checkout'
     | '/confirmation'
     | '/admin/accounting'
@@ -412,6 +440,8 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/owner/'
     | '/super/'
+    | '/account/login'
+    | '/account/register'
     | '/rooms/$id'
     | '/admin/property/preview'
   fileRoutesByTo: FileRoutesByTo
@@ -421,6 +451,7 @@ export interface FileRouteTypes {
     | '/platform'
     | '/signup'
     | '/super-login'
+    | '/account'
     | '/checkout'
     | '/confirmation'
     | '/admin/accounting'
@@ -450,6 +481,8 @@ export interface FileRouteTypes {
     | '/admin'
     | '/owner'
     | '/super'
+    | '/account/login'
+    | '/account/register'
     | '/rooms/$id'
     | '/admin/property/preview'
   id:
@@ -463,6 +496,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/super'
     | '/super-login'
+    | '/_public/account'
     | '/_public/checkout'
     | '/_public/confirmation'
     | '/admin/accounting'
@@ -492,6 +526,8 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/owner/'
     | '/super/'
+    | '/_public/account/login'
+    | '/_public/account/register'
     | '/_public/rooms/$id'
     | '/admin/property/preview'
   fileRoutesById: FileRoutesById
@@ -776,6 +812,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicCheckoutRouteImport
       parentRoute: typeof PublicRoute
     }
+    '/_public/account': {
+      id: '/_public/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof PublicAccountRouteImport
+      parentRoute: typeof PublicRoute
+    }
     '/admin/property/preview': {
       id: '/admin/property/preview'
       path: '/preview'
@@ -790,10 +833,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicRoomsIdRouteImport
       parentRoute: typeof PublicRoute
     }
+    '/_public/account/register': {
+      id: '/_public/account/register'
+      path: '/register'
+      fullPath: '/account/register'
+      preLoaderRoute: typeof PublicAccountRegisterRouteImport
+      parentRoute: typeof PublicAccountRoute
+    }
+    '/_public/account/login': {
+      id: '/_public/account/login'
+      path: '/login'
+      fullPath: '/account/login'
+      preLoaderRoute: typeof PublicAccountLoginRouteImport
+      parentRoute: typeof PublicAccountRoute
+    }
   }
 }
 
+interface PublicAccountRouteChildren {
+  PublicAccountLoginRoute: typeof PublicAccountLoginRoute
+  PublicAccountRegisterRoute: typeof PublicAccountRegisterRoute
+}
+
+const PublicAccountRouteChildren: PublicAccountRouteChildren = {
+  PublicAccountLoginRoute: PublicAccountLoginRoute,
+  PublicAccountRegisterRoute: PublicAccountRegisterRoute,
+}
+
+const PublicAccountRouteWithChildren = PublicAccountRoute._addFileChildren(
+  PublicAccountRouteChildren,
+)
+
 interface PublicRouteChildren {
+  PublicAccountRoute: typeof PublicAccountRouteWithChildren
   PublicCheckoutRoute: typeof PublicCheckoutRoute
   PublicConfirmationRoute: typeof PublicConfirmationRoute
   PublicIndexRoute: typeof PublicIndexRoute
@@ -801,6 +873,7 @@ interface PublicRouteChildren {
 }
 
 const PublicRouteChildren: PublicRouteChildren = {
+  PublicAccountRoute: PublicAccountRouteWithChildren,
   PublicCheckoutRoute: PublicCheckoutRoute,
   PublicConfirmationRoute: PublicConfirmationRoute,
   PublicIndexRoute: PublicIndexRoute,

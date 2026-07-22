@@ -16,6 +16,17 @@ export interface AuthUser {
   tenantId?: string;
 }
 
+// The guest portal's own identity — deliberately not AuthUser: a guest has
+// no role and no tenantId of their own to expose (the session cookie is
+// already scoped to one tenant server-side), just enough to greet them and
+// show what's already on file.
+export interface GuestAuthUser {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+}
+
 export interface TenantSettings {
   id: string;
   name: string;

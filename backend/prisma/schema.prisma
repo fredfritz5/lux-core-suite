@@ -60,6 +60,15 @@ model Guest {
   name      String
   phone     String?
   email     String?
+  // Portal login credential — null until the guest actually sets one.
+  // A Guest row is created the moment someone books (see
+  // guestService.findOrCreateGuest); most never get a password at all,
+  // and that's fine — they just can't log into the self-service portal.
+  // No DB-level unique constraint on email: two guest rows in the same
+  // tenant can share an email as long as at most one of them ever has a
+  // password (enforced in guestAuthService at register time), since
+  // email itself was never deduped the way phone is.
+  passwordHash String?
   createdAt DateTime @default(now())
 
   tenant           Tenant            @relation(fields: [tenantId], references: [id])

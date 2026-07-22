@@ -1,0 +1,66 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { getGuestMe, loginGuest, logoutGuest, registerGuestAccount } from "@/lib/api/guest-auth";
+import { ApiError } from "@/lib/api/client";
+
+export const GUEST_AUTH_QUERY_KEY = ["guest-auth", "me"];
+
+export function useGuestAuth() {
+  return useQuery({
+    queryKey: GUEST_AUTH_QUERY_KEY,
+    queryFn: getGuestMe,
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
+export function useGuestLogin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ email, password }: { email: string; password: string }) => loginGuest(email, password),
+    onSuccess: (data) => queryClient.setQueryData(GUEST_AUTH_QUERY_KEY, data),
+  });
+}
+
+export function useGuestRegister() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: registerGuestAccount,
+    onSuccess: (data) => queryClient.setQueryData(GUEST_AUTH_QUERY_KEY, data),
+  });
+}
+
+export function useGuestLogout() {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  return useMutation({
+    mutationFn: logoutGuest,
+    onSuccess: () => {
+      queryClient.setQueryData(GUEST_AUTH_QUERY_KEY, undefined);
+      navigate({ to: "/account/login" });
+    },
+  });
+}
+
+// Same "redirect only once we know for certain" pattern as useRequireAuth —
+// renders null while the check is still in flight so the dashboard never
+// flashes real data before we're sure this is a valid guest session.
+export function useRequireGuestAuth() {
+  const { data, isLoading, isError, error } = useGuestAuth();
+  const navigate = useNavigate();
+
+  const unauthorized = isError && error instanceof ApiError && error.status === 401;
+
+  useEffect(() => {
+    if (unauthorized) {
+      navigate({ to: "/account/login" });
+    }
+  }, [unauthorized, navigate]);
+
+  return {
+    guest: data?.guest,
+    isLoading,
+    isReady: !isLoading && !unauthorized && Boolean(data),
+  };
+}

@@ -219,6 +219,21 @@ function Confirmation() {
 
       <RegistrationPanel reservationId={r.id} completed={Boolean(r.registrationCompletedAt)} />
 
+      <GlassPanel className="mx-auto mt-6 max-w-xl p-6 text-left">
+        <div className="mb-1 font-display text-base font-medium">Manage this stay online</div>
+        <p className="mb-4 text-xs text-muted-foreground">
+          Create an account to view this booking, your invoice, and any future stays in one place.
+        </p>
+        <Link
+          to="/account/register"
+          search={{ phone: r.guest?.phone ?? "", email: r.guest?.email ?? "" }}
+        >
+          <PrimaryButton variant="ghost" className="w-full">
+            Create your account
+          </PrimaryButton>
+        </Link>
+      </GlassPanel>
+
       <div className="mt-10 flex justify-center gap-3">
         <Link to="/">
           <PrimaryButton variant="ghost">Back to stays</PrimaryButton>
