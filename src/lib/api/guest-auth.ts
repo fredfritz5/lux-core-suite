@@ -19,3 +19,7 @@ export function logoutGuest() {
 export function getGuestMe() {
   return api.get<{ guest: GuestAuthUser }>("/guest-auth/me");
 }
+
+export function updateGuestProfile(input: { name: string; email: string; phone: string }) {
+  return api.patch<{ guest: GuestAuthUser }>("/guest-auth/me", input);
+}

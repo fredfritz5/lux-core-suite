@@ -64,3 +64,21 @@ export async function loginGuest(tenantId: string, input: { email: string; passw
     return guest;
   });
 }
+
+// Same email-collision rule as registration — a guest changing their email
+// to one another passworded account already logs in with would silently
+// let two accounts share a sign-in identity, so it's rejected the same way.
+export async function updateGuestProfile(
+  tenantId: string,
+  guestId: string,
+  input: { name: string; email: string; phone: string },
+) {
+  return withTenant(tenantId, async (tx) => {
+    const emailTaken = await tx.guest.findFirst({
+      where: { tenantId, email: input.email, passwordHash: { not: null }, id: { not: guestId } },
+    });
+    if (emailTaken) throw new EmailAlreadyInUseError();
+
+    return tx.guest.update({ where: { id: guestId }, data: input });
+  });
+}

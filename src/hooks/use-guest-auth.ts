@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { getGuestMe, loginGuest, logoutGuest, registerGuestAccount } from "@/lib/api/guest-auth";
+import { getGuestMe, loginGuest, logoutGuest, registerGuestAccount, updateGuestProfile } from "@/lib/api/guest-auth";
 import { ApiError } from "@/lib/api/client";
 
 export const GUEST_AUTH_QUERY_KEY = ["guest-auth", "me"];
@@ -27,6 +27,14 @@ export function useGuestRegister() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: registerGuestAccount,
+    onSuccess: (data) => queryClient.setQueryData(GUEST_AUTH_QUERY_KEY, data),
+  });
+}
+
+export function useGuestUpdateProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: updateGuestProfile,
     onSuccess: (data) => queryClient.setQueryData(GUEST_AUTH_QUERY_KEY, data),
   });
 }

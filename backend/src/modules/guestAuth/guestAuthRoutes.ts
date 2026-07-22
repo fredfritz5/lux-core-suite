@@ -14,6 +14,7 @@ import {
   NoGuestRecordError,
   loginGuest,
   registerGuestAccount,
+  updateGuestProfile,
 } from "./guestAuthService.js";
 import { GUEST_SESSION_COOKIE_NAME, requireGuestAuth } from "./guestAuthMiddleware.js";
 
@@ -112,6 +113,34 @@ router.get(
       return;
     }
     res.json({ guest });
+  }),
+);
+
+const updateProfileSchema = z.object({
+  name: z.string().min(1),
+  email: z.string().email(),
+  phone: z.string().min(1),
+});
+
+router.patch(
+  "/guest-auth/me",
+  requireGuestAuth,
+  asyncHandler(async (req, res) => {
+    const parsed = updateProfileSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const guest = await updateGuestProfile(req.guestAuth!.tenantId, req.guestAuth!.guestId, parsed.data);
+      res.json({ guest: { id: guest.id, name: guest.name, email: guest.email, phone: guest.phone } });
+    } catch (error) {
+      if (error instanceof EmailAlreadyInUseError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 

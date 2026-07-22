@@ -8,3 +8,7 @@ export function listMyReservations() {
 export function getMyReservationFolio(reservationId: string) {
   return api.get<ReservationFolio>(`/guest/reservations/${reservationId}/folio`);
 }
+
+export function cancelMyReservation(reservationId: string) {
+  return api.patch<Reservation>(`/guest/reservations/${reservationId}/cancel`);
+}
