@@ -67,3 +67,14 @@ export interface CreatePublicFacilityBookingInput {
 export function createPublicFacilityBooking(input: CreatePublicFacilityBookingInput) {
   return api.post<FacilityBooking>("/public/facility-bookings", input);
 }
+
+export interface ContactMessageInput {
+  name: string;
+  email?: string;
+  phone?: string;
+  message: string;
+}
+
+export function sendContactMessage(input: ContactMessageInput) {
+  return api.post<{ ok: true }>("/public/contact", input);
+}

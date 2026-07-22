@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
-import { GlassPanel } from "@/components/hospitality/glass-panel";
-import { PrimaryButton } from "@/components/hospitality/primary-button";
+import { SiteHeader } from "@/components/guest/site-header";
+import { SiteFooter } from "@/components/guest/site-footer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useGuestRegister } from "@/hooks/use-guest-auth";
+import { usePropertyName } from "@/hooks/use-property-name";
 import { ApiError } from "@/lib/api/client";
 
 interface RegisterSearch {
@@ -27,6 +28,7 @@ export const Route = createFileRoute("/_public/account/register")({
 // created the record in the first place). Prefilled from the confirmation
 // page when reached that way; typed in by hand if reached later.
 function GuestRegister() {
+  const propertyName = usePropertyName();
   const { phone: prefillPhone, email: prefillEmail } = Route.useSearch();
   const navigate = useNavigate();
   const [phone, setPhone] = useState(prefillPhone);
@@ -49,48 +51,52 @@ function GuestRegister() {
   };
 
   return (
-    <div className="mx-auto max-w-md px-6 py-24 md:px-10">
-      <div className="text-eyebrow text-gold/80">My stay</div>
-      <h1 className="mt-3 font-display text-3xl font-medium tracking-tight text-balance">Activate your account</h1>
-      <p className="mt-3 text-sm text-muted-foreground">
-        Enter the phone number you booked with, and set a password to manage your stays from here on.
-      </p>
+    <div className="min-h-screen bg-background">
+      <SiteHeader propertyName={propertyName} />
+      <div className="container-luxe max-w-md pt-40 pb-32">
+        <div className="eyebrow">My Stay</div>
+        <h1 className="display-2 mt-3">Activate your account</h1>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Enter the phone number you booked with, and set a password to manage your stays from here on.
+        </p>
 
-      <GlassPanel strong className="mt-8 p-6">
-        <form onSubmit={submit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="reg-phone">Phone number you booked with</Label>
-            <Input id="reg-phone" value={phone} onChange={(e) => setPhone(e.target.value)} required />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="reg-email">Email</Label>
-            <Input id="reg-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="reg-password">Choose a password</Label>
-            <Input
-              id="reg-password"
-              type="password"
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
-          {error && <p className="text-xs text-danger">{error}</p>}
-          <PrimaryButton type="submit" variant="emerald" className="w-full" disabled={register.isPending}>
-            {register.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-            Activate account
-          </PrimaryButton>
-        </form>
-      </GlassPanel>
+        <div className="glass-card shadow-card mt-8 p-6">
+          <form onSubmit={submit} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="reg-phone">Phone number you booked with</Label>
+              <Input id="reg-phone" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="reg-email">Email</Label>
+              <Input id="reg-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="reg-password">Choose a password</Label>
+              <Input
+                id="reg-password"
+                type="password"
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </div>
+            {error && <p className="text-xs text-destructive">{error}</p>}
+            <button type="submit" className="btn-luxe w-full disabled:opacity-50" disabled={register.isPending}>
+              {register.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              Activate Account
+            </button>
+          </form>
+        </div>
 
-      <p className="mt-6 text-center text-sm text-muted-foreground">
-        Already activated?{" "}
-        <Link to="/account/login" className="text-gold hover:underline">
-          Log in
-        </Link>
-      </p>
+        <p className="mt-6 text-center text-sm text-muted-foreground">
+          Already activated?{" "}
+          <Link to="/account/login" className="text-primary link-underline">
+            Log in
+          </Link>
+        </p>
+      </div>
+      <SiteFooter propertyName={propertyName} />
     </div>
   );
 }

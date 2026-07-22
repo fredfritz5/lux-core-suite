@@ -45,8 +45,16 @@ import { Route as AdminFacilitiesRouteImport } from './routes/admin.facilities'
 import { Route as AdminChannelsRouteImport } from './routes/admin.channels'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as AdminAccountingRouteImport } from './routes/admin.accounting'
+import { Route as PublicWeddingsRouteImport } from './routes/_public.weddings'
+import { Route as PublicSpaRouteImport } from './routes/_public.spa'
+import { Route as PublicRoomsRouteImport } from './routes/_public.rooms'
+import { Route as PublicGalleryRouteImport } from './routes/_public.gallery'
+import { Route as PublicExperiencesRouteImport } from './routes/_public.experiences'
+import { Route as PublicDiningRouteImport } from './routes/_public.dining'
+import { Route as PublicContactRouteImport } from './routes/_public.contact'
 import { Route as PublicConfirmationRouteImport } from './routes/_public.confirmation'
 import { Route as PublicCheckoutRouteImport } from './routes/_public.checkout'
+import { Route as PublicBookingRouteImport } from './routes/_public.booking'
 import { Route as PublicAccountRouteImport } from './routes/_public.account'
 import { Route as AdminPropertyPreviewRouteImport } from './routes/admin.property.preview'
 import { Route as PublicRoomsIdRouteImport } from './routes/_public.rooms.$id'
@@ -232,6 +240,41 @@ const AdminAccountingRoute = AdminAccountingRouteImport.update({
   path: '/accounting',
   getParentRoute: () => AdminRoute,
 } as any)
+const PublicWeddingsRoute = PublicWeddingsRouteImport.update({
+  id: '/weddings',
+  path: '/weddings',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicSpaRoute = PublicSpaRouteImport.update({
+  id: '/spa',
+  path: '/spa',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicRoomsRoute = PublicRoomsRouteImport.update({
+  id: '/rooms',
+  path: '/rooms',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicGalleryRoute = PublicGalleryRouteImport.update({
+  id: '/gallery',
+  path: '/gallery',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicExperiencesRoute = PublicExperiencesRouteImport.update({
+  id: '/experiences',
+  path: '/experiences',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicDiningRoute = PublicDiningRouteImport.update({
+  id: '/dining',
+  path: '/dining',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicContactRoute = PublicContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => PublicRoute,
+} as any)
 const PublicConfirmationRoute = PublicConfirmationRouteImport.update({
   id: '/confirmation',
   path: '/confirmation',
@@ -240,6 +283,11 @@ const PublicConfirmationRoute = PublicConfirmationRouteImport.update({
 const PublicCheckoutRoute = PublicCheckoutRouteImport.update({
   id: '/checkout',
   path: '/checkout',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicBookingRoute = PublicBookingRouteImport.update({
+  id: '/booking',
+  path: '/booking',
   getParentRoute: () => PublicRoute,
 } as any)
 const PublicAccountRoute = PublicAccountRouteImport.update({
@@ -253,9 +301,9 @@ const AdminPropertyPreviewRoute = AdminPropertyPreviewRouteImport.update({
   getParentRoute: () => AdminPropertyRoute,
 } as any)
 const PublicRoomsIdRoute = PublicRoomsIdRouteImport.update({
-  id: '/rooms/$id',
-  path: '/rooms/$id',
-  getParentRoute: () => PublicRoute,
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => PublicRoomsRoute,
 } as any)
 const PublicAccountRegisterRoute = PublicAccountRegisterRouteImport.update({
   id: '/register',
@@ -279,8 +327,16 @@ export interface FileRoutesByFullPath {
   '/super': typeof SuperRouteWithChildren
   '/super-login': typeof SuperLoginRoute
   '/account': typeof PublicAccountRouteWithChildren
+  '/booking': typeof PublicBookingRoute
   '/checkout': typeof PublicCheckoutRoute
   '/confirmation': typeof PublicConfirmationRoute
+  '/contact': typeof PublicContactRoute
+  '/dining': typeof PublicDiningRoute
+  '/experiences': typeof PublicExperiencesRoute
+  '/gallery': typeof PublicGalleryRoute
+  '/rooms': typeof PublicRoomsRouteWithChildren
+  '/spa': typeof PublicSpaRoute
+  '/weddings': typeof PublicWeddingsRoute
   '/admin/accounting': typeof AdminAccountingRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/channels': typeof AdminChannelsRoute
@@ -319,8 +375,16 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/super-login': typeof SuperLoginRoute
   '/account': typeof PublicAccountRouteWithChildren
+  '/booking': typeof PublicBookingRoute
   '/checkout': typeof PublicCheckoutRoute
   '/confirmation': typeof PublicConfirmationRoute
+  '/contact': typeof PublicContactRoute
+  '/dining': typeof PublicDiningRoute
+  '/experiences': typeof PublicExperiencesRoute
+  '/gallery': typeof PublicGalleryRoute
+  '/rooms': typeof PublicRoomsRouteWithChildren
+  '/spa': typeof PublicSpaRoute
+  '/weddings': typeof PublicWeddingsRoute
   '/admin/accounting': typeof AdminAccountingRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/channels': typeof AdminChannelsRoute
@@ -365,8 +429,16 @@ export interface FileRoutesById {
   '/super': typeof SuperRouteWithChildren
   '/super-login': typeof SuperLoginRoute
   '/_public/account': typeof PublicAccountRouteWithChildren
+  '/_public/booking': typeof PublicBookingRoute
   '/_public/checkout': typeof PublicCheckoutRoute
   '/_public/confirmation': typeof PublicConfirmationRoute
+  '/_public/contact': typeof PublicContactRoute
+  '/_public/dining': typeof PublicDiningRoute
+  '/_public/experiences': typeof PublicExperiencesRoute
+  '/_public/gallery': typeof PublicGalleryRoute
+  '/_public/rooms': typeof PublicRoomsRouteWithChildren
+  '/_public/spa': typeof PublicSpaRoute
+  '/_public/weddings': typeof PublicWeddingsRoute
   '/admin/accounting': typeof AdminAccountingRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/channels': typeof AdminChannelsRoute
@@ -412,8 +484,16 @@ export interface FileRouteTypes {
     | '/super'
     | '/super-login'
     | '/account'
+    | '/booking'
     | '/checkout'
     | '/confirmation'
+    | '/contact'
+    | '/dining'
+    | '/experiences'
+    | '/gallery'
+    | '/rooms'
+    | '/spa'
+    | '/weddings'
     | '/admin/accounting'
     | '/admin/analytics'
     | '/admin/channels'
@@ -452,8 +532,16 @@ export interface FileRouteTypes {
     | '/signup'
     | '/super-login'
     | '/account'
+    | '/booking'
     | '/checkout'
     | '/confirmation'
+    | '/contact'
+    | '/dining'
+    | '/experiences'
+    | '/gallery'
+    | '/rooms'
+    | '/spa'
+    | '/weddings'
     | '/admin/accounting'
     | '/admin/analytics'
     | '/admin/channels'
@@ -497,8 +585,16 @@ export interface FileRouteTypes {
     | '/super'
     | '/super-login'
     | '/_public/account'
+    | '/_public/booking'
     | '/_public/checkout'
     | '/_public/confirmation'
+    | '/_public/contact'
+    | '/_public/dining'
+    | '/_public/experiences'
+    | '/_public/gallery'
+    | '/_public/rooms'
+    | '/_public/spa'
+    | '/_public/weddings'
     | '/admin/accounting'
     | '/admin/analytics'
     | '/admin/channels'
@@ -798,6 +894,55 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAccountingRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_public/weddings': {
+      id: '/_public/weddings'
+      path: '/weddings'
+      fullPath: '/weddings'
+      preLoaderRoute: typeof PublicWeddingsRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/spa': {
+      id: '/_public/spa'
+      path: '/spa'
+      fullPath: '/spa'
+      preLoaderRoute: typeof PublicSpaRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/rooms': {
+      id: '/_public/rooms'
+      path: '/rooms'
+      fullPath: '/rooms'
+      preLoaderRoute: typeof PublicRoomsRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/gallery': {
+      id: '/_public/gallery'
+      path: '/gallery'
+      fullPath: '/gallery'
+      preLoaderRoute: typeof PublicGalleryRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/experiences': {
+      id: '/_public/experiences'
+      path: '/experiences'
+      fullPath: '/experiences'
+      preLoaderRoute: typeof PublicExperiencesRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/dining': {
+      id: '/_public/dining'
+      path: '/dining'
+      fullPath: '/dining'
+      preLoaderRoute: typeof PublicDiningRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/contact': {
+      id: '/_public/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof PublicContactRouteImport
+      parentRoute: typeof PublicRoute
+    }
     '/_public/confirmation': {
       id: '/_public/confirmation'
       path: '/confirmation'
@@ -810,6 +955,13 @@ declare module '@tanstack/react-router' {
       path: '/checkout'
       fullPath: '/checkout'
       preLoaderRoute: typeof PublicCheckoutRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/booking': {
+      id: '/_public/booking'
+      path: '/booking'
+      fullPath: '/booking'
+      preLoaderRoute: typeof PublicBookingRouteImport
       parentRoute: typeof PublicRoute
     }
     '/_public/account': {
@@ -828,10 +980,10 @@ declare module '@tanstack/react-router' {
     }
     '/_public/rooms/$id': {
       id: '/_public/rooms/$id'
-      path: '/rooms/$id'
+      path: '/$id'
       fullPath: '/rooms/$id'
       preLoaderRoute: typeof PublicRoomsIdRouteImport
-      parentRoute: typeof PublicRoute
+      parentRoute: typeof PublicRoomsRoute
     }
     '/_public/account/register': {
       id: '/_public/account/register'
@@ -864,20 +1016,46 @@ const PublicAccountRouteWithChildren = PublicAccountRoute._addFileChildren(
   PublicAccountRouteChildren,
 )
 
+interface PublicRoomsRouteChildren {
+  PublicRoomsIdRoute: typeof PublicRoomsIdRoute
+}
+
+const PublicRoomsRouteChildren: PublicRoomsRouteChildren = {
+  PublicRoomsIdRoute: PublicRoomsIdRoute,
+}
+
+const PublicRoomsRouteWithChildren = PublicRoomsRoute._addFileChildren(
+  PublicRoomsRouteChildren,
+)
+
 interface PublicRouteChildren {
   PublicAccountRoute: typeof PublicAccountRouteWithChildren
+  PublicBookingRoute: typeof PublicBookingRoute
   PublicCheckoutRoute: typeof PublicCheckoutRoute
   PublicConfirmationRoute: typeof PublicConfirmationRoute
+  PublicContactRoute: typeof PublicContactRoute
+  PublicDiningRoute: typeof PublicDiningRoute
+  PublicExperiencesRoute: typeof PublicExperiencesRoute
+  PublicGalleryRoute: typeof PublicGalleryRoute
+  PublicRoomsRoute: typeof PublicRoomsRouteWithChildren
+  PublicSpaRoute: typeof PublicSpaRoute
+  PublicWeddingsRoute: typeof PublicWeddingsRoute
   PublicIndexRoute: typeof PublicIndexRoute
-  PublicRoomsIdRoute: typeof PublicRoomsIdRoute
 }
 
 const PublicRouteChildren: PublicRouteChildren = {
   PublicAccountRoute: PublicAccountRouteWithChildren,
+  PublicBookingRoute: PublicBookingRoute,
   PublicCheckoutRoute: PublicCheckoutRoute,
   PublicConfirmationRoute: PublicConfirmationRoute,
+  PublicContactRoute: PublicContactRoute,
+  PublicDiningRoute: PublicDiningRoute,
+  PublicExperiencesRoute: PublicExperiencesRoute,
+  PublicGalleryRoute: PublicGalleryRoute,
+  PublicRoomsRoute: PublicRoomsRouteWithChildren,
+  PublicSpaRoute: PublicSpaRoute,
+  PublicWeddingsRoute: PublicWeddingsRoute,
   PublicIndexRoute: PublicIndexRoute,
-  PublicRoomsIdRoute: PublicRoomsIdRoute,
 }
 
 const PublicRouteWithChildren =

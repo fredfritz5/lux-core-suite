@@ -3,11 +3,12 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CheckCircle2, IdCard, Loader2 } from "lucide-react";
-import { GlassPanel } from "@/components/hospitality/glass-panel";
-import { PrimaryButton } from "@/components/hospitality/primary-button";
+import { SiteHeader } from "@/components/guest/site-header";
+import { SiteFooter } from "@/components/guest/site-footer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { usePropertyName } from "@/hooks/use-property-name";
 import { completePublicRegistration, getPublicReservation, payPublicReservationWithMpesa } from "@/lib/api/public";
 import { ApiError } from "@/lib/api/client";
 import { currency, formatDate } from "@/lib/format";
@@ -57,17 +58,17 @@ function RegistrationPanel({ reservationId, completed }: { reservationId: string
 
   if (completed) {
     return (
-      <GlassPanel className="mx-auto mt-6 max-w-xl p-6 text-left">
-        <div className="flex items-center gap-2 text-sm text-emerald">
+      <div className="mx-auto mt-6 max-w-xl bg-card border border-border p-6 text-left">
+        <div className="flex items-center gap-2 text-sm text-primary">
           <CheckCircle2 className="h-4 w-4" /> Registration complete — check-in will be quick when you arrive.
         </div>
-      </GlassPanel>
+      </div>
     );
   }
 
   return (
-    <GlassPanel className="mx-auto mt-6 max-w-xl p-6 text-left">
-      <div className="mb-1 flex items-center gap-2 font-display text-base font-medium">
+    <div className="mx-auto mt-6 max-w-xl bg-card border border-border p-6 text-left">
+      <div className="mb-1 flex items-center gap-2 font-display text-base">
         <IdCard className="h-4 w-4 text-muted-foreground" /> Complete your registration
       </div>
       <p className="mb-4 text-xs text-muted-foreground">
@@ -94,20 +95,20 @@ function RegistrationPanel({ reservationId, completed }: { reservationId: string
           <Input id="id-number" value={idNumber} onChange={(e) => setIdNumber(e.target.value)} />
         </div>
       </div>
-      <PrimaryButton
-        variant="ghost"
-        className="mt-4 w-full"
+      <button
+        className="btn-luxe mt-4 w-full disabled:opacity-50"
         disabled={submit.isPending || !idNumber.trim()}
         onClick={() => submit.mutate()}
       >
         {submit.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
         Save registration
-      </PrimaryButton>
-    </GlassPanel>
+      </button>
+    </div>
   );
 }
 
 function Confirmation() {
+  const propertyName = usePropertyName();
   const { reservationId } = Route.useSearch();
   const [phone, setPhone] = useState("");
   const [pushSent, setPushSent] = useState(false);
@@ -132,27 +133,39 @@ function Confirmation() {
 
   if (!reservationId) {
     return (
-      <div className="mx-auto max-w-3xl px-6 py-32 text-center">
-        <h1 className="font-display text-3xl">No reservation to show</h1>
-        <Link to="/" className="mt-6 inline-block text-gold">
-          Back to stays →
-        </Link>
+      <div className="min-h-screen bg-background">
+        <SiteHeader propertyName={propertyName} />
+        <div className="container-luxe py-32 text-center">
+          <h1 className="display-2">No reservation to show</h1>
+          <Link to="/" className="mt-6 inline-block text-primary link-underline">
+            Back to stays →
+          </Link>
+        </div>
+        <SiteFooter propertyName={propertyName} />
       </div>
     );
   }
 
   if (reservation.isLoading) {
     return (
-      <div className="grid h-96 place-items-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      <div className="min-h-screen bg-background">
+        <SiteHeader propertyName={propertyName} />
+        <div className="grid h-96 place-items-center">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+        <SiteFooter propertyName={propertyName} />
       </div>
     );
   }
 
   if (!reservation.data) {
     return (
-      <div className="mx-auto max-w-3xl px-6 py-32 text-center">
-        <h1 className="font-display text-3xl">Reservation not found</h1>
+      <div className="min-h-screen bg-background">
+        <SiteHeader propertyName={propertyName} />
+        <div className="container-luxe py-32 text-center">
+          <h1 className="display-2">Reservation not found</h1>
+        </div>
+        <SiteFooter propertyName={propertyName} />
       </div>
     );
   }
@@ -162,83 +175,83 @@ function Confirmation() {
   const total = Number(r.room?.roomType?.basePrice ?? 0) * n;
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-24 text-center md:px-10">
-      <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-soft ring-1 ring-emerald/40">
-        <CheckCircle2 className="h-6 w-6 text-emerald" />
-      </div>
-      <div className="mt-6 text-eyebrow text-gold/80">Confirmation · {r.id.slice(-8).toUpperCase()}</div>
-      <h1 className="mt-3 font-display text-4xl font-medium tracking-tight md:text-5xl text-balance">
-        Your room is reserved.
-      </h1>
-      <p className="mx-auto mt-6 max-w-lg text-base leading-relaxed text-muted-foreground">
-        Pay now via M-Pesa to secure it, or pay at check-in.
-      </p>
-
-      <GlassPanel strong className="mx-auto mt-12 max-w-xl p-6 text-left">
-        <div className="grid grid-cols-2 gap-6 text-sm">
-          <Field label="Guest" value={r.guest?.name ?? ""} />
-          <Field label="Room" value={`${r.room?.roomType?.name ?? ""} · ${r.room?.label ?? ""}`} />
-          <Field label="Check-in" value={formatDate(r.checkIn)} />
-          <Field label="Check-out" value={formatDate(r.checkOut)} />
-          <Field label="Status" value={r.status.replace("_", " ")} />
-          <Field label="Total due" value={currency(total)} />
+    <div className="min-h-screen bg-background">
+      <SiteHeader propertyName={propertyName} />
+      <div className="container-luxe pt-32 pb-24 text-center">
+        <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-primary/10 ring-1 ring-primary/30">
+          <CheckCircle2 className="h-6 w-6 text-primary" />
         </div>
-      </GlassPanel>
-
-      {!pushSent ? (
-        <GlassPanel className="mx-auto mt-6 max-w-xl p-6 text-left">
-          <div className="mb-4 font-display text-base font-medium">Pay with M-Pesa</div>
-          <div className="flex gap-3">
-            <div className="flex-1 space-y-1.5">
-              <Label htmlFor="pay-phone">Phone number</Label>
-              <Input
-                id="pay-phone"
-                placeholder="2547XXXXXXXX"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-              />
-            </div>
-          </div>
-          <PrimaryButton
-            variant="gold"
-            className="mt-4 w-full"
-            disabled={pay.isPending || !/^254\d{9}$/.test(phone)}
-            onClick={() => pay.mutate({ phoneNumber: phone, amount: total })}
-          >
-            {pay.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-            Pay {currency(total)}
-          </PrimaryButton>
-        </GlassPanel>
-      ) : (
-        <GlassPanel className="mx-auto mt-6 max-w-xl p-6 text-left">
-          <p className="text-sm text-foreground/90">
-            An M-Pesa prompt was sent to {phone}. Enter your PIN on your phone to complete payment.
-          </p>
-        </GlassPanel>
-      )}
-
-      <RegistrationPanel reservationId={r.id} completed={Boolean(r.registrationCompletedAt)} />
-
-      <GlassPanel className="mx-auto mt-6 max-w-xl p-6 text-left">
-        <div className="mb-1 font-display text-base font-medium">Manage this stay online</div>
-        <p className="mb-4 text-xs text-muted-foreground">
-          Create an account to view this booking, your invoice, and any future stays in one place.
+        <div className="mt-6 eyebrow">Confirmation · {r.id.slice(-8).toUpperCase()}</div>
+        <h1 className="display-1 mt-3">Your room is reserved.</h1>
+        <p className="mx-auto mt-6 max-w-lg text-lg leading-relaxed text-muted-foreground">
+          Pay now via M-Pesa to secure it, or pay at check-in.
         </p>
-        <Link
-          to="/account/register"
-          search={{ phone: r.guest?.phone ?? "", email: r.guest?.email ?? "" }}
-        >
-          <PrimaryButton variant="ghost" className="w-full">
-            Create your account
-          </PrimaryButton>
-        </Link>
-      </GlassPanel>
 
-      <div className="mt-10 flex justify-center gap-3">
-        <Link to="/">
-          <PrimaryButton variant="ghost">Back to stays</PrimaryButton>
-        </Link>
+        <div className="glass-card shadow-luxe mx-auto mt-12 max-w-xl p-6 text-left">
+          <div className="grid grid-cols-2 gap-6 text-sm">
+            <Field label="Guest" value={r.guest?.name ?? ""} />
+            <Field label="Room" value={`${r.room?.roomType?.name ?? ""} · ${r.room?.label ?? ""}`} />
+            <Field label="Check-in" value={formatDate(r.checkIn)} />
+            <Field label="Check-out" value={formatDate(r.checkOut)} />
+            <Field label="Status" value={r.status.replace("_", " ")} />
+            <Field label="Total due" value={currency(total)} />
+          </div>
+        </div>
+
+        {!pushSent ? (
+          <div className="mx-auto mt-6 max-w-xl bg-card border border-border p-6 text-left">
+            <div className="mb-4 font-display text-base">Pay with M-Pesa</div>
+            <div className="flex gap-3">
+              <div className="flex-1 space-y-1.5">
+                <Label htmlFor="pay-phone">Phone number</Label>
+                <Input
+                  id="pay-phone"
+                  placeholder="2547XXXXXXXX"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
+              </div>
+            </div>
+            <button
+              className="btn-luxe mt-4 w-full disabled:opacity-50"
+              disabled={pay.isPending || !/^254\d{9}$/.test(phone)}
+              onClick={() => pay.mutate({ phoneNumber: phone, amount: total })}
+            >
+              {pay.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              Pay {currency(total)}
+            </button>
+          </div>
+        ) : (
+          <div className="mx-auto mt-6 max-w-xl bg-card border border-border p-6 text-left">
+            <p className="text-sm text-foreground/90">
+              An M-Pesa prompt was sent to {phone}. Enter your PIN on your phone to complete payment.
+            </p>
+          </div>
+        )}
+
+        <RegistrationPanel reservationId={r.id} completed={Boolean(r.registrationCompletedAt)} />
+
+        <div className="mx-auto mt-6 max-w-xl bg-card border border-border p-6 text-left">
+          <div className="mb-1 font-display text-base">Manage this stay online</div>
+          <p className="mb-4 text-xs text-muted-foreground">
+            Create an account to view this booking, your invoice, and any future stays in one place.
+          </p>
+          <Link to="/account/register" search={{ phone: r.guest?.phone ?? "", email: r.guest?.email ?? "" }}>
+            <button className="w-full border border-border py-3 text-sm tracking-[0.18em] uppercase font-medium hover:border-primary hover:text-primary transition">
+              Create your account
+            </button>
+          </Link>
+        </div>
+
+        <div className="mt-10 flex justify-center gap-3">
+          <Link to="/">
+            <span className="text-sm tracking-[0.18em] uppercase font-medium link-underline cursor-pointer">
+              Back to stays
+            </span>
+          </Link>
+        </div>
       </div>
+      <SiteFooter propertyName={propertyName} />
     </div>
   );
 }

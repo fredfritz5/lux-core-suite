@@ -1,11 +1,8 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, Calendar, Loader2, MapPin } from "lucide-react";
+import { ArrowUpRight, Calendar, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import heroHotel from "@/assets/hero-hotel.jpg";
-import { GlassPanel } from "@/components/hospitality/glass-panel";
-import { PrimaryButton } from "@/components/hospitality/primary-button";
 import {
   Dialog,
   DialogContent,
@@ -17,10 +14,11 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useReveal } from "@/hooks/use-reveal";
+import { usePropertyName } from "@/hooks/use-property-name";
 import {
   createPublicFacilityBooking,
   listPublicFacilities,
-  listPublicProperties,
   listPublicRoomTypes,
 } from "@/lib/api/public";
 import { ApiError } from "@/lib/api/client";
@@ -81,9 +79,7 @@ function BookFacilityDialog({ facility }: { facility: Facility }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <PrimaryButton variant="gold" size="sm">
-          Reserve
-        </PrimaryButton>
+        <button className="text-sm tracking-[0.18em] uppercase font-medium link-underline">Reserve</button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
@@ -123,15 +119,10 @@ function BookFacilityDialog({ facility }: { facility: Facility }) {
           </div>
         </div>
         <DialogFooter>
-          <PrimaryButton
-            variant="gold"
-            className="w-full"
-            disabled={!name || book.isPending}
-            onClick={() => book.mutate()}
-          >
+          <button className="btn-luxe w-full" disabled={!name || book.isPending} onClick={() => book.mutate()}>
             {book.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
             Confirm booking
-          </PrimaryButton>
+          </button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -139,101 +130,92 @@ function BookFacilityDialog({ facility }: { facility: Facility }) {
 }
 
 function BookHome() {
-  const properties = useQuery({ queryKey: ["public", "properties"], queryFn: listPublicProperties });
+  const ref = useReveal<HTMLDivElement>();
+  const propertyName = usePropertyName();
   const roomTypes = useQuery({ queryKey: ["public", "room-types"], queryFn: listPublicRoomTypes });
   const facilities = useQuery({ queryKey: ["public", "facilities"], queryFn: listPublicFacilities });
 
   const [checkIn, setCheckIn] = useState(defaultDate(1));
   const [checkOut, setCheckOut] = useState(defaultDate(3));
-
-  const propertyName = properties.data?.[0]?.name ?? "Your stay";
-
   const search = useMemo(() => ({ checkIn, checkOut }), [checkIn, checkOut]);
 
   return (
-    <div className="relative">
+    <div ref={ref}>
       {/* CINEMATIC HERO */}
-      <section className="relative isolate min-h-[92vh] overflow-hidden">
-        <div className="absolute inset-0 -z-10 overflow-hidden">
-          <img
-            src={heroHotel}
-            alt="Luxury hotel"
-            width={1920}
-            height={1200}
-            className="absolute inset-0 h-full w-full animate-slow-zoom object-cover"
-          />
-        </div>
-        <div className="absolute inset-0 -z-10 bg-gradient-to-b from-[#0b1410]/70 via-[#0b1410]/45 to-background" />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#0b1410]/55 via-transparent to-transparent" />
+      <section className="relative isolate min-h-[92vh] overflow-hidden bg-[#0e1e17]">
+        <div
+          className="absolute inset-0 -z-10 slow-zoom"
+          style={{
+            background:
+              "radial-gradient(1200px 700px at 20% 10%, rgb(47 107 79 / 0.35), transparent 60%), radial-gradient(900px 600px at 85% 90%, rgb(31 41 55 / 0.35), transparent 60%)",
+          }}
+        />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-b from-black/40 via-black/20 to-background" />
 
-        {/* Top brand strip */}
-        <div className="relative z-10 mx-auto flex max-w-[1400px] items-center justify-between px-6 pt-8 md:px-10">
-          <div className="font-display text-sm font-semibold tracking-tight text-white">
-            Hospitality<span className="text-white/60"> Core</span>
-          </div>
-          <div className="hidden items-center gap-8 text-xs font-medium uppercase tracking-[0.18em] text-white/75 md:flex">
-            <a href="#rooms" className="transition-colors hover:text-white">Rooms</a>
-            <a href="#property" className="transition-colors hover:text-white">The property</a>
-            <a href="#rooms" className="transition-colors hover:text-white">Reserve</a>
-          </div>
-        </div>
-
-        <div className="relative z-10 mx-auto max-w-[1400px] px-6 pb-40 pt-24 md:px-10 md:pb-56 md:pt-36">
-          <div className="max-w-3xl animate-fade-up">
+        <div className="relative z-10 container-luxe flex min-h-[92vh] flex-col justify-end pb-40 pt-36">
+          <div data-reveal className="reveal max-w-3xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.22em] text-white/90 backdrop-blur">
               <span className="h-1.5 w-1.5 rounded-full bg-primary" />
               {propertyName}
             </div>
-            <h1 className="mt-8 font-display text-[56px] font-semibold leading-[1.02] tracking-[-0.035em] text-white text-balance md:text-[80px]">
-              A stay,<br />
-              <span className="font-light italic text-white/85">unhurried.</span>
+            <h1 className="display-1 mt-8 text-white">
+              A stay,
+              <br />
+              <span className="italic font-light text-white/85">unhurried.</span>
             </h1>
-            <p className="mt-8 max-w-xl text-lg leading-relaxed text-white/85 md:text-xl">
-              Reserve directly with the property. Real-time availability, instant confirmation,
-              and settlement via M-Pesa or card — no booking fees.
+            <p className="mt-8 max-w-xl text-lg leading-relaxed text-white/85">
+              Reserve directly with the property — real-time availability, instant confirmation, and
+              settlement via M-Pesa or card, with no booking fees.
             </p>
           </div>
         </div>
 
         {/* Search widget */}
-        <div className="relative z-10 mx-auto -mt-28 max-w-[960px] px-6 md:px-10">
-          <GlassPanel strong className="grid grid-cols-1 gap-px overflow-hidden bg-border md:grid-cols-[1fr_1fr_auto]">
-            <Field
-              icon={<Calendar className="h-4 w-4" />}
-              label="Arrival"
-              value={checkIn}
-              onChange={setCheckIn}
-            />
-            <Field
-              icon={<Calendar className="h-4 w-4" />}
-              label="Departure"
-              value={checkOut}
-              onChange={setCheckOut}
-            />
-            <div className="flex items-stretch bg-white p-2.5">
-              <a href="#rooms" className="w-full">
-                <PrimaryButton variant="emerald" size="lg" className="h-full w-full rounded-lg">
-                  View rooms
-                  <ArrowUpRight className="h-4 w-4" />
-                </PrimaryButton>
-              </a>
-            </div>
-          </GlassPanel>
+        <div className="relative z-10 mx-auto -mt-24 max-w-[900px] px-6 pb-20 md:px-10">
+          <div className="glass-card shadow-luxe grid grid-cols-1 gap-px overflow-hidden bg-border md:grid-cols-[1fr_1fr_auto] rounded-sm">
+            <label className="flex items-center gap-4 bg-card p-5">
+              <Calendar className="h-4 w-4 text-primary shrink-0" />
+              <div className="min-w-0 flex-1">
+                <div className="eyebrow !text-[10px]">Arrival</div>
+                <input
+                  type="date"
+                  value={checkIn}
+                  onChange={(e) => setCheckIn(e.target.value)}
+                  className="w-full bg-transparent font-medium text-foreground focus:outline-none"
+                />
+              </div>
+            </label>
+            <label className="flex items-center gap-4 bg-card p-5">
+              <Calendar className="h-4 w-4 text-primary shrink-0" />
+              <div className="min-w-0 flex-1">
+                <div className="eyebrow !text-[10px]">Departure</div>
+                <input
+                  type="date"
+                  value={checkOut}
+                  onChange={(e) => setCheckOut(e.target.value)}
+                  className="w-full bg-transparent font-medium text-foreground focus:outline-none"
+                />
+              </div>
+            </label>
+            <Link to="/rooms" search={search} className="flex items-stretch bg-card p-2">
+              <span className="btn-luxe h-full w-full">
+                View Rooms <ArrowUpRight className="h-4 w-4" />
+              </span>
+            </Link>
+          </div>
         </div>
       </section>
 
-      {/* Rooms */}
-      <section id="rooms" className="mx-auto max-w-[1400px] px-6 py-32 md:px-10">
+      {/* Rooms teaser */}
+      <section className="container-luxe py-28">
         <div className="mb-14 flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
           <div>
-            <div className="text-eyebrow">Accommodation</div>
-            <h2 className="mt-3 font-display text-4xl font-semibold tracking-[-0.03em] md:text-5xl">
-              Choose your room
-            </h2>
-            <p className="mt-4 max-w-md text-base text-muted-foreground">
-              Each room considered, each detail intentional. Rates reflect your selected dates.
-            </p>
+            <div className="eyebrow">Accommodation</div>
+            <h2 className="display-2 mt-3">Choose your room</h2>
           </div>
+          <Link to="/rooms" search={search} className="text-sm tracking-[0.18em] uppercase font-medium link-underline">
+            View all rooms
+          </Link>
         </div>
 
         {roomTypes.isLoading ? (
@@ -241,75 +223,58 @@ function BookHome() {
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
         ) : (roomTypes.data ?? []).length === 0 ? (
-          <p className="text-sm text-muted-foreground">No room types published yet.</p>
+          <p className="text-muted-foreground">No room types published yet.</p>
         ) : (
-          <div className="grid gap-8 md:grid-cols-3">
-            {(roomTypes.data ?? []).map((r, i) => (
+          <div className="grid gap-6 md:grid-cols-3">
+            {(roomTypes.data ?? []).slice(0, 3).map((r, i) => (
               <Link
                 key={r.id}
                 to="/rooms/$id"
                 params={{ id: r.id }}
                 search={search}
-                className="group animate-fade-up"
-                style={{ animationDelay: `${i * 90}ms` }}
+                data-reveal
+                style={{ transitionDelay: `${i * 90}ms` }}
+                className="reveal group bg-card border border-border p-8 flex flex-col justify-between hover:border-primary/40 transition"
               >
-                <article className="flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card p-8 shadow-elegant transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_24px_50px_-20px_rgb(17_24_39/0.18)]">
+                <div>
+                  <div className="eyebrow text-primary/70">Suite</div>
+                  <div className="mt-3 font-display text-2xl">{r.name}</div>
+                </div>
+                <div className="mt-10 flex items-end justify-between border-t border-border pt-6">
                   <div>
-                    <div className="text-eyebrow text-primary/70">Suite</div>
-                    <div className="mt-3 font-display text-2xl font-semibold tracking-tight text-foreground">
-                      {r.name}
+                    <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">From</div>
+                    <div className="mt-1 font-display text-2xl">
+                      {currency(r.basePrice)}
+                      <span className="ml-1 text-sm font-normal text-muted-foreground">/ night</span>
                     </div>
                   </div>
-                  <div className="mt-10 flex items-end justify-between border-t border-border pt-6">
-                    <div>
-                      <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">From</div>
-                      <div className="mt-1 font-display text-3xl font-semibold tracking-tight text-foreground">
-                        {currency(r.basePrice)}
-                        <span className="ml-1 text-sm font-normal text-muted-foreground">/ night</span>
-                      </div>
-                    </div>
-                    <div className="rounded-full border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
-                      Reserve →
-                    </div>
-                  </div>
-                </article>
+                  <span className="text-sm tracking-[0.18em] uppercase font-medium link-underline">Reserve</span>
+                </div>
               </Link>
             ))}
           </div>
         )}
       </section>
 
-      {/* Facilities — only shown when the tenant actually has any; most
-          won't, since a facility type has to be enabled by Super Admin and
-          then created by the property before it ever appears here. Card
-          treatment matches the Rooms section above for consistency. */}
+      {/* Facilities — only shown when the tenant actually has any */}
       {(facilities.data ?? []).length > 0 && (
-        <section className="mx-auto max-w-[1400px] px-6 pb-24 md:px-10">
+        <section className="container-luxe pb-28">
           <div className="mb-10">
-            <div className="text-eyebrow">Facilities</div>
-            <h2 className="mt-2 font-display text-3xl font-semibold tracking-[-0.03em] md:text-4xl">
-              Book a space
-            </h2>
+            <div className="eyebrow">On the Property</div>
+            <h2 className="display-2 mt-3">Book a space</h2>
           </div>
-          <div className="grid gap-8 md:grid-cols-3">
+          <div className="grid gap-6 md:grid-cols-3">
             {(facilities.data ?? []).map((f) => (
-              <article
-                key={f.id}
-                className="flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card p-8 shadow-elegant transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_24px_50px_-20px_rgb(17_24_39/0.18)]"
-              >
+              <div key={f.id} className="bg-card border border-border p-8 flex flex-col justify-between">
                 <div>
-                  <div className="text-eyebrow text-primary/70">{FACILITY_TYPE_LABELS[f.type]}</div>
-                  <div className="mt-3 font-display text-2xl font-semibold tracking-tight text-foreground">
-                    {f.name}
-                  </div>
-                  {f.capacity && (
-                    <p className="mt-2 text-sm text-muted-foreground">Up to {f.capacity} people</p>
-                  )}
+                  <div className="eyebrow text-primary/70">{FACILITY_TYPE_LABELS[f.type]}</div>
+                  <div className="mt-3 font-display text-2xl">{f.name}</div>
+                  {f.capacity && <p className="mt-2 text-sm text-muted-foreground">Up to {f.capacity} people</p>}
                 </div>
                 <div className="mt-10 flex items-end justify-between border-t border-border pt-6">
                   <div>
                     <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Price</div>
-                    <div className="mt-1 font-display text-3xl font-semibold tracking-tight text-foreground">
+                    <div className="mt-1 font-display text-2xl">
                       {currency(f.basePrice)}
                       {f.pricingMode === "HOURLY" && (
                         <span className="ml-1 text-sm font-normal text-muted-foreground">/ hour</span>
@@ -318,58 +283,11 @@ function BookHome() {
                   </div>
                   <BookFacilityDialog facility={f} />
                 </div>
-              </article>
+              </div>
             ))}
           </div>
         </section>
       )}
-
-      <section id="property" className="mx-auto max-w-[1400px] px-6 pb-32 md:px-10">
-        <GlassPanel className="flex flex-col gap-3 p-8 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-4">
-            <div className="grid h-10 w-10 place-items-center rounded-full bg-primary/10 text-primary">
-              <MapPin className="h-4 w-4" />
-            </div>
-            <div>
-              <div className="text-eyebrow">The property</div>
-              <div className="mt-1 font-display text-lg font-medium text-foreground">{propertyName}</div>
-            </div>
-          </div>
-          <a href="#rooms" className="text-sm font-medium text-primary hover:underline">
-            See availability →
-          </a>
-        </GlassPanel>
-      </section>
     </div>
   );
 }
-
-function Field({
-  icon,
-  label,
-  value,
-  onChange,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <div className="flex items-center gap-4 bg-white p-5 md:p-6">
-      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{label}</div>
-        <input
-          type="date"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="w-full truncate bg-transparent text-base font-medium text-foreground focus:outline-none"
-        />
-      </div>
-    </div>
-  );
-}
-

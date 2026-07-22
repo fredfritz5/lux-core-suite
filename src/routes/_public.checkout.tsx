@@ -5,10 +5,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
 import { Loader2, ShieldCheck } from "lucide-react";
-import { GlassPanel } from "@/components/hospitality/glass-panel";
-import { PrimaryButton } from "@/components/hospitality/primary-button";
+import { SiteHeader } from "@/components/guest/site-header";
+import { SiteFooter } from "@/components/guest/site-footer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { usePropertyName } from "@/hooks/use-property-name";
 import { listPublicProperties, listPublicRoomTypes, createPublicReservation } from "@/lib/api/public";
 import { ApiError } from "@/lib/api/client";
 import { currency } from "@/lib/format";
@@ -42,6 +43,7 @@ function nights(checkIn: string, checkOut: string) {
 }
 
 function Checkout() {
+  const propertyName = usePropertyName();
   const { roomTypeId, checkIn, checkOut } = Route.useSearch();
   const navigate = useNavigate();
 
@@ -79,17 +81,25 @@ function Checkout() {
 
   if (roomTypes.isLoading || properties.isLoading) {
     return (
-      <div className="grid h-96 place-items-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      <div className="min-h-screen bg-background">
+        <SiteHeader propertyName={propertyName} />
+        <div className="grid h-96 place-items-center">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+        <SiteFooter propertyName={propertyName} />
       </div>
     );
   }
 
   if (!room || !property || !checkIn || !checkOut) {
     return (
-      <div className="mx-auto max-w-3xl px-6 py-32 text-center">
-        <h1 className="font-display text-3xl">Nothing to check out</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Pick a room and dates first.</p>
+      <div className="min-h-screen bg-background">
+        <SiteHeader propertyName={propertyName} />
+        <div className="container-luxe py-32 text-center">
+          <h1 className="display-2">Nothing to check out</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Pick a room and dates first.</p>
+        </div>
+        <SiteFooter propertyName={propertyName} />
       </div>
     );
   }
@@ -99,64 +109,66 @@ function Checkout() {
   const total = basePrice * n;
 
   return (
-    <div className="mx-auto max-w-[1200px] px-6 py-12 md:px-10">
-      <div className="text-eyebrow">Step 2 of 2</div>
-      <h1 className="mt-2 font-display text-3xl font-medium tracking-tight md:text-4xl">
-        Complete your reservation
-      </h1>
+    <div className="min-h-screen bg-background">
+      <SiteHeader propertyName={propertyName} />
+      <div className="container-luxe pt-32 pb-24">
+        <div className="eyebrow">Step 2 of 2</div>
+        <h1 className="display-2 mt-2">Complete your reservation</h1>
 
-      <div className="mt-10 grid gap-8 lg:grid-cols-[1.4fr_1fr]">
-        <form onSubmit={handleSubmit((v) => reserve.mutate(v))} className="space-y-6">
-          <GlassPanel className="p-6">
-            <div className="mb-4 font-display text-base font-medium">Guest details</div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="col-span-2 space-y-1.5">
-                <Label htmlFor="name">Full name</Label>
-                <Input id="name" {...register("name")} />
-                {errors.name && <p className="text-xs text-danger">{errors.name.message}</p>}
-              </div>
-              <div className="col-span-2 space-y-1.5">
-                <Label htmlFor="phone">Phone (for M-Pesa payment)</Label>
-                <Input id="phone" placeholder="2547XXXXXXXX" {...register("phone")} />
-                {errors.phone && <p className="text-xs text-danger">{errors.phone.message}</p>}
-              </div>
-              <div className="col-span-2 space-y-1.5">
-                <Label htmlFor="email">Email (optional)</Label>
-                <Input id="email" type="email" {...register("email")} />
-                {errors.email && <p className="text-xs text-danger">{errors.email.message}</p>}
+        <div className="mt-10 grid gap-8 lg:grid-cols-[1.4fr_1fr]">
+          <form onSubmit={handleSubmit((v) => reserve.mutate(v))} className="space-y-6">
+            <div className="bg-card border border-border p-6">
+              <div className="mb-4 font-display text-lg">Guest details</div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2 space-y-1.5">
+                  <Label htmlFor="name">Full name</Label>
+                  <Input id="name" {...register("name")} />
+                  {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+                </div>
+                <div className="col-span-2 space-y-1.5">
+                  <Label htmlFor="phone">Phone (for M-Pesa payment)</Label>
+                  <Input id="phone" placeholder="2547XXXXXXXX" {...register("phone")} />
+                  {errors.phone && <p className="text-xs text-destructive">{errors.phone.message}</p>}
+                </div>
+                <div className="col-span-2 space-y-1.5">
+                  <Label htmlFor="email">Email (optional)</Label>
+                  <Input id="email" type="email" {...register("email")} />
+                  {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
+                </div>
               </div>
             </div>
-          </GlassPanel>
 
-          <PrimaryButton type="submit" variant="gold" className="w-full" disabled={reserve.isPending}>
-            {reserve.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-            Confirm reservation
-          </PrimaryButton>
-          <p className="flex items-center justify-center gap-1.5 text-[10px] uppercase tracking-widest text-muted-foreground">
-            <ShieldCheck className="h-3 w-3" /> You'll pay via M-Pesa on the next screen
-          </p>
-        </form>
+            <button type="submit" className="btn-luxe w-full" disabled={reserve.isPending}>
+              {reserve.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              Confirm reservation
+            </button>
+            <p className="flex items-center justify-center gap-1.5 text-[10px] uppercase tracking-widest text-muted-foreground">
+              <ShieldCheck className="h-3 w-3" /> You'll pay via M-Pesa on the next screen
+            </p>
+          </form>
 
-        <aside className="lg:sticky lg:top-24 lg:self-start">
-          <GlassPanel strong className="overflow-hidden">
-            <div className="border-b border-border p-5">
-              <div className="text-[10px] uppercase tracking-widest text-gold/80">{property.name}</div>
-              <div className="font-display text-lg font-medium">{room.name}</div>
-              <div className="mt-1 text-[11px] text-muted-foreground">
-                {checkIn} → {checkOut} · {n} night{n > 1 ? "s" : ""}
+          <aside className="lg:sticky lg:top-28 lg:self-start">
+            <div className="glass-card shadow-luxe overflow-hidden">
+              <div className="border-b border-border p-5">
+                <div className="eyebrow !text-[10px]">{property.name}</div>
+                <div className="font-display text-lg">{room.name}</div>
+                <div className="mt-1 text-[11px] text-muted-foreground">
+                  {checkIn} → {checkOut} · {n} night{n > 1 ? "s" : ""}
+                </div>
+              </div>
+              <div className="space-y-2 p-5 text-sm">
+                <Row label={`${currency(basePrice)} × ${n} nights`} value={currency(total)} />
+                <div className="my-3 h-px bg-border" />
+                <Row
+                  label={<span className="font-medium">Total</span>}
+                  value={<span className="font-display text-xl text-foreground">{currency(total)}</span>}
+                />
               </div>
             </div>
-            <div className="space-y-2 p-5 text-sm">
-              <Row label={`${currency(basePrice)} × ${n} nights`} value={currency(total)} />
-              <div className="my-3 h-px bg-muted" />
-              <Row
-                label={<span className="font-medium">Total</span>}
-                value={<span className="font-display text-xl text-foreground">{currency(total)}</span>}
-              />
-            </div>
-          </GlassPanel>
-        </aside>
+          </aside>
+        </div>
       </div>
+      <SiteFooter propertyName={propertyName} />
     </div>
   );
 }

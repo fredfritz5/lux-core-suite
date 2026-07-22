@@ -18,6 +18,7 @@ import {
   createFacilityBooking,
   FacilityNotAvailableError,
 } from "../facilities/facilityService.js";
+import { notifyStaff } from "../notifications/notificationService.js";
 
 const router = Router();
 
@@ -271,6 +272,38 @@ router.post(
       }
       throw error;
     }
+  }),
+);
+
+const contactSchema = z.object({
+  name: z.string().min(1),
+  email: z.string().email().optional(),
+  phone: z.string().min(1).optional(),
+  message: z.string().min(1).max(2000),
+});
+
+// A guest enquiry from the "Contact" page — deliberately routed straight
+// into the same staff notification feed every other real event uses
+// (reservation created, payment completed, etc.), not a fake form that
+// goes nowhere. No new model needed: this is exactly what
+// notifyStaff already exists for.
+router.post(
+  "/public/contact",
+  writeLimiter,
+  asyncHandler(async (req, res) => {
+    const parsed = contactSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    const { name, email, phone, message } = parsed.data;
+    const contactLine = [email, phone].filter(Boolean).join(" · ") || "no contact details given";
+    await notifyStaff(req.publicTenantId!, {
+      type: "guest.enquiry",
+      title: `New enquiry from ${name}`,
+      body: `${message}\n\n— ${name} (${contactLine})`,
+    });
+    res.status(201).json({ ok: true });
   }),
 );
 

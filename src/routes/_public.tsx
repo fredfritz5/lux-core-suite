@@ -133,46 +133,24 @@ function GuestBookLayout() {
   // may arrive as the number 1 rather than the string "1" — compare loosely
   // rather than assuming one specific type.
   const isEmbed = String(search.embed) === "1" || search.embed === true;
+  const name = propertyName ?? "This property";
 
+  // Each page renders its own SiteHeader/SiteFooter (they need per-page
+  // control over the transparent-hero treatment — index/rooms/spa/etc. want
+  // a transparent header over a hero image, checkout/confirmation/account
+  // don't) — this layout only provides the .guest-site theme scope and the
+  // one shared "back to platform" strip every guest page sits above.
   return (
-    <div className="relative min-h-dvh">
-      <Atmosphere variant="skyline" intensity={0.15} />
-      <div className="relative z-10">
-        <header className="sticky top-0 z-30 border-b border-border bg-white/85 backdrop-blur-xl">
-          <div className="mx-auto flex max-w-[1400px] items-center justify-between px-6 py-4 md:px-10">
-            <Link to="/">
-              {propertyName ? (
-                <span className="font-display text-lg font-medium tracking-tight text-foreground">
-                  {propertyName}
-                </span>
-              ) : (
-                <BrandLockup subtitle="Book direct" />
-              )}
-            </Link>
-          </div>
-        </header>
-        <Outlet />
-        <footer className="mt-24 border-t border-border bg-white/80">
-          <div className="mx-auto max-w-[1400px] px-6 py-10 md:px-10">
-            {propertyName && (
-              <div className="font-display text-lg font-medium tracking-tight text-foreground">
-                {propertyName}
-              </div>
-            )}
-            <p className="mt-4 max-w-sm text-xs leading-relaxed text-muted-foreground">
-              Book your stay directly — no third-party fees, and payment happens right here via M-Pesa.
-            </p>
-          </div>
-          <div className="border-t border-border">
-            <div className="mx-auto flex max-w-[1400px] items-center justify-between px-6 py-6 text-[10px] uppercase tracking-widest text-muted-foreground md:px-10">
-              <span>Powered by Hospitality Core</span>
-              {!isEmbed && (
-                <Link to="/platform" className="hover:text-foreground">Back to platform</Link>
-              )}
-            </div>
-          </div>
-        </footer>
-      </div>
+    <div className="guest-site relative min-h-dvh bg-background text-foreground">
+      <Outlet />
+      {!isEmbed && (
+        <div className="bg-[#0d1c16] py-3 text-center text-[10px] uppercase tracking-widest text-white/40">
+          Powered by Hospitality Core ·{" "}
+          <Link to="/platform" className="hover:text-white/70">
+            Back to platform
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

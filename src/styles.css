@@ -218,3 +218,171 @@
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #E8ECE9; border-radius: 10px; }
 ::-webkit-scrollbar-thumb:hover { background: #CBD5CC; }
+
+/* ==========================================================================
+ * Guest site — a separate visual identity, scoped to .guest-site only.
+ *
+ * The staff zones (admin/frontdesk/super) keep the Warm Luxury palette
+ * above (Forest Green/Deep Slate, Manrope/Plus Jakarta Sans) — that theme
+ * was deliberately built and confirmed earlier. This block redefines the
+ * SAME token names (--background, --primary, --font-sans, etc.) but only
+ * inside .guest-site's cascade, so Tailwind utilities like bg-background
+ * or text-foreground repaint correctly for guest-facing pages without
+ * touching a single staff-zone page — the two themes never fight because
+ * neither is declared at :root a second time.
+ * ========================================================================== */
+.guest-site {
+  --font-display: "Fraunces", "Playfair Display", ui-serif, Georgia, serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --background: #f7f8f6;
+  --surface: #eef1ec;
+  --foreground: #1f2937;
+  --card: #ffffff;
+  --card-foreground: #1f2937;
+  --popover: #ffffff;
+  --popover-foreground: #1f2937;
+  --primary: #2f6b4f;
+  --primary-foreground: #ffffff;
+  --primary-hover: #3c7a5a;
+  --primary-deep: #24543f;
+  --secondary: #eef1ec;
+  --secondary-foreground: #1f2937;
+  --muted: #eef1ec;
+  --muted-foreground: #64748b;
+  --accent: #eef1ec;
+  --accent-foreground: #1f2937;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #e5e7eb;
+  --input: #e5e7eb;
+  --ring: #2f6b4f;
+
+  --shadow-luxe: 0 30px 60px -30px rgb(31 41 55 / 0.18), 0 12px 24px -12px rgb(31 41 55 / 0.08);
+  --shadow-card: 0 12px 32px -14px rgb(31 41 55 / 0.14);
+  --shadow-float: 0 24px 48px -20px rgb(47 107 79 / 0.28);
+
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.65;
+
+  h1, h2, h3, h4, h5 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    color: var(--foreground);
+    font-weight: 500;
+  }
+}
+
+@utility container-luxe {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: 1.5rem;
+  max-width: 1360px;
+  @media (min-width: 1024px) { padding-inline: 3rem; }
+}
+
+@utility eyebrow {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+  font-weight: 500;
+}
+
+@utility display-1 {
+  font-family: var(--font-display);
+  font-size: clamp(3rem, 7vw, 5.5rem);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  font-weight: 400;
+}
+
+@utility display-2 {
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 4vw, 3.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  font-weight: 400;
+}
+
+/* Named luxe-hairline, not hairline — the guest zone's own version of a
+ * thin divider (a faded gradient line) differs from the staff zones'
+ * existing `hairline` utility (a plain solid border), and Tailwind v4
+ * doesn't allow two @utility blocks to share one name in the same build. */
+@utility luxe-hairline {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--color-border), transparent);
+}
+
+@utility glass-card {
+  background: color-mix(in oklab, white 82%, transparent);
+  backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid color-mix(in oklab, white 60%, transparent);
+}
+
+@utility btn-luxe {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 1rem 2rem;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: var(--color-primary);
+  color: #fff;
+  border-radius: 2px;
+  transition: all 260ms cubic-bezier(.2,.7,.2,1);
+  position: relative;
+  overflow: hidden;
+  &:hover { background: var(--primary-deep); transform: translateY(-1px); box-shadow: var(--shadow-float); }
+}
+
+@utility btn-ghost {
+  display: inline-flex; align-items: center; gap: .6rem;
+  padding: 1rem 2rem; font-size: 14px; font-weight: 500;
+  letter-spacing: .14em; text-transform: uppercase;
+  border: 1px solid rgb(255 255 255 / .6); color: #fff;
+  border-radius: 2px; backdrop-filter: blur(8px);
+  transition: all 260ms cubic-bezier(.2,.7,.2,1);
+  &:hover { background: rgb(255 255 255 / .12); border-color: #fff; }
+}
+
+@utility reveal {
+  opacity: 0; transform: translateY(28px);
+  transition: opacity 900ms cubic-bezier(.2,.7,.2,1), transform 900ms cubic-bezier(.2,.7,.2,1);
+}
+@utility reveal-in { opacity: 1 !important; transform: none !important; }
+
+@keyframes luxe-slow-zoom {
+  0% { transform: scale(1.08); }
+  100% { transform: scale(1.18); }
+}
+@utility slow-zoom { animation: luxe-slow-zoom 20s ease-in-out infinite alternate; }
+
+@keyframes marquee {
+  from { transform: translateX(0); } to { transform: translateX(-50%); }
+}
+@utility marquee { animation: marquee 40s linear infinite; }
+
+@keyframes float-up {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+@utility float-up { animation: float-up 900ms cubic-bezier(.2,.7,.2,1) both; }
+
+@utility link-underline {
+  position: relative;
+  &::after {
+    content: ""; position: absolute; left: 0; bottom: -4px;
+    width: 100%; height: 1px; background: currentColor;
+    transform: scaleX(0); transform-origin: right;
+    transition: transform 400ms cubic-bezier(.2,.7,.2,1);
+  }
+  &:hover::after { transform: scaleX(1); transform-origin: left; }
+}
