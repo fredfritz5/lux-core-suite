@@ -1,20 +1,14 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useForm, Controller } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Plus } from "lucide-react";
-import { GlassPanel } from "@/components/hospitality/glass-panel";
-import { PageHeader } from "@/components/hospitality/app-shell";
-import { PrimaryButton } from "@/components/hospitality/primary-button";
-import { StatusPill } from "@/components/hospitality/status-pill";
+import { Loader2, Plus, ShieldAlert } from "lucide-react";
+import { OpsShell, StatCard } from "@/components/ops/OpsShell";
+import { useRequireAuth } from "@/hooks/use-auth";
+import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -24,194 +18,190 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createSecurityLog, listSecurityLogs, resolveSecurityLog } from "@/lib/api/security";
 import { listProperties } from "@/lib/api/tenants";
-import { formatDate } from "@/lib/format";
-import { usePropertyContext } from "@/hooks/use-property-context";
+import { getNavForRole } from "@/lib/role-nav";
+import type { SecurityLogType } from "@/lib/api/types";
 
 export const Route = createFileRoute("/admin/security")({
-  component: Security,
+  head: () => ({ meta: [{ title: "Security — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  component: () => (
+    <PropertyProvider>
+      <SecurityPage />
+    </PropertyProvider>
+  ),
 });
 
-const schema = z.object({
-  propertyId: z.string().min(1, "Select a property"),
-  type: z.enum(["VISITOR", "INCIDENT", "PATROL"]),
-  description: z.string().min(1, "Describe what happened"),
-});
-type FormValues = z.infer<typeof schema>;
+const TYPE_TONE: Record<SecurityLogType, string> = {
+  VISITOR: "bg-primary/15 text-primary",
+  INCIDENT: "bg-destructive/15 text-destructive",
+  PATROL: "bg-hairline text-subtle",
+};
 
-function NewLogDialog() {
-  const [open, setOpen] = useState(false);
-  const queryClient = useQueryClient();
-  const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: open });
-  const {
-    register,
-    handleSubmit,
-    control,
-    reset,
-    formState: { errors },
-  } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { type: "VISITOR" } });
-
-  const create = useMutation({
-    mutationFn: createSecurityLog,
-    onSuccess: () => {
-      toast.success("Log entry added");
-      queryClient.invalidateQueries({ queryKey: ["security-logs"] });
-      reset({ type: "VISITOR" });
-      setOpen(false);
-    },
-    onError: () => toast.error("Could not add the log entry."),
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <PrimaryButton variant="emerald" size="sm">
-          <Plus className="h-3.5 w-3.5" /> New entry
-        </PrimaryButton>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>New security log</DialogTitle>
-          <DialogDescription>Visitor entries, incidents, and patrol notes — all in one log.</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleSubmit((v) => create.mutate(v))} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label>Property</Label>
-            <Controller
-              control={control}
-              name="propertyId"
-              render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select property" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(properties.data ?? []).map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            />
-            {errors.propertyId && <p className="text-xs text-danger">{errors.propertyId.message}</p>}
-          </div>
-          <div className="space-y-1.5">
-            <Label>Type</Label>
-            <Controller
-              control={control}
-              name="type"
-              render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="VISITOR">Visitor</SelectItem>
-                    <SelectItem value="INCIDENT">Incident</SelectItem>
-                    <SelectItem value="PATROL">Patrol</SelectItem>
-                  </SelectContent>
-                </Select>
-              )}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="description">Description</Label>
-            <Input id="description" {...register("description")} />
-            {errors.description && <p className="text-xs text-danger">{errors.description.message}</p>}
-          </div>
-          <DialogFooter>
-            <PrimaryButton type="submit" variant="emerald" disabled={create.isPending}>
-              {create.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-              Add entry
-            </PrimaryButton>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function Security() {
-  const queryClient = useQueryClient();
+function SecurityPage() {
+  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "SECURITY"]);
   const { selectedPropertyId } = usePropertyContext();
+  const queryClient = useQueryClient();
+
   const logs = useQuery({
     queryKey: ["security-logs", selectedPropertyId],
     queryFn: () => listSecurityLogs(selectedPropertyId),
+    enabled: isReady,
   });
 
   const resolve = useMutation({
     mutationFn: resolveSecurityLog,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["security-logs"] }),
-    onError: (error) => toast.error(error instanceof Error ? error.message : "Could not resolve this entry."),
+    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not resolve this entry."),
   });
+
+  if (isLoading || !isReady) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-subtle" />
+      </div>
+    );
+  }
 
   const all = logs.data ?? [];
   const unresolved = all.filter((l) => l.type === "INCIDENT" && !l.resolvedAt).length;
+  const visitors = all.filter((l) => l.type === "VISITOR").length;
 
   return (
-    <div className="mx-auto max-w-[1600px] px-6 py-8 md:px-10">
-      <PageHeader
-        eyebrow="Departments"
-        title="Security"
-        description="Visitor log, incidents and patrol notes for your property."
-        actions={<NewLogDialog />}
-      />
+    <OpsShell brand="Hospitality" role={`Security · ${user!.email}`} items={getNavForRole(user!.role)}>
+      <div className="flex items-baseline justify-between flex-wrap gap-4">
+        <div className="flex items-center gap-3">
+          <ShieldAlert className="h-5 w-5 text-primary" />
+          <h1 className="font-sans text-2xl font-semibold tracking-tight">Security</h1>
+        </div>
+        <NewLogDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["security-logs"] })} />
+      </div>
+      <p className="mt-2 text-sm text-subtle">Visitor log, incidents and patrol notes for your property.</p>
 
-      <div className="grid gap-3 md:grid-cols-3">
-        <GlassPanel className="p-4">
-          <div className="text-eyebrow">Total entries</div>
-          <div className="mt-1 font-display text-2xl font-medium tabular-nums">{all.length}</div>
-        </GlassPanel>
-        <GlassPanel className="p-4">
-          <div className="text-eyebrow">Open incidents</div>
-          <div className="mt-1 font-display text-2xl font-medium tabular-nums text-danger">{unresolved}</div>
-        </GlassPanel>
-        <GlassPanel className="p-4">
-          <div className="text-eyebrow">Visitors logged</div>
-          <div className="mt-1 font-display text-2xl font-medium tabular-nums">
-            {all.filter((l) => l.type === "VISITOR").length}
-          </div>
-        </GlassPanel>
+      <div className="mt-8 grid gap-4 md:grid-cols-3">
+        <StatCard label="Total entries" value={String(all.length)} tone="primary" />
+        <StatCard label="Open incidents" value={String(unresolved)} tone="dark" />
+        <StatCard label="Visitors logged" value={String(visitors)} />
       </div>
 
-      <GlassPanel className="mt-8 overflow-hidden">
+      <div className="mt-8 border border-hairline bg-card">
         {logs.isLoading ? (
           <div className="grid h-48 place-items-center">
-            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            <Loader2 className="h-5 w-5 animate-spin text-subtle" />
           </div>
         ) : all.length === 0 ? (
-          <p className="p-8 text-center text-sm text-muted-foreground">No entries logged yet.</p>
+          <p className="p-8 text-center text-sm text-subtle">No entries logged yet.</p>
         ) : (
-          <div className="divide-y divide-white/5">
+          <div className="divide-y divide-hairline">
             {all.map((log) => (
               <div key={log.id} className="flex items-center justify-between gap-3 p-4">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <StatusPill
-                      tone={log.type === "INCIDENT" ? "danger" : log.type === "PATROL" ? "muted" : "gold"}
-                    >
-                      {log.type}
-                    </StatusPill>
+                    <span className={`px-2 py-0.5 text-[10px] uppercase tracking-wide font-medium ${TYPE_TONE[log.type]}`}>{log.type}</span>
                     {log.type === "INCIDENT" && (
-                      <StatusPill tone={log.resolvedAt ? "emerald" : "amber"}>
+                      <span
+                        className={`px-2 py-0.5 text-[10px] uppercase tracking-wide font-medium ${
+                          log.resolvedAt ? "bg-primary text-primary-foreground" : "bg-primary/15 text-primary"
+                        }`}
+                      >
                         {log.resolvedAt ? "Resolved" : "Open"}
-                      </StatusPill>
+                      </span>
                     )}
                   </div>
-                  <p className="mt-1.5 truncate text-sm text-foreground/90">{log.description}</p>
-                  <div className="mt-0.5 text-[11px] text-muted-foreground">{formatDate(log.createdAt, "MMM d, HH:mm")}</div>
+                  <p className="mt-1.5 truncate text-sm">{log.description}</p>
+                  <div className="mt-0.5 text-[11px] text-subtle">
+                    {new Date(log.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                  </div>
                 </div>
                 {log.type === "INCIDENT" && !log.resolvedAt && (
-                  <PrimaryButton variant="ghost" size="sm" onClick={() => resolve.mutate(log.id)}>
+                  <button onClick={() => resolve.mutate(log.id)} className="btn-ghost text-xs shrink-0">
                     Resolve
-                  </PrimaryButton>
+                  </button>
                 )}
               </div>
             ))}
           </div>
         )}
-      </GlassPanel>
-    </div>
+      </div>
+    </OpsShell>
+  );
+}
+
+function NewLogDialog({ onCreated }: { onCreated: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [propertyId, setPropertyId] = useState("");
+  const [type, setType] = useState<SecurityLogType>("VISITOR");
+  const [description, setDescription] = useState("");
+
+  const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: open });
+
+  const create = useMutation({
+    mutationFn: () => createSecurityLog({ propertyId, type, description }),
+    onSuccess: () => {
+      toast.success("Log entry added");
+      onCreated();
+      setOpen(false);
+      setPropertyId("");
+      setType("VISITOR");
+      setDescription("");
+    },
+    onError: () => toast.error("Could not add the log entry."),
+  });
+
+  const submit = () => {
+    if (!propertyId || !description.trim()) {
+      toast.error("Select a property and describe what happened.");
+      return;
+    }
+    create.mutate();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger className="btn-primary text-sm">
+        <Plus className="h-4 w-4" /> New entry
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="font-sans">New security log</DialogTitle>
+        </DialogHeader>
+        <p className="text-sm text-subtle -mt-2">Visitor entries, incidents, and patrol notes — all in one log.</p>
+        <div className="grid gap-4">
+          <div>
+            <Label>Property</Label>
+            <Select value={propertyId} onValueChange={setPropertyId}>
+              <SelectTrigger className="mt-1.5">
+                <SelectValue placeholder="Select property" />
+              </SelectTrigger>
+              <SelectContent>
+                {(properties.data ?? []).map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Type</Label>
+            <Select value={type} onValueChange={(v) => setType(v as SecurityLogType)}>
+              <SelectTrigger className="mt-1.5">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="VISITOR">Visitor</SelectItem>
+                <SelectItem value="INCIDENT">Incident</SelectItem>
+                <SelectItem value="PATROL">Patrol</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Description</Label>
+            <Input className="mt-1.5" value={description} onChange={(e) => setDescription(e.target.value)} />
+          </div>
+          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
+            {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add entry"}
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

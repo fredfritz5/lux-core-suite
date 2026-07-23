@@ -1,6 +1,6 @@
 import { env } from "../../config/env.js";
 
-// Two real deployment shapes need two different cookie strategies:
+// Three real deployment shapes need three different cookie strategies:
 //
 // - One deployment on real subdomains of one platform domain (the
 //   long-term target, once a domain exists): a leading dot on Domain scopes
@@ -16,12 +16,29 @@ import { env } from "../../config/env.js";
 //   requires Secure) and no Domain override — it defaults to the backend's
 //   own exact host, which is correct since there's no shared apex domain to
 //   scope to.
+// - Local development, where siteDomain defaults to "localhost": browsers
+//   enforce the Public Suffix List for the cookie Domain attribute and
+//   silently *refuse to store* any cookie whose Domain is a bare public
+//   suffix like ".localhost" — curl has no such rule, so this failure mode
+//   is invisible to curl-based testing but breaks every authenticated
+//   request from a real browser (the login call itself still returns 200,
+//   the session cookie just never gets saved, so everything after it 401s).
+//   Frontend and backend are both plain "localhost" here anyway (just
+//   different ports, which cookies ignore), so omitting Domain entirely
+//   gives the same effective behavior as scoping to the shared host.
 export function sessionCookieOptions() {
   if (env.crossSiteCookies) {
     return {
       httpOnly: true,
       secure: true,
       sameSite: "none" as const,
+    };
+  }
+  if (env.siteDomain === "localhost") {
+    return {
+      httpOnly: true,
+      secure: false,
+      sameSite: "lax" as const,
     };
   }
   return {

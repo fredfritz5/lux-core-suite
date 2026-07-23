@@ -1,518 +1,412 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useForm, Controller } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Plus, Trash2 } from "lucide-react";
-import { GlassPanel } from "@/components/hospitality/glass-panel";
-import { PageHeader } from "@/components/hospitality/app-shell";
-import { PrimaryButton } from "@/components/hospitality/primary-button";
-import { RestrictedNotice } from "@/components/hospitality/restricted-notice";
-import { StatusPill } from "@/components/hospitality/status-pill";
+import { CalendarRange, Loader2, Plus, Trash2 } from "lucide-react";
+import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
+import { MediaUploader } from "@/components/ops/MediaUploader";
+import { useRequireAuth } from "@/hooks/use-auth";
+import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useAuth } from "@/hooks/use-auth";
-import {
-  cancelFacilityBooking,
-  createFacility,
-  createFacilityBooking,
-  deleteFacility,
-  listFacilities,
-  listFacilityBookings,
-} from "@/lib/api/facilities";
-import { getMyTenant, listProperties } from "@/lib/api/tenants";
-import { currency, formatDate } from "@/lib/format";
-import type { FacilityType } from "@/lib/api/types";
-import { usePropertyContext } from "@/hooks/use-property-context";
-import { FacilitySettingsFields } from "@/components/hospitality/facility-settings-fields";
-import { FACILITY_TYPE_FIELDS, type FacilitySettings } from "@/lib/facility-fields";
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { createFacility, deleteFacility, listFacilities } from "@/lib/api/facilities";
+import { getNavForRole } from "@/lib/role-nav";
+import { currency } from "@/lib/format";
+import { FACILITY_TYPE_FIELDS, type FacilitySettings, type FacilitySettingsValue } from "@/lib/facility-fields";
+import type { Facility, FacilityPricingMode, FacilityType } from "@/lib/api/types";
 
 export const Route = createFileRoute("/admin/facilities")({
-  component: Facilities,
+  head: () => ({ meta: [{ title: "Facilities — Admin" }, { name: "robots", content: "noindex" }] }),
+  component: () => (
+    <PropertyProvider>
+      <FacilitiesPage />
+    </PropertyProvider>
+  ),
 });
 
-const FACILITY_TYPE_LABELS: Record<FacilityType, string> = {
-  EVENT_SPACE: "Event space",
-  CONFERENCE_ROOM: "Conference room",
-  POOL: "Pool",
-  GYM: "Gym",
-  SPA: "Spa",
-  RESTAURANT_TABLE: "Restaurant table",
-  OTHER: "Other",
-};
+const FACILITY_TYPES: FacilityType[] = [
+  "EVENT_SPACE",
+  "CONFERENCE_ROOM",
+  "POOL",
+  "GYM",
+  "SPA",
+  "RESTAURANT_TABLE",
+  "OTHER",
+];
 
-const createFacilitySchema = z.object({
-  propertyId: z.string().min(1, "Select a property"),
-  type: z.enum(["EVENT_SPACE", "CONFERENCE_ROOM", "POOL", "GYM", "SPA", "RESTAURANT_TABLE", "OTHER"]),
-  name: z.string().min(1, "Name is required"),
-  description: z.string().optional(),
-  capacity: z.string().optional(),
-  pricingMode: z.enum(["HOURLY", "FLAT"]),
-  basePrice: z.string().min(1, "Price is required").refine((v) => Number(v) > 0, "Must be greater than zero"),
-  settingsJson: z.string().optional(),
-});
-type CreateFacilityForm = z.infer<typeof createFacilitySchema>;
-
-function NewFacilityDialog({
-  properties,
-  enabledTypes,
-}: {
-  properties: { id: string; name: string }[];
-  enabledTypes: FacilityType[];
-}) {
-  const [open, setOpen] = useState(false);
-  const [settingsValues, setSettingsValues] = useState<FacilitySettings>({});
-  const queryClient = useQueryClient();
-  const {
-    register,
-    handleSubmit,
-    control,
-    reset,
-    watch,
-    formState: { errors },
-  } = useForm<CreateFacilityForm>({
-    resolver: zodResolver(createFacilitySchema),
-    defaultValues: { pricingMode: "HOURLY" },
-  });
-
-  const selectedType = watch("type");
-  const hasTypedFields = selectedType ? Boolean(FACILITY_TYPE_FIELDS[selectedType]) : false;
-
-  // Switching type mid-form (e.g. Pool → Gym) should never carry over the
-  // previous type's answers into the new one's fields.
-  useEffect(() => {
-    setSettingsValues({});
-  }, [selectedType]);
-
-  const create = useMutation({
-    mutationFn: (v: CreateFacilityForm) => {
-      let settings: Record<string, unknown> | undefined;
-      if (hasTypedFields) {
-        // Drop empty/unset values (an unchecked checkbox group, an untouched
-        // number field) rather than saving a settings object full of blanks.
-        const cleaned = Object.fromEntries(
-          Object.entries(settingsValues).filter(
-            ([, val]) => val !== undefined && val !== "" && !(Array.isArray(val) && val.length === 0),
-          ),
-        );
-        settings = Object.keys(cleaned).length > 0 ? cleaned : undefined;
-      } else if (v.settingsJson?.trim()) {
-        try {
-          settings = JSON.parse(v.settingsJson) as Record<string, unknown>;
-        } catch {
-          throw new Error("Settings must be valid JSON, e.g. {\"seating\": \"Boardroom\"}");
-        }
-      }
-      return createFacility({
-        propertyId: v.propertyId,
-        type: v.type,
-        name: v.name,
-        description: v.description || undefined,
-        capacity: v.capacity ? Number(v.capacity) : undefined,
-        pricingMode: v.pricingMode,
-        basePrice: Number(v.basePrice),
-        settings,
-      });
-    },
-    onSuccess: () => {
-      toast.success("Facility added");
-      queryClient.invalidateQueries({ queryKey: ["facilities"] });
-      reset({ pricingMode: "HOURLY" });
-      setSettingsValues({});
-      setOpen(false);
-    },
-    onError: (error) =>
-      toast.error(error instanceof Error ? error.message : "Could not add the facility. Please try again."),
-  });
-
-  if (enabledTypes.length === 0) {
-    return null;
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <PrimaryButton variant="emerald" size="sm">
-          <Plus className="h-3.5 w-3.5" /> Facility
-        </PrimaryButton>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>New facility</DialogTitle>
-          <DialogDescription>
-            A bookable resource guests can reserve for a time slot — conference room, pool, gym, spa.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleSubmit((v) => create.mutate(v))} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2 space-y-1.5">
-              <Label>Property</Label>
-              <Controller
-                control={control}
-                name="propertyId"
-                render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select property" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {properties.map((p) => (
-                        <SelectItem key={p.id} value={p.id}>
-                          {p.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-              {errors.propertyId && <p className="text-xs text-danger">{errors.propertyId.message}</p>}
-            </div>
-            <div className="col-span-2 space-y-1.5">
-              <Label>Type</Label>
-              <Controller
-                control={control}
-                name="type"
-                render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select type" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {enabledTypes.map((t) => (
-                        <SelectItem key={t} value={t}>
-                          {FACILITY_TYPE_LABELS[t]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-              {errors.type && <p className="text-xs text-danger">{errors.type.message}</p>}
-            </div>
-            <div className="col-span-2 space-y-1.5">
-              <Label htmlFor="f-name">Name</Label>
-              <Input id="f-name" placeholder="Garden Conference Room" {...register("name")} />
-              {errors.name && <p className="text-xs text-danger">{errors.name.message}</p>}
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="f-capacity">Capacity</Label>
-              <Input id="f-capacity" type="number" {...register("capacity")} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Pricing</Label>
-              <Controller
-                control={control}
-                name="pricingMode"
-                render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="HOURLY">Per hour</SelectItem>
-                      <SelectItem value="FLAT">Flat rate</SelectItem>
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-            </div>
-            <div className="col-span-2 space-y-1.5">
-              <Label htmlFor="f-price">Price (KSh)</Label>
-              <Input id="f-price" type="number" step="0.01" {...register("basePrice")} />
-              {errors.basePrice && <p className="text-xs text-danger">{errors.basePrice.message}</p>}
-            </div>
-            <div className="col-span-2 space-y-1.5">
-              <Label htmlFor="f-description">Description</Label>
-              <Textarea id="f-description" rows={2} {...register("description")} />
-            </div>
-            {hasTypedFields ? (
-              <FacilitySettingsFields type={selectedType} values={settingsValues} onChange={setSettingsValues} />
-            ) : (
-              <div className="col-span-2 space-y-1.5">
-                <Label htmlFor="f-settings">
-                  Additional settings <span className="text-muted-foreground">(optional JSON)</span>
-                </Label>
-                <Textarea
-                  id="f-settings"
-                  rows={2}
-                  placeholder='{"seating": "Boardroom", "avEquipment": ["Projector", "Mic"]}'
-                  {...register("settingsJson")}
-                />
-              </div>
-            )}
-          </div>
-          <DialogFooter>
-            <PrimaryButton type="submit" variant="emerald" disabled={create.isPending}>
-              {create.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-              Add facility
-            </PrimaryButton>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-const bookingSchema = z.object({
-  facilityId: z.string().min(1, "Select a facility"),
-  guestName: z.string().min(1, "Name is required"),
-  guestPhone: z.string().optional(),
-  startsAt: z.string().min(1, "Start time is required"),
-  endsAt: z.string().min(1, "End time is required"),
-});
-type BookingForm = z.infer<typeof bookingSchema>;
-
-function NewBookingDialog({ facilityIds }: { facilityIds: { id: string; name: string }[] }) {
-  const [open, setOpen] = useState(false);
-  const queryClient = useQueryClient();
-  const {
-    register,
-    handleSubmit,
-    control,
-    reset,
-    formState: { errors },
-  } = useForm<BookingForm>({ resolver: zodResolver(bookingSchema) });
-
-  const create = useMutation({
-    mutationFn: (v: BookingForm) =>
-      createFacilityBooking({
-        facilityId: v.facilityId,
-        guestName: v.guestName,
-        guestPhone: v.guestPhone || undefined,
-        startsAt: new Date(v.startsAt).toISOString(),
-        endsAt: new Date(v.endsAt).toISOString(),
-      }),
-    onSuccess: () => {
-      toast.success("Booking created");
-      queryClient.invalidateQueries({ queryKey: ["facility-bookings"] });
-      reset();
-      setOpen(false);
-    },
-    onError: (error) =>
-      toast.error(error instanceof Error ? error.message : "Could not create the booking. Please try again."),
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <PrimaryButton variant="ghost" size="sm">
-          <Plus className="h-3.5 w-3.5" /> Booking
-        </PrimaryButton>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>New facility booking</DialogTitle>
-          <DialogDescription>Book a facility on behalf of a guest or walk-in.</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleSubmit((v) => create.mutate(v))} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label>Facility</Label>
-            <Controller
-              control={control}
-              name="facilityId"
-              render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger>
-                    <SelectValue placeholder={facilityIds.length ? "Select facility" : "Add a facility first"} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {facilityIds.map((f) => (
-                      <SelectItem key={f.id} value={f.id}>
-                        {f.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            />
-            {errors.facilityId && <p className="text-xs text-danger">{errors.facilityId.message}</p>}
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="b-name">Guest name</Label>
-              <Input id="b-name" {...register("guestName")} />
-              {errors.guestName && <p className="text-xs text-danger">{errors.guestName.message}</p>}
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="b-phone">Phone</Label>
-              <Input id="b-phone" placeholder="2547XXXXXXXX" {...register("guestPhone")} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="b-starts">Starts</Label>
-              <Input id="b-starts" type="datetime-local" {...register("startsAt")} />
-              {errors.startsAt && <p className="text-xs text-danger">{errors.startsAt.message}</p>}
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="b-ends">Ends</Label>
-              <Input id="b-ends" type="datetime-local" {...register("endsAt")} />
-              {errors.endsAt && <p className="text-xs text-danger">{errors.endsAt.message}</p>}
-            </div>
-          </div>
-          <DialogFooter>
-            <PrimaryButton type="submit" variant="emerald" disabled={create.isPending}>
-              {create.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-              Create booking
-            </PrimaryButton>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function Facilities() {
-  const { data: auth } = useAuth();
-  const canManage = auth?.user.role === "OWNER" || auth?.user.role === "GM";
-
-  const queryClient = useQueryClient();
+function FacilitiesPage() {
+  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
   const { selectedPropertyId } = usePropertyContext();
+  const queryClient = useQueryClient();
+
   const facilities = useQuery({
     queryKey: ["facilities", selectedPropertyId],
     queryFn: () => listFacilities(selectedPropertyId),
+    enabled: isReady,
   });
-  const bookings = useQuery({ queryKey: ["facility-bookings"], queryFn: () => listFacilityBookings() });
-  const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties });
-  const tenant = useQuery({ queryKey: ["tenant", "me"], queryFn: getMyTenant });
 
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["facilities"] });
   const remove = useMutation({
     mutationFn: deleteFacility,
     onSuccess: () => {
       toast.success("Facility removed");
-      queryClient.invalidateQueries({ queryKey: ["facilities"] });
+      invalidate();
     },
-    onError: () => toast.error("Could not remove the facility."),
+    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not remove facility."),
   });
 
-  const cancel = useMutation({
-    mutationFn: cancelFacilityBooking,
-    onSuccess: () => {
-      toast.success("Booking cancelled");
-      queryClient.invalidateQueries({ queryKey: ["facility-bookings"] });
-    },
-    onError: () => toast.error("Could not cancel the booking."),
-  });
-
-  if (!auth) return null;
-  if (!canManage && auth.user.role !== "FRONT_DESK") {
-    return <RestrictedNotice />;
+  if (isLoading || !isReady) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-subtle" />
+      </div>
+    );
   }
 
-  const facilityRows = facilities.data ?? [];
-  // The tenant's real enabledFacilityTypes, straight from /tenants/me — not
-  // derived from facilities that already exist. Deriving it from existing
-  // rows was a real bug: a newly-enabled type with zero facilities created
-  // yet would show an empty list, hiding the "Add facility" button and
-  // making it impossible to ever create the first one of that type.
-  const enabledTypes = tenant.data?.enabledFacilityTypes ?? [];
+  const all = facilities.data ?? [];
+  const byType = FACILITY_TYPES.map((t) => ({ type: t, count: all.filter((f) => f.type === t).length })).filter(
+    (g) => g.count > 0,
+  );
 
   return (
-    <div className="mx-auto max-w-[1600px] px-6 py-8 md:px-10">
-      <PageHeader
-        eyebrow="Operations"
-        title="Facilities"
-        description="Event spaces, conference rooms, pools, gyms — bookable by time slot, same double-booking guarantee as rooms."
-        actions={
-          canManage && (
-            <NewFacilityDialog
-              properties={(properties.data ?? []).map((p) => ({ id: p.id, name: p.name }))}
-              enabledTypes={enabledTypes}
-            />
-          )
-        }
-      />
+    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={getNavForRole(user!.role)}>
+      <div className="flex items-baseline justify-between flex-wrap gap-4">
+        <div className="flex items-center gap-3">
+          <CalendarRange className="h-5 w-5 text-primary" />
+          <h1 className="font-sans text-2xl font-semibold tracking-tight">Facilities</h1>
+        </div>
+        <NewFacilityDialog propertyId={selectedPropertyId} onCreated={invalidate} />
+      </div>
 
-      <div className="grid gap-6 xl:grid-cols-3">
-        <GlassPanel className="overflow-hidden xl:col-span-1">
-          <div className="border-b border-border p-5">
-            <div className="text-eyebrow">Inventory</div>
-            <h2 className="mt-1 font-display text-lg font-medium">Facilities</h2>
+      <div className="mt-8 flex flex-wrap gap-4">
+        <div className="w-44">
+          <StatCard label="Total facilities" value={String(all.length)} tone="primary" />
+        </div>
+        {byType.slice(0, 3).map((g) => (
+          <div key={g.type} className="w-44">
+            <StatCard label={g.type.replace(/_/g, " ")} value={String(g.count)} />
           </div>
+        ))}
+      </div>
+
+      <div className="mt-8">
+        <Panel title={`All facilities · ${all.length}`}>
           {facilities.isLoading ? (
-            <div className="grid h-32 place-items-center">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            <div className="grid h-48 place-items-center">
+              <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
-          ) : facilityRows.length === 0 ? (
-            <p className="p-5 text-sm text-muted-foreground">
-              {enabledTypes.length === 0
-                ? "No facility types enabled yet. Ask a Super Admin to enable one for this account (event space, pool, gym, etc.), then come back here to add it."
-                : "No facilities yet — click \"Facility\" above to add your first one."}
+          ) : all.length === 0 ? (
+            <p className="p-8 text-center text-sm text-subtle">
+              No facilities set up yet — add one to make it bookable on the guest site.
             </p>
           ) : (
-            <div className="divide-y divide-white/5">
-              {facilityRows.map((f) => (
-                <div key={f.id} className="flex items-center justify-between gap-3 p-4">
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium">{f.name}</div>
-                    <div className="text-[11px] text-muted-foreground">
-                      {FACILITY_TYPE_LABELS[f.type]}
-                      {f.capacity ? ` · Capacity ${f.capacity}` : ""} ·{" "}
-                      {currency(f.basePrice)}
-                      {f.pricingMode === "HOURLY" ? "/hr" : ""}
-                    </div>
-                  </div>
-                  {canManage && (
-                    <PrimaryButton variant="ghost" size="sm" onClick={() => remove.mutate(f.id)}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </PrimaryButton>
-                  )}
-                </div>
+            <div className="grid gap-4 p-6 md:grid-cols-2 xl:grid-cols-3">
+              {all.map((f) => (
+                <FacilityCard key={f.id} facility={f} onDelete={() => remove.mutate(f.id)} />
               ))}
             </div>
           )}
-        </GlassPanel>
+        </Panel>
+      </div>
+    </OpsShell>
+  );
+}
 
-        <GlassPanel className="overflow-hidden xl:col-span-2">
-          <div className="flex items-center justify-between border-b border-border p-5">
-            <div>
-              <div className="text-eyebrow">Schedule</div>
-              <h2 className="mt-1 font-display text-lg font-medium">Bookings</h2>
-            </div>
-            <NewBookingDialog facilityIds={facilityRows.map((f) => ({ id: f.id, name: f.name }))} />
-          </div>
-          {bookings.isLoading ? (
-            <div className="grid h-32 place-items-center">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-            </div>
-          ) : (bookings.data ?? []).length === 0 ? (
-            <p className="p-5 text-sm text-muted-foreground">No bookings yet.</p>
-          ) : (
-            <div className="divide-y divide-white/5">
-              {(bookings.data ?? []).map((b) => (
-                <div key={b.id} className="flex items-center justify-between gap-3 p-4">
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium">{b.facility?.name}</div>
-                    <div className="text-[11px] text-muted-foreground">
-                      {b.guest?.name} · {formatDate(b.startsAt, "MMM d, HH:mm")} →{" "}
-                      {formatDate(b.endsAt, "HH:mm")}
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-3">
-                    <StatusPill tone={b.status === "CONFIRMED" ? "emerald" : "muted"}>{b.status}</StatusPill>
-                    {b.status === "CONFIRMED" && (
-                      <PrimaryButton variant="ghost" size="sm" onClick={() => cancel.mutate(b.id)}>
-                        Cancel
-                      </PrimaryButton>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </GlassPanel>
+function FacilityCard({ facility, onDelete }: { facility: Facility; onDelete: () => void }) {
+  return (
+    <div className="border border-hairline p-5">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <div className="text-[10px] uppercase tracking-widest text-subtle">{facility.type.replace(/_/g, " ")}</div>
+          <div className="mt-1 font-semibold text-lg">{facility.name}</div>
+        </div>
+        <button onClick={onDelete} className="p-1.5 text-subtle hover:text-destructive" title="Remove facility">
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+      {facility.description && <p className="mt-2 text-sm text-subtle">{facility.description}</p>}
+      <div className="mt-4 flex items-center gap-4 text-sm">
+        {facility.capacity != null && <span className="text-subtle">Capacity {facility.capacity}</span>}
+        <span className="font-semibold">
+          {currency(Number(facility.basePrice))}
+          <span className="text-subtle text-xs"> {facility.pricingMode === "HOURLY" ? "/ hour" : "flat"}</span>
+        </span>
+      </div>
+      <div className="mt-4 border-t border-hairline pt-4">
+        <MediaUploader category="FACILITY" linkedToId={facility.id} label="Photos" />
       </div>
     </div>
   );
+}
+
+function NewFacilityDialog({ propertyId, onCreated }: { propertyId?: string; onCreated: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [type, setType] = useState<FacilityType>("EVENT_SPACE");
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [capacity, setCapacity] = useState("");
+  const [pricingMode, setPricingMode] = useState<FacilityPricingMode>("FLAT");
+  const [basePrice, setBasePrice] = useState("");
+  const [settings, setSettings] = useState<FacilitySettings>({});
+  const [otherJson, setOtherJson] = useState("");
+
+  const fieldDefs = FACILITY_TYPE_FIELDS[type] ?? [];
+
+  const reset = () => {
+    setType("EVENT_SPACE");
+    setName("");
+    setDescription("");
+    setCapacity("");
+    setPricingMode("FLAT");
+    setBasePrice("");
+    setSettings({});
+    setOtherJson("");
+  };
+
+  const create = useMutation({
+    mutationFn: createFacility,
+    onSuccess: () => {
+      toast.success("Facility created");
+      onCreated();
+      setOpen(false);
+      reset();
+    },
+    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not create facility."),
+  });
+
+  const setField = (key: string, value: FacilitySettingsValue) => setSettings((s) => ({ ...s, [key]: value }));
+
+  const submit = () => {
+    if (!propertyId || !name.trim() || !basePrice) {
+      toast.error("Fill in name and base price.");
+      return;
+    }
+    let finalSettings: Record<string, unknown> = settings;
+    if (type === "OTHER" && otherJson.trim()) {
+      try {
+        finalSettings = JSON.parse(otherJson);
+      } catch {
+        toast.error("Settings must be valid JSON.");
+        return;
+      }
+    }
+    create.mutate({
+      propertyId,
+      type,
+      name: name.trim(),
+      description: description || undefined,
+      capacity: capacity ? Number(capacity) : undefined,
+      settings: finalSettings,
+      pricingMode,
+      basePrice: Number(basePrice),
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger className="btn-primary text-sm">
+        <Plus className="h-4 w-4" /> New facility
+      </DialogTrigger>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="font-sans">New facility</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-4">
+          <div>
+            <Label>Type</Label>
+            <Select value={type} onValueChange={(v) => { setType(v as FacilityType); setSettings({}); }}>
+              <SelectTrigger className="mt-1.5">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {FACILITY_TYPES.map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {t.replace(/_/g, " ")}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Name</Label>
+            <Input className="mt-1.5" value={name} onChange={(e) => setName(e.target.value)} placeholder="Garden Pavilion" />
+          </div>
+          <div>
+            <Label>Description (optional)</Label>
+            <Textarea className="mt-1.5" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
+          </div>
+          <div className="grid grid-cols-3 gap-4">
+            <div>
+              <Label>Capacity (optional)</Label>
+              <Input type="number" className="mt-1.5" value={capacity} onChange={(e) => setCapacity(e.target.value)} />
+            </div>
+            <div>
+              <Label>Pricing</Label>
+              <Select value={pricingMode} onValueChange={(v) => setPricingMode(v as FacilityPricingMode)}>
+                <SelectTrigger className="mt-1.5">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="FLAT">Flat</SelectItem>
+                  <SelectItem value="HOURLY">Hourly</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Base price (KSh)</Label>
+              <Input type="number" className="mt-1.5" value={basePrice} onChange={(e) => setBasePrice(e.target.value)} />
+            </div>
+          </div>
+
+          {type === "OTHER" ? (
+            <div>
+              <Label>Settings JSON (optional)</Label>
+              <Textarea
+                className="mt-1.5 font-mono text-xs"
+                value={otherJson}
+                onChange={(e) => setOtherJson(e.target.value)}
+                rows={4}
+                placeholder='{"note": "Anything specific to this facility"}'
+              />
+            </div>
+          ) : (
+            fieldDefs.length > 0 && (
+              <div className="border-t border-hairline pt-4 grid gap-4">
+                <div className="text-[10px] uppercase tracking-widest text-subtle">
+                  {type.replace(/_/g, " ")} details
+                </div>
+                {fieldDefs.map((def) => (
+                  <FieldInput key={def.key} def={def} value={settings[def.key]} onChange={(v) => setField(def.key, v)} />
+                ))}
+              </div>
+            )
+          )}
+
+          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
+            {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create facility"}
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function FieldInput({
+  def,
+  value,
+  onChange,
+}: {
+  def: NonNullable<typeof FACILITY_TYPE_FIELDS[FacilityType]>[number];
+  value: FacilitySettingsValue;
+  onChange: (v: FacilitySettingsValue) => void;
+}) {
+  switch (def.kind) {
+    case "select":
+      return (
+        <div>
+          <Label>{def.label}</Label>
+          <Select value={typeof value === "string" ? value : ""} onValueChange={onChange}>
+            <SelectTrigger className="mt-1.5">
+              <SelectValue placeholder="Select…" />
+            </SelectTrigger>
+            <SelectContent>
+              {def.options.map((o) => (
+                <SelectItem key={o} value={o}>
+                  {o}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      );
+    case "checkboxes": {
+      const selected = Array.isArray(value) ? value : [];
+      return (
+        <div>
+          <Label>{def.label}</Label>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {def.options.map((o) => {
+              const checked = selected.includes(o);
+              return (
+                <label key={o} className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={checked}
+                    onCheckedChange={(c) =>
+                      onChange(c ? [...selected, o] : selected.filter((s) => s !== o))
+                    }
+                  />
+                  {o}
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+    case "boolean":
+      return (
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox checked={Boolean(value)} onCheckedChange={(c) => onChange(Boolean(c))} />
+          {def.label}
+        </label>
+      );
+    case "textarea":
+      return (
+        <div>
+          <Label>{def.label}</Label>
+          <Textarea
+            className="mt-1.5"
+            rows={2}
+            placeholder={def.placeholder}
+            value={typeof value === "string" ? value : ""}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        </div>
+      );
+    case "number":
+      return (
+        <div>
+          <Label>{def.label}</Label>
+          <Input
+            type="number"
+            className="mt-1.5"
+            value={typeof value === "number" ? value : ""}
+            onChange={(e) => onChange(e.target.value ? Number(e.target.value) : undefined)}
+          />
+        </div>
+      );
+    case "time":
+      return (
+        <div>
+          <Label>{def.label}</Label>
+          <Input
+            type="time"
+            className="mt-1.5"
+            value={typeof value === "string" ? value : ""}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        </div>
+      );
+    default:
+      return (
+        <div>
+          <Label>{def.label}</Label>
+          <Input
+            className="mt-1.5"
+            value={typeof value === "string" ? value : ""}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        </div>
+      );
+  }
 }

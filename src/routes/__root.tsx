@@ -11,7 +11,6 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
   return (
@@ -78,42 +77,26 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Hospitality Core — Enterprise hotel operations platform" },
-      {
-        name: "description",
-        content:
-          "Hospitality Core is the operations platform for modern hotels, resorts and villa operators. Reservations, front desk, housekeeping, revenue and multi-property analytics — in one premium enterprise system.",
-      },
-      { name: "theme-color", content: "#0A0F1E" },
-      { property: "og:title", content: "Hospitality Core — Enterprise hotel operations platform" },
-      {
-        property: "og:description",
-        content:
-          "Hospitality Core is the operations platform for modern hotels, resorts and villa operators. Reservations, front desk, housekeeping, revenue and multi-property analytics — in one premium enterprise system.",
-      },
+      { title: "Hospitality Core — The Operating System for Modern Hotels" },
+      { name: "description", content: "One platform for reservations, front desk, housekeeping, dining, spa, and ownership. Built for hotels that care about every detail." },
+      { name: "author", content: "Hospitality Core" },
+      { property: "og:title", content: "Hospitality Core — The Operating System for Modern Hotels" },
+      { property: "og:description", content: "Bookings, operations, and guest experience unified in one quiet, powerful platform." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Hospitality Core — Enterprise hotel operations platform" },
-      { name: "twitter:description", content: "Hospitality Core is the operations platform for modern hotels, resorts and villa operators. Reservations, front desk, housekeeping, revenue and multi-property analytics — in one premium enterprise system." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/378e3204-6c88-4264-82f4-d3a01ece90d0/id-preview-9b60c154--48f6bb79-99f8-452e-b178-3d2dbe695f1e.lovable.app-1784146819550.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/378e3204-6c88-4264-82f4-d3a01ece90d0/id-preview-9b60c154--48f6bb79-99f8-452e-b178-3d2dbe695f1e.lovable.app-1784146819550.png" },
     ],
     links: [
-      { rel: "stylesheet", href: appCss },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap",
+        href: appCss,
       },
-      {
-        // Fraunces + Inter are only used by the guest-facing zone's own
-        // scoped theme (.guest-site in styles.css) — staff zones keep
-        // Manrope/Plus Jakarta Sans above untouched.
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap",
-      },
+      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500;600;700&display=swap",
+      },
     ],
   }),
   shellComponent: RootShell,
@@ -143,7 +126,6 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
-      <Toaster theme="light" position="top-right" richColors />
     </QueryClientProvider>
   );
 }

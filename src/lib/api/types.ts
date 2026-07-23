@@ -395,3 +395,55 @@ export interface FacilityBooking {
   facility?: Facility;
   guest?: Guest;
 }
+
+// --- Media ---
+
+export type MediaCategory = "ROOM" | "FACILITY" | "GALLERY" | "PROFILE" | "HERO" | "OTHER";
+
+export interface MediaAsset {
+  id: string;
+  tenantId: string;
+  category: MediaCategory;
+  linkedToId: string | null;
+  url: string;
+  altText: string | null;
+  createdAt: string;
+}
+
+export interface HeroContent {
+  id: string;
+  tenantId: string;
+  headline: string | null;
+  subheadline: string | null;
+  videoUrl: string | null;
+  updatedAt: string;
+}
+
+export interface PolicyEntry {
+  id: string;
+  tenantId: string;
+  title: string;
+  body: string;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FaqEntry {
+  id: string;
+  tenantId: string;
+  question: string;
+  answer: string;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FooterContent {
+  id: string;
+  tenantId: string;
+  tagline: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  updatedAt: string;
+}

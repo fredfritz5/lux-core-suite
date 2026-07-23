@@ -1,33 +1,39 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CreditCard } from "lucide-react";
-import { GlassPanel } from "@/components/hospitality/glass-panel";
-import { PageHeader } from "@/components/hospitality/app-shell";
+import { CreditCard, Loader2 } from "lucide-react";
+import { OpsShell } from "@/components/ops/OpsShell";
+import { useRequireSuperAuth, useSuperLogout } from "@/hooks/use-super-auth";
+import { SUPER_NAV } from "@/lib/super-nav";
 
 export const Route = createFileRoute("/super/billing")({
-  component: Billing,
+  head: () => ({ meta: [{ title: "Billing — Platform Console" }, { name: "robots", content: "noindex" }] }),
+  component: BillingPage,
 });
 
-// Deliberately honest: no billing/subscription model has been decided yet
-// (plan tiers, pricing, how a tenant actually pays us) — this is a real
-// open business decision, not something to invent a fake plan/price for.
-// Matches how OTA Sync and Forecast were left as plain "not built yet"
-// pages earlier, rather than faked.
-function Billing() {
+function BillingPage() {
+  const { superAdmin, isLoading, isReady } = useRequireSuperAuth();
+  const logout = useSuperLogout();
+
+  if (isLoading || !isReady) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-subtle" />
+      </div>
+    );
+  }
+
   return (
-    <div className="mx-auto max-w-[1600px] px-6 py-8 md:px-10">
-      <PageHeader
-        eyebrow="Platform · Internal"
-        title="Billing"
-        description="Not configured yet — no subscription or billing model has been decided."
-      />
-      <GlassPanel className="flex flex-col items-center gap-3 p-12 text-center">
-        <CreditCard className="h-6 w-6 text-muted-foreground" />
-        <p className="max-w-md text-sm text-muted-foreground">
-          Tenants aren't billed through the platform yet. Once a billing model is decided (subscription tiers, a
-          flat setup fee, manual M-Pesa invoicing — whatever it ends up being), this page tracks each tenant's plan
-          and payment status.
+    <OpsShell brand="Platform" role={`Super Admin · ${superAdmin!.email}`} items={SUPER_NAV} accent="ink" onSignOut={() => logout.mutate()} search={false} notifications={false}>
+      <h1 className="font-sans text-2xl font-semibold tracking-tight text-white">Billing</h1>
+      <p className="mt-2 text-sm text-white/60">Not configured yet — no subscription or billing model has been decided.</p>
+
+      <div className="mt-8 flex flex-col items-center gap-3 border border-white/10 bg-card p-12 text-center">
+        <CreditCard className="h-6 w-6 text-subtle" />
+        <p className="max-w-md text-sm text-subtle">
+          Tenants aren't billed through the platform yet. Once a billing model is decided (subscription tiers, a flat
+          setup fee, manual M-Pesa invoicing — whatever it ends up being), this page tracks each tenant's plan and
+          payment status.
         </p>
-      </GlassPanel>
-    </div>
+      </div>
+    </OpsShell>
   );
 }

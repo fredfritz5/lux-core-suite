@@ -51,6 +51,10 @@ model Tenant {
   facilityBookings  FacilityBooking[]
   staffActivityLogs StaffActivityLog[]
   mediaAssets       MediaAsset[]
+  heroContent       HeroContent?
+  policyEntries     PolicyEntry[]
+  faqEntries        FaqEntry[]
+  footerContent     FooterContent?
 
   @@map("tenants")
 }
@@ -728,4 +732,71 @@ model MediaAsset {
 
   @@index([tenantId, category])
   @@map("media_assets")
+}
+
+// The homepage hero's editable text and optional video — the hero *image*
+// still comes from MediaAsset(category: HERO), same mechanism as every
+// other photo. One row per tenant: there's only ever one homepage.
+model HeroContent {
+  id          String   @id @default(cuid())
+  tenantId    String   @unique
+  headline    String?
+  subheadline String?
+  // External video URL (YouTube/Vimeo/mp4) for a hero video background,
+  // instead of (or alongside) a static HERO image.
+  videoUrl    String?
+  updatedAt   DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@map("hero_content")
+}
+
+// A single policy section (cancellation policy, check-in/check-out times,
+// house rules...) — a tenant can have any number, ordered by sortOrder.
+model PolicyEntry {
+  id        String   @id @default(cuid())
+  tenantId  String
+  title     String
+  body      String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, sortOrder])
+  @@map("policy_entries")
+}
+
+// One frequently-asked-question entry, ordered by sortOrder.
+model FaqEntry {
+  id        String   @id @default(cuid())
+  tenantId  String
+  question  String
+  answer    String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, sortOrder])
+  @@map("faq_entries")
+}
+
+// The footer's editable copy — tagline and direct contact details shown
+// under "reach us." Internal navigation links (Guest Portal, Staff Login)
+// stay hardcoded in the component; they're app structure, not content.
+model FooterContent {
+  id           String   @id @default(cuid())
+  tenantId     String   @unique
+  tagline      String?
+  contactEmail String?
+  contactPhone String?
+  updatedAt    DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@map("footer_content")
 }

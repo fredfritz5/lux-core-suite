@@ -1,16 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Download, Loader2 } from "lucide-react";
-import { GlassPanel } from "@/components/hospitality/glass-panel";
-import { PageHeader } from "@/components/hospitality/app-shell";
-import { PrimaryButton } from "@/components/hospitality/primary-button";
+import { Download, ListChecks, Loader2 } from "lucide-react";
+import { OpsShell } from "@/components/ops/OpsShell";
+import { useRequireAuth } from "@/hooks/use-auth";
+import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import { listReservations } from "@/lib/api/reservations";
 import { listPayments } from "@/lib/api/payments";
 import { listGuests } from "@/lib/api/guests";
-import { usePropertyContext } from "@/hooks/use-property-context";
+import { getNavForRole } from "@/lib/role-nav";
 
 export const Route = createFileRoute("/admin/reports")({
-  component: Reports,
+  head: () => ({ meta: [{ title: "Reports — Admin" }, { name: "robots", content: "noindex" }] }),
+  component: () => (
+    <PropertyProvider>
+      <ReportsPage />
+    </PropertyProvider>
+  ),
 });
 
 function downloadCsv(filename: string, rows: (string | number)[][]) {
@@ -24,19 +29,31 @@ function downloadCsv(filename: string, rows: (string | number)[][]) {
   URL.revokeObjectURL(url);
 }
 
-function Reports() {
+function ReportsPage() {
+  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "ACCOUNTING"]);
   const { selectedPropertyId } = usePropertyContext();
+
   const reservations = useQuery({
     queryKey: ["reservations", selectedPropertyId],
     queryFn: () => listReservations(selectedPropertyId),
+    enabled: isReady,
   });
   const payments = useQuery({
     queryKey: ["payments", selectedPropertyId],
     queryFn: () => listPayments(selectedPropertyId),
+    enabled: isReady,
   });
-  const guests = useQuery({ queryKey: ["guests"], queryFn: listGuests });
+  const guests = useQuery({ queryKey: ["guests"], queryFn: listGuests, enabled: isReady });
 
-  const isLoading = reservations.isLoading || payments.isLoading || guests.isLoading;
+  if (isLoading || !isReady) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-subtle" />
+      </div>
+    );
+  }
+
+  const busy = reservations.isLoading || payments.isLoading || guests.isLoading;
 
   const exportReservations = () =>
     downloadCsv("reservations.csv", [
@@ -73,52 +90,37 @@ function Reports() {
     ]);
 
   const reports = [
-    {
-      title: "Reservations",
-      description: "Every booking with its guest, room and status.",
-      count: reservations.data?.length ?? 0,
-      onExport: exportReservations,
-    },
-    {
-      title: "Payments",
-      description: "Every cash and M-Pesa transaction recorded.",
-      count: payments.data?.length ?? 0,
-      onExport: exportPayments,
-    },
-    {
-      title: "Guests",
-      description: "Every guest profile, deduplicated by phone number.",
-      count: guests.data?.length ?? 0,
-      onExport: exportGuests,
-    },
+    { title: "Reservations", description: "Every booking with its guest, room and status.", count: reservations.data?.length ?? 0, onExport: exportReservations },
+    { title: "Payments", description: "Every cash and M-Pesa transaction recorded.", count: payments.data?.length ?? 0, onExport: exportPayments },
+    { title: "Guests", description: "Every guest profile on file.", count: guests.data?.length ?? 0, onExport: exportGuests },
   ];
 
   return (
-    <div className="mx-auto max-w-[1600px] px-6 py-8 md:px-10">
-      <PageHeader
-        eyebrow="Insights"
-        title="Reports"
-        description="Export your live data as CSV for accounting, audits, or further analysis."
-      />
+    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={getNavForRole(user!.role)}>
+      <div className="flex items-center gap-3">
+        <ListChecks className="h-5 w-5 text-primary" />
+        <h1 className="font-sans text-2xl font-semibold tracking-tight">Reports</h1>
+      </div>
+      <p className="mt-2 text-sm text-subtle">Export your live data as CSV for accounting, audits, or further analysis.</p>
 
-      {isLoading ? (
-        <div className="grid h-64 place-items-center">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      {busy ? (
+        <div className="mt-16 grid h-48 place-items-center">
+          <Loader2 className="h-6 w-6 animate-spin text-subtle" />
         </div>
       ) : (
-        <div className="grid gap-5 md:grid-cols-3">
+        <div className="mt-8 grid gap-4 md:grid-cols-3">
           {reports.map((r) => (
-            <GlassPanel key={r.title} className="flex flex-col p-6">
-              <div className="text-eyebrow">{r.count} records</div>
-              <h2 className="mt-1 font-display text-lg font-medium">{r.title}</h2>
-              <p className="mt-2 flex-1 text-sm text-muted-foreground">{r.description}</p>
-              <PrimaryButton variant="gold" size="sm" className="mt-4 w-fit" onClick={r.onExport}>
+            <div key={r.title} className="flex flex-col border border-hairline bg-card p-6">
+              <div className="text-[11px] uppercase tracking-[0.2em] text-subtle">{r.count} records</div>
+              <h2 className="mt-2 font-sans font-semibold text-xl">{r.title}</h2>
+              <p className="mt-2 flex-1 text-sm text-subtle">{r.description}</p>
+              <button onClick={r.onExport} className="btn-ghost mt-4 w-fit text-sm">
                 <Download className="h-3.5 w-3.5" /> Export CSV
-              </PrimaryButton>
-            </GlassPanel>
+              </button>
+            </div>
           ))}
         </div>
       )}
-    </div>
+    </OpsShell>
   );
 }

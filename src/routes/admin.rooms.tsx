@@ -1,117 +1,92 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
-import { GlassPanel } from "@/components/hospitality/glass-panel";
-import { PageHeader } from "@/components/hospitality/app-shell";
-import { listProperties, listRooms } from "@/lib/api/tenants";
-import type { Room, RoomStatus } from "@/lib/api/types";
-import { cn } from "@/lib/utils";
-import { usePropertyContext } from "@/hooks/use-property-context";
+import { BedDouble, Loader2 } from "lucide-react";
+import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
+import { useRequireAuth } from "@/hooks/use-auth";
+import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
+import { listRooms } from "@/lib/api/tenants";
+import { getNavForRole } from "@/lib/role-nav";
+import type { RoomStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/admin/rooms")({
-  component: Rooms,
+  head: () => ({ meta: [{ title: "Rooms — Admin" }, { name: "robots", content: "noindex" }] }),
+  component: () => (
+    <PropertyProvider>
+      <RoomsPage />
+    </PropertyProvider>
+  ),
 });
 
-const tileStyle: Record<RoomStatus, string> = {
-  OCCUPIED: "bg-emerald-soft text-emerald ring-emerald/30",
-  READY: "bg-white/[0.03] text-muted-foreground ring-border",
-  DIRTY: "bg-amber/10 text-amber ring-amber/30",
-  CLEANING: "bg-amber/10 text-amber ring-amber/30",
-  INSPECTION: "bg-gold-soft text-gold ring-gold/40",
-  OUT_OF_SERVICE: "bg-danger/10 text-danger ring-danger/40",
-  OUT_OF_ORDER: "bg-danger/10 text-danger ring-danger/40",
+const TILE: Record<RoomStatus, string> = {
+  OCCUPIED: "bg-primary text-primary-foreground",
+  READY: "bg-hairline text-foreground",
+  DIRTY: "bg-destructive/15 text-destructive",
+  CLEANING: "bg-destructive/15 text-destructive",
+  INSPECTION: "bg-ink text-white",
+  OUT_OF_SERVICE: "bg-stone text-subtle",
+  OUT_OF_ORDER: "bg-stone text-subtle",
 };
 
-function Rooms() {
+function RoomsPage() {
+  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING"]);
   const { selectedPropertyId } = usePropertyContext();
-  const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties });
   const rooms = useQuery({
     queryKey: ["rooms", selectedPropertyId],
     queryFn: () => listRooms(selectedPropertyId),
+    enabled: isReady,
   });
 
-  const isLoading = properties.isLoading || rooms.isLoading;
+  if (isLoading || !isReady) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-subtle" />
+      </div>
+    );
+  }
+
   const all = rooms.data ?? [];
-
-  const counts = {
-    occupied: all.filter((r) => r.status === "OCCUPIED").length,
-    ready: all.filter((r) => r.status === "READY").length,
-    needsCleaning: all.filter((r) => (["DIRTY", "CLEANING", "INSPECTION"] as RoomStatus[]).includes(r.status)).length,
-    ooo: all.filter((r) => r.status === "OUT_OF_SERVICE" || r.status === "OUT_OF_ORDER").length,
-  };
-
-  const byProperty = (properties.data ?? []).map((p) => ({
-    property: p,
-    rooms: all.filter((r) => r.propertyId === p.id),
-  }));
+  const occupied = all.filter((r) => r.status === "OCCUPIED").length;
+  const ready = all.filter((r) => r.status === "READY").length;
+  const dirty = all.filter((r) => ["DIRTY", "CLEANING", "INSPECTION"].includes(r.status)).length;
+  const oos = all.filter((r) => ["OUT_OF_SERVICE", "OUT_OF_ORDER"].includes(r.status)).length;
 
   return (
-    <div className="mx-auto max-w-[1600px] px-6 py-8 md:px-10">
-      <PageHeader
-        eyebrow="Inventory"
-        title="Rooms"
-        description="Live status across every room in your portfolio. Add new rooms and room types from the Property page."
-      />
+    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={getNavForRole(user!.role)}>
+      <div className="flex items-center gap-3">
+        <BedDouble className="h-5 w-5 text-primary" />
+        <h1 className="font-sans text-2xl font-semibold tracking-tight">Rooms</h1>
+      </div>
 
-      {isLoading ? (
-        <div className="grid h-64 place-items-center">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
-      ) : (
-        <>
-          <div className="grid gap-3 md:grid-cols-4">
-            {[
-              { label: "Occupied", value: counts.occupied, tone: "text-emerald" },
-              { label: "Ready", value: counts.ready, tone: "text-foreground" },
-              { label: "Needs cleaning", value: counts.needsCleaning, tone: "text-amber" },
-              { label: "Out of service", value: counts.ooo, tone: "text-danger" },
-            ].map((s) => (
-              <GlassPanel key={s.label} className="p-5">
-                <div className="text-eyebrow">{s.label}</div>
-                <div className={cn("mt-1 font-display text-3xl font-medium tabular-nums", s.tone)}>
-                  {s.value}
-                </div>
-              </GlassPanel>
-            ))}
-          </div>
+      <div className="mt-8 grid gap-4 md:grid-cols-4">
+        <StatCard label="Occupied" value={String(occupied)} tone="primary" />
+        <StatCard label="Ready" value={String(ready)} />
+        <StatCard label="Needs cleaning" value={String(dirty)} />
+        <StatCard label="Out of service" value={String(oos)} tone="dark" />
+      </div>
 
-          <div className="mt-8 space-y-8">
-            {byProperty.length === 0 && (
-              <p className="text-sm text-muted-foreground">
-                No properties set up yet — head to the Property page to add your first one.
-              </p>
-            )}
-            {byProperty.map(({ property, rooms: propertyRooms }) => (
-              <GlassPanel key={property.id} className="p-6">
-                <div className="mb-5 flex items-center justify-between">
-                  <h2 className="font-display text-lg font-medium">{property.name}</h2>
-                  <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
-                    {propertyRooms.length} rooms
-                  </span>
+      <div className="mt-8">
+        <Panel title={`All rooms · ${all.length}`}>
+          {rooms.isLoading ? (
+            <div className="grid h-40 place-items-center">
+              <Loader2 className="h-6 w-6 animate-spin text-subtle" />
+            </div>
+          ) : all.length === 0 ? (
+            <p className="p-6 text-sm text-subtle">No rooms set up yet — add them from Properties.</p>
+          ) : (
+            <div className="p-6 grid grid-cols-6 md:grid-cols-10 gap-2">
+              {all.map((r) => (
+                <div
+                  key={r.id}
+                  title={`${r.label} · ${r.roomType?.name} · ${r.status}`}
+                  className={`aspect-square grid place-items-center text-xs font-medium ${TILE[r.status]}`}
+                >
+                  {r.label}
                 </div>
-                {propertyRooms.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No rooms added for this property yet.</p>
-                ) : (
-                  <div className="grid grid-cols-8 gap-2 md:grid-cols-16">
-                    {propertyRooms.map((r: Room) => (
-                      <div
-                        key={r.id}
-                        title={`${r.roomType?.name ?? ""} · ${r.status}`}
-                        className={cn(
-                          "aspect-square cursor-pointer rounded-md p-2 text-[10px] font-semibold ring-1 transition-all hover:scale-105",
-                          tileStyle[r.status],
-                        )}
-                      >
-                        {r.label}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </GlassPanel>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
+              ))}
+            </div>
+          )}
+        </Panel>
+      </div>
+    </OpsShell>
   );
 }

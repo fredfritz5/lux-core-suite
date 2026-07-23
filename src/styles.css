@@ -2,24 +2,24 @@
 @source "../src";
 @import "tw-animate-css";
 
-/* Hospitality Core — Luxury Hospitality OS
- *
- * Warm luxury palette: Forest Green primary, Deep Slate accent,
- * Warm White surfaces. Editorial typography (Manrope + Plus Jakarta).
- * Legacy token names (emerald/gold) remain and remap to the new
- * palette so existing components adopt it without a refactor.
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Hospitality Core — Design System
+ * Warm white base, forest green accent, luxury serif display + refined sans.
  */
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
+  --font-display: "Cormorant Garamond", ui-serif, Georgia, serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
 
-  --font-sans: "Manrope", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Plus Jakarta Sans", "Manrope", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 8px;
+  --radius-xl: 14px;
+  --radius-2xl: 22px;
+  --radius-3xl: 32px;
+  --radius-4xl: 48px;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -29,6 +29,7 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -40,349 +41,243 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-
-  --color-navy: var(--navy);
-  --color-navy-deep: var(--navy-deep);
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
-  /* Legacy names remapped: emerald → forest green primary, gold → deep slate accent */
-  --color-emerald: var(--emerald);
-  --color-emerald-soft: var(--emerald-soft);
-  --color-gold: var(--gold);
-  --color-gold-soft: var(--gold-soft);
-  --color-amber: var(--amber);
-  --color-danger: var(--danger);
-
-  --shadow-glass:
-    0 1px 0 0 rgb(255 255 255 / 0.7) inset,
-    0 12px 40px -18px rgb(31 41 55 / 0.18);
+  --color-stone: var(--stone);
+  --color-ink: var(--ink);
+  --color-subtle: var(--subtle);
+  --color-hairline: var(--hairline);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 }
 
 :root {
-  --radius: 0.875rem;
+  --radius: 4px;
 
-  /* Surfaces — Warm luxury */
-  --background: #F8F9F7;          /* warm white */
-  --section: #F2F4F3;             /* soft stone */
+  /* Brand palette (hex, per spec) */
+  --background: #F7F8F6;   /* warm white */
+  --stone: #EEF1EC;        /* soft stone */
   --card: #FFFFFF;
-  --surface: #FFFFFF;
-  --surface-2: #FBFCFB;
-  --navy: #FFFFFF;                /* legacy alias — nav / sidebar */
-  --navy-deep: #F8F9F7;
-
-  /* Text */
-  --foreground: #111827;
-  --card-foreground: #111827;
   --popover: #FFFFFF;
-  --popover-foreground: #111827;
-  --muted: #F2F4F3;
-  --muted-foreground: #6B7280;
-  --accent: #EEF2F0;
-  --accent-foreground: #111827;
-  --secondary-foreground: #F8F9F7;
+  --ink: #1F2933;          /* dark surface */
+  --foreground: #1F2937;   /* text */
+  --subtle: #64748B;       /* secondary text */
+  --hairline: #E5E7EB;
 
-  /* Primary — Forest Green */
-  --primary: #2E7D5B;
-  --primary-foreground: #FFFFFF;
+  --primary: #2F6B4F;      /* forest green */
+  --primary-hover: #3B7B59;
+  --primary-foreground: #F7F8F6;
 
-  /* Secondary — Deep Slate */
-  --secondary: #1F2937;
+  --secondary: #EEF1EC;
+  --secondary-foreground: #1F2933;
 
-  /* Legacy "emerald" → forest green (primary brand) */
-  --emerald: #2E7D5B;
-  --emerald-soft: rgb(46 125 91 / 0.10);
+  --muted: #EEF1EC;
+  --muted-foreground: #64748B;
 
-  /* Legacy "gold" → deep slate (accent) so any residual gold-tinted
-     tokens read as sophisticated ink rather than jarring yellow */
-  --gold: #1F2937;
-  --gold-soft: rgb(31 41 55 / 0.08);
+  --accent: #2F6B4F;
+  --accent-foreground: #F7F8F6;
 
-  /* Status */
-  --amber: #F59E0B;
-  --danger: #EF4444;
-  --destructive: #EF4444;
-  --destructive-foreground: #FFFFFF;
+  --card-foreground: #1F2937;
+  --popover-foreground: #1F2937;
 
-  --border: #E8ECE9;
-  --input: #E8ECE9;
-  --ring: #2E7D5B;
+  --destructive: #B4321F;
+  --destructive-foreground: #F7F8F6;
+
+  --border: #E5E7EB;
+  --input: #E5E7EB;
+  --ring: #2F6B4F;
+
+  --chart-1: #2F6B4F;
+  --chart-2: #3B7B59;
+  --chart-3: #1F2933;
+  --chart-4: #64748B;
+  --chart-5: #C4B79A;
+
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #1F2937;
+  --sidebar-primary: #2F6B4F;
+  --sidebar-primary-foreground: #F7F8F6;
+  --sidebar-accent: #EEF1EC;
+  --sidebar-accent-foreground: #1F2933;
+  --sidebar-border: #E5E7EB;
+  --sidebar-ring: #2F6B4F;
+
+  --shadow-soft: 0 1px 2px rgba(31,41,51,0.04), 0 8px 24px rgba(31,41,51,0.06);
+  --shadow-lift: 0 2px 6px rgba(31,41,51,0.06), 0 24px 48px -12px rgba(31,41,51,0.14);
+}
+
+.dark {
+  --background: #0E1418;
+  --foreground: #EAEEE9;
+  --card: #161C21;
+  --card-foreground: #EAEEE9;
+  --popover: #161C21;
+  --popover-foreground: #EAEEE9;
+  --primary: #3B7B59;
+  --primary-hover: #4A8E69;
+  --primary-foreground: #F7F8F6;
+  --secondary: #1B2329;
+  --secondary-foreground: #EAEEE9;
+  --muted: #1B2329;
+  --muted-foreground: #94A3B8;
+  --accent: #3B7B59;
+  --accent-foreground: #F7F8F6;
+  --border: rgba(255,255,255,0.08);
+  --input: rgba(255,255,255,0.12);
+  --ring: #3B7B59;
+  --stone: #1B2329;
+  --ink: #0E1418;
+  --subtle: #94A3B8;
+  --hairline: rgba(255,255,255,0.08);
 }
 
 @layer base {
   * {
     border-color: var(--color-border);
   }
-  html,
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
     font-feature-settings: "ss01", "cv11";
   }
-  body {
-    background-image:
-      radial-gradient(1200px 600px at 100% -10%, rgb(46 125 91 / 0.05), transparent 60%),
-      radial-gradient(900px 500px at -10% 10%, rgb(31 41 55 / 0.04), transparent 60%);
-    background-attachment: fixed;
-  }
-  ::selection {
-    background: color-mix(in oklab, var(--primary) 22%, transparent);
-    color: var(--foreground);
-  }
-  h1, h2, h3, h4 {
+
+  h1, h2, h3, .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.025em;
-    color: var(--foreground);
-    font-weight: 600;
-  }
-  h1 { letter-spacing: -0.03em; }
-  .font-display {
-    font-feature-settings: "ss01", "cv11";
-  }
-}
-
-@utility glass-panel {
-  background: rgb(255 255 255 / 0.78);
-  backdrop-filter: blur(20px) saturate(140%);
-  border: 1px solid #E8ECE9;
-  box-shadow: var(--shadow-glass);
-  border-radius: var(--radius-lg);
-}
-
-@utility glass-panel-strong {
-  background: rgb(255 255 255 / 0.94);
-  backdrop-filter: blur(28px) saturate(160%);
-  border: 1px solid #E8ECE9;
-  box-shadow: 0 24px 60px -28px rgb(31 41 55 / 0.22);
-  border-radius: var(--radius-lg);
-}
-
-@utility hairline {
-  border: 1px solid #E8ECE9;
-}
-
-@utility text-eyebrow {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
-}
-
-@utility ring-gold {
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--secondary) 45%, transparent);
-}
-
-@utility gradient-brand {
-  background: linear-gradient(135deg, #2E7D5B 0%, #27684C 100%);
-}
-
-@utility gradient-gold {
-  /* legacy alias — now a sophisticated ink gradient */
-  background: linear-gradient(135deg, #1F2937 0%, #111827 100%);
-}
-
-@utility shadow-elegant {
-  box-shadow:
-    0 1px 2px rgb(17 24 39 / 0.04),
-    0 8px 24px -12px rgb(17 24 39 / 0.10);
-}
-
-@keyframes hc-fade-up {
-  from { opacity: 0; transform: translateY(10px); }
-  to   { opacity: 1; transform: none; }
-}
-@keyframes hc-shimmer {
-  0%, 100% { opacity: 0.6; }
-  50%      { opacity: 1; }
-}
-@keyframes hc-slow-zoom {
-  from { transform: scale(1.05); }
-  to   { transform: scale(1.14); }
-}
-
-@utility animate-fade-up {
-  animation: hc-fade-up 500ms cubic-bezier(0.19, 1, 0.22, 1) both;
-}
-@utility animate-shimmer {
-  animation: hc-shimmer 2.4s ease-in-out infinite;
-}
-@utility animate-slow-zoom {
-  animation: hc-slow-zoom 18s ease-out both;
-}
-
-/* Scrollbar */
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #E8ECE9; border-radius: 10px; }
-::-webkit-scrollbar-thumb:hover { background: #CBD5CC; }
-
-/* ==========================================================================
- * Guest site — a separate visual identity, scoped to .guest-site only.
- *
- * The staff zones (admin/frontdesk/super) keep the Warm Luxury palette
- * above (Forest Green/Deep Slate, Manrope/Plus Jakarta Sans) — that theme
- * was deliberately built and confirmed earlier. This block redefines the
- * SAME token names (--background, --primary, --font-sans, etc.) but only
- * inside .guest-site's cascade, so Tailwind utilities like bg-background
- * or text-foreground repaint correctly for guest-facing pages without
- * touching a single staff-zone page — the two themes never fight because
- * neither is declared at :root a second time.
- * ========================================================================== */
-.guest-site {
-  --font-display: "Fraunces", "Playfair Display", ui-serif, Georgia, serif;
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-
-  --background: #f7f8f6;
-  --surface: #eef1ec;
-  --foreground: #1f2937;
-  --card: #ffffff;
-  --card-foreground: #1f2937;
-  --popover: #ffffff;
-  --popover-foreground: #1f2937;
-  --primary: #2f6b4f;
-  --primary-foreground: #ffffff;
-  --primary-hover: #3c7a5a;
-  --primary-deep: #24543f;
-  --secondary: #eef1ec;
-  --secondary-foreground: #1f2937;
-  --muted: #eef1ec;
-  --muted-foreground: #64748b;
-  --accent: #eef1ec;
-  --accent-foreground: #1f2937;
-  --destructive: #ef4444;
-  --destructive-foreground: #ffffff;
-  --border: #e5e7eb;
-  --input: #e5e7eb;
-  --ring: #2f6b4f;
-
-  --shadow-luxe: 0 30px 60px -30px rgb(31 41 55 / 0.18), 0 12px 24px -12px rgb(31 41 55 / 0.08);
-  --shadow-card: 0 12px 32px -14px rgb(31 41 55 / 0.14);
-  --shadow-float: 0 24px 48px -20px rgb(47 107 79 / 0.28);
-
-  background-color: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans);
-  font-size: 17px;
-  line-height: 1.65;
-
-  h1, h2, h3, h4, h5 {
-    font-family: var(--font-display);
-    letter-spacing: -0.02em;
-    color: var(--foreground);
     font-weight: 500;
+    letter-spacing: -0.01em;
   }
 }
 
-@utility container-luxe {
+@utility container-page {
   width: 100%;
+  max-width: 1400px;
   margin-inline: auto;
   padding-inline: 1.5rem;
-  max-width: 1360px;
-  @media (min-width: 1024px) { padding-inline: 3rem; }
+  @media (min-width: 768px) { padding-inline: 2.5rem; }
+  @media (min-width: 1280px) { padding-inline: 4rem; }
 }
 
 @utility eyebrow {
   font-family: var(--font-sans);
-  font-size: 12px;
-  letter-spacing: 0.28em;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--color-primary);
-  font-weight: 500;
 }
 
-@utility display-1 {
-  font-family: var(--font-display);
-  font-size: clamp(3rem, 7vw, 5.5rem);
-  line-height: 1.02;
-  letter-spacing: -0.03em;
-  font-weight: 400;
-}
-
-@utility display-2 {
-  font-family: var(--font-display);
-  font-size: clamp(2.25rem, 4vw, 3.25rem);
-  line-height: 1.08;
-  letter-spacing: -0.025em;
-  font-weight: 400;
-}
-
-/* Named luxe-hairline, not hairline — the guest zone's own version of a
- * thin divider (a faded gradient line) differs from the staff zones'
- * existing `hairline` utility (a plain solid border), and Tailwind v4
- * doesn't allow two @utility blocks to share one name in the same build. */
-@utility luxe-hairline {
+@utility hairline {
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--color-border), transparent);
+  width: 100%;
+  background: var(--color-hairline);
 }
 
-@utility glass-card {
-  background: color-mix(in oklab, white 82%, transparent);
-  backdrop-filter: blur(18px) saturate(140%);
-  border: 1px solid color-mix(in oklab, white 60%, transparent);
-}
-
-@utility btn-luxe {
+@utility btn-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.6rem;
-  padding: 1rem 2rem;
-  font-size: 14px;
+  gap: 0.5rem;
+  padding: 0.9rem 1.6rem;
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  font-size: 0.8125rem;
   font-weight: 500;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  background: var(--color-primary);
-  color: #fff;
   border-radius: 2px;
-  transition: all 260ms cubic-bezier(.2,.7,.2,1);
-  position: relative;
-  overflow: hidden;
-  &:hover { background: var(--primary-deep); transform: translateY(-1px); box-shadow: var(--shadow-float); }
+  transition: background 200ms ease, transform 200ms ease;
+  &:hover { background: var(--color-primary-hover); transform: translateY(-1px); }
 }
 
 @utility btn-ghost {
-  display: inline-flex; align-items: center; gap: .6rem;
-  padding: 1rem 2rem; font-size: 14px; font-weight: 500;
-  letter-spacing: .14em; text-transform: uppercase;
-  border: 1px solid rgb(255 255 255 / .6); color: #fff;
-  border-radius: 2px; backdrop-filter: blur(8px);
-  transition: all 260ms cubic-bezier(.2,.7,.2,1);
-  &:hover { background: rgb(255 255 255 / .12); border-color: #fff; }
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.9rem 1.6rem;
+  border: 1px solid var(--color-hairline);
+  color: var(--color-foreground);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  border-radius: 2px;
+  transition: background 200ms ease, border-color 200ms ease;
+  &:hover { background: var(--color-stone); border-color: transparent; }
 }
 
-@utility reveal {
-  opacity: 0; transform: translateY(28px);
-  transition: opacity 900ms cubic-bezier(.2,.7,.2,1), transform 900ms cubic-bezier(.2,.7,.2,1);
+@utility btn-inverse {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.9rem 1.6rem;
+  border: 1px solid rgba(255,255,255,0.35);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  border-radius: 2px;
+  transition: background 200ms ease, border-color 200ms ease;
+  &:hover { background: rgba(255,255,255,0.1); border-color: #fff; }
 }
-@utility reveal-in { opacity: 1 !important; transform: none !important; }
-
-@keyframes luxe-slow-zoom {
-  0% { transform: scale(1.08); }
-  100% { transform: scale(1.18); }
-}
-@utility slow-zoom { animation: luxe-slow-zoom 20s ease-in-out infinite alternate; }
-
-@keyframes marquee {
-  from { transform: translateX(0); } to { transform: translateX(-50%); }
-}
-@utility marquee { animation: marquee 40s linear infinite; }
-
-@keyframes float-up {
-  from { opacity: 0; transform: translateY(24px); }
-  to { opacity: 1; transform: none; }
-}
-@utility float-up { animation: float-up 900ms cubic-bezier(.2,.7,.2,1) both; }
 
 @utility link-underline {
   position: relative;
   &::after {
-    content: ""; position: absolute; left: 0; bottom: -4px;
-    width: 100%; height: 1px; background: currentColor;
-    transform: scaleX(0); transform-origin: right;
-    transition: transform 400ms cubic-bezier(.2,.7,.2,1);
+    content: "";
+    position: absolute;
+    left: 0; bottom: -3px;
+    width: 100%; height: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 300ms ease;
   }
   &:hover::after { transform: scaleX(1); transform-origin: left; }
+}
+
+@utility reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  animation: reveal-up 900ms cubic-bezier(0.2, 0.65, 0.2, 1) forwards;
+}
+
+@keyframes reveal-up {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slow-zoom {
+  from { transform: scale(1.08); }
+  to   { transform: scale(1); }
+}
+
+@utility slow-zoom {
+  animation: slow-zoom 12s ease-out forwards;
+}
+
+@utility ken-burns {
+  animation: slow-zoom 20s ease-in-out infinite alternate;
+}
+
+@layer base {
+  .display-xl { font-family: var(--font-display); font-weight: 400; font-size: clamp(3rem, 7vw, 6.5rem); line-height: 0.98; letter-spacing: -0.02em; }
+  .display-lg { font-family: var(--font-display); font-weight: 400; font-size: clamp(2.5rem, 5vw, 4.5rem); line-height: 1.02; letter-spacing: -0.015em; }
+  .display-md { font-family: var(--font-display); font-weight: 400; font-size: clamp(2rem, 3.5vw, 3rem); line-height: 1.1; letter-spacing: -0.01em; }
 }

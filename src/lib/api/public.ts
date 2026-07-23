@@ -1,5 +1,18 @@
-import { api } from "./client";
-import type { Facility, FacilityBooking, IdType, Property, Reservation, RoomType } from "./types";
+import { api, API_URL } from "./client";
+import type {
+  Facility,
+  FacilityBooking,
+  FaqEntry,
+  FooterContent,
+  HeroContent,
+  IdType,
+  MediaAsset,
+  MediaCategory,
+  PolicyEntry,
+  Property,
+  Reservation,
+  RoomType,
+} from "./types";
 
 // No tenant id anywhere here on purpose — the backend figures out which
 // hotel this is from the browser's own page origin (see
@@ -77,4 +90,35 @@ export interface ContactMessageInput {
 
 export function sendContactMessage(input: ContactMessageInput) {
   return api.post<{ ok: true }>("/public/contact", input);
+}
+
+export function listPublicMedia(params: { category?: MediaCategory; linkedToId?: string } = {}) {
+  const query = new URLSearchParams();
+  if (params.category) query.set("category", params.category);
+  if (params.linkedToId) query.set("linkedToId", params.linkedToId);
+  const qs = query.toString();
+  return api.get<MediaAsset[]>(`/public/media${qs ? `?${qs}` : ""}`);
+}
+
+// MediaAsset.url is a relative path (e.g. /uploads/{tenantId}/...) served by
+// the backend, not the frontend — always resolve it against the API's own
+// origin before using it in an <img src>.
+export function mediaUrl(asset: Pick<MediaAsset, "url">): string {
+  return `${API_URL}${asset.url}`;
+}
+
+export function getPublicHero() {
+  return api.get<HeroContent | null>("/public/cms/hero");
+}
+
+export function listPublicPolicies() {
+  return api.get<PolicyEntry[]>("/public/cms/policies");
+}
+
+export function listPublicFaqs() {
+  return api.get<FaqEntry[]>("/public/cms/faq");
+}
+
+export function getPublicFooter() {
+  return api.get<FooterContent | null>("/public/cms/footer");
 }

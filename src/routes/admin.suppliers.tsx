@@ -1,20 +1,14 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useForm, Controller } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Plus } from "lucide-react";
-import { GlassPanel } from "@/components/hospitality/glass-panel";
-import { PageHeader } from "@/components/hospitality/app-shell";
-import { PrimaryButton } from "@/components/hospitality/primary-button";
-import { StatusPill } from "@/components/hospitality/status-pill";
+import { Loader2, Plus, Truck } from "lucide-react";
+import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { useRequireAuth } from "@/hooks/use-auth";
+import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -31,310 +25,301 @@ import {
   markPaid,
   markReceived,
 } from "@/lib/api/suppliers";
-import { currency, formatDate } from "@/lib/format";
-import type { PurchaseOrderStatus } from "@/lib/api/types";
-import { usePropertyContext } from "@/hooks/use-property-context";
+import { getNavForRole } from "@/lib/role-nav";
+import { currency } from "@/lib/format";
+import type { PurchaseOrderStatus, SupplierCategory } from "@/lib/api/types";
 
 export const Route = createFileRoute("/admin/suppliers")({
-  component: Suppliers,
+  head: () => ({ meta: [{ title: "Suppliers — Admin" }, { name: "robots", content: "noindex" }] }),
+  component: () => (
+    <PropertyProvider>
+      <SuppliersPage />
+    </PropertyProvider>
+  ),
 });
 
-const supplierSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-  phone: z.string().optional(),
-  email: z.union([z.literal(""), z.string().email()]).optional(),
-  category: z.enum(["FOOD", "LINEN", "MAINTENANCE", "OTHER"]),
-});
-type SupplierForm = z.infer<typeof supplierSchema>;
+const PO_TONE: Record<PurchaseOrderStatus, string> = {
+  REQUESTED: "bg-primary/15 text-primary",
+  ORDERED: "bg-ink text-white",
+  RECEIVED: "bg-primary text-primary-foreground",
+  PAID: "bg-hairline text-subtle",
+};
 
-function NewSupplierDialog() {
-  const [open, setOpen] = useState(false);
+function SuppliersPage() {
+  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "ACCOUNTING"]);
+  const { selectedPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
-  const {
-    register,
-    handleSubmit,
-    control,
-    reset,
-    formState: { errors },
-  } = useForm<SupplierForm>({ resolver: zodResolver(supplierSchema), defaultValues: { category: "OTHER" } });
+
+  const suppliers = useQuery({ queryKey: ["suppliers"], queryFn: listSuppliers, enabled: isReady });
+  const purchaseOrders = useQuery({
+    queryKey: ["purchase-orders", selectedPropertyId],
+    queryFn: () => listPurchaseOrders(selectedPropertyId),
+    enabled: isReady,
+  });
+
+  const invalidatePOs = () => queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
+  const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
+
+  const doMarkOrdered = useMutation({ mutationFn: markOrdered, onSuccess: invalidatePOs, onError });
+  const doMarkReceived = useMutation({ mutationFn: markReceived, onSuccess: invalidatePOs, onError });
+  const doMarkPaid = useMutation({ mutationFn: markPaid, onSuccess: invalidatePOs, onError });
+
+  if (isLoading || !isReady) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-subtle" />
+      </div>
+    );
+  }
+
+  return (
+    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={getNavForRole(user!.role)}>
+      <div className="flex items-baseline justify-between flex-wrap gap-4">
+        <div className="flex items-center gap-3">
+          <Truck className="h-5 w-5 text-primary" />
+          <h1 className="font-sans text-2xl font-semibold tracking-tight">Suppliers</h1>
+        </div>
+        <div className="flex gap-3">
+          <NewSupplierDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["suppliers"] })} />
+          {selectedPropertyId && (
+            <NewPurchaseOrderDialog
+              supplierIds={(suppliers.data ?? []).map((s) => s.id)}
+              propertyId={selectedPropertyId}
+              onCreated={invalidatePOs}
+            />
+          )}
+        </div>
+      </div>
+      <p className="mt-2 text-sm text-subtle">Vendors and every purchase order, from request through payment.</p>
+
+      <div className="mt-8 grid gap-6 xl:grid-cols-3">
+        <div className="xl:col-span-1">
+          <Panel title="Suppliers">
+            {suppliers.isLoading ? (
+              <div className="grid h-32 place-items-center">
+                <Loader2 className="h-5 w-5 animate-spin text-subtle" />
+              </div>
+            ) : (suppliers.data ?? []).length === 0 ? (
+              <p className="p-6 text-sm text-subtle">No suppliers yet.</p>
+            ) : (
+              <div className="divide-y divide-hairline">
+                {(suppliers.data ?? []).map((s) => (
+                  <div key={s.id} className="p-4">
+                    <div className="text-sm font-medium">{s.name}</div>
+                    <div className="text-[11px] text-subtle">
+                      {s.category} {s.phone ? `· ${s.phone}` : ""}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Panel>
+        </div>
+
+        <div className="xl:col-span-2">
+          <Panel title="Purchase orders">
+            {purchaseOrders.isLoading ? (
+              <div className="grid h-32 place-items-center">
+                <Loader2 className="h-5 w-5 animate-spin text-subtle" />
+              </div>
+            ) : (purchaseOrders.data ?? []).length === 0 ? (
+              <p className="p-6 text-sm text-subtle">No purchase orders yet.</p>
+            ) : (
+              <div className="divide-y divide-hairline">
+                {(purchaseOrders.data ?? []).map((po) => (
+                  <div key={po.id} className="flex items-center justify-between gap-3 p-4">
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium">{po.description}</div>
+                      <div className="mt-0.5 text-[11px] text-subtle">
+                        {po.supplier?.name} · {new Date(po.createdAt).toLocaleDateString()}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3">
+                      <span className="font-semibold tabular-nums">{currency(Number(po.amount))}</span>
+                      <span className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${PO_TONE[po.status]}`}>
+                        {po.status}
+                      </span>
+                      {po.status === "REQUESTED" && (
+                        <button onClick={() => doMarkOrdered.mutate(po.id)} className="btn-ghost text-xs">
+                          Mark ordered
+                        </button>
+                      )}
+                      {po.status === "ORDERED" && (
+                        <button onClick={() => doMarkReceived.mutate(po.id)} className="btn-ghost text-xs">
+                          Mark received
+                        </button>
+                      )}
+                      {po.status === "RECEIVED" && (
+                        <button onClick={() => doMarkPaid.mutate(po.id)} className="btn-primary text-xs">
+                          Mark paid
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Panel>
+        </div>
+      </div>
+    </OpsShell>
+  );
+}
+
+function NewSupplierDialog({ onCreated }: { onCreated: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [category, setCategory] = useState<SupplierCategory>("OTHER");
 
   const create = useMutation({
-    mutationFn: (v: SupplierForm) =>
-      createSupplier({ name: v.name, phone: v.phone || undefined, email: v.email || undefined, category: v.category }),
+    mutationFn: () => createSupplier({ name, phone: phone || undefined, email: email || undefined, category }),
     onSuccess: () => {
       toast.success("Supplier added");
-      queryClient.invalidateQueries({ queryKey: ["suppliers"] });
-      reset({ category: "OTHER" });
+      onCreated();
       setOpen(false);
+      setName("");
+      setPhone("");
+      setEmail("");
+      setCategory("OTHER");
     },
     onError: () => toast.error("Could not add the supplier."),
   });
 
+  const submit = () => {
+    if (!name.trim()) {
+      toast.error("Supplier name is required.");
+      return;
+    }
+    create.mutate();
+  };
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <PrimaryButton variant="ghost" size="sm">
-          <Plus className="h-3.5 w-3.5" /> Supplier
-        </PrimaryButton>
+      <DialogTrigger className="btn-ghost text-sm">
+        <Plus className="h-4 w-4" /> Supplier
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>New supplier</DialogTitle>
-          <DialogDescription>Vendors you order supplies, linen, or maintenance from.</DialogDescription>
+          <DialogTitle className="font-sans">New supplier</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit((v) => create.mutate(v))} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="s-name">Name</Label>
-            <Input id="s-name" {...register("name")} />
-            {errors.name && <p className="text-xs text-danger">{errors.name.message}</p>}
+        <p className="text-sm text-subtle -mt-2">Vendors you order supplies, linen, or maintenance from.</p>
+        <div className="grid gap-4">
+          <div>
+            <Label>Name</Label>
+            <Input className="mt-1.5" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="s-phone">Phone</Label>
-              <Input id="s-phone" placeholder="2547XXXXXXXX" {...register("phone")} />
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label>Phone</Label>
+              <Input className="mt-1.5" placeholder="2547XXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="s-email">Email</Label>
-              <Input id="s-email" type="email" {...register("email")} />
-              {errors.email && <p className="text-xs text-danger">{errors.email.message}</p>}
+            <div>
+              <Label>Email</Label>
+              <Input type="email" className="mt-1.5" value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
           </div>
-          <div className="space-y-1.5">
+          <div>
             <Label>Category</Label>
-            <Controller
-              control={control}
-              name="category"
-              render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="FOOD">Food</SelectItem>
-                    <SelectItem value="LINEN">Linen</SelectItem>
-                    <SelectItem value="MAINTENANCE">Maintenance</SelectItem>
-                    <SelectItem value="OTHER">Other</SelectItem>
-                  </SelectContent>
-                </Select>
-              )}
-            />
+            <Select value={category} onValueChange={(v) => setCategory(v as SupplierCategory)}>
+              <SelectTrigger className="mt-1.5">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="FOOD">Food</SelectItem>
+                <SelectItem value="LINEN">Linen</SelectItem>
+                <SelectItem value="MAINTENANCE">Maintenance</SelectItem>
+                <SelectItem value="OTHER">Other</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
-          <DialogFooter>
-            <PrimaryButton type="submit" variant="emerald" disabled={create.isPending}>
-              {create.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-              Add supplier
-            </PrimaryButton>
-          </DialogFooter>
-        </form>
+          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
+            {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add supplier"}
+          </button>
+        </div>
       </DialogContent>
     </Dialog>
   );
 }
 
-const poSchema = z.object({
-  supplierId: z.string().min(1, "Select a supplier"),
-  description: z.string().min(1, "Describe what's being ordered"),
-  amount: z.string().min(1, "Amount is required").refine((v) => Number(v) > 0, "Must be greater than zero"),
-});
-type PoForm = z.infer<typeof poSchema>;
-
-function NewPurchaseOrderDialog({ supplierIds, propertyId }: { supplierIds: string[]; propertyId: string }) {
+function NewPurchaseOrderDialog({
+  supplierIds,
+  propertyId,
+  onCreated,
+}: {
+  supplierIds: string[];
+  propertyId: string;
+  onCreated: () => void;
+}) {
   const [open, setOpen] = useState(false);
-  const queryClient = useQueryClient();
+  const [supplierId, setSupplierId] = useState("");
+  const [description, setDescription] = useState("");
+  const [amount, setAmount] = useState("");
+
   const suppliers = useQuery({ queryKey: ["suppliers"], queryFn: listSuppliers, enabled: open });
-  const {
-    register,
-    handleSubmit,
-    control,
-    reset,
-    formState: { errors },
-  } = useForm<PoForm>({ resolver: zodResolver(poSchema) });
+  const options = (suppliers.data ?? []).filter((s) => supplierIds.includes(s.id));
 
   const create = useMutation({
-    mutationFn: (v: PoForm) => createPurchaseOrder({ ...v, propertyId, amount: Number(v.amount) }),
+    mutationFn: () => createPurchaseOrder({ propertyId, supplierId, description, amount: Number(amount) }),
     onSuccess: () => {
       toast.success("Purchase order created");
-      queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
-      reset();
+      onCreated();
       setOpen(false);
+      setSupplierId("");
+      setDescription("");
+      setAmount("");
     },
     onError: () => toast.error("Could not create the purchase order."),
   });
 
-  const options = (suppliers.data ?? []).filter((s) => supplierIds.includes(s.id));
+  const submit = () => {
+    if (!supplierId || !description.trim() || !amount || Number(amount) <= 0) {
+      toast.error("Fill in supplier, description, and a valid amount.");
+      return;
+    }
+    create.mutate();
+  };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <PrimaryButton variant="emerald" size="sm">
-          <Plus className="h-3.5 w-3.5" /> Purchase order
-        </PrimaryButton>
+      <DialogTrigger className="btn-primary text-sm">
+        <Plus className="h-4 w-4" /> Purchase order
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>New purchase order</DialogTitle>
-          <DialogDescription>Tracks a restock or order from request through payment.</DialogDescription>
+          <DialogTitle className="font-sans">New purchase order</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit((v) => create.mutate(v))} className="space-y-4">
-          <div className="space-y-1.5">
+        <p className="text-sm text-subtle -mt-2">Tracks a restock or order from request through payment.</p>
+        <div className="grid gap-4">
+          <div>
             <Label>Supplier</Label>
-            <Controller
-              control={control}
-              name="supplierId"
-              render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger>
-                    <SelectValue placeholder={options.length ? "Select supplier" : "Add a supplier first"} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {options.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            />
-            {errors.supplierId && <p className="text-xs text-danger">{errors.supplierId.message}</p>}
+            <Select value={supplierId} onValueChange={setSupplierId}>
+              <SelectTrigger className="mt-1.5">
+                <SelectValue placeholder={options.length ? "Select supplier" : "Add a supplier first"} />
+              </SelectTrigger>
+              <SelectContent>
+                {options.map((s) => (
+                  <SelectItem key={s.id} value={s.id}>
+                    {s.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="po-description">Description</Label>
-            <Input id="po-description" placeholder="Weekly vegetable restock" {...register("description")} />
-            {errors.description && <p className="text-xs text-danger">{errors.description.message}</p>}
+          <div>
+            <Label>Description</Label>
+            <Input className="mt-1.5" placeholder="Weekly vegetable restock" value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="po-amount">Amount (KSh)</Label>
-            <Input id="po-amount" type="number" step="0.01" {...register("amount")} />
-            {errors.amount && <p className="text-xs text-danger">{errors.amount.message}</p>}
+          <div>
+            <Label>Amount (KSh)</Label>
+            <Input type="number" step="0.01" className="mt-1.5" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </div>
-          <DialogFooter>
-            <PrimaryButton type="submit" variant="emerald" disabled={create.isPending}>
-              {create.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-              Create order
-            </PrimaryButton>
-          </DialogFooter>
-        </form>
+          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
+            {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create order"}
+          </button>
+        </div>
       </DialogContent>
     </Dialog>
-  );
-}
-
-const poTone: Record<PurchaseOrderStatus, "amber" | "gold" | "emerald" | "muted"> = {
-  REQUESTED: "amber",
-  ORDERED: "gold",
-  RECEIVED: "emerald",
-  PAID: "muted",
-};
-
-function Suppliers() {
-  const queryClient = useQueryClient();
-  const { selectedPropertyId } = usePropertyContext();
-  const suppliers = useQuery({ queryKey: ["suppliers"], queryFn: listSuppliers });
-  const purchaseOrders = useQuery({
-    queryKey: ["purchase-orders", selectedPropertyId],
-    queryFn: () => listPurchaseOrders(selectedPropertyId),
-  });
-
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
-  const onError = (error: unknown) =>
-    toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
-
-  const doMarkOrdered = useMutation({ mutationFn: markOrdered, onSuccess: invalidate, onError });
-  const doMarkReceived = useMutation({ mutationFn: markReceived, onSuccess: invalidate, onError });
-  const doMarkPaid = useMutation({ mutationFn: markPaid, onSuccess: invalidate, onError });
-
-  return (
-    <div className="mx-auto max-w-[1600px] px-6 py-8 md:px-10">
-      <PageHeader
-        eyebrow="Finance"
-        title="Suppliers"
-        description="Vendors and every purchase order, from request through payment."
-        actions={
-          <>
-            <NewSupplierDialog />
-            {selectedPropertyId && (
-              <NewPurchaseOrderDialog
-                supplierIds={(suppliers.data ?? []).map((s) => s.id)}
-                propertyId={selectedPropertyId}
-              />
-            )}
-          </>
-        }
-      />
-
-      <div className="grid gap-6 xl:grid-cols-3">
-        <GlassPanel className="overflow-hidden xl:col-span-1">
-          <div className="border-b border-border p-5">
-            <div className="text-eyebrow">Vendors</div>
-            <h2 className="mt-1 font-display text-lg font-medium">Suppliers</h2>
-          </div>
-          {suppliers.isLoading ? (
-            <div className="grid h-32 place-items-center">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-            </div>
-          ) : (suppliers.data ?? []).length === 0 ? (
-            <p className="p-5 text-sm text-muted-foreground">No suppliers yet.</p>
-          ) : (
-            <div className="divide-y divide-white/5">
-              {(suppliers.data ?? []).map((s) => (
-                <div key={s.id} className="p-4">
-                  <div className="text-sm font-medium">{s.name}</div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {s.category} {s.phone ? `· ${s.phone}` : ""}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </GlassPanel>
-
-        <GlassPanel className="overflow-hidden xl:col-span-2">
-          <div className="border-b border-border p-5">
-            <div className="text-eyebrow">Procurement</div>
-            <h2 className="mt-1 font-display text-lg font-medium">Purchase orders</h2>
-          </div>
-          {purchaseOrders.isLoading ? (
-            <div className="grid h-32 place-items-center">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-            </div>
-          ) : (purchaseOrders.data ?? []).length === 0 ? (
-            <p className="p-5 text-sm text-muted-foreground">No purchase orders yet.</p>
-          ) : (
-            <div className="divide-y divide-white/5">
-              {(purchaseOrders.data ?? []).map((po) => (
-                <div key={po.id} className="flex items-center justify-between gap-3 p-4">
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium">{po.description}</div>
-                    <div className="mt-0.5 text-[11px] text-muted-foreground">
-                      {po.supplier?.name} · {formatDate(po.createdAt)}
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-3">
-                    <span className="font-display tabular-nums">{currency(po.amount)}</span>
-                    <StatusPill tone={poTone[po.status]}>{po.status}</StatusPill>
-                    {po.status === "REQUESTED" && (
-                      <PrimaryButton variant="ghost" size="sm" onClick={() => doMarkOrdered.mutate(po.id)}>
-                        Mark ordered
-                      </PrimaryButton>
-                    )}
-                    {po.status === "ORDERED" && (
-                      <PrimaryButton variant="ghost" size="sm" onClick={() => doMarkReceived.mutate(po.id)}>
-                        Mark received
-                      </PrimaryButton>
-                    )}
-                    {po.status === "RECEIVED" && (
-                      <PrimaryButton variant="emerald" size="sm" onClick={() => doMarkPaid.mutate(po.id)}>
-                        Mark paid
-                      </PrimaryButton>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </GlassPanel>
-      </div>
-    </div>
   );
 }

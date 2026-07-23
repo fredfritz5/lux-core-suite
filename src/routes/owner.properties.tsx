@@ -1,22 +1,23 @@
 import { useMemo } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
-import { GlassPanel } from "@/components/hospitality/glass-panel";
-import { PageHeader } from "@/components/hospitality/app-shell";
+import { Building2, Loader2 } from "lucide-react";
+import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { useRequireAuth } from "@/hooks/use-auth";
 import { listProperties, listRoomTypes, listRooms } from "@/lib/api/tenants";
+import { getNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
 
 export const Route = createFileRoute("/owner/properties")({
-  component: OwnerProperties,
+  head: () => ({ meta: [{ title: "Properties — Owner" }, { name: "robots", content: "noindex" }] }),
+  component: OwnerPropertiesPage,
 });
 
-function OwnerProperties() {
-  const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties });
-  const roomTypes = useQuery({ queryKey: ["room-types"], queryFn: () => listRoomTypes() });
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: () => listRooms() });
-
-  const isLoading = properties.isLoading || roomTypes.isLoading || rooms.isLoading;
+function OwnerPropertiesPage() {
+  const { user, isLoading, isReady } = useRequireAuth(["OWNER"]);
+  const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: isReady });
+  const roomTypes = useQuery({ queryKey: ["room-types"], queryFn: () => listRoomTypes(), enabled: isReady });
+  const rooms = useQuery({ queryKey: ["rooms"], queryFn: () => listRooms(), enabled: isReady });
 
   const byProperty = useMemo(
     () =>
@@ -28,56 +29,58 @@ function OwnerProperties() {
     [properties.data, roomTypes.data, rooms.data],
   );
 
-  return (
-    <div className="mx-auto max-w-[1600px] px-6 py-8 md:px-10">
-      <PageHeader
-        eyebrow="Overview"
-        title="Properties"
-        description="Every property in your portfolio, its room types and current inventory. Add or edit inventory from Operations → Property."
-      />
+  if (isLoading || !isReady) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-subtle" />
+      </div>
+    );
+  }
 
-      {isLoading ? (
-        <div className="grid h-64 place-items-center">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+  const busy = properties.isLoading || roomTypes.isLoading || rooms.isLoading;
+
+  return (
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={getNavForRole(user!.role)} accent="ink">
+      <div className="flex items-center gap-3">
+        <Building2 className="h-5 w-5 text-primary" />
+        <h1 className="font-sans text-2xl font-semibold tracking-tight text-white">Properties</h1>
+      </div>
+      <p className="mt-2 text-sm text-white/60">
+        Every property in your portfolio, its room types and current inventory. Add or edit inventory from
+        Operations → Properties.
+      </p>
+
+      {busy ? (
+        <div className="mt-16 grid h-64 place-items-center">
+          <Loader2 className="h-6 w-6 animate-spin text-white/60" />
         </div>
       ) : byProperty.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No properties yet.</p>
+        <p className="mt-8 text-sm text-white/60">No properties yet.</p>
       ) : (
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="mt-8 grid gap-6 md:grid-cols-2">
           {byProperty.map(({ property, roomTypes: types, rooms: propertyRooms }) => (
-            <GlassPanel key={property.id} className="p-6">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="font-display text-lg font-medium">{property.name}</h2>
-                <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
-                  {propertyRooms.length} rooms
-                </span>
-              </div>
+            <Panel key={property.id} title={property.name} action={<span className="text-[10px] uppercase tracking-widest text-subtle">{propertyRooms.length} rooms</span>}>
               {types.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No room types set up yet.</p>
+                <p className="p-6 text-sm text-subtle">No room types set up yet.</p>
               ) : (
-                <ul className="space-y-2">
+                <ul className="divide-y divide-hairline">
                   {types.map((t) => {
                     const count = propertyRooms.filter((r) => r.roomTypeId === t.id).length;
                     return (
-                      <li
-                        key={t.id}
-                        className="flex items-center justify-between rounded-md bg-white/[0.03] px-3 py-2 text-sm ring-1 ring-border"
-                      >
+                      <li key={t.id} className="flex items-center justify-between px-6 py-3 text-sm">
                         <span>
-                          {t.name} <span className="text-muted-foreground">· {count} rooms</span>
+                          {t.name} <span className="text-subtle">· {count} rooms</span>
                         </span>
-                        <span className="font-display tabular-nums text-muted-foreground">
-                          {currency(t.basePrice)}/night
-                        </span>
+                        <span className="font-semibold tabular-nums text-subtle">{currency(Number(t.basePrice))}/night</span>
                       </li>
                     );
                   })}
                 </ul>
               )}
-            </GlassPanel>
+            </Panel>
           ))}
         </div>
       )}
-    </div>
+    </OpsShell>
   );
 }

@@ -21,6 +21,7 @@ import {
 import { notifyStaff } from "../notifications/notificationService.js";
 import { listMediaAssets } from "../media/mediaService.js";
 import { MediaCategory } from "@prisma/client";
+import { getFooter, getHero, listFaqs, listPolicies } from "../cms/cmsService.js";
 
 const router = Router();
 
@@ -320,6 +321,38 @@ router.get(
     const linkedToId = typeof req.query.linkedToId === "string" ? req.query.linkedToId : undefined;
     const assets = await listMediaAssets(req.publicTenantId!, { category, linkedToId });
     res.json(assets);
+  }),
+);
+
+router.get(
+  "/public/cms/hero",
+  browseLimiter,
+  asyncHandler(async (req, res) => {
+    res.json(await getHero(req.publicTenantId!));
+  }),
+);
+
+router.get(
+  "/public/cms/policies",
+  browseLimiter,
+  asyncHandler(async (req, res) => {
+    res.json(await listPolicies(req.publicTenantId!));
+  }),
+);
+
+router.get(
+  "/public/cms/faq",
+  browseLimiter,
+  asyncHandler(async (req, res) => {
+    res.json(await listFaqs(req.publicTenantId!));
+  }),
+);
+
+router.get(
+  "/public/cms/footer",
+  browseLimiter,
+  asyncHandler(async (req, res) => {
+    res.json(await getFooter(req.publicTenantId!));
   }),
 );
 
