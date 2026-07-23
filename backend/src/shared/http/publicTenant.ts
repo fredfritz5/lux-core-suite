@@ -31,6 +31,17 @@ export async function resolvePublicTenant(req: Request) {
   const explicit = req.header("x-tenant-id");
   if (explicit) return prisma.tenant.findUnique({ where: { id: explicit } });
 
+  // The real "share this link" mechanism, not a dev convenience: every
+  // tenant gets a working guest-site preview link the moment they sign up
+  // (`{platform domain}/?preview={slug}`), even with no custom domain
+  // connected — since our own frontend host can't do per-tenant subdomains
+  // on a shared Vercel domain. The frontend stores the slug from that query
+  // param and resends it as this header on every /public/* call for the
+  // rest of the browsing session. Same trust level as the domain/slug-
+  // subdomain match below: only ever selects a tenant's already-public data.
+  const previewSlug = req.header("x-tenant-slug");
+  if (previewSlug) return prisma.tenant.findUnique({ where: { slug: previewSlug } });
+
   const originHeader = req.header("origin") ?? req.header("referer");
   if (!originHeader) return null;
 

@@ -3,6 +3,27 @@
 // copying into an OTA's "connect your calendar" field.
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:4001";
 
+const PREVIEW_SLUG_KEY = "hc_preview_tenant_slug";
+
+// A guest-site preview link looks like {origin}/?preview={tenantSlug}. This
+// runs once, synchronously, the moment this module is first evaluated in the
+// browser — before any page's queries fire — so the very first API call on
+// a freshly-opened preview link already carries the right tenant, not just
+// ones after a client-side navigation. Stored in sessionStorage (not just a
+// module variable) so it survives from page to page as a guest clicks
+// around Rooms/Facilities/etc. within the same tab.
+if (typeof window !== "undefined") {
+  const preview = new URLSearchParams(window.location.search).get("preview");
+  if (preview) {
+    window.sessionStorage.setItem(PREVIEW_SLUG_KEY, preview);
+  }
+}
+
+function getPreviewTenantSlug(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.sessionStorage.getItem(PREVIEW_SLUG_KEY);
+}
+
 export class ApiError extends Error {
   status: number;
 
@@ -28,6 +49,7 @@ async function parseErrorMessage(res: Response): Promise<string> {
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const previewSlug = getPreviewTenantSlug();
   const res = await fetch(`${API_URL}${path}`, {
     ...options,
     // Sends the httpOnly session cookie set by /auth/login on every request —
@@ -35,6 +57,10 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
+      // Only meaningful to /public/* routes (see publicTenant.ts) — harmless
+      // no-op on authenticated staff/admin routes, which resolve tenant from
+      // the session JWT instead.
+      ...(previewSlug ? { "x-tenant-slug": previewSlug } : {}),
       ...options.headers,
     },
   });

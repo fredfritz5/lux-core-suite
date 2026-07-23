@@ -15,7 +15,7 @@ import { useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import { getDashboardReport } from "@/lib/api/reports";
 import { listReservations } from "@/lib/api/reservations";
-import { listRooms } from "@/lib/api/tenants";
+import { getMyTenant, listRooms } from "@/lib/api/tenants";
 import { currency } from "@/lib/format";
 import { getNavForRole } from "@/lib/role-nav";
 import type { RoomStatus } from "@/lib/api/types";
@@ -61,6 +61,7 @@ function AdminPage() {
     queryFn: () => listRooms(selectedPropertyId),
     enabled: isReady,
   });
+  const tenant = useQuery({ queryKey: ["tenants", "me"], queryFn: getMyTenant, enabled: isReady });
 
   if (isLoading || !isReady) {
     return (
@@ -187,7 +188,18 @@ function AdminPage() {
           </div>
 
           <div className="mt-8 flex flex-wrap gap-3 text-sm">
-            <a href="/rooms" target="_blank" rel="noreferrer" className="btn-ghost">
+            <a
+              href={
+                tenant.data
+                  ? tenant.data.domain
+                    ? `https://${tenant.data.domain}`
+                    : `${window.location.origin}/?preview=${tenant.data.slug}`
+                  : "#"
+              }
+              target="_blank"
+              rel="noreferrer"
+              className="btn-ghost"
+            >
               <ExternalLink className="h-3.5 w-3.5" /> View guest site
             </a>
           </div>
