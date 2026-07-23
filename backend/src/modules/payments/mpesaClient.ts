@@ -28,6 +28,11 @@ async function getAccessToken(): Promise<string> {
 
   const response = await fetch(`${BASE_URL}/oauth/v1/generate?grant_type=client_credentials`, {
     headers: { Authorization: `Basic ${credentials}` },
+    // Without this, a slow/unresponsive Safaricom endpoint hangs the
+    // request forever — no error, no resolution — which is indistinguishable
+    // from the app being broken from the guest's side (an STK push button
+    // that spins endlessly with no feedback either way).
+    signal: AbortSignal.timeout(15_000),
   });
 
   if (!response.ok) {
@@ -105,6 +110,7 @@ export async function initiateStkPush(input: StkPushInput): Promise<StkPushResul
       AccountReference: input.accountReference,
       TransactionDesc: input.transactionDesc,
     }),
+    signal: AbortSignal.timeout(15_000),
   });
 
   const data = (await response.json()) as StkPushResponse;
