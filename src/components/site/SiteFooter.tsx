@@ -40,7 +40,6 @@ export function SiteFooter() {
             ["Policies", "/policies"],
             ["FAQ", "/faq"],
             ["Guest Portal", "/guest"],
-            ["Staff Login", "/staff"],
           ]}/>
         </div>
 

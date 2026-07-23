@@ -99,7 +99,6 @@ export function SiteHeader({ transparent = false }: { transparent?: boolean }) {
             ))}
             <div className="hairline my-2" />
             <Link to="/guest" onClick={() => setOpen(false)} className="text-foreground text-sm tracking-[0.12em] uppercase">Guest Portal</Link>
-            <Link to="/staff" onClick={() => setOpen(false)} className="text-foreground text-sm tracking-[0.12em] uppercase">Staff Login</Link>
             <Link to="/book" onClick={() => setOpen(false)} className="btn-primary self-start">Book Now</Link>
           </div>
         </div>
