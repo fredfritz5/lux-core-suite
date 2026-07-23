@@ -9,145 +9,88 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as SuperLoginRouteImport } from './routes/super-login'
-import { Route as SuperRouteImport } from './routes/super'
-import { Route as StaffRouteImport } from './routes/staff'
-import { Route as SpaRouteImport } from './routes/spa'
-import { Route as RoomsRouteImport } from './routes/rooms'
-import { Route as PoliciesRouteImport } from './routes/policies'
-import { Route as OwnerRouteImport } from './routes/owner'
-import { Route as GuestRouteImport } from './routes/guest'
-import { Route as GalleryRouteImport } from './routes/gallery'
-import { Route as FaqRouteImport } from './routes/faq'
-import { Route as FacilitiesRouteImport } from './routes/facilities'
-import { Route as ExperiencesRouteImport } from './routes/experiences'
-import { Route as DiningRouteImport } from './routes/dining'
-import { Route as ContactRouteImport } from './routes/contact'
-import { Route as ConfirmationRouteImport } from './routes/confirmation'
-import { Route as CheckoutRouteImport } from './routes/checkout'
-import { Route as BookRouteImport } from './routes/book'
-import { Route as AdminRouteImport } from './routes/admin'
+import { Route as PortalRouteImport } from './routes/portal'
+import { Route as PlatformLoginRouteImport } from './routes/platform-login'
+import { Route as PlatformRouteImport } from './routes/platform'
+import { Route as DashboardLoginRouteImport } from './routes/dashboard-login'
+import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as AccountRouteImport } from './routes/account'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as SuperIndexRouteImport } from './routes/super.index'
-import { Route as OwnerIndexRouteImport } from './routes/owner.index'
-import { Route as GuestIndexRouteImport } from './routes/guest.index'
-import { Route as AdminIndexRouteImport } from './routes/admin.index'
-import { Route as SuperBillingRouteImport } from './routes/super.billing'
-import { Route as OwnerStaffRouteImport } from './routes/owner.staff'
-import { Route as OwnerRevenueRouteImport } from './routes/owner.revenue'
-import { Route as OwnerPropertiesRouteImport } from './routes/owner.properties'
-import { Route as OwnerForecastRouteImport } from './routes/owner.forecast'
-import { Route as OwnerAnalyticsRouteImport } from './routes/owner.analytics'
-import { Route as GuestRegisterRouteImport } from './routes/guest.register'
-import { Route as GuestLoginRouteImport } from './routes/guest.login'
-import { Route as AdminSuppliersRouteImport } from './routes/admin.suppliers'
-import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
-import { Route as AdminSecurityRouteImport } from './routes/admin.security'
-import { Route as AdminRoomsRouteImport } from './routes/admin.rooms'
-import { Route as AdminReservationsRouteImport } from './routes/admin.reservations'
-import { Route as AdminReportsRouteImport } from './routes/admin.reports'
-import { Route as AdminPropertiesRouteImport } from './routes/admin.properties'
-import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
-import { Route as AdminLaundryRouteImport } from './routes/admin.laundry'
-import { Route as AdminKitchenRouteImport } from './routes/admin.kitchen'
-import { Route as AdminInvoicesRouteImport } from './routes/admin.invoices'
-import { Route as AdminHousekeepingRouteImport } from './routes/admin.housekeeping'
-import { Route as AdminGuestsRouteImport } from './routes/admin.guests'
-import { Route as AdminFrontdeskRouteImport } from './routes/admin.frontdesk'
-import { Route as AdminFacilitiesRouteImport } from './routes/admin.facilities'
-import { Route as AdminContentRouteImport } from './routes/admin.content'
-import { Route as AdminChannelsRouteImport } from './routes/admin.channels'
-import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
-import { Route as AdminAccountingRouteImport } from './routes/admin.accounting'
+import { Route as PlatformIndexRouteImport } from './routes/platform.index'
+import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
+import { Route as AccountIndexRouteImport } from './routes/account.index'
+import { Route as PlatformBillingRouteImport } from './routes/platform.billing'
+import { Route as DashboardSuppliersRouteImport } from './routes/dashboard.suppliers'
+import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settings'
+import { Route as DashboardSecurityRouteImport } from './routes/dashboard.security'
+import { Route as DashboardRoomsRouteImport } from './routes/dashboard.rooms'
+import { Route as DashboardReservationsRouteImport } from './routes/dashboard.reservations'
+import { Route as DashboardReportsRouteImport } from './routes/dashboard.reports'
+import { Route as DashboardPropertiesRouteImport } from './routes/dashboard.properties'
+import { Route as DashboardPaymentsRouteImport } from './routes/dashboard.payments'
+import { Route as DashboardOwnerRouteImport } from './routes/dashboard.owner'
+import { Route as DashboardLaundryRouteImport } from './routes/dashboard.laundry'
+import { Route as DashboardKitchenRouteImport } from './routes/dashboard.kitchen'
+import { Route as DashboardInvoicesRouteImport } from './routes/dashboard.invoices'
+import { Route as DashboardHousekeepingRouteImport } from './routes/dashboard.housekeeping'
+import { Route as DashboardGuestsRouteImport } from './routes/dashboard.guests'
+import { Route as DashboardFrontdeskRouteImport } from './routes/dashboard.frontdesk'
+import { Route as DashboardFacilitiesRouteImport } from './routes/dashboard.facilities'
+import { Route as DashboardContentRouteImport } from './routes/dashboard.content'
+import { Route as DashboardChannelsRouteImport } from './routes/dashboard.channels'
+import { Route as DashboardAnalyticsRouteImport } from './routes/dashboard.analytics'
+import { Route as DashboardAccountingRouteImport } from './routes/dashboard.accounting'
+import { Route as AccountRegisterRouteImport } from './routes/account.register'
+import { Route as AccountLoginRouteImport } from './routes/account.login'
+import { Route as TenantSlugGuestRouteImport } from './routes/$tenantSlug.guest'
+import { Route as DashboardOwnerIndexRouteImport } from './routes/dashboard.owner.index'
+import { Route as TenantSlugGuestIndexRouteImport } from './routes/$tenantSlug.guest.index'
+import { Route as DashboardOwnerStaffRouteImport } from './routes/dashboard.owner.staff'
+import { Route as DashboardOwnerRevenueRouteImport } from './routes/dashboard.owner.revenue'
+import { Route as DashboardOwnerPropertiesRouteImport } from './routes/dashboard.owner.properties'
+import { Route as DashboardOwnerForecastRouteImport } from './routes/dashboard.owner.forecast'
+import { Route as DashboardOwnerAnalyticsRouteImport } from './routes/dashboard.owner.analytics'
+import { Route as TenantSlugGuestSpaRouteImport } from './routes/$tenantSlug.guest.spa'
+import { Route as TenantSlugGuestRoomsRouteImport } from './routes/$tenantSlug.guest.rooms'
+import { Route as TenantSlugGuestPoliciesRouteImport } from './routes/$tenantSlug.guest.policies'
+import { Route as TenantSlugGuestGalleryRouteImport } from './routes/$tenantSlug.guest.gallery'
+import { Route as TenantSlugGuestFaqRouteImport } from './routes/$tenantSlug.guest.faq'
+import { Route as TenantSlugGuestFacilitiesRouteImport } from './routes/$tenantSlug.guest.facilities'
+import { Route as TenantSlugGuestExperiencesRouteImport } from './routes/$tenantSlug.guest.experiences'
+import { Route as TenantSlugGuestDiningRouteImport } from './routes/$tenantSlug.guest.dining'
+import { Route as TenantSlugGuestContactRouteImport } from './routes/$tenantSlug.guest.contact'
+import { Route as TenantSlugGuestConfirmationRouteImport } from './routes/$tenantSlug.guest.confirmation'
+import { Route as TenantSlugGuestCheckoutRouteImport } from './routes/$tenantSlug.guest.checkout'
+import { Route as TenantSlugGuestBookRouteImport } from './routes/$tenantSlug.guest.book'
 
-const SuperLoginRoute = SuperLoginRouteImport.update({
-  id: '/super-login',
-  path: '/super-login',
+const PortalRoute = PortalRouteImport.update({
+  id: '/portal',
+  path: '/portal',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SuperRoute = SuperRouteImport.update({
-  id: '/super',
-  path: '/super',
+const PlatformLoginRoute = PlatformLoginRouteImport.update({
+  id: '/platform-login',
+  path: '/platform-login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StaffRoute = StaffRouteImport.update({
-  id: '/staff',
-  path: '/staff',
+const PlatformRoute = PlatformRouteImport.update({
+  id: '/platform',
+  path: '/platform',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SpaRoute = SpaRouteImport.update({
-  id: '/spa',
-  path: '/spa',
+const DashboardLoginRoute = DashboardLoginRouteImport.update({
+  id: '/dashboard-login',
+  path: '/dashboard-login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RoomsRoute = RoomsRouteImport.update({
-  id: '/rooms',
-  path: '/rooms',
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PoliciesRoute = PoliciesRouteImport.update({
-  id: '/policies',
-  path: '/policies',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OwnerRoute = OwnerRouteImport.update({
-  id: '/owner',
-  path: '/owner',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GuestRoute = GuestRouteImport.update({
-  id: '/guest',
-  path: '/guest',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GalleryRoute = GalleryRouteImport.update({
-  id: '/gallery',
-  path: '/gallery',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FaqRoute = FaqRouteImport.update({
-  id: '/faq',
-  path: '/faq',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FacilitiesRoute = FacilitiesRouteImport.update({
-  id: '/facilities',
-  path: '/facilities',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ExperiencesRoute = ExperiencesRouteImport.update({
-  id: '/experiences',
-  path: '/experiences',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DiningRoute = DiningRouteImport.update({
-  id: '/dining',
-  path: '/dining',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ContactRoute = ContactRouteImport.update({
-  id: '/contact',
-  path: '/contact',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ConfirmationRoute = ConfirmationRouteImport.update({
-  id: '/confirmation',
-  path: '/confirmation',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CheckoutRoute = CheckoutRouteImport.update({
-  id: '/checkout',
-  path: '/checkout',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BookRoute = BookRouteImport.update({
-  id: '/book',
-  path: '/book',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminRoute = AdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IndexRoute = IndexRouteImport.update({
@@ -155,618 +98,618 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SuperIndexRoute = SuperIndexRouteImport.update({
+const PlatformIndexRoute = PlatformIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => SuperRoute,
+  getParentRoute: () => PlatformRoute,
 } as any)
-const OwnerIndexRoute = OwnerIndexRouteImport.update({
+const DashboardIndexRoute = DashboardIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => OwnerRoute,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const GuestIndexRoute = GuestIndexRouteImport.update({
+const AccountIndexRoute = AccountIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => GuestRoute,
+  getParentRoute: () => AccountRoute,
 } as any)
-const AdminIndexRoute = AdminIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AdminRoute,
-} as any)
-const SuperBillingRoute = SuperBillingRouteImport.update({
+const PlatformBillingRoute = PlatformBillingRouteImport.update({
   id: '/billing',
   path: '/billing',
-  getParentRoute: () => SuperRoute,
+  getParentRoute: () => PlatformRoute,
 } as any)
-const OwnerStaffRoute = OwnerStaffRouteImport.update({
-  id: '/staff',
-  path: '/staff',
-  getParentRoute: () => OwnerRoute,
-} as any)
-const OwnerRevenueRoute = OwnerRevenueRouteImport.update({
-  id: '/revenue',
-  path: '/revenue',
-  getParentRoute: () => OwnerRoute,
-} as any)
-const OwnerPropertiesRoute = OwnerPropertiesRouteImport.update({
-  id: '/properties',
-  path: '/properties',
-  getParentRoute: () => OwnerRoute,
-} as any)
-const OwnerForecastRoute = OwnerForecastRouteImport.update({
-  id: '/forecast',
-  path: '/forecast',
-  getParentRoute: () => OwnerRoute,
-} as any)
-const OwnerAnalyticsRoute = OwnerAnalyticsRouteImport.update({
-  id: '/analytics',
-  path: '/analytics',
-  getParentRoute: () => OwnerRoute,
-} as any)
-const GuestRegisterRoute = GuestRegisterRouteImport.update({
-  id: '/register',
-  path: '/register',
-  getParentRoute: () => GuestRoute,
-} as any)
-const GuestLoginRoute = GuestLoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => GuestRoute,
-} as any)
-const AdminSuppliersRoute = AdminSuppliersRouteImport.update({
+const DashboardSuppliersRoute = DashboardSuppliersRouteImport.update({
   id: '/suppliers',
   path: '/suppliers',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const AdminSettingsRoute = AdminSettingsRouteImport.update({
+const DashboardSettingsRoute = DashboardSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const AdminSecurityRoute = AdminSecurityRouteImport.update({
+const DashboardSecurityRoute = DashboardSecurityRouteImport.update({
   id: '/security',
   path: '/security',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const AdminRoomsRoute = AdminRoomsRouteImport.update({
+const DashboardRoomsRoute = DashboardRoomsRouteImport.update({
   id: '/rooms',
   path: '/rooms',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const AdminReservationsRoute = AdminReservationsRouteImport.update({
+const DashboardReservationsRoute = DashboardReservationsRouteImport.update({
   id: '/reservations',
   path: '/reservations',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const AdminReportsRoute = AdminReportsRouteImport.update({
+const DashboardReportsRoute = DashboardReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const AdminPropertiesRoute = AdminPropertiesRouteImport.update({
+const DashboardPropertiesRoute = DashboardPropertiesRouteImport.update({
   id: '/properties',
   path: '/properties',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
+const DashboardPaymentsRoute = DashboardPaymentsRouteImport.update({
   id: '/payments',
   path: '/payments',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const AdminLaundryRoute = AdminLaundryRouteImport.update({
+const DashboardOwnerRoute = DashboardOwnerRouteImport.update({
+  id: '/owner',
+  path: '/owner',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardLaundryRoute = DashboardLaundryRouteImport.update({
   id: '/laundry',
   path: '/laundry',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const AdminKitchenRoute = AdminKitchenRouteImport.update({
+const DashboardKitchenRoute = DashboardKitchenRouteImport.update({
   id: '/kitchen',
   path: '/kitchen',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const AdminInvoicesRoute = AdminInvoicesRouteImport.update({
+const DashboardInvoicesRoute = DashboardInvoicesRouteImport.update({
   id: '/invoices',
   path: '/invoices',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const AdminHousekeepingRoute = AdminHousekeepingRouteImport.update({
+const DashboardHousekeepingRoute = DashboardHousekeepingRouteImport.update({
   id: '/housekeeping',
   path: '/housekeeping',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const AdminGuestsRoute = AdminGuestsRouteImport.update({
+const DashboardGuestsRoute = DashboardGuestsRouteImport.update({
   id: '/guests',
   path: '/guests',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const AdminFrontdeskRoute = AdminFrontdeskRouteImport.update({
+const DashboardFrontdeskRoute = DashboardFrontdeskRouteImport.update({
   id: '/frontdesk',
   path: '/frontdesk',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const AdminFacilitiesRoute = AdminFacilitiesRouteImport.update({
+const DashboardFacilitiesRoute = DashboardFacilitiesRouteImport.update({
   id: '/facilities',
   path: '/facilities',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const AdminContentRoute = AdminContentRouteImport.update({
+const DashboardContentRoute = DashboardContentRouteImport.update({
   id: '/content',
   path: '/content',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const AdminChannelsRoute = AdminChannelsRouteImport.update({
+const DashboardChannelsRoute = DashboardChannelsRouteImport.update({
   id: '/channels',
   path: '/channels',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
+const DashboardAnalyticsRoute = DashboardAnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const AdminAccountingRoute = AdminAccountingRouteImport.update({
+const DashboardAccountingRoute = DashboardAccountingRouteImport.update({
   id: '/accounting',
   path: '/accounting',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => DashboardRoute,
+} as any)
+const AccountRegisterRoute = AccountRegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountLoginRoute = AccountLoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => AccountRoute,
+} as any)
+const TenantSlugGuestRoute = TenantSlugGuestRouteImport.update({
+  id: '/$tenantSlug/guest',
+  path: '/$tenantSlug/guest',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardOwnerIndexRoute = DashboardOwnerIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DashboardOwnerRoute,
+} as any)
+const TenantSlugGuestIndexRoute = TenantSlugGuestIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => TenantSlugGuestRoute,
+} as any)
+const DashboardOwnerStaffRoute = DashboardOwnerStaffRouteImport.update({
+  id: '/staff',
+  path: '/staff',
+  getParentRoute: () => DashboardOwnerRoute,
+} as any)
+const DashboardOwnerRevenueRoute = DashboardOwnerRevenueRouteImport.update({
+  id: '/revenue',
+  path: '/revenue',
+  getParentRoute: () => DashboardOwnerRoute,
+} as any)
+const DashboardOwnerPropertiesRoute =
+  DashboardOwnerPropertiesRouteImport.update({
+    id: '/properties',
+    path: '/properties',
+    getParentRoute: () => DashboardOwnerRoute,
+  } as any)
+const DashboardOwnerForecastRoute = DashboardOwnerForecastRouteImport.update({
+  id: '/forecast',
+  path: '/forecast',
+  getParentRoute: () => DashboardOwnerRoute,
+} as any)
+const DashboardOwnerAnalyticsRoute = DashboardOwnerAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
+  getParentRoute: () => DashboardOwnerRoute,
+} as any)
+const TenantSlugGuestSpaRoute = TenantSlugGuestSpaRouteImport.update({
+  id: '/spa',
+  path: '/spa',
+  getParentRoute: () => TenantSlugGuestRoute,
+} as any)
+const TenantSlugGuestRoomsRoute = TenantSlugGuestRoomsRouteImport.update({
+  id: '/rooms',
+  path: '/rooms',
+  getParentRoute: () => TenantSlugGuestRoute,
+} as any)
+const TenantSlugGuestPoliciesRoute = TenantSlugGuestPoliciesRouteImport.update({
+  id: '/policies',
+  path: '/policies',
+  getParentRoute: () => TenantSlugGuestRoute,
+} as any)
+const TenantSlugGuestGalleryRoute = TenantSlugGuestGalleryRouteImport.update({
+  id: '/gallery',
+  path: '/gallery',
+  getParentRoute: () => TenantSlugGuestRoute,
+} as any)
+const TenantSlugGuestFaqRoute = TenantSlugGuestFaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
+  getParentRoute: () => TenantSlugGuestRoute,
+} as any)
+const TenantSlugGuestFacilitiesRoute =
+  TenantSlugGuestFacilitiesRouteImport.update({
+    id: '/facilities',
+    path: '/facilities',
+    getParentRoute: () => TenantSlugGuestRoute,
+  } as any)
+const TenantSlugGuestExperiencesRoute =
+  TenantSlugGuestExperiencesRouteImport.update({
+    id: '/experiences',
+    path: '/experiences',
+    getParentRoute: () => TenantSlugGuestRoute,
+  } as any)
+const TenantSlugGuestDiningRoute = TenantSlugGuestDiningRouteImport.update({
+  id: '/dining',
+  path: '/dining',
+  getParentRoute: () => TenantSlugGuestRoute,
+} as any)
+const TenantSlugGuestContactRoute = TenantSlugGuestContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => TenantSlugGuestRoute,
+} as any)
+const TenantSlugGuestConfirmationRoute =
+  TenantSlugGuestConfirmationRouteImport.update({
+    id: '/confirmation',
+    path: '/confirmation',
+    getParentRoute: () => TenantSlugGuestRoute,
+  } as any)
+const TenantSlugGuestCheckoutRoute = TenantSlugGuestCheckoutRouteImport.update({
+  id: '/checkout',
+  path: '/checkout',
+  getParentRoute: () => TenantSlugGuestRoute,
+} as any)
+const TenantSlugGuestBookRoute = TenantSlugGuestBookRouteImport.update({
+  id: '/book',
+  path: '/book',
+  getParentRoute: () => TenantSlugGuestRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRouteWithChildren
-  '/book': typeof BookRoute
-  '/checkout': typeof CheckoutRoute
-  '/confirmation': typeof ConfirmationRoute
-  '/contact': typeof ContactRoute
-  '/dining': typeof DiningRoute
-  '/experiences': typeof ExperiencesRoute
-  '/facilities': typeof FacilitiesRoute
-  '/faq': typeof FaqRoute
-  '/gallery': typeof GalleryRoute
-  '/guest': typeof GuestRouteWithChildren
-  '/owner': typeof OwnerRouteWithChildren
-  '/policies': typeof PoliciesRoute
-  '/rooms': typeof RoomsRoute
-  '/spa': typeof SpaRoute
-  '/staff': typeof StaffRoute
-  '/super': typeof SuperRouteWithChildren
-  '/super-login': typeof SuperLoginRoute
-  '/admin/accounting': typeof AdminAccountingRoute
-  '/admin/analytics': typeof AdminAnalyticsRoute
-  '/admin/channels': typeof AdminChannelsRoute
-  '/admin/content': typeof AdminContentRoute
-  '/admin/facilities': typeof AdminFacilitiesRoute
-  '/admin/frontdesk': typeof AdminFrontdeskRoute
-  '/admin/guests': typeof AdminGuestsRoute
-  '/admin/housekeeping': typeof AdminHousekeepingRoute
-  '/admin/invoices': typeof AdminInvoicesRoute
-  '/admin/kitchen': typeof AdminKitchenRoute
-  '/admin/laundry': typeof AdminLaundryRoute
-  '/admin/payments': typeof AdminPaymentsRoute
-  '/admin/properties': typeof AdminPropertiesRoute
-  '/admin/reports': typeof AdminReportsRoute
-  '/admin/reservations': typeof AdminReservationsRoute
-  '/admin/rooms': typeof AdminRoomsRoute
-  '/admin/security': typeof AdminSecurityRoute
-  '/admin/settings': typeof AdminSettingsRoute
-  '/admin/suppliers': typeof AdminSuppliersRoute
-  '/guest/login': typeof GuestLoginRoute
-  '/guest/register': typeof GuestRegisterRoute
-  '/owner/analytics': typeof OwnerAnalyticsRoute
-  '/owner/forecast': typeof OwnerForecastRoute
-  '/owner/properties': typeof OwnerPropertiesRoute
-  '/owner/revenue': typeof OwnerRevenueRoute
-  '/owner/staff': typeof OwnerStaffRoute
-  '/super/billing': typeof SuperBillingRoute
-  '/admin/': typeof AdminIndexRoute
-  '/guest/': typeof GuestIndexRoute
-  '/owner/': typeof OwnerIndexRoute
-  '/super/': typeof SuperIndexRoute
+  '/account': typeof AccountRouteWithChildren
+  '/dashboard': typeof DashboardRouteWithChildren
+  '/dashboard-login': typeof DashboardLoginRoute
+  '/platform': typeof PlatformRouteWithChildren
+  '/platform-login': typeof PlatformLoginRoute
+  '/portal': typeof PortalRoute
+  '/$tenantSlug/guest': typeof TenantSlugGuestRouteWithChildren
+  '/account/login': typeof AccountLoginRoute
+  '/account/register': typeof AccountRegisterRoute
+  '/dashboard/accounting': typeof DashboardAccountingRoute
+  '/dashboard/analytics': typeof DashboardAnalyticsRoute
+  '/dashboard/channels': typeof DashboardChannelsRoute
+  '/dashboard/content': typeof DashboardContentRoute
+  '/dashboard/facilities': typeof DashboardFacilitiesRoute
+  '/dashboard/frontdesk': typeof DashboardFrontdeskRoute
+  '/dashboard/guests': typeof DashboardGuestsRoute
+  '/dashboard/housekeeping': typeof DashboardHousekeepingRoute
+  '/dashboard/invoices': typeof DashboardInvoicesRoute
+  '/dashboard/kitchen': typeof DashboardKitchenRoute
+  '/dashboard/laundry': typeof DashboardLaundryRoute
+  '/dashboard/owner': typeof DashboardOwnerRouteWithChildren
+  '/dashboard/payments': typeof DashboardPaymentsRoute
+  '/dashboard/properties': typeof DashboardPropertiesRoute
+  '/dashboard/reports': typeof DashboardReportsRoute
+  '/dashboard/reservations': typeof DashboardReservationsRoute
+  '/dashboard/rooms': typeof DashboardRoomsRoute
+  '/dashboard/security': typeof DashboardSecurityRoute
+  '/dashboard/settings': typeof DashboardSettingsRoute
+  '/dashboard/suppliers': typeof DashboardSuppliersRoute
+  '/platform/billing': typeof PlatformBillingRoute
+  '/account/': typeof AccountIndexRoute
+  '/dashboard/': typeof DashboardIndexRoute
+  '/platform/': typeof PlatformIndexRoute
+  '/$tenantSlug/guest/book': typeof TenantSlugGuestBookRoute
+  '/$tenantSlug/guest/checkout': typeof TenantSlugGuestCheckoutRoute
+  '/$tenantSlug/guest/confirmation': typeof TenantSlugGuestConfirmationRoute
+  '/$tenantSlug/guest/contact': typeof TenantSlugGuestContactRoute
+  '/$tenantSlug/guest/dining': typeof TenantSlugGuestDiningRoute
+  '/$tenantSlug/guest/experiences': typeof TenantSlugGuestExperiencesRoute
+  '/$tenantSlug/guest/facilities': typeof TenantSlugGuestFacilitiesRoute
+  '/$tenantSlug/guest/faq': typeof TenantSlugGuestFaqRoute
+  '/$tenantSlug/guest/gallery': typeof TenantSlugGuestGalleryRoute
+  '/$tenantSlug/guest/policies': typeof TenantSlugGuestPoliciesRoute
+  '/$tenantSlug/guest/rooms': typeof TenantSlugGuestRoomsRoute
+  '/$tenantSlug/guest/spa': typeof TenantSlugGuestSpaRoute
+  '/dashboard/owner/analytics': typeof DashboardOwnerAnalyticsRoute
+  '/dashboard/owner/forecast': typeof DashboardOwnerForecastRoute
+  '/dashboard/owner/properties': typeof DashboardOwnerPropertiesRoute
+  '/dashboard/owner/revenue': typeof DashboardOwnerRevenueRoute
+  '/dashboard/owner/staff': typeof DashboardOwnerStaffRoute
+  '/$tenantSlug/guest/': typeof TenantSlugGuestIndexRoute
+  '/dashboard/owner/': typeof DashboardOwnerIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/book': typeof BookRoute
-  '/checkout': typeof CheckoutRoute
-  '/confirmation': typeof ConfirmationRoute
-  '/contact': typeof ContactRoute
-  '/dining': typeof DiningRoute
-  '/experiences': typeof ExperiencesRoute
-  '/facilities': typeof FacilitiesRoute
-  '/faq': typeof FaqRoute
-  '/gallery': typeof GalleryRoute
-  '/policies': typeof PoliciesRoute
-  '/rooms': typeof RoomsRoute
-  '/spa': typeof SpaRoute
-  '/staff': typeof StaffRoute
-  '/super-login': typeof SuperLoginRoute
-  '/admin/accounting': typeof AdminAccountingRoute
-  '/admin/analytics': typeof AdminAnalyticsRoute
-  '/admin/channels': typeof AdminChannelsRoute
-  '/admin/content': typeof AdminContentRoute
-  '/admin/facilities': typeof AdminFacilitiesRoute
-  '/admin/frontdesk': typeof AdminFrontdeskRoute
-  '/admin/guests': typeof AdminGuestsRoute
-  '/admin/housekeeping': typeof AdminHousekeepingRoute
-  '/admin/invoices': typeof AdminInvoicesRoute
-  '/admin/kitchen': typeof AdminKitchenRoute
-  '/admin/laundry': typeof AdminLaundryRoute
-  '/admin/payments': typeof AdminPaymentsRoute
-  '/admin/properties': typeof AdminPropertiesRoute
-  '/admin/reports': typeof AdminReportsRoute
-  '/admin/reservations': typeof AdminReservationsRoute
-  '/admin/rooms': typeof AdminRoomsRoute
-  '/admin/security': typeof AdminSecurityRoute
-  '/admin/settings': typeof AdminSettingsRoute
-  '/admin/suppliers': typeof AdminSuppliersRoute
-  '/guest/login': typeof GuestLoginRoute
-  '/guest/register': typeof GuestRegisterRoute
-  '/owner/analytics': typeof OwnerAnalyticsRoute
-  '/owner/forecast': typeof OwnerForecastRoute
-  '/owner/properties': typeof OwnerPropertiesRoute
-  '/owner/revenue': typeof OwnerRevenueRoute
-  '/owner/staff': typeof OwnerStaffRoute
-  '/super/billing': typeof SuperBillingRoute
-  '/admin': typeof AdminIndexRoute
-  '/guest': typeof GuestIndexRoute
-  '/owner': typeof OwnerIndexRoute
-  '/super': typeof SuperIndexRoute
+  '/dashboard-login': typeof DashboardLoginRoute
+  '/platform-login': typeof PlatformLoginRoute
+  '/portal': typeof PortalRoute
+  '/account/login': typeof AccountLoginRoute
+  '/account/register': typeof AccountRegisterRoute
+  '/dashboard/accounting': typeof DashboardAccountingRoute
+  '/dashboard/analytics': typeof DashboardAnalyticsRoute
+  '/dashboard/channels': typeof DashboardChannelsRoute
+  '/dashboard/content': typeof DashboardContentRoute
+  '/dashboard/facilities': typeof DashboardFacilitiesRoute
+  '/dashboard/frontdesk': typeof DashboardFrontdeskRoute
+  '/dashboard/guests': typeof DashboardGuestsRoute
+  '/dashboard/housekeeping': typeof DashboardHousekeepingRoute
+  '/dashboard/invoices': typeof DashboardInvoicesRoute
+  '/dashboard/kitchen': typeof DashboardKitchenRoute
+  '/dashboard/laundry': typeof DashboardLaundryRoute
+  '/dashboard/payments': typeof DashboardPaymentsRoute
+  '/dashboard/properties': typeof DashboardPropertiesRoute
+  '/dashboard/reports': typeof DashboardReportsRoute
+  '/dashboard/reservations': typeof DashboardReservationsRoute
+  '/dashboard/rooms': typeof DashboardRoomsRoute
+  '/dashboard/security': typeof DashboardSecurityRoute
+  '/dashboard/settings': typeof DashboardSettingsRoute
+  '/dashboard/suppliers': typeof DashboardSuppliersRoute
+  '/platform/billing': typeof PlatformBillingRoute
+  '/account': typeof AccountIndexRoute
+  '/dashboard': typeof DashboardIndexRoute
+  '/platform': typeof PlatformIndexRoute
+  '/$tenantSlug/guest/book': typeof TenantSlugGuestBookRoute
+  '/$tenantSlug/guest/checkout': typeof TenantSlugGuestCheckoutRoute
+  '/$tenantSlug/guest/confirmation': typeof TenantSlugGuestConfirmationRoute
+  '/$tenantSlug/guest/contact': typeof TenantSlugGuestContactRoute
+  '/$tenantSlug/guest/dining': typeof TenantSlugGuestDiningRoute
+  '/$tenantSlug/guest/experiences': typeof TenantSlugGuestExperiencesRoute
+  '/$tenantSlug/guest/facilities': typeof TenantSlugGuestFacilitiesRoute
+  '/$tenantSlug/guest/faq': typeof TenantSlugGuestFaqRoute
+  '/$tenantSlug/guest/gallery': typeof TenantSlugGuestGalleryRoute
+  '/$tenantSlug/guest/policies': typeof TenantSlugGuestPoliciesRoute
+  '/$tenantSlug/guest/rooms': typeof TenantSlugGuestRoomsRoute
+  '/$tenantSlug/guest/spa': typeof TenantSlugGuestSpaRoute
+  '/dashboard/owner/analytics': typeof DashboardOwnerAnalyticsRoute
+  '/dashboard/owner/forecast': typeof DashboardOwnerForecastRoute
+  '/dashboard/owner/properties': typeof DashboardOwnerPropertiesRoute
+  '/dashboard/owner/revenue': typeof DashboardOwnerRevenueRoute
+  '/dashboard/owner/staff': typeof DashboardOwnerStaffRoute
+  '/$tenantSlug/guest': typeof TenantSlugGuestIndexRoute
+  '/dashboard/owner': typeof DashboardOwnerIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/admin': typeof AdminRouteWithChildren
-  '/book': typeof BookRoute
-  '/checkout': typeof CheckoutRoute
-  '/confirmation': typeof ConfirmationRoute
-  '/contact': typeof ContactRoute
-  '/dining': typeof DiningRoute
-  '/experiences': typeof ExperiencesRoute
-  '/facilities': typeof FacilitiesRoute
-  '/faq': typeof FaqRoute
-  '/gallery': typeof GalleryRoute
-  '/guest': typeof GuestRouteWithChildren
-  '/owner': typeof OwnerRouteWithChildren
-  '/policies': typeof PoliciesRoute
-  '/rooms': typeof RoomsRoute
-  '/spa': typeof SpaRoute
-  '/staff': typeof StaffRoute
-  '/super': typeof SuperRouteWithChildren
-  '/super-login': typeof SuperLoginRoute
-  '/admin/accounting': typeof AdminAccountingRoute
-  '/admin/analytics': typeof AdminAnalyticsRoute
-  '/admin/channels': typeof AdminChannelsRoute
-  '/admin/content': typeof AdminContentRoute
-  '/admin/facilities': typeof AdminFacilitiesRoute
-  '/admin/frontdesk': typeof AdminFrontdeskRoute
-  '/admin/guests': typeof AdminGuestsRoute
-  '/admin/housekeeping': typeof AdminHousekeepingRoute
-  '/admin/invoices': typeof AdminInvoicesRoute
-  '/admin/kitchen': typeof AdminKitchenRoute
-  '/admin/laundry': typeof AdminLaundryRoute
-  '/admin/payments': typeof AdminPaymentsRoute
-  '/admin/properties': typeof AdminPropertiesRoute
-  '/admin/reports': typeof AdminReportsRoute
-  '/admin/reservations': typeof AdminReservationsRoute
-  '/admin/rooms': typeof AdminRoomsRoute
-  '/admin/security': typeof AdminSecurityRoute
-  '/admin/settings': typeof AdminSettingsRoute
-  '/admin/suppliers': typeof AdminSuppliersRoute
-  '/guest/login': typeof GuestLoginRoute
-  '/guest/register': typeof GuestRegisterRoute
-  '/owner/analytics': typeof OwnerAnalyticsRoute
-  '/owner/forecast': typeof OwnerForecastRoute
-  '/owner/properties': typeof OwnerPropertiesRoute
-  '/owner/revenue': typeof OwnerRevenueRoute
-  '/owner/staff': typeof OwnerStaffRoute
-  '/super/billing': typeof SuperBillingRoute
-  '/admin/': typeof AdminIndexRoute
-  '/guest/': typeof GuestIndexRoute
-  '/owner/': typeof OwnerIndexRoute
-  '/super/': typeof SuperIndexRoute
+  '/account': typeof AccountRouteWithChildren
+  '/dashboard': typeof DashboardRouteWithChildren
+  '/dashboard-login': typeof DashboardLoginRoute
+  '/platform': typeof PlatformRouteWithChildren
+  '/platform-login': typeof PlatformLoginRoute
+  '/portal': typeof PortalRoute
+  '/$tenantSlug/guest': typeof TenantSlugGuestRouteWithChildren
+  '/account/login': typeof AccountLoginRoute
+  '/account/register': typeof AccountRegisterRoute
+  '/dashboard/accounting': typeof DashboardAccountingRoute
+  '/dashboard/analytics': typeof DashboardAnalyticsRoute
+  '/dashboard/channels': typeof DashboardChannelsRoute
+  '/dashboard/content': typeof DashboardContentRoute
+  '/dashboard/facilities': typeof DashboardFacilitiesRoute
+  '/dashboard/frontdesk': typeof DashboardFrontdeskRoute
+  '/dashboard/guests': typeof DashboardGuestsRoute
+  '/dashboard/housekeeping': typeof DashboardHousekeepingRoute
+  '/dashboard/invoices': typeof DashboardInvoicesRoute
+  '/dashboard/kitchen': typeof DashboardKitchenRoute
+  '/dashboard/laundry': typeof DashboardLaundryRoute
+  '/dashboard/owner': typeof DashboardOwnerRouteWithChildren
+  '/dashboard/payments': typeof DashboardPaymentsRoute
+  '/dashboard/properties': typeof DashboardPropertiesRoute
+  '/dashboard/reports': typeof DashboardReportsRoute
+  '/dashboard/reservations': typeof DashboardReservationsRoute
+  '/dashboard/rooms': typeof DashboardRoomsRoute
+  '/dashboard/security': typeof DashboardSecurityRoute
+  '/dashboard/settings': typeof DashboardSettingsRoute
+  '/dashboard/suppliers': typeof DashboardSuppliersRoute
+  '/platform/billing': typeof PlatformBillingRoute
+  '/account/': typeof AccountIndexRoute
+  '/dashboard/': typeof DashboardIndexRoute
+  '/platform/': typeof PlatformIndexRoute
+  '/$tenantSlug/guest/book': typeof TenantSlugGuestBookRoute
+  '/$tenantSlug/guest/checkout': typeof TenantSlugGuestCheckoutRoute
+  '/$tenantSlug/guest/confirmation': typeof TenantSlugGuestConfirmationRoute
+  '/$tenantSlug/guest/contact': typeof TenantSlugGuestContactRoute
+  '/$tenantSlug/guest/dining': typeof TenantSlugGuestDiningRoute
+  '/$tenantSlug/guest/experiences': typeof TenantSlugGuestExperiencesRoute
+  '/$tenantSlug/guest/facilities': typeof TenantSlugGuestFacilitiesRoute
+  '/$tenantSlug/guest/faq': typeof TenantSlugGuestFaqRoute
+  '/$tenantSlug/guest/gallery': typeof TenantSlugGuestGalleryRoute
+  '/$tenantSlug/guest/policies': typeof TenantSlugGuestPoliciesRoute
+  '/$tenantSlug/guest/rooms': typeof TenantSlugGuestRoomsRoute
+  '/$tenantSlug/guest/spa': typeof TenantSlugGuestSpaRoute
+  '/dashboard/owner/analytics': typeof DashboardOwnerAnalyticsRoute
+  '/dashboard/owner/forecast': typeof DashboardOwnerForecastRoute
+  '/dashboard/owner/properties': typeof DashboardOwnerPropertiesRoute
+  '/dashboard/owner/revenue': typeof DashboardOwnerRevenueRoute
+  '/dashboard/owner/staff': typeof DashboardOwnerStaffRoute
+  '/$tenantSlug/guest/': typeof TenantSlugGuestIndexRoute
+  '/dashboard/owner/': typeof DashboardOwnerIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/admin'
-    | '/book'
-    | '/checkout'
-    | '/confirmation'
-    | '/contact'
-    | '/dining'
-    | '/experiences'
-    | '/facilities'
-    | '/faq'
-    | '/gallery'
-    | '/guest'
-    | '/owner'
-    | '/policies'
-    | '/rooms'
-    | '/spa'
-    | '/staff'
-    | '/super'
-    | '/super-login'
-    | '/admin/accounting'
-    | '/admin/analytics'
-    | '/admin/channels'
-    | '/admin/content'
-    | '/admin/facilities'
-    | '/admin/frontdesk'
-    | '/admin/guests'
-    | '/admin/housekeeping'
-    | '/admin/invoices'
-    | '/admin/kitchen'
-    | '/admin/laundry'
-    | '/admin/payments'
-    | '/admin/properties'
-    | '/admin/reports'
-    | '/admin/reservations'
-    | '/admin/rooms'
-    | '/admin/security'
-    | '/admin/settings'
-    | '/admin/suppliers'
-    | '/guest/login'
-    | '/guest/register'
-    | '/owner/analytics'
-    | '/owner/forecast'
-    | '/owner/properties'
-    | '/owner/revenue'
-    | '/owner/staff'
-    | '/super/billing'
-    | '/admin/'
-    | '/guest/'
-    | '/owner/'
-    | '/super/'
+    | '/account'
+    | '/dashboard'
+    | '/dashboard-login'
+    | '/platform'
+    | '/platform-login'
+    | '/portal'
+    | '/$tenantSlug/guest'
+    | '/account/login'
+    | '/account/register'
+    | '/dashboard/accounting'
+    | '/dashboard/analytics'
+    | '/dashboard/channels'
+    | '/dashboard/content'
+    | '/dashboard/facilities'
+    | '/dashboard/frontdesk'
+    | '/dashboard/guests'
+    | '/dashboard/housekeeping'
+    | '/dashboard/invoices'
+    | '/dashboard/kitchen'
+    | '/dashboard/laundry'
+    | '/dashboard/owner'
+    | '/dashboard/payments'
+    | '/dashboard/properties'
+    | '/dashboard/reports'
+    | '/dashboard/reservations'
+    | '/dashboard/rooms'
+    | '/dashboard/security'
+    | '/dashboard/settings'
+    | '/dashboard/suppliers'
+    | '/platform/billing'
+    | '/account/'
+    | '/dashboard/'
+    | '/platform/'
+    | '/$tenantSlug/guest/book'
+    | '/$tenantSlug/guest/checkout'
+    | '/$tenantSlug/guest/confirmation'
+    | '/$tenantSlug/guest/contact'
+    | '/$tenantSlug/guest/dining'
+    | '/$tenantSlug/guest/experiences'
+    | '/$tenantSlug/guest/facilities'
+    | '/$tenantSlug/guest/faq'
+    | '/$tenantSlug/guest/gallery'
+    | '/$tenantSlug/guest/policies'
+    | '/$tenantSlug/guest/rooms'
+    | '/$tenantSlug/guest/spa'
+    | '/dashboard/owner/analytics'
+    | '/dashboard/owner/forecast'
+    | '/dashboard/owner/properties'
+    | '/dashboard/owner/revenue'
+    | '/dashboard/owner/staff'
+    | '/$tenantSlug/guest/'
+    | '/dashboard/owner/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/book'
-    | '/checkout'
-    | '/confirmation'
-    | '/contact'
-    | '/dining'
-    | '/experiences'
-    | '/facilities'
-    | '/faq'
-    | '/gallery'
-    | '/policies'
-    | '/rooms'
-    | '/spa'
-    | '/staff'
-    | '/super-login'
-    | '/admin/accounting'
-    | '/admin/analytics'
-    | '/admin/channels'
-    | '/admin/content'
-    | '/admin/facilities'
-    | '/admin/frontdesk'
-    | '/admin/guests'
-    | '/admin/housekeeping'
-    | '/admin/invoices'
-    | '/admin/kitchen'
-    | '/admin/laundry'
-    | '/admin/payments'
-    | '/admin/properties'
-    | '/admin/reports'
-    | '/admin/reservations'
-    | '/admin/rooms'
-    | '/admin/security'
-    | '/admin/settings'
-    | '/admin/suppliers'
-    | '/guest/login'
-    | '/guest/register'
-    | '/owner/analytics'
-    | '/owner/forecast'
-    | '/owner/properties'
-    | '/owner/revenue'
-    | '/owner/staff'
-    | '/super/billing'
-    | '/admin'
-    | '/guest'
-    | '/owner'
-    | '/super'
+    | '/dashboard-login'
+    | '/platform-login'
+    | '/portal'
+    | '/account/login'
+    | '/account/register'
+    | '/dashboard/accounting'
+    | '/dashboard/analytics'
+    | '/dashboard/channels'
+    | '/dashboard/content'
+    | '/dashboard/facilities'
+    | '/dashboard/frontdesk'
+    | '/dashboard/guests'
+    | '/dashboard/housekeeping'
+    | '/dashboard/invoices'
+    | '/dashboard/kitchen'
+    | '/dashboard/laundry'
+    | '/dashboard/payments'
+    | '/dashboard/properties'
+    | '/dashboard/reports'
+    | '/dashboard/reservations'
+    | '/dashboard/rooms'
+    | '/dashboard/security'
+    | '/dashboard/settings'
+    | '/dashboard/suppliers'
+    | '/platform/billing'
+    | '/account'
+    | '/dashboard'
+    | '/platform'
+    | '/$tenantSlug/guest/book'
+    | '/$tenantSlug/guest/checkout'
+    | '/$tenantSlug/guest/confirmation'
+    | '/$tenantSlug/guest/contact'
+    | '/$tenantSlug/guest/dining'
+    | '/$tenantSlug/guest/experiences'
+    | '/$tenantSlug/guest/facilities'
+    | '/$tenantSlug/guest/faq'
+    | '/$tenantSlug/guest/gallery'
+    | '/$tenantSlug/guest/policies'
+    | '/$tenantSlug/guest/rooms'
+    | '/$tenantSlug/guest/spa'
+    | '/dashboard/owner/analytics'
+    | '/dashboard/owner/forecast'
+    | '/dashboard/owner/properties'
+    | '/dashboard/owner/revenue'
+    | '/dashboard/owner/staff'
+    | '/$tenantSlug/guest'
+    | '/dashboard/owner'
   id:
     | '__root__'
     | '/'
-    | '/admin'
-    | '/book'
-    | '/checkout'
-    | '/confirmation'
-    | '/contact'
-    | '/dining'
-    | '/experiences'
-    | '/facilities'
-    | '/faq'
-    | '/gallery'
-    | '/guest'
-    | '/owner'
-    | '/policies'
-    | '/rooms'
-    | '/spa'
-    | '/staff'
-    | '/super'
-    | '/super-login'
-    | '/admin/accounting'
-    | '/admin/analytics'
-    | '/admin/channels'
-    | '/admin/content'
-    | '/admin/facilities'
-    | '/admin/frontdesk'
-    | '/admin/guests'
-    | '/admin/housekeeping'
-    | '/admin/invoices'
-    | '/admin/kitchen'
-    | '/admin/laundry'
-    | '/admin/payments'
-    | '/admin/properties'
-    | '/admin/reports'
-    | '/admin/reservations'
-    | '/admin/rooms'
-    | '/admin/security'
-    | '/admin/settings'
-    | '/admin/suppliers'
-    | '/guest/login'
-    | '/guest/register'
-    | '/owner/analytics'
-    | '/owner/forecast'
-    | '/owner/properties'
-    | '/owner/revenue'
-    | '/owner/staff'
-    | '/super/billing'
-    | '/admin/'
-    | '/guest/'
-    | '/owner/'
-    | '/super/'
+    | '/account'
+    | '/dashboard'
+    | '/dashboard-login'
+    | '/platform'
+    | '/platform-login'
+    | '/portal'
+    | '/$tenantSlug/guest'
+    | '/account/login'
+    | '/account/register'
+    | '/dashboard/accounting'
+    | '/dashboard/analytics'
+    | '/dashboard/channels'
+    | '/dashboard/content'
+    | '/dashboard/facilities'
+    | '/dashboard/frontdesk'
+    | '/dashboard/guests'
+    | '/dashboard/housekeeping'
+    | '/dashboard/invoices'
+    | '/dashboard/kitchen'
+    | '/dashboard/laundry'
+    | '/dashboard/owner'
+    | '/dashboard/payments'
+    | '/dashboard/properties'
+    | '/dashboard/reports'
+    | '/dashboard/reservations'
+    | '/dashboard/rooms'
+    | '/dashboard/security'
+    | '/dashboard/settings'
+    | '/dashboard/suppliers'
+    | '/platform/billing'
+    | '/account/'
+    | '/dashboard/'
+    | '/platform/'
+    | '/$tenantSlug/guest/book'
+    | '/$tenantSlug/guest/checkout'
+    | '/$tenantSlug/guest/confirmation'
+    | '/$tenantSlug/guest/contact'
+    | '/$tenantSlug/guest/dining'
+    | '/$tenantSlug/guest/experiences'
+    | '/$tenantSlug/guest/facilities'
+    | '/$tenantSlug/guest/faq'
+    | '/$tenantSlug/guest/gallery'
+    | '/$tenantSlug/guest/policies'
+    | '/$tenantSlug/guest/rooms'
+    | '/$tenantSlug/guest/spa'
+    | '/dashboard/owner/analytics'
+    | '/dashboard/owner/forecast'
+    | '/dashboard/owner/properties'
+    | '/dashboard/owner/revenue'
+    | '/dashboard/owner/staff'
+    | '/$tenantSlug/guest/'
+    | '/dashboard/owner/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AdminRoute: typeof AdminRouteWithChildren
-  BookRoute: typeof BookRoute
-  CheckoutRoute: typeof CheckoutRoute
-  ConfirmationRoute: typeof ConfirmationRoute
-  ContactRoute: typeof ContactRoute
-  DiningRoute: typeof DiningRoute
-  ExperiencesRoute: typeof ExperiencesRoute
-  FacilitiesRoute: typeof FacilitiesRoute
-  FaqRoute: typeof FaqRoute
-  GalleryRoute: typeof GalleryRoute
-  GuestRoute: typeof GuestRouteWithChildren
-  OwnerRoute: typeof OwnerRouteWithChildren
-  PoliciesRoute: typeof PoliciesRoute
-  RoomsRoute: typeof RoomsRoute
-  SpaRoute: typeof SpaRoute
-  StaffRoute: typeof StaffRoute
-  SuperRoute: typeof SuperRouteWithChildren
-  SuperLoginRoute: typeof SuperLoginRoute
+  AccountRoute: typeof AccountRouteWithChildren
+  DashboardRoute: typeof DashboardRouteWithChildren
+  DashboardLoginRoute: typeof DashboardLoginRoute
+  PlatformRoute: typeof PlatformRouteWithChildren
+  PlatformLoginRoute: typeof PlatformLoginRoute
+  PortalRoute: typeof PortalRoute
+  TenantSlugGuestRoute: typeof TenantSlugGuestRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/super-login': {
-      id: '/super-login'
-      path: '/super-login'
-      fullPath: '/super-login'
-      preLoaderRoute: typeof SuperLoginRouteImport
+    '/portal': {
+      id: '/portal'
+      path: '/portal'
+      fullPath: '/portal'
+      preLoaderRoute: typeof PortalRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/super': {
-      id: '/super'
-      path: '/super'
-      fullPath: '/super'
-      preLoaderRoute: typeof SuperRouteImport
+    '/platform-login': {
+      id: '/platform-login'
+      path: '/platform-login'
+      fullPath: '/platform-login'
+      preLoaderRoute: typeof PlatformLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/staff': {
-      id: '/staff'
-      path: '/staff'
-      fullPath: '/staff'
-      preLoaderRoute: typeof StaffRouteImport
+    '/platform': {
+      id: '/platform'
+      path: '/platform'
+      fullPath: '/platform'
+      preLoaderRoute: typeof PlatformRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/spa': {
-      id: '/spa'
-      path: '/spa'
-      fullPath: '/spa'
-      preLoaderRoute: typeof SpaRouteImport
+    '/dashboard-login': {
+      id: '/dashboard-login'
+      path: '/dashboard-login'
+      fullPath: '/dashboard-login'
+      preLoaderRoute: typeof DashboardLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/rooms': {
-      id: '/rooms'
-      path: '/rooms'
-      fullPath: '/rooms'
-      preLoaderRoute: typeof RoomsRouteImport
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/policies': {
-      id: '/policies'
-      path: '/policies'
-      fullPath: '/policies'
-      preLoaderRoute: typeof PoliciesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/owner': {
-      id: '/owner'
-      path: '/owner'
-      fullPath: '/owner'
-      preLoaderRoute: typeof OwnerRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/guest': {
-      id: '/guest'
-      path: '/guest'
-      fullPath: '/guest'
-      preLoaderRoute: typeof GuestRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/gallery': {
-      id: '/gallery'
-      path: '/gallery'
-      fullPath: '/gallery'
-      preLoaderRoute: typeof GalleryRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/faq': {
-      id: '/faq'
-      path: '/faq'
-      fullPath: '/faq'
-      preLoaderRoute: typeof FaqRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/facilities': {
-      id: '/facilities'
-      path: '/facilities'
-      fullPath: '/facilities'
-      preLoaderRoute: typeof FacilitiesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/experiences': {
-      id: '/experiences'
-      path: '/experiences'
-      fullPath: '/experiences'
-      preLoaderRoute: typeof ExperiencesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dining': {
-      id: '/dining'
-      path: '/dining'
-      fullPath: '/dining'
-      preLoaderRoute: typeof DiningRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/contact': {
-      id: '/contact'
-      path: '/contact'
-      fullPath: '/contact'
-      preLoaderRoute: typeof ContactRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/confirmation': {
-      id: '/confirmation'
-      path: '/confirmation'
-      fullPath: '/confirmation'
-      preLoaderRoute: typeof ConfirmationRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/checkout': {
-      id: '/checkout'
-      path: '/checkout'
-      fullPath: '/checkout'
-      preLoaderRoute: typeof CheckoutRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/book': {
-      id: '/book'
-      path: '/book'
-      fullPath: '/book'
-      preLoaderRoute: typeof BookRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin': {
-      id: '/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminRouteImport
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/': {
@@ -776,340 +719,479 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/super/': {
-      id: '/super/'
+    '/platform/': {
+      id: '/platform/'
       path: '/'
-      fullPath: '/super/'
-      preLoaderRoute: typeof SuperIndexRouteImport
-      parentRoute: typeof SuperRoute
+      fullPath: '/platform/'
+      preLoaderRoute: typeof PlatformIndexRouteImport
+      parentRoute: typeof PlatformRoute
     }
-    '/owner/': {
-      id: '/owner/'
+    '/dashboard/': {
+      id: '/dashboard/'
       path: '/'
-      fullPath: '/owner/'
-      preLoaderRoute: typeof OwnerIndexRouteImport
-      parentRoute: typeof OwnerRoute
+      fullPath: '/dashboard/'
+      preLoaderRoute: typeof DashboardIndexRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/guest/': {
-      id: '/guest/'
+    '/account/': {
+      id: '/account/'
       path: '/'
-      fullPath: '/guest/'
-      preLoaderRoute: typeof GuestIndexRouteImport
-      parentRoute: typeof GuestRoute
+      fullPath: '/account/'
+      preLoaderRoute: typeof AccountIndexRouteImport
+      parentRoute: typeof AccountRoute
     }
-    '/admin/': {
-      id: '/admin/'
-      path: '/'
-      fullPath: '/admin/'
-      preLoaderRoute: typeof AdminIndexRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/super/billing': {
-      id: '/super/billing'
+    '/platform/billing': {
+      id: '/platform/billing'
       path: '/billing'
-      fullPath: '/super/billing'
-      preLoaderRoute: typeof SuperBillingRouteImport
-      parentRoute: typeof SuperRoute
+      fullPath: '/platform/billing'
+      preLoaderRoute: typeof PlatformBillingRouteImport
+      parentRoute: typeof PlatformRoute
     }
-    '/owner/staff': {
-      id: '/owner/staff'
-      path: '/staff'
-      fullPath: '/owner/staff'
-      preLoaderRoute: typeof OwnerStaffRouteImport
-      parentRoute: typeof OwnerRoute
-    }
-    '/owner/revenue': {
-      id: '/owner/revenue'
-      path: '/revenue'
-      fullPath: '/owner/revenue'
-      preLoaderRoute: typeof OwnerRevenueRouteImport
-      parentRoute: typeof OwnerRoute
-    }
-    '/owner/properties': {
-      id: '/owner/properties'
-      path: '/properties'
-      fullPath: '/owner/properties'
-      preLoaderRoute: typeof OwnerPropertiesRouteImport
-      parentRoute: typeof OwnerRoute
-    }
-    '/owner/forecast': {
-      id: '/owner/forecast'
-      path: '/forecast'
-      fullPath: '/owner/forecast'
-      preLoaderRoute: typeof OwnerForecastRouteImport
-      parentRoute: typeof OwnerRoute
-    }
-    '/owner/analytics': {
-      id: '/owner/analytics'
-      path: '/analytics'
-      fullPath: '/owner/analytics'
-      preLoaderRoute: typeof OwnerAnalyticsRouteImport
-      parentRoute: typeof OwnerRoute
-    }
-    '/guest/register': {
-      id: '/guest/register'
-      path: '/register'
-      fullPath: '/guest/register'
-      preLoaderRoute: typeof GuestRegisterRouteImport
-      parentRoute: typeof GuestRoute
-    }
-    '/guest/login': {
-      id: '/guest/login'
-      path: '/login'
-      fullPath: '/guest/login'
-      preLoaderRoute: typeof GuestLoginRouteImport
-      parentRoute: typeof GuestRoute
-    }
-    '/admin/suppliers': {
-      id: '/admin/suppliers'
+    '/dashboard/suppliers': {
+      id: '/dashboard/suppliers'
       path: '/suppliers'
-      fullPath: '/admin/suppliers'
-      preLoaderRoute: typeof AdminSuppliersRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/dashboard/suppliers'
+      preLoaderRoute: typeof DashboardSuppliersRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/admin/settings': {
-      id: '/admin/settings'
+    '/dashboard/settings': {
+      id: '/dashboard/settings'
       path: '/settings'
-      fullPath: '/admin/settings'
-      preLoaderRoute: typeof AdminSettingsRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/dashboard/settings'
+      preLoaderRoute: typeof DashboardSettingsRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/admin/security': {
-      id: '/admin/security'
+    '/dashboard/security': {
+      id: '/dashboard/security'
       path: '/security'
-      fullPath: '/admin/security'
-      preLoaderRoute: typeof AdminSecurityRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/dashboard/security'
+      preLoaderRoute: typeof DashboardSecurityRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/admin/rooms': {
-      id: '/admin/rooms'
+    '/dashboard/rooms': {
+      id: '/dashboard/rooms'
       path: '/rooms'
-      fullPath: '/admin/rooms'
-      preLoaderRoute: typeof AdminRoomsRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/dashboard/rooms'
+      preLoaderRoute: typeof DashboardRoomsRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/admin/reservations': {
-      id: '/admin/reservations'
+    '/dashboard/reservations': {
+      id: '/dashboard/reservations'
       path: '/reservations'
-      fullPath: '/admin/reservations'
-      preLoaderRoute: typeof AdminReservationsRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/dashboard/reservations'
+      preLoaderRoute: typeof DashboardReservationsRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/admin/reports': {
-      id: '/admin/reports'
+    '/dashboard/reports': {
+      id: '/dashboard/reports'
       path: '/reports'
-      fullPath: '/admin/reports'
-      preLoaderRoute: typeof AdminReportsRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/dashboard/reports'
+      preLoaderRoute: typeof DashboardReportsRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/admin/properties': {
-      id: '/admin/properties'
+    '/dashboard/properties': {
+      id: '/dashboard/properties'
       path: '/properties'
-      fullPath: '/admin/properties'
-      preLoaderRoute: typeof AdminPropertiesRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/dashboard/properties'
+      preLoaderRoute: typeof DashboardPropertiesRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/admin/payments': {
-      id: '/admin/payments'
+    '/dashboard/payments': {
+      id: '/dashboard/payments'
       path: '/payments'
-      fullPath: '/admin/payments'
-      preLoaderRoute: typeof AdminPaymentsRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/dashboard/payments'
+      preLoaderRoute: typeof DashboardPaymentsRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/admin/laundry': {
-      id: '/admin/laundry'
+    '/dashboard/owner': {
+      id: '/dashboard/owner'
+      path: '/owner'
+      fullPath: '/dashboard/owner'
+      preLoaderRoute: typeof DashboardOwnerRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/laundry': {
+      id: '/dashboard/laundry'
       path: '/laundry'
-      fullPath: '/admin/laundry'
-      preLoaderRoute: typeof AdminLaundryRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/dashboard/laundry'
+      preLoaderRoute: typeof DashboardLaundryRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/admin/kitchen': {
-      id: '/admin/kitchen'
+    '/dashboard/kitchen': {
+      id: '/dashboard/kitchen'
       path: '/kitchen'
-      fullPath: '/admin/kitchen'
-      preLoaderRoute: typeof AdminKitchenRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/dashboard/kitchen'
+      preLoaderRoute: typeof DashboardKitchenRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/admin/invoices': {
-      id: '/admin/invoices'
+    '/dashboard/invoices': {
+      id: '/dashboard/invoices'
       path: '/invoices'
-      fullPath: '/admin/invoices'
-      preLoaderRoute: typeof AdminInvoicesRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/dashboard/invoices'
+      preLoaderRoute: typeof DashboardInvoicesRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/admin/housekeeping': {
-      id: '/admin/housekeeping'
+    '/dashboard/housekeeping': {
+      id: '/dashboard/housekeeping'
       path: '/housekeeping'
-      fullPath: '/admin/housekeeping'
-      preLoaderRoute: typeof AdminHousekeepingRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/dashboard/housekeeping'
+      preLoaderRoute: typeof DashboardHousekeepingRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/admin/guests': {
-      id: '/admin/guests'
+    '/dashboard/guests': {
+      id: '/dashboard/guests'
       path: '/guests'
-      fullPath: '/admin/guests'
-      preLoaderRoute: typeof AdminGuestsRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/dashboard/guests'
+      preLoaderRoute: typeof DashboardGuestsRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/admin/frontdesk': {
-      id: '/admin/frontdesk'
+    '/dashboard/frontdesk': {
+      id: '/dashboard/frontdesk'
       path: '/frontdesk'
-      fullPath: '/admin/frontdesk'
-      preLoaderRoute: typeof AdminFrontdeskRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/dashboard/frontdesk'
+      preLoaderRoute: typeof DashboardFrontdeskRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/admin/facilities': {
-      id: '/admin/facilities'
+    '/dashboard/facilities': {
+      id: '/dashboard/facilities'
       path: '/facilities'
-      fullPath: '/admin/facilities'
-      preLoaderRoute: typeof AdminFacilitiesRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/dashboard/facilities'
+      preLoaderRoute: typeof DashboardFacilitiesRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/admin/content': {
-      id: '/admin/content'
+    '/dashboard/content': {
+      id: '/dashboard/content'
       path: '/content'
-      fullPath: '/admin/content'
-      preLoaderRoute: typeof AdminContentRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/dashboard/content'
+      preLoaderRoute: typeof DashboardContentRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/admin/channels': {
-      id: '/admin/channels'
+    '/dashboard/channels': {
+      id: '/dashboard/channels'
       path: '/channels'
-      fullPath: '/admin/channels'
-      preLoaderRoute: typeof AdminChannelsRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/dashboard/channels'
+      preLoaderRoute: typeof DashboardChannelsRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/admin/analytics': {
-      id: '/admin/analytics'
+    '/dashboard/analytics': {
+      id: '/dashboard/analytics'
       path: '/analytics'
-      fullPath: '/admin/analytics'
-      preLoaderRoute: typeof AdminAnalyticsRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/dashboard/analytics'
+      preLoaderRoute: typeof DashboardAnalyticsRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/admin/accounting': {
-      id: '/admin/accounting'
+    '/dashboard/accounting': {
+      id: '/dashboard/accounting'
       path: '/accounting'
-      fullPath: '/admin/accounting'
-      preLoaderRoute: typeof AdminAccountingRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/dashboard/accounting'
+      preLoaderRoute: typeof DashboardAccountingRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/account/register': {
+      id: '/account/register'
+      path: '/register'
+      fullPath: '/account/register'
+      preLoaderRoute: typeof AccountRegisterRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/account/login': {
+      id: '/account/login'
+      path: '/login'
+      fullPath: '/account/login'
+      preLoaderRoute: typeof AccountLoginRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/$tenantSlug/guest': {
+      id: '/$tenantSlug/guest'
+      path: '/$tenantSlug/guest'
+      fullPath: '/$tenantSlug/guest'
+      preLoaderRoute: typeof TenantSlugGuestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard/owner/': {
+      id: '/dashboard/owner/'
+      path: '/'
+      fullPath: '/dashboard/owner/'
+      preLoaderRoute: typeof DashboardOwnerIndexRouteImport
+      parentRoute: typeof DashboardOwnerRoute
+    }
+    '/$tenantSlug/guest/': {
+      id: '/$tenantSlug/guest/'
+      path: '/'
+      fullPath: '/$tenantSlug/guest/'
+      preLoaderRoute: typeof TenantSlugGuestIndexRouteImport
+      parentRoute: typeof TenantSlugGuestRoute
+    }
+    '/dashboard/owner/staff': {
+      id: '/dashboard/owner/staff'
+      path: '/staff'
+      fullPath: '/dashboard/owner/staff'
+      preLoaderRoute: typeof DashboardOwnerStaffRouteImport
+      parentRoute: typeof DashboardOwnerRoute
+    }
+    '/dashboard/owner/revenue': {
+      id: '/dashboard/owner/revenue'
+      path: '/revenue'
+      fullPath: '/dashboard/owner/revenue'
+      preLoaderRoute: typeof DashboardOwnerRevenueRouteImport
+      parentRoute: typeof DashboardOwnerRoute
+    }
+    '/dashboard/owner/properties': {
+      id: '/dashboard/owner/properties'
+      path: '/properties'
+      fullPath: '/dashboard/owner/properties'
+      preLoaderRoute: typeof DashboardOwnerPropertiesRouteImport
+      parentRoute: typeof DashboardOwnerRoute
+    }
+    '/dashboard/owner/forecast': {
+      id: '/dashboard/owner/forecast'
+      path: '/forecast'
+      fullPath: '/dashboard/owner/forecast'
+      preLoaderRoute: typeof DashboardOwnerForecastRouteImport
+      parentRoute: typeof DashboardOwnerRoute
+    }
+    '/dashboard/owner/analytics': {
+      id: '/dashboard/owner/analytics'
+      path: '/analytics'
+      fullPath: '/dashboard/owner/analytics'
+      preLoaderRoute: typeof DashboardOwnerAnalyticsRouteImport
+      parentRoute: typeof DashboardOwnerRoute
+    }
+    '/$tenantSlug/guest/spa': {
+      id: '/$tenantSlug/guest/spa'
+      path: '/spa'
+      fullPath: '/$tenantSlug/guest/spa'
+      preLoaderRoute: typeof TenantSlugGuestSpaRouteImport
+      parentRoute: typeof TenantSlugGuestRoute
+    }
+    '/$tenantSlug/guest/rooms': {
+      id: '/$tenantSlug/guest/rooms'
+      path: '/rooms'
+      fullPath: '/$tenantSlug/guest/rooms'
+      preLoaderRoute: typeof TenantSlugGuestRoomsRouteImport
+      parentRoute: typeof TenantSlugGuestRoute
+    }
+    '/$tenantSlug/guest/policies': {
+      id: '/$tenantSlug/guest/policies'
+      path: '/policies'
+      fullPath: '/$tenantSlug/guest/policies'
+      preLoaderRoute: typeof TenantSlugGuestPoliciesRouteImport
+      parentRoute: typeof TenantSlugGuestRoute
+    }
+    '/$tenantSlug/guest/gallery': {
+      id: '/$tenantSlug/guest/gallery'
+      path: '/gallery'
+      fullPath: '/$tenantSlug/guest/gallery'
+      preLoaderRoute: typeof TenantSlugGuestGalleryRouteImport
+      parentRoute: typeof TenantSlugGuestRoute
+    }
+    '/$tenantSlug/guest/faq': {
+      id: '/$tenantSlug/guest/faq'
+      path: '/faq'
+      fullPath: '/$tenantSlug/guest/faq'
+      preLoaderRoute: typeof TenantSlugGuestFaqRouteImport
+      parentRoute: typeof TenantSlugGuestRoute
+    }
+    '/$tenantSlug/guest/facilities': {
+      id: '/$tenantSlug/guest/facilities'
+      path: '/facilities'
+      fullPath: '/$tenantSlug/guest/facilities'
+      preLoaderRoute: typeof TenantSlugGuestFacilitiesRouteImport
+      parentRoute: typeof TenantSlugGuestRoute
+    }
+    '/$tenantSlug/guest/experiences': {
+      id: '/$tenantSlug/guest/experiences'
+      path: '/experiences'
+      fullPath: '/$tenantSlug/guest/experiences'
+      preLoaderRoute: typeof TenantSlugGuestExperiencesRouteImport
+      parentRoute: typeof TenantSlugGuestRoute
+    }
+    '/$tenantSlug/guest/dining': {
+      id: '/$tenantSlug/guest/dining'
+      path: '/dining'
+      fullPath: '/$tenantSlug/guest/dining'
+      preLoaderRoute: typeof TenantSlugGuestDiningRouteImport
+      parentRoute: typeof TenantSlugGuestRoute
+    }
+    '/$tenantSlug/guest/contact': {
+      id: '/$tenantSlug/guest/contact'
+      path: '/contact'
+      fullPath: '/$tenantSlug/guest/contact'
+      preLoaderRoute: typeof TenantSlugGuestContactRouteImport
+      parentRoute: typeof TenantSlugGuestRoute
+    }
+    '/$tenantSlug/guest/confirmation': {
+      id: '/$tenantSlug/guest/confirmation'
+      path: '/confirmation'
+      fullPath: '/$tenantSlug/guest/confirmation'
+      preLoaderRoute: typeof TenantSlugGuestConfirmationRouteImport
+      parentRoute: typeof TenantSlugGuestRoute
+    }
+    '/$tenantSlug/guest/checkout': {
+      id: '/$tenantSlug/guest/checkout'
+      path: '/checkout'
+      fullPath: '/$tenantSlug/guest/checkout'
+      preLoaderRoute: typeof TenantSlugGuestCheckoutRouteImport
+      parentRoute: typeof TenantSlugGuestRoute
+    }
+    '/$tenantSlug/guest/book': {
+      id: '/$tenantSlug/guest/book'
+      path: '/book'
+      fullPath: '/$tenantSlug/guest/book'
+      preLoaderRoute: typeof TenantSlugGuestBookRouteImport
+      parentRoute: typeof TenantSlugGuestRoute
     }
   }
 }
 
-interface AdminRouteChildren {
-  AdminAccountingRoute: typeof AdminAccountingRoute
-  AdminAnalyticsRoute: typeof AdminAnalyticsRoute
-  AdminChannelsRoute: typeof AdminChannelsRoute
-  AdminContentRoute: typeof AdminContentRoute
-  AdminFacilitiesRoute: typeof AdminFacilitiesRoute
-  AdminFrontdeskRoute: typeof AdminFrontdeskRoute
-  AdminGuestsRoute: typeof AdminGuestsRoute
-  AdminHousekeepingRoute: typeof AdminHousekeepingRoute
-  AdminInvoicesRoute: typeof AdminInvoicesRoute
-  AdminKitchenRoute: typeof AdminKitchenRoute
-  AdminLaundryRoute: typeof AdminLaundryRoute
-  AdminPaymentsRoute: typeof AdminPaymentsRoute
-  AdminPropertiesRoute: typeof AdminPropertiesRoute
-  AdminReportsRoute: typeof AdminReportsRoute
-  AdminReservationsRoute: typeof AdminReservationsRoute
-  AdminRoomsRoute: typeof AdminRoomsRoute
-  AdminSecurityRoute: typeof AdminSecurityRoute
-  AdminSettingsRoute: typeof AdminSettingsRoute
-  AdminSuppliersRoute: typeof AdminSuppliersRoute
-  AdminIndexRoute: typeof AdminIndexRoute
+interface AccountRouteChildren {
+  AccountLoginRoute: typeof AccountLoginRoute
+  AccountRegisterRoute: typeof AccountRegisterRoute
+  AccountIndexRoute: typeof AccountIndexRoute
 }
 
-const AdminRouteChildren: AdminRouteChildren = {
-  AdminAccountingRoute: AdminAccountingRoute,
-  AdminAnalyticsRoute: AdminAnalyticsRoute,
-  AdminChannelsRoute: AdminChannelsRoute,
-  AdminContentRoute: AdminContentRoute,
-  AdminFacilitiesRoute: AdminFacilitiesRoute,
-  AdminFrontdeskRoute: AdminFrontdeskRoute,
-  AdminGuestsRoute: AdminGuestsRoute,
-  AdminHousekeepingRoute: AdminHousekeepingRoute,
-  AdminInvoicesRoute: AdminInvoicesRoute,
-  AdminKitchenRoute: AdminKitchenRoute,
-  AdminLaundryRoute: AdminLaundryRoute,
-  AdminPaymentsRoute: AdminPaymentsRoute,
-  AdminPropertiesRoute: AdminPropertiesRoute,
-  AdminReportsRoute: AdminReportsRoute,
-  AdminReservationsRoute: AdminReservationsRoute,
-  AdminRoomsRoute: AdminRoomsRoute,
-  AdminSecurityRoute: AdminSecurityRoute,
-  AdminSettingsRoute: AdminSettingsRoute,
-  AdminSuppliersRoute: AdminSuppliersRoute,
-  AdminIndexRoute: AdminIndexRoute,
+const AccountRouteChildren: AccountRouteChildren = {
+  AccountLoginRoute: AccountLoginRoute,
+  AccountRegisterRoute: AccountRegisterRoute,
+  AccountIndexRoute: AccountIndexRoute,
 }
 
-const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+const AccountRouteWithChildren =
+  AccountRoute._addFileChildren(AccountRouteChildren)
 
-interface GuestRouteChildren {
-  GuestLoginRoute: typeof GuestLoginRoute
-  GuestRegisterRoute: typeof GuestRegisterRoute
-  GuestIndexRoute: typeof GuestIndexRoute
+interface DashboardOwnerRouteChildren {
+  DashboardOwnerAnalyticsRoute: typeof DashboardOwnerAnalyticsRoute
+  DashboardOwnerForecastRoute: typeof DashboardOwnerForecastRoute
+  DashboardOwnerPropertiesRoute: typeof DashboardOwnerPropertiesRoute
+  DashboardOwnerRevenueRoute: typeof DashboardOwnerRevenueRoute
+  DashboardOwnerStaffRoute: typeof DashboardOwnerStaffRoute
+  DashboardOwnerIndexRoute: typeof DashboardOwnerIndexRoute
 }
 
-const GuestRouteChildren: GuestRouteChildren = {
-  GuestLoginRoute: GuestLoginRoute,
-  GuestRegisterRoute: GuestRegisterRoute,
-  GuestIndexRoute: GuestIndexRoute,
+const DashboardOwnerRouteChildren: DashboardOwnerRouteChildren = {
+  DashboardOwnerAnalyticsRoute: DashboardOwnerAnalyticsRoute,
+  DashboardOwnerForecastRoute: DashboardOwnerForecastRoute,
+  DashboardOwnerPropertiesRoute: DashboardOwnerPropertiesRoute,
+  DashboardOwnerRevenueRoute: DashboardOwnerRevenueRoute,
+  DashboardOwnerStaffRoute: DashboardOwnerStaffRoute,
+  DashboardOwnerIndexRoute: DashboardOwnerIndexRoute,
 }
 
-const GuestRouteWithChildren = GuestRoute._addFileChildren(GuestRouteChildren)
+const DashboardOwnerRouteWithChildren = DashboardOwnerRoute._addFileChildren(
+  DashboardOwnerRouteChildren,
+)
 
-interface OwnerRouteChildren {
-  OwnerAnalyticsRoute: typeof OwnerAnalyticsRoute
-  OwnerForecastRoute: typeof OwnerForecastRoute
-  OwnerPropertiesRoute: typeof OwnerPropertiesRoute
-  OwnerRevenueRoute: typeof OwnerRevenueRoute
-  OwnerStaffRoute: typeof OwnerStaffRoute
-  OwnerIndexRoute: typeof OwnerIndexRoute
+interface DashboardRouteChildren {
+  DashboardAccountingRoute: typeof DashboardAccountingRoute
+  DashboardAnalyticsRoute: typeof DashboardAnalyticsRoute
+  DashboardChannelsRoute: typeof DashboardChannelsRoute
+  DashboardContentRoute: typeof DashboardContentRoute
+  DashboardFacilitiesRoute: typeof DashboardFacilitiesRoute
+  DashboardFrontdeskRoute: typeof DashboardFrontdeskRoute
+  DashboardGuestsRoute: typeof DashboardGuestsRoute
+  DashboardHousekeepingRoute: typeof DashboardHousekeepingRoute
+  DashboardInvoicesRoute: typeof DashboardInvoicesRoute
+  DashboardKitchenRoute: typeof DashboardKitchenRoute
+  DashboardLaundryRoute: typeof DashboardLaundryRoute
+  DashboardOwnerRoute: typeof DashboardOwnerRouteWithChildren
+  DashboardPaymentsRoute: typeof DashboardPaymentsRoute
+  DashboardPropertiesRoute: typeof DashboardPropertiesRoute
+  DashboardReportsRoute: typeof DashboardReportsRoute
+  DashboardReservationsRoute: typeof DashboardReservationsRoute
+  DashboardRoomsRoute: typeof DashboardRoomsRoute
+  DashboardSecurityRoute: typeof DashboardSecurityRoute
+  DashboardSettingsRoute: typeof DashboardSettingsRoute
+  DashboardSuppliersRoute: typeof DashboardSuppliersRoute
+  DashboardIndexRoute: typeof DashboardIndexRoute
 }
 
-const OwnerRouteChildren: OwnerRouteChildren = {
-  OwnerAnalyticsRoute: OwnerAnalyticsRoute,
-  OwnerForecastRoute: OwnerForecastRoute,
-  OwnerPropertiesRoute: OwnerPropertiesRoute,
-  OwnerRevenueRoute: OwnerRevenueRoute,
-  OwnerStaffRoute: OwnerStaffRoute,
-  OwnerIndexRoute: OwnerIndexRoute,
+const DashboardRouteChildren: DashboardRouteChildren = {
+  DashboardAccountingRoute: DashboardAccountingRoute,
+  DashboardAnalyticsRoute: DashboardAnalyticsRoute,
+  DashboardChannelsRoute: DashboardChannelsRoute,
+  DashboardContentRoute: DashboardContentRoute,
+  DashboardFacilitiesRoute: DashboardFacilitiesRoute,
+  DashboardFrontdeskRoute: DashboardFrontdeskRoute,
+  DashboardGuestsRoute: DashboardGuestsRoute,
+  DashboardHousekeepingRoute: DashboardHousekeepingRoute,
+  DashboardInvoicesRoute: DashboardInvoicesRoute,
+  DashboardKitchenRoute: DashboardKitchenRoute,
+  DashboardLaundryRoute: DashboardLaundryRoute,
+  DashboardOwnerRoute: DashboardOwnerRouteWithChildren,
+  DashboardPaymentsRoute: DashboardPaymentsRoute,
+  DashboardPropertiesRoute: DashboardPropertiesRoute,
+  DashboardReportsRoute: DashboardReportsRoute,
+  DashboardReservationsRoute: DashboardReservationsRoute,
+  DashboardRoomsRoute: DashboardRoomsRoute,
+  DashboardSecurityRoute: DashboardSecurityRoute,
+  DashboardSettingsRoute: DashboardSettingsRoute,
+  DashboardSuppliersRoute: DashboardSuppliersRoute,
+  DashboardIndexRoute: DashboardIndexRoute,
 }
 
-const OwnerRouteWithChildren = OwnerRoute._addFileChildren(OwnerRouteChildren)
+const DashboardRouteWithChildren = DashboardRoute._addFileChildren(
+  DashboardRouteChildren,
+)
 
-interface SuperRouteChildren {
-  SuperBillingRoute: typeof SuperBillingRoute
-  SuperIndexRoute: typeof SuperIndexRoute
+interface PlatformRouteChildren {
+  PlatformBillingRoute: typeof PlatformBillingRoute
+  PlatformIndexRoute: typeof PlatformIndexRoute
 }
 
-const SuperRouteChildren: SuperRouteChildren = {
-  SuperBillingRoute: SuperBillingRoute,
-  SuperIndexRoute: SuperIndexRoute,
+const PlatformRouteChildren: PlatformRouteChildren = {
+  PlatformBillingRoute: PlatformBillingRoute,
+  PlatformIndexRoute: PlatformIndexRoute,
 }
 
-const SuperRouteWithChildren = SuperRoute._addFileChildren(SuperRouteChildren)
+const PlatformRouteWithChildren = PlatformRoute._addFileChildren(
+  PlatformRouteChildren,
+)
+
+interface TenantSlugGuestRouteChildren {
+  TenantSlugGuestBookRoute: typeof TenantSlugGuestBookRoute
+  TenantSlugGuestCheckoutRoute: typeof TenantSlugGuestCheckoutRoute
+  TenantSlugGuestConfirmationRoute: typeof TenantSlugGuestConfirmationRoute
+  TenantSlugGuestContactRoute: typeof TenantSlugGuestContactRoute
+  TenantSlugGuestDiningRoute: typeof TenantSlugGuestDiningRoute
+  TenantSlugGuestExperiencesRoute: typeof TenantSlugGuestExperiencesRoute
+  TenantSlugGuestFacilitiesRoute: typeof TenantSlugGuestFacilitiesRoute
+  TenantSlugGuestFaqRoute: typeof TenantSlugGuestFaqRoute
+  TenantSlugGuestGalleryRoute: typeof TenantSlugGuestGalleryRoute
+  TenantSlugGuestPoliciesRoute: typeof TenantSlugGuestPoliciesRoute
+  TenantSlugGuestRoomsRoute: typeof TenantSlugGuestRoomsRoute
+  TenantSlugGuestSpaRoute: typeof TenantSlugGuestSpaRoute
+  TenantSlugGuestIndexRoute: typeof TenantSlugGuestIndexRoute
+}
+
+const TenantSlugGuestRouteChildren: TenantSlugGuestRouteChildren = {
+  TenantSlugGuestBookRoute: TenantSlugGuestBookRoute,
+  TenantSlugGuestCheckoutRoute: TenantSlugGuestCheckoutRoute,
+  TenantSlugGuestConfirmationRoute: TenantSlugGuestConfirmationRoute,
+  TenantSlugGuestContactRoute: TenantSlugGuestContactRoute,
+  TenantSlugGuestDiningRoute: TenantSlugGuestDiningRoute,
+  TenantSlugGuestExperiencesRoute: TenantSlugGuestExperiencesRoute,
+  TenantSlugGuestFacilitiesRoute: TenantSlugGuestFacilitiesRoute,
+  TenantSlugGuestFaqRoute: TenantSlugGuestFaqRoute,
+  TenantSlugGuestGalleryRoute: TenantSlugGuestGalleryRoute,
+  TenantSlugGuestPoliciesRoute: TenantSlugGuestPoliciesRoute,
+  TenantSlugGuestRoomsRoute: TenantSlugGuestRoomsRoute,
+  TenantSlugGuestSpaRoute: TenantSlugGuestSpaRoute,
+  TenantSlugGuestIndexRoute: TenantSlugGuestIndexRoute,
+}
+
+const TenantSlugGuestRouteWithChildren = TenantSlugGuestRoute._addFileChildren(
+  TenantSlugGuestRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AdminRoute: AdminRouteWithChildren,
-  BookRoute: BookRoute,
-  CheckoutRoute: CheckoutRoute,
-  ConfirmationRoute: ConfirmationRoute,
-  ContactRoute: ContactRoute,
-  DiningRoute: DiningRoute,
-  ExperiencesRoute: ExperiencesRoute,
-  FacilitiesRoute: FacilitiesRoute,
-  FaqRoute: FaqRoute,
-  GalleryRoute: GalleryRoute,
-  GuestRoute: GuestRouteWithChildren,
-  OwnerRoute: OwnerRouteWithChildren,
-  PoliciesRoute: PoliciesRoute,
-  RoomsRoute: RoomsRoute,
-  SpaRoute: SpaRoute,
-  StaffRoute: StaffRoute,
-  SuperRoute: SuperRouteWithChildren,
-  SuperLoginRoute: SuperLoginRoute,
+  AccountRoute: AccountRouteWithChildren,
+  DashboardRoute: DashboardRouteWithChildren,
+  DashboardLoginRoute: DashboardLoginRoute,
+  PlatformRoute: PlatformRouteWithChildren,
+  PlatformLoginRoute: PlatformLoginRoute,
+  PortalRoute: PortalRoute,
+  TenantSlugGuestRoute: TenantSlugGuestRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

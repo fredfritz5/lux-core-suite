@@ -1,0 +1,572 @@
+import { useMemo, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { CheckCircle2, IdCard, Key, Loader2, Plus, Receipt, Search } from "lucide-react";
+import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
+import { useRequireAuth } from "@/hooks/use-auth";
+import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  beginCheckIn,
+  checkInReservation,
+  checkOutReservation,
+  completeRegistration,
+  createReservation,
+  getReservationFolio,
+  listReservations,
+  searchReservations,
+} from "@/lib/api/reservations";
+import { listRooms } from "@/lib/api/tenants";
+import { currency } from "@/lib/format";
+import { getNavForRole } from "@/lib/role-nav";
+import type { IdType, Reservation, Room, RoomStatus } from "@/lib/api/types";
+
+export const Route = createFileRoute("/dashboard/frontdesk")({
+  head: () => ({ meta: [{ title: "Front Desk — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  component: () => (
+    <PropertyProvider>
+      <FrontDeskPage />
+    </PropertyProvider>
+  ),
+});
+
+const ID_TYPE_LABELS: Record<IdType, string> = {
+  NATIONAL_ID: "National ID",
+  PASSPORT: "Passport",
+  DRIVING_LICENSE: "Driving license",
+  OTHER: "Other",
+};
+
+const ROOM_TILE: Record<RoomStatus, string> = {
+  OCCUPIED: "bg-primary text-primary-foreground",
+  READY: "bg-hairline text-foreground",
+  DIRTY: "bg-destructive/15 text-destructive",
+  CLEANING: "bg-destructive/15 text-destructive",
+  INSPECTION: "bg-ink text-white",
+  OUT_OF_SERVICE: "bg-stone text-subtle",
+  OUT_OF_ORDER: "bg-stone text-subtle",
+};
+
+function FrontDeskPage() {
+  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK"]);
+  const queryClient = useQueryClient();
+  const { selectedPropertyId } = usePropertyContext();
+
+  const reservations = useQuery({
+    queryKey: ["reservations", selectedPropertyId],
+    queryFn: () => listReservations(selectedPropertyId),
+    enabled: isReady,
+  });
+  const rooms = useQuery({
+    queryKey: ["rooms", selectedPropertyId],
+    queryFn: () => listRooms(selectedPropertyId),
+    enabled: isReady,
+  });
+
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["reservations"] });
+  const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
+  const startCheckIn = useMutation({ mutationFn: beginCheckIn, onSuccess: invalidate, onError });
+
+  if (isLoading || !isReady) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-subtle" />
+      </div>
+    );
+  }
+
+  const today = new Date().toDateString();
+  const now = new Date();
+  const all = reservations.data ?? [];
+  const allRooms = rooms.data ?? [];
+  const arrivals = all.filter((r) => (r.status === "CONFIRMED" || r.status === "CHECKING_IN") && new Date(r.checkIn).toDateString() === today);
+  const departures = all.filter((r) => r.status === "CHECKED_IN" && new Date(r.checkOut).toDateString() === today);
+  const inHouse = all.filter((r) => r.status === "CHECKED_IN");
+  const lateCheckouts = all.filter((r) => r.status === "CHECKED_IN" && new Date(r.checkOut) < now);
+  const roomsReady = allRooms.filter((r) => r.status === "READY").length;
+  const roomsCleaning = allRooms.filter((r) => r.status === "CLEANING" || r.status === "INSPECTION").length;
+  const busy = reservations.isLoading || rooms.isLoading;
+
+  return (
+    <OpsShell brand="Hospitality" role={`Front Desk · ${user!.email}`} items={getNavForRole(user!.role)}>
+      <div className="flex items-baseline justify-between flex-wrap gap-4">
+        <div>
+          <div className="eyebrow">Today</div>
+          <h1 className="font-sans text-2xl font-semibold tracking-tight mt-2">Front desk</h1>
+        </div>
+        <NewReservationDialog propertyId={selectedPropertyId} onCreated={invalidate} />
+      </div>
+      <p className="mt-2 text-sm text-subtle">Check guests in, check them out, and take walk-ins — everything the desk needs for today.</p>
+
+      <div className="mt-6">
+        <GuestSearch />
+      </div>
+
+      {busy ? (
+        <div className="mt-16 grid h-64 place-items-center">
+          <Loader2 className="h-6 w-6 animate-spin text-subtle" />
+        </div>
+      ) : (
+        <>
+          <div className="mt-6 grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
+            <StatCard label="Arrivals" value={String(arrivals.length)} tone="primary" />
+            <StatCard label="Departures" value={String(departures.length)} />
+            <StatCard label="In-house" value={String(inHouse.length)} />
+            <StatCard label="Rooms ready" value={String(roomsReady)} />
+            <StatCard label="Cleaning / inspection" value={String(roomsCleaning)} />
+            <StatCard label="Late check-outs" value={String(lateCheckouts.length)} tone={lateCheckouts.length > 0 ? "dark" : "default"} />
+          </div>
+
+          <div className="mt-6 grid gap-6 xl:grid-cols-3">
+            <Panel title={`Arrivals · ${arrivals.length}`}>
+              {arrivals.length === 0 ? (
+                <p className="p-6 text-sm text-subtle">No arrivals expected today.</p>
+              ) : (
+                <ul className="divide-y divide-hairline">
+                  {arrivals.map((r) => {
+                    const room = allRooms.find((rm) => rm.id === r.roomId);
+                    return (
+                      <li key={r.id} className="flex items-center justify-between gap-3 p-4">
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-medium">{r.guest?.name}</div>
+                          <div className="mt-0.5 text-[11px] text-subtle">
+                            {r.room?.roomType?.name} · Room {r.room?.label}
+                          </div>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {r.status === "CHECKING_IN" && <Badge tone="amber">Checking in…</Badge>}
+                            {r.registrationCompletedAt ? (
+                              <Badge tone="primary"><IdCard className="mr-1 h-3 w-3 inline" />Registered</Badge>
+                            ) : (
+                              <Badge tone="amber">Not registered</Badge>
+                            )}
+                            {room && (room.status === "READY" ? <Badge tone="primary">Room ready</Badge> : <Badge tone="amber">Room {room.status.toLowerCase().replace(/_/g, " ")}</Badge>)}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          {r.status === "CONFIRMED" && (
+                            <button onClick={() => startCheckIn.mutate(r.id)} disabled={startCheckIn.isPending} className="btn-ghost text-xs">
+                              Start check-in
+                            </button>
+                          )}
+                          <CheckInDialog reservation={r} onDone={invalidate} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </Panel>
+
+            <Panel title={`Departures · ${departures.length}`}>
+              {departures.length === 0 ? (
+                <p className="p-6 text-sm text-subtle">No departures expected today.</p>
+              ) : (
+                <ul className="divide-y divide-hairline">
+                  {departures.map((r) => (
+                    <li key={r.id} className="flex items-center justify-between gap-3 p-4">
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-medium">{r.guest?.name}</div>
+                        <div className="mt-0.5 text-[11px] text-subtle">
+                          {r.room?.roomType?.name} · Room {r.room?.label}
+                          {r.keyLabel ? ` · ${r.keyLabel}` : ""}
+                        </div>
+                      </div>
+                      <CheckoutDialog reservation={r} onDone={invalidate} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+
+            <Panel title={`In-house · ${inHouse.length}`}>
+              {inHouse.length === 0 ? (
+                <p className="p-6 text-sm text-subtle">No guests currently in-house.</p>
+              ) : (
+                <ul className="max-h-[420px] divide-y divide-hairline overflow-y-auto">
+                  {inHouse.map((r) => (
+                    <li key={r.id} className="p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-medium">{r.guest?.name}</div>
+                          <div className="mt-0.5 text-[11px] text-subtle">
+                            {r.room?.roomType?.name} · Room {r.room?.label}
+                            {r.keyLabel ? ` · ${r.keyLabel}` : ""}
+                          </div>
+                        </div>
+                        {new Date(r.checkOut) < now && <Badge tone="danger"><Receipt className="mr-1 h-3 w-3 inline" />Overdue</Badge>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          </div>
+
+          <div className="mt-6">
+            <Panel title="Room board">
+              {allRooms.length === 0 ? (
+                <p className="p-6 text-sm text-subtle">No rooms set up yet.</p>
+              ) : (
+                <div className="grid grid-cols-6 gap-2 p-6 md:grid-cols-10">
+                  {allRooms.map((r: Room) => {
+                    const occupant = inHouse.find((res) => res.roomId === r.id);
+                    return (
+                      <div
+                        key={r.id}
+                        title={`${r.label} · ${r.status}${occupant ? ` · ${occupant.guest?.name}` : ""}`}
+                        className={`aspect-square grid place-items-center text-xs font-medium ${ROOM_TILE[r.status]}`}
+                      >
+                        {r.label}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </Panel>
+          </div>
+        </>
+      )}
+    </OpsShell>
+  );
+}
+
+function Badge({ tone, children }: { tone: "primary" | "amber" | "danger"; children: React.ReactNode }) {
+  const cls =
+    tone === "primary"
+      ? "bg-primary text-primary-foreground"
+      : tone === "danger"
+        ? "bg-destructive/15 text-destructive"
+        : "bg-primary/15 text-primary";
+  return <span className={`inline-flex items-center px-2 py-0.5 text-[10px] uppercase tracking-wide font-medium ${cls}`}>{children}</span>;
+}
+
+function CheckInDialog({ reservation, onDone }: { reservation: Reservation; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [idType, setIdType] = useState<IdType>("NATIONAL_ID");
+  const [idNumber, setIdNumber] = useState("");
+  const [keyLabel, setKeyLabel] = useState("");
+  const isRegistered = Boolean(reservation.registrationCompletedAt);
+
+  const confirm = useMutation({
+    mutationFn: async () => {
+      if (!isRegistered) {
+        await completeRegistration(reservation.id, { idType, idNumber });
+      }
+      return checkInReservation(reservation.id, keyLabel || undefined);
+    },
+    onSuccess: () => {
+      toast.success("Checked in");
+      onDone();
+      setOpen(false);
+    },
+    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not check the guest in."),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger className="btn-primary text-xs">Check in</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="font-sans">Check in {reservation.guest?.name}</DialogTitle>
+        </DialogHeader>
+        <p className="text-sm text-subtle -mt-2">
+          {isRegistered ? "Already registered online — just hand over a key." : "Not registered yet — quick ID details, then hand over a key."}
+        </p>
+        <div className="grid gap-4">
+          {isRegistered ? (
+            <div className="flex items-center gap-2 bg-primary/10 px-3 py-2 text-xs text-primary">
+              <CheckCircle2 className="h-3.5 w-3.5" /> Registration already completed
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>ID type</Label>
+                <Select value={idType} onValueChange={(v) => setIdType(v as IdType)}>
+                  <SelectTrigger className="mt-1.5">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(ID_TYPE_LABELS).map(([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>ID number</Label>
+                <Input className="mt-1.5" value={idNumber} onChange={(e) => setIdNumber(e.target.value)} />
+              </div>
+            </div>
+          )}
+          <div>
+            <Label>Key / card label (optional)</Label>
+            <Input className="mt-1.5" placeholder="Key #12" value={keyLabel} onChange={(e) => setKeyLabel(e.target.value)} />
+          </div>
+          <button
+            onClick={() => confirm.mutate()}
+            disabled={confirm.isPending || (!isRegistered && !idNumber.trim())}
+            className="btn-primary mt-2 justify-center"
+          >
+            {confirm.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirm check-in"}
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CheckoutDialog({ reservation, onDone }: { reservation: Reservation; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const folio = useQuery({
+    queryKey: ["reservation-folio", reservation.id],
+    queryFn: () => getReservationFolio(reservation.id),
+    enabled: open,
+  });
+
+  const checkOut = useMutation({
+    mutationFn: () => checkOutReservation(reservation.id),
+    onSuccess: () => {
+      toast.success("Checked out");
+      onDone();
+      setOpen(false);
+    },
+    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not check the guest out."),
+  });
+
+  const allCharges = folio.data
+    ? [folio.data.charges.room, ...folio.data.charges.kitchen, ...folio.data.charges.laundry, ...folio.data.charges.facilities]
+    : [];
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger className="btn-ghost text-xs">
+        <Key className="h-3.5 w-3.5" /> Check out
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="font-sans">Check out {reservation.guest?.name}</DialogTitle>
+        </DialogHeader>
+        <p className="text-sm text-subtle -mt-2">Room {reservation.room?.label} — full bill for this stay.</p>
+        {folio.isLoading ? (
+          <div className="grid h-24 place-items-center">
+            <Loader2 className="h-5 w-5 animate-spin text-subtle" />
+          </div>
+        ) : folio.data ? (
+          <div className="grid gap-3">
+            <div className="grid gap-1.5">
+              {allCharges.map((c) => (
+                <div key={c.label} className="flex items-center justify-between text-sm">
+                  <span className="text-subtle">{c.label}</span>
+                  <span className="tabular-nums">{currency(c.amount)}</span>
+                </div>
+              ))}
+            </div>
+            <div className="border-t border-hairline pt-3">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-subtle">Total charges</span>
+                <span className="tabular-nums">{currency(folio.data.totalCharges)}</span>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-subtle">Paid</span>
+                <span className="tabular-nums">{currency(folio.data.totalPaid)}</span>
+              </div>
+              <div className="mt-1 flex items-center justify-between font-semibold text-lg">
+                <span>Outstanding</span>
+                <span className={`tabular-nums ${folio.data.outstanding > 0 ? "text-destructive" : ""}`}>
+                  {currency(folio.data.outstanding)}
+                </span>
+              </div>
+            </div>
+            {folio.data.unpricedLaundryCount > 0 && (
+              <p className="text-[11px] text-primary">
+                {folio.data.unpricedLaundryCount} laundry request(s) not yet priced — not included above.
+              </p>
+            )}
+          </div>
+        ) : (
+          <p className="text-sm text-subtle">Could not load the bill.</p>
+        )}
+        <button onClick={() => checkOut.mutate()} disabled={checkOut.isPending} className="btn-primary mt-2 justify-center">
+          {checkOut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirm check-out"}
+        </button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function GuestSearch() {
+  const [query, setQuery] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
+  const results = useQuery({
+    queryKey: ["reservation-search", submittedQuery],
+    queryFn: () => searchReservations(submittedQuery),
+    enabled: submittedQuery.length > 0,
+  });
+
+  return (
+    <div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setSubmittedQuery(query.trim());
+        }}
+        className="flex items-center gap-2"
+      >
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-subtle" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search by name, phone, reservation ID, or passport/ID number"
+            className="pl-9"
+          />
+        </div>
+        <button type="submit" className="btn-ghost text-sm">
+          Search
+        </button>
+      </form>
+      {submittedQuery && (
+        <div className="mt-3 border border-hairline bg-card">
+          {results.isLoading ? (
+            <div className="grid h-20 place-items-center">
+              <Loader2 className="h-5 w-5 animate-spin text-subtle" />
+            </div>
+          ) : (results.data ?? []).length === 0 ? (
+            <p className="p-4 text-sm text-subtle">No matches for "{submittedQuery}".</p>
+          ) : (
+            <ul className="divide-y divide-hairline">
+              {(results.data ?? []).map((r) => (
+                <li key={r.id} className="flex items-center justify-between gap-3 p-4">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium">{r.guest?.name}</div>
+                    <div className="mt-0.5 text-[11px] text-subtle">
+                      {r.room?.roomType?.name} · Room {r.room?.label} · {r.guest?.phone}
+                    </div>
+                  </div>
+                  <Badge tone={r.status === "CHECKED_IN" ? "primary" : "amber"}>{r.status.replace(/_/g, " ")}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NewReservationDialog({ propertyId, onCreated }: { propertyId?: string; onCreated: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [roomId, setRoomId] = useState("");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [checkIn, setCheckIn] = useState("");
+  const [checkOut, setCheckOut] = useState("");
+
+  const rooms = useQuery({
+    queryKey: ["rooms", propertyId],
+    queryFn: () => listRooms(propertyId),
+    enabled: open,
+  });
+  const availableRooms = useMemo(() => (rooms.data ?? []).filter((r) => r.status === "READY" || r.status === "OCCUPIED"), [rooms.data]);
+
+  const create = useMutation({
+    mutationFn: createReservation,
+    onSuccess: () => {
+      toast.success("Reservation created");
+      onCreated();
+      setOpen(false);
+      setRoomId("");
+      setName("");
+      setPhone("");
+      setEmail("");
+      setCheckIn("");
+      setCheckOut("");
+    },
+    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not create reservation."),
+  });
+
+  const submit = () => {
+    if (!propertyId || !roomId || !name || !checkIn || !checkOut) {
+      toast.error("Fill in room, guest name, and both dates.");
+      return;
+    }
+    create.mutate({
+      propertyId,
+      roomId,
+      guest: { name, phone: phone || undefined, email: email || undefined },
+      checkIn,
+      checkOut,
+      source: "WALK_IN",
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger className="btn-primary text-sm">
+        <Plus className="h-4 w-4" /> New reservation
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="font-sans">New reservation</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-4">
+          <div>
+            <Label>Room</Label>
+            <Select value={roomId} onValueChange={setRoomId}>
+              <SelectTrigger className="mt-1.5">
+                <SelectValue placeholder={rooms.isLoading ? "Loading rooms…" : "Select a room"} />
+              </SelectTrigger>
+              <SelectContent>
+                {availableRooms.map((r) => (
+                  <SelectItem key={r.id} value={r.id}>
+                    {r.label} · {r.roomType?.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label>Check-in</Label>
+              <Input type="date" className="mt-1.5" value={checkIn} onChange={(e) => setCheckIn(e.target.value)} />
+            </div>
+            <div>
+              <Label>Check-out</Label>
+              <Input type="date" className="mt-1.5" value={checkOut} onChange={(e) => setCheckOut(e.target.value)} />
+            </div>
+          </div>
+          <div>
+            <Label>Guest name</Label>
+            <Input className="mt-1.5" value={name} onChange={(e) => setName(e.target.value)} placeholder="Jane Doe" />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label>Phone (optional)</Label>
+              <Input className="mt-1.5" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            </div>
+            <div>
+              <Label>Email (optional)</Label>
+              <Input type="email" className="mt-1.5" value={email} onChange={(e) => setEmail(e.target.value)} />
+            </div>
+          </div>
+          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
+            {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create reservation"}
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

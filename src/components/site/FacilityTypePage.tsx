@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { SiteShell } from "@/components/site/SiteShell";
@@ -30,6 +30,9 @@ export function FacilityTypePage({
   image: string;
   fallbackDescription: string;
 }) {
+  const { tenantSlug } = useParams({ strict: false }) as { tenantSlug?: string };
+  const bookHref: string = `/${tenantSlug}/guest/book`;
+  const contactHref: string = `/${tenantSlug}/guest/contact`;
   const facilities = useQuery({ queryKey: ["public", "facilities"], queryFn: listPublicFacilities });
   const facility = (facilities.data ?? []).find((f) => f.type === facilityType);
   const photos = useQuery({
@@ -67,7 +70,7 @@ export function FacilityTypePage({
                   </dd>
                 </div>
               </dl>
-              <Link to="/book" className="btn-primary mt-10">Reserve</Link>
+              <Link to={bookHref} className="btn-primary mt-10">Reserve</Link>
             </div>
             <div>
               <p className="text-subtle text-lg leading-relaxed">{facility.description || fallbackDescription}</p>
@@ -89,7 +92,7 @@ export function FacilityTypePage({
             <p className="mt-4 text-subtle text-lg leading-relaxed">
               Reach out directly and the team can let you know if that changes.
             </p>
-            <Link to="/contact" className="btn-primary mt-8">Contact the property</Link>
+            <Link to={contactHref} className="btn-primary mt-8">Contact the property</Link>
           </div>
         )}
       </section>

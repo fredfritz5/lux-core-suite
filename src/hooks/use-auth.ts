@@ -9,19 +9,19 @@ export const AUTH_QUERY_KEY = ["auth", "me"];
 
 // Every staff role's real home, per the role flow: Front Desk → Front
 // Desk Dashboard, Housekeeping → Housekeeping, Kitchen → Kitchen,
-// Laundry → Laundry, Security → Security, GM → Admin, Owner → Owner
-// Dashboard. The staff login page (/staff) is shared by every role —
-// this is what decides where each one actually lands afterward.
+// Laundry → Laundry, Security → Security, GM → Dashboard, Owner → Owner
+// Dashboard. The staff login page (/dashboard-login) is shared by every
+// role — this is what decides where each one actually lands afterward.
 const ROLE_HOME: Record<UserRole, string> = {
-  OWNER: "/owner",
-  GM: "/admin",
-  FRONT_DESK: "/admin/frontdesk",
-  HOUSEKEEPING: "/admin/housekeeping",
-  KITCHEN: "/admin/kitchen",
-  LAUNDRY: "/admin/laundry",
-  SECURITY: "/admin/security",
-  ACCOUNTING: "/admin",
-  AI_SERVICE: "/admin",
+  OWNER: "/dashboard/owner",
+  GM: "/dashboard",
+  FRONT_DESK: "/dashboard/frontdesk",
+  HOUSEKEEPING: "/dashboard/housekeeping",
+  KITCHEN: "/dashboard/kitchen",
+  LAUNDRY: "/dashboard/laundry",
+  SECURITY: "/dashboard/security",
+  ACCOUNTING: "/dashboard",
+  AI_SERVICE: "/dashboard",
 };
 
 export function roleHomePath(role: UserRole): string {
@@ -54,12 +54,12 @@ export function useLogout() {
     mutationFn: logout,
     onSuccess: () => {
       queryClient.setQueryData(AUTH_QUERY_KEY, undefined);
-      navigate({ to: "/staff" });
+      navigate({ to: "/dashboard-login" });
     },
   });
 }
 
-// Redirects to /staff the moment we know for certain the session is
+// Redirects to /dashboard-login the moment we know for certain the session is
 // invalid. Renders null while that's still being determined so protected
 // pages never flash real data before the auth check resolves.
 export function useRequireAuth(allowedRoles?: UserRole[]) {
@@ -71,7 +71,7 @@ export function useRequireAuth(allowedRoles?: UserRole[]) {
 
   useEffect(() => {
     if (unauthorized || forbidden) {
-      navigate({ to: "/staff" });
+      navigate({ to: "/dashboard-login" });
     }
   }, [unauthorized, forbidden, navigate]);
 

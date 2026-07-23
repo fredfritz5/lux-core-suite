@@ -1,315 +1,349 @@
-import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { ArrowRight, Loader2 } from "lucide-react";
-
-import heroLobby from "@/assets/hero-lobby.jpg";
-import roomSuite from "@/assets/room-suite.jpg";
-import roomDeluxe from "@/assets/room-deluxe.jpg";
-import roomPresidential from "@/assets/room-presidential.jpg";
-import dining from "@/assets/dining.jpg";
-import spa from "@/assets/spa.jpg";
-import pool from "@/assets/facility-pool.jpg";
-import wedding from "@/assets/experience-wedding.jpg";
-
-import { SiteShell } from "@/components/site/SiteShell";
-import { BookingWidget } from "@/components/site/BookingWidget";
-import { SectionHeading } from "@/components/site/SectionHeading";
 import {
-  getPublicHero,
-  listPublicFacilities,
-  listPublicMedia,
-  listPublicProperties,
-  listPublicRoomTypes,
-  mediaUrl,
-  sendContactMessage,
-} from "@/lib/api/public";
-import { currency } from "@/lib/format";
-import type { Facility, FacilityType } from "@/lib/api/types";
+  ArrowRight,
+  BedDouble,
+  Building2,
+  Calculator,
+  CalendarCheck,
+  ChefHat,
+  ClipboardList,
+  CreditCard,
+  Lock,
+  Radio,
+  ShieldCheck,
+  ShieldOff,
+  Shirt,
+  Smartphone,
+  Truck,
+  UserCircle2,
+  Users,
+} from "lucide-react";
+import heroAerial from "@/assets/hero-aerial.jpg";
+import { SectionHeading } from "@/components/site/SectionHeading";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Hospitality Core — Book Direct" },
-      { name: "description", content: "Real-time availability, direct booking, and considered service." },
-      { property: "og:title", content: "Hospitality Core — Book Direct" },
-      { property: "og:description", content: "One platform for reservations, dining, spa, and experiences." },
+      { title: "Hospitality Core — The Operating System for Modern Hotels" },
+      {
+        name: "description",
+        content:
+          "One platform for reservations, front desk, housekeeping, dining, spa, payments, and ownership — built for hotels, resorts, and lodges.",
+      },
+      { property: "og:title", content: "Hospitality Core — The Operating System for Modern Hotels" },
+      {
+        property: "og:description",
+        content: "Bookings, operations, and guest experience unified in one quiet, powerful platform.",
+      },
     ],
   }),
-  component: HomePage,
+  component: LandingPage,
 });
 
-function HomePage() {
+function LandingPage() {
   return (
-    <SiteShell transparentHeader>
-      <Hero />
-      <BookingBar />
-      <Intro />
-      <FeaturedRooms />
-      <Facilities />
-      <Newsletter />
-    </SiteShell>
+    <div className="min-h-screen bg-background text-foreground">
+      <MarketingHeader />
+      <main>
+        <Hero />
+        <Modules />
+        <WhyHospitalityCore />
+        <HowItWorks />
+        <Plans />
+        <CTA />
+      </main>
+      <MarketingFooter />
+    </div>
+  );
+}
+
+/* ---------------------------------- HEADER ---------------------------------- */
+
+function MarketingHeader() {
+  return (
+    <header className="absolute inset-x-0 top-0 z-50">
+      <div className="container-page flex h-20 items-center justify-between">
+        <Link to="/" className="font-display text-2xl text-white">
+          Hospitality<span className="text-primary">.</span>Core
+        </Link>
+        <div className="hidden items-center gap-8 sm:flex">
+          <a href="#modules" className="link-underline text-[13px] tracking-[0.12em] uppercase font-medium text-white/90 hover:text-white">
+            Modules
+          </a>
+          <a href="#plans" className="link-underline text-[13px] tracking-[0.12em] uppercase font-medium text-white/90 hover:text-white">
+            Plans
+          </a>
+          <Link to="/dashboard-login" className="link-underline text-[13px] tracking-[0.12em] uppercase font-medium text-white/90 hover:text-white">
+            Sign in
+          </Link>
+          <Link to="/portal" className="btn-inverse">
+            Get started
+          </Link>
+        </div>
+        <Link to="/portal" className="btn-inverse sm:hidden">
+          Get started
+        </Link>
+      </div>
+    </header>
   );
 }
 
 /* ---------------------------------- HERO ---------------------------------- */
 
 function Hero() {
-  const properties = useQuery({ queryKey: ["public", "properties"], queryFn: listPublicProperties });
-  const propertyName = properties.data?.[0]?.name ?? "Hospitality Core";
-  const hero = useQuery({ queryKey: ["public-cms", "hero"], queryFn: getPublicHero });
-  const heroPhotos = useQuery({ queryKey: ["public-media", "HERO"], queryFn: () => listPublicMedia({ category: "HERO" }) });
-  const heroImage = heroPhotos.data?.[0] ? mediaUrl(heroPhotos.data[0]) : heroLobby;
-
   return (
-    <section className="relative h-[100svh] min-h-[720px] w-full overflow-hidden">
-      {hero.data?.videoUrl ? (
-        <video
-          src={hero.data.videoUrl}
-          autoPlay
-          muted
-          loop
-          playsInline
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-      ) : (
-        <img src={heroImage} alt="" className="absolute inset-0 h-full w-full object-cover ken-burns" fetchPriority="high" />
-      )}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/25 to-black/70" />
-      <div className="relative z-10 h-full container-page flex flex-col justify-end pb-40">
+    <section className="relative h-[100svh] min-h-[640px] w-full overflow-hidden">
+      <img src={heroAerial} alt="" className="absolute inset-0 h-full w-full object-cover ken-burns" fetchPriority="high" />
+      <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/35 to-black/75" />
+      <div className="relative z-10 h-full container-page flex flex-col justify-end pb-32">
         <div className="max-w-3xl reveal">
-          <div className="eyebrow !text-white/80">{propertyName}</div>
+          <div className="eyebrow !text-white/80">Hospitality Operations Platform</div>
           <h1 className="mt-6 display-xl text-white">
-            {hero.data?.headline ?? (
-              <>Where every stay <em className="italic font-light">unfolds</em> like a private ritual.</>
-            )}
+            One system to run <em className="italic font-light">every</em> part of your property.
           </h1>
           <p className="mt-8 max-w-xl text-white/85 text-lg leading-relaxed">
-            {hero.data?.subheadline ??
-              "Reserve directly with the property — real-time availability, instant confirmation, and settlement via M-Pesa, with no third-party booking fees."}
+            Reservations, front desk, housekeeping, kitchen, laundry, security, payments, and a
+            guest-facing booking site — for one property or a whole portfolio, with no
+            double-booking, ever.
           </p>
           <div className="mt-10 flex flex-wrap gap-4">
-            <Link to="/book" className="btn-primary">Reserve a stay</Link>
-            <Link to="/rooms" className="btn-inverse">Explore rooms <ArrowRight className="h-4 w-4" /></Link>
+            <Link to="/portal" className="btn-primary">
+              Get started <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link to="/dashboard-login" className="btn-inverse">
+              Sign in
+            </Link>
           </div>
         </div>
-      </div>
-      <div className="absolute bottom-8 right-8 z-10 hidden md:flex items-center gap-3 text-white/80 text-xs tracking-[0.2em] uppercase">
-        <span className="h-px w-12 bg-white/50" /> Scroll
       </div>
     </section>
   );
 }
 
-/* ------------------------------ BOOKING BAR ------------------------------- */
+/* ---------------------------------- MODULES ---------------------------------- */
 
-function BookingBar() {
+function Modules() {
+  const mods = [
+    { icon: UserCircle2, name: "Front Desk" },
+    { icon: CalendarCheck, name: "Reservations" },
+    { icon: BedDouble, name: "Rooms & Housekeeping" },
+    { icon: ChefHat, name: "Kitchen" },
+    { icon: Shirt, name: "Laundry" },
+    { icon: ShieldOff, name: "Security" },
+    { icon: Truck, name: "Suppliers" },
+    { icon: Calculator, name: "Accounting" },
+    { icon: CreditCard, name: "Payments · M-Pesa" },
+    { icon: Building2, name: "Facilities" },
+    { icon: Radio, name: "OTA Sync" },
+    { icon: Users, name: "Guest Portal" },
+  ];
   return (
-    <div className="relative z-20 -mt-24 container-page">
-      <BookingWidget floating />
-    </div>
-  );
-}
-
-/* --------------------------------- INTRO ---------------------------------- */
-
-function Intro() {
-  return (
-    <section className="container-page py-32">
-      <div className="grid gap-16 lg:grid-cols-[1fr_1.4fr] items-end">
-        <div>
-          <div className="eyebrow">The House</div>
-          <h2 className="display-lg mt-4">
-            A quiet address for those who notice the details.
-          </h2>
-        </div>
-        <div className="text-subtle text-lg leading-relaxed">
-          <p>
-            Hospitality Core is a direct-booking platform — real-time availability, no third-party
-            commission, and a team that actually runs the property, not a marketplace listing.
-          </p>
-          <Link to="/experiences" className="mt-8 inline-flex items-center gap-3 text-primary text-sm tracking-[0.14em] uppercase link-underline">
-            What's on the property <ArrowUpRight />
-          </Link>
-        </div>
-      </div>
-    </section>
-  );
-}
-function ArrowUpRight() {
-  return <ArrowRight className="h-4 w-4" />;
-}
-
-/* ----------------------------- FEATURED ROOMS ----------------------------- */
-
-// A rotating set of real photography for whichever room types the property
-// actually has — no per-room-type photo gallery exists yet (see the CMS/
-// media work), so this is placeholder imagery, not a claim about a
-// specific room's real appearance.
-const ROOM_IMAGES = [roomDeluxe, roomSuite, roomPresidential];
-
-function FeaturedRooms() {
-  const roomTypes = useQuery({ queryKey: ["public", "room-types"], queryFn: listPublicRoomTypes });
-  const rooms = (roomTypes.data ?? []).slice(0, 3);
-
-  return (
-    <section className="bg-stone">
-      <div className="container-page py-32">
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <SectionHeading eyebrow="Rooms & Suites" title="Rest, unhurried." />
-          <Link to="/rooms" className="text-primary text-sm tracking-[0.14em] uppercase link-underline inline-flex items-center gap-2">
-            All accommodations <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-
-        {roomTypes.isLoading ? (
-          <div className="mt-16 grid h-40 place-items-center">
-            <Loader2 className="h-6 w-6 animate-spin text-subtle" />
-          </div>
-        ) : rooms.length === 0 ? (
-          <p className="mt-16 text-subtle">No room types published yet.</p>
-        ) : (
-          <div className="mt-16 grid gap-10 md:grid-cols-3">
-            {rooms.map((r, i) => (
-              <article key={r.id} className="group">
-                <div className="relative overflow-hidden aspect-[4/5] bg-card">
-                  <img
-                    src={ROOM_IMAGES[i % ROOM_IMAGES.length]}
-                    alt={r.name}
-                    loading={i === 0 ? "eager" : "lazy"}
-                    width={1400}
-                    height={1000}
-                    className="h-full w-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-105"
-                  />
-                </div>
-                <div className="mt-6 flex items-baseline justify-between gap-4">
-                  <h3 className="font-display text-2xl">{r.name}</h3>
-                  <div className="text-subtle text-sm">
-                    <span className="text-[11px] tracking-[0.2em] uppercase mr-1">From</span>
-                    <span className="text-foreground font-medium">{currency(r.basePrice)}</span>
-                  </div>
-                </div>
-                <Link to="/rooms" className="mt-5 inline-flex items-center gap-2 text-sm tracking-[0.14em] uppercase text-foreground link-underline">
-                  View room <ArrowRight className="h-4 w-4" />
-                </Link>
-              </article>
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
-/* -------------------------------- FACILITIES ------------------------------ */
-
-const FACILITY_IMAGES: Record<FacilityType, string> = {
-  POOL: pool,
-  SPA: spa,
-  RESTAURANT_TABLE: dining,
-  EVENT_SPACE: wedding,
-  CONFERENCE_ROOM: heroLobby,
-  GYM: heroLobby,
-  OTHER: heroLobby,
-};
-
-const FACILITY_LABELS: Record<FacilityType, string> = {
-  EVENT_SPACE: "Event space",
-  CONFERENCE_ROOM: "Conference room",
-  POOL: "Pool",
-  GYM: "Gym",
-  SPA: "Spa",
-  RESTAURANT_TABLE: "Dining",
-  OTHER: "Facility",
-};
-
-function Facilities() {
-  const facilities = useQuery({ queryKey: ["public", "facilities"], queryFn: listPublicFacilities });
-  const items = facilities.data ?? [];
-
-  if (!facilities.isLoading && items.length === 0) return null;
-
-  return (
-    <section className="container-page py-32">
-      <div className="flex flex-wrap items-end justify-between gap-6">
-        <SectionHeading eyebrow="Facilities" title="Every amenity, quietly considered." />
-        <Link to="/facilities" className="text-primary text-sm tracking-[0.14em] uppercase link-underline inline-flex items-center gap-2">
-          All facilities <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
-      {facilities.isLoading ? (
-        <div className="mt-16 grid h-40 place-items-center">
-          <Loader2 className="h-6 w-6 animate-spin text-subtle" />
-        </div>
-      ) : (
-        <div className="mt-16 grid gap-8 md:grid-cols-3">
-          {items.slice(0, 3).map((f: Facility) => (
-            <div key={f.id} className="bg-card border border-hairline hover:shadow-[var(--shadow-lift)] transition-shadow duration-500">
-              <div className="relative aspect-[4/3] overflow-hidden">
-                <img src={FACILITY_IMAGES[f.type]} alt={f.name} loading="lazy" className="h-full w-full object-cover" />
-              </div>
-              <div className="p-8">
-                <div className="eyebrow">{FACILITY_LABELS[f.type]}</div>
-                <h3 className="font-display text-2xl mt-2">{f.name}</h3>
-                {f.description && <p className="mt-3 text-subtle">{f.description}</p>}
-              </div>
+    <section id="modules" className="py-24 md:py-32">
+      <div className="container-page">
+        <SectionHeading
+          eyebrow="Modules"
+          title="Every department, already built in."
+          intro="Not a booking widget with an admin panel bolted on — a complete operations platform, department by department."
+          align="center"
+        />
+        <div className="mt-14 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+          {mods.map((m) => (
+            <div
+              key={m.name}
+              className="flex items-center gap-3 border border-hairline bg-card px-4 py-4 transition hover:border-primary/40"
+            >
+              <span className="grid h-9 w-9 shrink-0 place-items-center bg-stone text-primary">
+                <m.icon className="h-4 w-4" />
+              </span>
+              <span className="text-sm font-medium">{m.name}</span>
             </div>
           ))}
         </div>
-      )}
+      </div>
     </section>
   );
 }
 
-/* ------------------------------- NEWSLETTER ------------------------------- */
+/* ---------------------------------- WHY ---------------------------------- */
 
-function Newsletter() {
-  const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
-
-  const subscribe = useMutation({
-    mutationFn: () => sendContactMessage({ name: "Newsletter signup", email, message: "Newsletter signup request." }),
-    onSuccess: () => {
-      setSent(true);
-      toast.success("You're on the list.");
+function WhyHospitalityCore() {
+  const reasons = [
+    {
+      icon: Lock,
+      title: "Double-booking is structurally impossible",
+      desc: "Not just an application-level check — a database constraint rejects an overlapping reservation before it can ever be saved.",
     },
-    onError: () => toast.error("Could not sign you up. Please try again."),
-  });
-
+    {
+      icon: ShieldCheck,
+      title: "Every tenant's data is isolated by the database itself",
+      desc: "Row-level security policies enforce tenant isolation at the Postgres level, not just in application code.",
+    },
+    {
+      icon: Smartphone,
+      title: "M-Pesa built in, not bolted on",
+      desc: "Guests and front desk staff can settle a stay via M-Pesa directly, with real-time payment confirmation.",
+    },
+    {
+      icon: Building2,
+      title: "Built for one property or a whole portfolio",
+      desc: "A group with several properties gets one login, cross-property reporting, and per-property data scoping from day one.",
+    },
+  ];
   return (
-    <section className="container-page py-32">
-      <div className="grid gap-12 lg:grid-cols-2 items-center">
-        <div>
-          <div className="eyebrow">The Journal</div>
-          <h2 className="display-lg mt-4">Letters from the house.</h2>
-          <p className="mt-5 text-subtle text-lg max-w-lg">Occasional dispatches on new seasons and offers, sent directly by the property.</p>
+    <section className="bg-stone/60 py-24 md:py-32">
+      <div className="container-page">
+        <SectionHeading
+          eyebrow="Why Hospitality Core"
+          title="A few decisions we didn't take shortcuts on."
+          align="center"
+        />
+        <div className="mt-14 grid gap-6 sm:grid-cols-2">
+          {reasons.map((r) => (
+            <div key={r.title} className="h-full border border-hairline bg-card p-7">
+              <span className="grid h-11 w-11 place-items-center bg-stone text-primary">
+                <r.icon className="h-5 w-5" />
+              </span>
+              <h3 className="mt-6 font-display text-xl">{r.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-subtle">{r.desc}</p>
+            </div>
+          ))}
         </div>
-        {sent ? (
-          <p className="text-primary font-display text-xl">Thank you — you're subscribed.</p>
-        ) : (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              subscribe.mutate();
-            }}
-            className="flex flex-col sm:flex-row gap-4 border-b border-foreground pb-4"
-          >
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="your@address.com"
-              className="flex-1 bg-transparent outline-none font-display text-2xl placeholder:text-subtle py-2"
-            />
-            <button type="submit" disabled={subscribe.isPending} className="btn-primary disabled:opacity-50">
-              {subscribe.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-              Subscribe
-            </button>
-          </form>
-        )}
       </div>
     </section>
+  );
+}
+
+/* ---------------------------------- HOW IT WORKS ---------------------------------- */
+
+function HowItWorks() {
+  const steps = [
+    { n: "01", title: "Create your account", desc: "Tell us your property name and you're the owner — no sales call required to start." },
+    { n: "02", title: "Set up your property", desc: "Add room types, rooms, staff accounts, and pricing from your own dashboard." },
+    { n: "03", title: "Go live", desc: "Your guest booking site is ready to share the moment you've set up your first room type." },
+  ];
+  return (
+    <section className="py-24 md:py-32">
+      <div className="container-page">
+        <SectionHeading eyebrow="How it works" title="Live in minutes, not months." align="center" />
+        <div className="mt-14 grid gap-8 md:grid-cols-3">
+          {steps.map((s) => (
+            <div key={s.n}>
+              <div className="font-display text-5xl text-primary/30">{s.n}</div>
+              <h3 className="mt-4 font-display text-xl">{s.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-subtle max-w-xs">{s.desc}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------- PLANS ---------------------------------- */
+
+function Plans() {
+  const plans = [
+    {
+      name: "Starter",
+      desc: "For a single property getting started with modern operations software.",
+      features: ["Front desk & reservations", "Housekeeping", "Guest booking site", "Email support"],
+    },
+    {
+      name: "Professional",
+      desc: "The full operating system, for a hotel running every department on one platform.",
+      features: ["Everything in Starter", "Kitchen, laundry & security", "Suppliers & accounting", "OTA sync & M-Pesa payments"],
+      popular: true,
+    },
+    {
+      name: "Enterprise",
+      desc: "For groups managing a portfolio of properties.",
+      features: ["Everything in Professional", "Multi-property & central reporting", "Dedicated onboarding"],
+    },
+  ];
+  return (
+    <section id="plans" className="bg-ink py-24 text-white md:py-32">
+      <div className="container-page">
+        <SectionHeading
+          eyebrow="Plans"
+          title="Pricing built around your property, not a generic tier."
+          intro="Reach out and we'll size a plan to your property — no per-booking fees, ever."
+          align="center"
+        />
+        <div className="mt-14 grid gap-6 lg:grid-cols-3">
+          {plans.map((p) => (
+            <div
+              key={p.name}
+              className={`flex h-full flex-col border p-8 ${
+                p.popular ? "border-primary bg-white/5" : "border-white/10"
+              }`}
+            >
+              {p.popular && (
+                <span className="mb-4 inline-flex w-fit bg-primary px-2 py-1 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground">
+                  Most complete
+                </span>
+              )}
+              <div className="font-display text-2xl">{p.name}</div>
+              <p className="mt-2 text-sm text-white/60">{p.desc}</p>
+              <ul className="mt-8 flex-1 space-y-3 text-sm">
+                {p.features.map((f) => (
+                  <li key={f} className="flex items-start gap-3 text-white/85">
+                    <ClipboardList className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    {f}
+                  </li>
+                ))}
+              </ul>
+              <Link to="/portal" className="btn-inverse mt-8 justify-center">
+                Get started
+              </Link>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------- CTA ---------------------------------- */
+
+function CTA() {
+  return (
+    <section className="py-24 md:py-32">
+      <div className="container-page">
+        <div className="border border-hairline bg-stone/60 px-8 py-16 text-center md:px-16 md:py-24">
+          <div className="eyebrow">Ready when you are</div>
+          <h2 className="mt-6 display-lg">Run your property on Hospitality Core.</h2>
+          <p className="mx-auto mt-4 max-w-xl text-lg text-subtle">
+            Create your account and set up your first property in minutes.
+          </p>
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <Link to="/portal" className="btn-primary">
+              Get started <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link to="/dashboard-login" className="btn-ghost">
+              Sign in
+            </Link>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------- FOOTER ---------------------------------- */
+
+function MarketingFooter() {
+  return (
+    <footer className="bg-ink text-white">
+      <div className="container-page py-16 flex flex-col items-center gap-6 text-center sm:flex-row sm:justify-between sm:text-left">
+        <div className="font-display text-2xl">
+          Hospitality<span className="text-primary">.</span>Core
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-6 text-[13px] uppercase tracking-[0.14em] text-white/70">
+          <Link to="/portal" className="link-underline hover:text-white">Get started</Link>
+          <Link to="/dashboard-login" className="link-underline hover:text-white">Staff sign in</Link>
+        </div>
+        <div className="text-[13px] text-white/50">© {new Date().getFullYear()} Hospitality Core</div>
+      </div>
+    </footer>
   );
 }

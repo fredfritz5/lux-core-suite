@@ -85,7 +85,7 @@ export function OpsShell({
                 <LogOut className="h-4 w-4" /> Sign out
               </button>
             ) : (
-              <Link to="/staff" className="flex items-center gap-2 text-sm text-subtle hover:text-foreground">
+              <Link to="/dashboard-login" className="flex items-center gap-2 text-sm text-subtle hover:text-foreground">
                 <LogOut className="h-4 w-4" /> Sign out
               </Link>
             )}

@@ -45,7 +45,7 @@ export function HeaderSearch({ dark }: { dark?: boolean }) {
               {(results.data ?? []).slice(0, 8).map((r) => (
                 <li key={r.id}>
                   <Link
-                    to="/admin/reservations"
+                    to="/dashboard/reservations"
                     className="flex items-center justify-between gap-3 p-3 text-sm hover:bg-stone/60 transition"
                   >
                     <div className="min-w-0">

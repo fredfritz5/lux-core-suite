@@ -35,7 +35,7 @@ export function useSuperLogout() {
     mutationFn: superAdminLogout,
     onSuccess: () => {
       queryClient.setQueryData(SUPER_AUTH_QUERY_KEY, undefined);
-      navigate({ to: "/super-login" });
+      navigate({ to: "/platform-login" });
     },
   });
 }
@@ -48,7 +48,7 @@ export function useRequireSuperAuth() {
 
   useEffect(() => {
     if (unauthorized) {
-      navigate({ to: "/super-login" });
+      navigate({ to: "/platform-login" });
     }
   }, [unauthorized, navigate]);
 

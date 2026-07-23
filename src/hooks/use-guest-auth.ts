@@ -46,7 +46,7 @@ export function useGuestLogout() {
     mutationFn: logoutGuest,
     onSuccess: () => {
       queryClient.setQueryData(GUEST_AUTH_QUERY_KEY, undefined);
-      navigate({ to: "/guest/login" });
+      navigate({ to: "/account/login" });
     },
   });
 }
@@ -62,7 +62,7 @@ export function useRequireGuestAuth() {
 
   useEffect(() => {
     if (unauthorized) {
-      navigate({ to: "/guest/login" });
+      navigate({ to: "/account/login" });
     }
   }, [unauthorized, navigate]);
 

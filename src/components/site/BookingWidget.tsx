@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CalendarDays } from "lucide-react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useParams } from "@tanstack/react-router";
 
 function defaultDate(offsetDays: number) {
   const d = new Date();
@@ -9,6 +9,7 @@ function defaultDate(offsetDays: number) {
 }
 
 export function BookingWidget({ floating = false }: { floating?: boolean }) {
+  const { tenantSlug } = useParams({ strict: false }) as { tenantSlug?: string };
   const navigate = useNavigate();
   const [checkIn, setCheckIn] = useState(defaultDate(1));
   const [checkOut, setCheckOut] = useState(defaultDate(3));
@@ -17,7 +18,7 @@ export function BookingWidget({ floating = false }: { floating?: boolean }) {
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        navigate({ to: "/rooms", search: { checkIn, checkOut } });
+        navigate({ to: `/${tenantSlug}/guest/rooms`, search: { checkIn, checkOut } });
       }}
       className={`bg-card border border-hairline shadow-[var(--shadow-lift)] rounded-sm ${
         floating ? "backdrop-blur-md bg-white/95" : ""

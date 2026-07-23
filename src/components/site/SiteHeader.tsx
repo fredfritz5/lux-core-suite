@@ -1,8 +1,11 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { usePropertyName } from "@/hooks/use-property-name";
 
+// Relative to the current tenant's /{tenantSlug}/guest zone — prefixed with
+// the real slug at render time, since every guest page shares this one
+// header regardless of which tenant's site it's rendering.
 const nav = [
   { label: "Rooms", to: "/rooms" },
   { label: "Dining", to: "/dining" },
@@ -14,6 +17,10 @@ const nav = [
 ] as const;
 
 export function SiteHeader({ transparent = false }: { transparent?: boolean }) {
+  const { tenantSlug } = useParams({ strict: false }) as { tenantSlug?: string };
+  const guestHref: string = `/${tenantSlug}/guest`;
+  const bookNowHref: string = `/${tenantSlug}/guest/book`;
+  const navLinks: { label: string; href: string }[] = nav.map((n) => ({ label: n.label, href: `/${tenantSlug}/guest${n.to}` }));
   const propertyName = usePropertyName();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -36,7 +43,7 @@ export function SiteHeader({ transparent = false }: { transparent?: boolean }) {
       }`}
     >
       <div className="container-page flex h-20 items-center justify-between">
-        <Link to="/" className="flex items-center gap-2">
+        <Link to={guestHref} className="flex items-center gap-2">
           <span
             className={`font-display text-2xl tracking-tight truncate max-w-[220px] ${
               solid ? "text-foreground" : "text-white"
@@ -47,10 +54,10 @@ export function SiteHeader({ transparent = false }: { transparent?: boolean }) {
         </Link>
 
         <nav className="hidden lg:flex items-center gap-9">
-          {nav.map((n) => (
+          {navLinks.map((n) => (
             <Link
-              key={n.to}
-              to={n.to}
+              key={n.href}
+              to={n.href}
               className={`link-underline text-[13px] tracking-[0.12em] uppercase font-medium ${
                 solid ? "text-foreground/80 hover:text-foreground" : "text-white/90 hover:text-white"
               }`}
@@ -63,14 +70,14 @@ export function SiteHeader({ transparent = false }: { transparent?: boolean }) {
 
         <div className="hidden lg:flex items-center gap-4">
           <Link
-            to="/guest"
+            to="/account"
             className={`text-[13px] tracking-[0.12em] uppercase font-medium link-underline ${
               solid ? "text-foreground" : "text-white"
             }`}
           >
             Guest
           </Link>
-          <Link to="/book" className="btn-primary">
+          <Link to={bookNowHref} className="btn-primary">
             Book Now
           </Link>
         </div>
@@ -87,10 +94,10 @@ export function SiteHeader({ transparent = false }: { transparent?: boolean }) {
       {open && (
         <div className="lg:hidden bg-background border-t border-hairline">
           <div className="container-page py-6 flex flex-col gap-5">
-            {nav.map((n) => (
+            {navLinks.map((n) => (
               <Link
-                key={n.to}
-                to={n.to}
+                key={n.href}
+                to={n.href}
                 onClick={() => setOpen(false)}
                 className="text-foreground text-sm tracking-[0.12em] uppercase"
               >
@@ -98,8 +105,8 @@ export function SiteHeader({ transparent = false }: { transparent?: boolean }) {
               </Link>
             ))}
             <div className="hairline my-2" />
-            <Link to="/guest" onClick={() => setOpen(false)} className="text-foreground text-sm tracking-[0.12em] uppercase">Guest Portal</Link>
-            <Link to="/book" onClick={() => setOpen(false)} className="btn-primary self-start">Book Now</Link>
+            <Link to="/account" onClick={() => setOpen(false)} className="text-foreground text-sm tracking-[0.12em] uppercase">Guest Portal</Link>
+            <Link to={bookNowHref} onClick={() => setOpen(false)} className="btn-primary self-start">Book Now</Link>
           </div>
         </div>
       )}

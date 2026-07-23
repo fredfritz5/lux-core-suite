@@ -1,11 +1,13 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { usePropertyName } from "@/hooks/use-property-name";
 import { getPublicFooter } from "@/lib/api/public";
 
 export function SiteFooter() {
+  const { tenantSlug } = useParams({ strict: false }) as { tenantSlug?: string };
   const propertyName = usePropertyName();
   const footer = useQuery({ queryKey: ["public-cms", "footer"], queryFn: getPublicFooter });
+  const guest = (path: string) => `/${tenantSlug}/guest${path}`;
 
   return (
     <footer className="bg-ink text-white">
@@ -26,20 +28,20 @@ export function SiteFooter() {
           </div>
 
           <FooterCol title="Stay" links={[
-            ["Rooms & Suites", "/rooms"],
-            ["Book Now", "/book"],
-            ["Experiences", "/experiences"],
-            ["Group Bookings", "/contact"],
+            ["Rooms & Suites", guest("/rooms")],
+            ["Book Now", guest("/book")],
+            ["Experiences", guest("/experiences")],
+            ["Group Bookings", guest("/contact")],
           ]}/>
           <FooterCol title="Experience" links={[
-            ["Dining", "/dining"],
-            ["Spa", "/spa"],
-            ["Facilities", "/facilities"],
+            ["Dining", guest("/dining")],
+            ["Spa", guest("/spa")],
+            ["Facilities", guest("/facilities")],
           ]}/>
           <FooterCol title="Info" links={[
-            ["Policies", "/policies"],
-            ["FAQ", "/faq"],
-            ["Guest Portal", "/guest"],
+            ["Policies", guest("/policies")],
+            ["FAQ", guest("/faq")],
+            ["Guest Portal", "/account"],
           ]}/>
         </div>
 

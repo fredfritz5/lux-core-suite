@@ -5,13 +5,16 @@ export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:4001";
 
 const PREVIEW_SLUG_KEY = "hc_preview_tenant_slug";
 
-// A guest-site preview link looks like {origin}/?preview={tenantSlug}. This
-// runs once, synchronously, the moment this module is first evaluated in the
-// browser — before any page's queries fire — so the very first API call on
-// a freshly-opened preview link already carries the right tenant, not just
-// ones after a client-side navigation. Stored in sessionStorage (not just a
-// module variable) so it survives from page to page as a guest clicks
-// around Rooms/Facilities/etc. within the same tab.
+// The canonical way a guest reaches a specific tenant's site is the path
+// itself — /{tenantSlug}/guest/... — set via $tenantSlug.guest.tsx's
+// beforeLoad calling setPreviewTenantSlug() below. Stored in sessionStorage
+// (not just a module variable) so it survives from page to page as a guest
+// clicks around Rooms/Facilities/etc. within the same tab, and so it's still
+// attached if they go on to the (not tenant-scoped-by-path) self-service
+// /account pages afterward. A bare ?preview={tenantSlug} query param is kept
+// as a secondary fallback (e.g. a raw API call made before any $tenantSlug
+// route has run its beforeLoad) — checked once, synchronously, the moment
+// this module first evaluates in the browser, before any page's queries fire.
 if (typeof window !== "undefined") {
   const preview = new URLSearchParams(window.location.search).get("preview");
   if (preview) {
@@ -19,7 +22,12 @@ if (typeof window !== "undefined") {
   }
 }
 
-function getPreviewTenantSlug(): string | null {
+export function setPreviewTenantSlug(slug: string) {
+  if (typeof window === "undefined") return;
+  window.sessionStorage.setItem(PREVIEW_SLUG_KEY, slug);
+}
+
+export function getPreviewTenantSlug(): string | null {
   if (typeof window === "undefined") return null;
   return window.sessionStorage.getItem(PREVIEW_SLUG_KEY);
 }
