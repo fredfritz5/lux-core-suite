@@ -25,6 +25,12 @@ export class InvalidCredentialsError extends Error {
   }
 }
 
+export class InvalidOrExpiredTokenError extends Error {
+  constructor() {
+    super("This link is invalid or has expired — ask front desk to resend your portal invite.");
+  }
+}
+
 // A guest can only ever activate portal access on a Guest row that already
 // exists — and a Guest row only ever exists because a real booking created
 // one (see guestService.findOrCreateGuest, deduped by phone). This is the
@@ -62,6 +68,36 @@ export async function loginGuest(tenantId: string, input: { email: string; passw
     const valid = guest?.passwordHash ? await bcrypt.compare(input.password, guest.passwordHash) : false;
     if (!guest || !valid) throw new InvalidCredentialsError();
     return guest;
+  });
+}
+
+// Consumes the activation/reset token from guestPortalActivationService —
+// scoped by tenantId same as everything else (resolved from the ?preview=
+// slug carried on the link, via the same x-tenant-slug header mechanism
+// every other public guest route uses), so a token can only ever be
+// redeemed against the one tenant it was actually issued for.
+export async function setGuestPasswordFromToken(
+  tenantId: string,
+  input: { token: string; password: string },
+) {
+  return withTenant(tenantId, async (tx) => {
+    const guest = await tx.guest.findFirst({
+      where: { tenantId, passwordResetToken: input.token },
+    });
+    if (!guest || !guest.passwordResetExpiresAt || guest.passwordResetExpiresAt < new Date()) {
+      throw new InvalidOrExpiredTokenError();
+    }
+
+    const passwordHash = await bcrypt.hash(input.password, 10);
+    return tx.guest.update({
+      where: { id: guest.id },
+      data: {
+        passwordHash,
+        passwordResetToken: null,
+        passwordResetExpiresAt: null,
+        portalActivatedAt: guest.portalActivatedAt ?? new Date(),
+      },
+    });
   });
 }
 

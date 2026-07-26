@@ -1,14 +1,45 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CalendarDays, Car, CreditCard, Loader2, LogOut, User, Utensils } from "lucide-react";
+import { CalendarDays, Car, CreditCard, Loader2, LogOut, User, Utensils, X } from "lucide-react";
 import { SiteShell } from "@/components/site/SiteShell";
 import roomSuite from "@/assets/room-suite.jpg";
 import { useGuestLogout, useRequireGuestAuth } from "@/hooks/use-guest-auth";
-import { cancelMyReservation, listMyFacilityBookings, listMyReservations } from "@/lib/api/guest-portal";
+import {
+  cancelMyReservation,
+  getMyReservationFolio,
+  listMyFacilityBookings,
+  listMyReservations,
+} from "@/lib/api/guest-portal";
 import { ApiError, getPreviewTenantSlug } from "@/lib/api/client";
 import { currency, formatDate } from "@/lib/format";
+import type { Reservation, ReservationStatus } from "@/lib/api/types";
+
+// Mirrors the backend's getGuestPortalAccessLevel (reservations/../guestAuth/
+// guestPortalAccess.ts) — kept in sync by hand since this is a client-side
+// display concern, not something worth a round trip just to show a badge.
+type PortalAccessLevel = "LIMITED" | "FULL" | "READONLY";
+
+function accessLevelFor(status: ReservationStatus): PortalAccessLevel {
+  if (status === "CHECKED_IN") return "FULL";
+  if (status === "CONFIRMED" || status === "CHECKING_IN") return "LIMITED";
+  return "READONLY";
+}
+
+function overallAccessLevel(reservations: Reservation[]): PortalAccessLevel {
+  if (reservations.length === 0) return "READONLY";
+  const rank: Record<PortalAccessLevel, number> = { READONLY: 0, LIMITED: 1, FULL: 2 };
+  return reservations
+    .map((r) => accessLevelFor(r.status))
+    .reduce((best, level) => (rank[level] > rank[best] ? level : best));
+}
+
+const ACCESS_LEVEL_LABEL: Record<PortalAccessLevel, string> = {
+  FULL: "Full access — you're checked in",
+  LIMITED: "Limited access — before check-in",
+  READONLY: "Read-only — no active stay",
+};
 
 export const Route = createFileRoute("/account/")({
   head: () => ({
@@ -64,6 +95,8 @@ function GuestPage() {
   );
   const nextStay = upcoming[0];
   const pastCount = all.filter((r) => r.status === "CHECKED_OUT").length;
+  const accessLevel = overallAccessLevel(all);
+  const [billsOpen, setBillsOpen] = useState(false);
 
   const bookings = facilityBookings.data ?? [];
   const upcomingBookings = bookings.filter((b) => b.status === "CONFIRMED" && new Date(b.startsAt) >= new Date());
@@ -87,6 +120,14 @@ function GuestPage() {
           <div>
             <div className="eyebrow">Welcome back</div>
             <h1 className="display-lg mt-3">Good day, {guest!.name.split(" ")[0]}.</h1>
+            <div className="mt-3 inline-flex items-center gap-1.5 border border-hairline bg-stone/40 px-2.5 py-1 text-[11px] uppercase tracking-widest text-subtle">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  accessLevel === "FULL" ? "bg-primary" : accessLevel === "LIMITED" ? "bg-amber-500" : "bg-subtle/50"
+                }`}
+              />
+              {ACCESS_LEVEL_LABEL[accessLevel]}
+            </div>
           </div>
           <button onClick={() => logout.mutate()} disabled={logout.isPending} className="btn-ghost">
             <LogOut className="h-4 w-4" /> Sign out
@@ -167,24 +208,106 @@ function GuestPage() {
               label="Airport transfer"
               value={transferCount > 0 ? `${transferCount} booked` : "None booked"}
             />
-            <Tile icon={<CreditCard className="h-4 w-4" />} label="Invoices" value={`${pastCount} available`} />
+            <Tile
+              icon={<CreditCard className="h-4 w-4" />}
+              label="Bills"
+              value={nextStay ? "View folio" : "No active stay"}
+              onClick={nextStay ? () => setBillsOpen(true) : undefined}
+            />
             <Tile icon={<CalendarDays className="h-4 w-4" />} label="Past stays" value={`${pastCount} stays`} />
             <Tile icon={<User className="h-4 w-4" />} label="Profile" value={guest!.name} />
           </div>
         </div>
       </div>
+
+      {billsOpen && nextStay && <BillsDialog reservationId={nextStay.id} onClose={() => setBillsOpen(false)} />}
     </SiteShell>
   );
 }
 
-function Tile({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+function Tile({
+  icon,
+  label,
+  value,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  onClick?: () => void;
+}) {
+  const Tag = onClick ? "button" : "div";
   return (
-    <div className="text-left bg-card border border-hairline p-6 hover:shadow-[var(--shadow-soft)] transition">
+    <Tag
+      onClick={onClick}
+      className={`text-left bg-card border border-hairline p-6 hover:shadow-[var(--shadow-soft)] transition ${onClick ? "cursor-pointer w-full" : ""}`}
+    >
       <div className="flex items-center gap-3 text-primary">
         {icon}
         <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">{label}</span>
       </div>
       <div className="mt-3 font-display text-2xl text-foreground">{value}</div>
+    </Tag>
+  );
+}
+
+function BillsDialog({ reservationId, onClose }: { reservationId: string; onClose: () => void }) {
+  const folio = useQuery({ queryKey: ["guest", "folio", reservationId], queryFn: () => getMyReservationFolio(reservationId) });
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onClick={onClose}>
+      <div
+        className="w-full max-w-lg max-h-[85vh] overflow-y-auto bg-background border border-hairline"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-hairline p-6">
+          <h2 className="font-display text-xl">Your bill</h2>
+          <button onClick={onClose} className="text-subtle hover:text-foreground">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        {folio.isLoading ? (
+          <div className="grid h-40 place-items-center">
+            <Loader2 className="h-5 w-5 animate-spin text-subtle" />
+          </div>
+        ) : folio.data ? (
+          <div className="p-6">
+            <dl className="grid gap-3 text-sm">
+              <Row label={folio.data.charges.room.label} value={currency(folio.data.charges.room.amount)} />
+              {folio.data.charges.kitchen.map((c) => (
+                <Row key={c.id} label={c.label} value={currency(c.amount)} />
+              ))}
+              {folio.data.charges.laundry.map((c) => (
+                <Row key={c.id} label={c.label} value={currency(c.amount)} />
+              ))}
+              {folio.data.charges.facilities.map((c) => (
+                <Row key={c.id} label={c.label} value={currency(c.amount)} />
+              ))}
+            </dl>
+            {folio.data.unpricedLaundryCount > 0 && (
+              <p className="mt-3 text-xs text-subtle">
+                {folio.data.unpricedLaundryCount} laundry item{folio.data.unpricedLaundryCount === 1 ? "" : "s"} not yet priced by the property — not included above.
+              </p>
+            )}
+            <div className="mt-6 border-t border-hairline pt-4 grid gap-2">
+              <Row label="Total charges" value={currency(folio.data.totalCharges)} />
+              <Row label="Paid" value={currency(folio.data.totalPaid)} />
+              <Row label="Outstanding balance" value={currency(folio.data.outstanding)} bold />
+            </div>
+          </div>
+        ) : (
+          <p className="p-6 text-sm text-subtle">Could not load your bill.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Row({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
+  return (
+    <div className={`flex items-center justify-between ${bold ? "font-semibold text-base" : "text-subtle"}`}>
+      <span>{label}</span>
+      <span className={bold ? "text-foreground" : ""}>{value}</span>
     </div>
   );
 }

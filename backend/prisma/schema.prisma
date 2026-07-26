@@ -75,6 +75,18 @@ model Guest {
   // email itself was never deduped the way phone is.
   passwordHash String?
   createdAt DateTime @default(now())
+  // Set the moment front desk first activates portal access for this
+  // guest (see guestPortalActivationService.ts) — kept forever, even
+  // across later stays, since it answers "has this guest ever had portal
+  // access," not "is their current stay active." Reservation.status is
+  // what actually gates what they can do right now.
+  portalActivatedAt DateTime?
+  // Both null except during the brief window between an activation email
+  // (or a self-service "forgot password") being sent and the guest using
+  // it. The token itself is what's emailed, not a lookup id, so a leaked
+  // email search history can't be used to guess it.
+  passwordResetToken       String?   @unique
+  passwordResetExpiresAt   DateTime?
 
   tenant           Tenant            @relation(fields: [tenantId], references: [id])
   reservations     Reservation[]
@@ -725,6 +737,11 @@ model MediaAsset {
   // categories point at different kinds of things.
   linkedToId String?
   url        String
+  // Cloudinary's own asset identifier — required to delete or transform the
+  // asset later via their API; the URL alone isn't enough for that. Nullable
+  // only because rows created before this field existed (local-disk era)
+  // don't have one and are already broken references regardless.
+  publicId   String?
   altText    String?
   createdAt  DateTime @default(now())
 

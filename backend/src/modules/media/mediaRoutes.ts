@@ -3,7 +3,7 @@ import { z } from "zod";
 import { MediaCategory } from "@prisma/client";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth, requireRole } from "../auth/authMiddleware.js";
-import { upload, toPublicUrl } from "./uploadStorage.js";
+import { upload, uploadBufferToCloudinary } from "./uploadStorage.js";
 import { createMediaAsset, deleteMediaAsset, listMediaAssets, MediaAssetNotFoundError } from "./mediaService.js";
 
 const router = Router();
@@ -32,10 +32,12 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const asset = await createMediaAsset(req.auth!.tenantId, {
-      ...parsed.data,
-      url: toPublicUrl(req.file.path),
-    });
+    const { url, publicId } = await uploadBufferToCloudinary(
+      req.file.buffer,
+      req.auth!.tenantId,
+      parsed.data.category,
+    );
+    const asset = await createMediaAsset(req.auth!.tenantId, { ...parsed.data, url, publicId });
     res.status(201).json(asset);
   }),
 );

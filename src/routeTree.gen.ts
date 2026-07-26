@@ -20,6 +20,7 @@ import { Route as PlatformIndexRouteImport } from './routes/platform.index'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
 import { Route as AccountIndexRouteImport } from './routes/account.index'
 import { Route as PlatformBillingRouteImport } from './routes/platform.billing'
+import { Route as DashboardWebsiteRouteImport } from './routes/dashboard.website'
 import { Route as DashboardSuppliersRouteImport } from './routes/dashboard.suppliers'
 import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settings'
 import { Route as DashboardSecurityRouteImport } from './routes/dashboard.security'
@@ -42,6 +43,7 @@ import { Route as DashboardAnalyticsRouteImport } from './routes/dashboard.analy
 import { Route as DashboardAccountingRouteImport } from './routes/dashboard.accounting'
 import { Route as AccountRegisterRouteImport } from './routes/account.register'
 import { Route as AccountLoginRouteImport } from './routes/account.login'
+import { Route as AccountActivateRouteImport } from './routes/account.activate'
 import { Route as TenantSlugGuestRouteImport } from './routes/$tenantSlug.guest'
 import { Route as DashboardOwnerIndexRouteImport } from './routes/dashboard.owner.index'
 import { Route as TenantSlugGuestIndexRouteImport } from './routes/$tenantSlug.guest.index'
@@ -117,6 +119,11 @@ const PlatformBillingRoute = PlatformBillingRouteImport.update({
   id: '/billing',
   path: '/billing',
   getParentRoute: () => PlatformRoute,
+} as any)
+const DashboardWebsiteRoute = DashboardWebsiteRouteImport.update({
+  id: '/website',
+  path: '/website',
+  getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardSuppliersRoute = DashboardSuppliersRouteImport.update({
   id: '/suppliers',
@@ -226,6 +233,11 @@ const AccountRegisterRoute = AccountRegisterRouteImport.update({
 const AccountLoginRoute = AccountLoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountActivateRoute = AccountActivateRouteImport.update({
+  id: '/activate',
+  path: '/activate',
   getParentRoute: () => AccountRoute,
 } as any)
 const TenantSlugGuestRoute = TenantSlugGuestRouteImport.update({
@@ -342,6 +354,7 @@ export interface FileRoutesByFullPath {
   '/platform-login': typeof PlatformLoginRoute
   '/portal': typeof PortalRoute
   '/$tenantSlug/guest': typeof TenantSlugGuestRouteWithChildren
+  '/account/activate': typeof AccountActivateRoute
   '/account/login': typeof AccountLoginRoute
   '/account/register': typeof AccountRegisterRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
@@ -364,6 +377,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/security': typeof DashboardSecurityRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/suppliers': typeof DashboardSuppliersRoute
+  '/dashboard/website': typeof DashboardWebsiteRoute
   '/platform/billing': typeof PlatformBillingRoute
   '/account/': typeof AccountIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
@@ -393,6 +407,7 @@ export interface FileRoutesByTo {
   '/dashboard-login': typeof DashboardLoginRoute
   '/platform-login': typeof PlatformLoginRoute
   '/portal': typeof PortalRoute
+  '/account/activate': typeof AccountActivateRoute
   '/account/login': typeof AccountLoginRoute
   '/account/register': typeof AccountRegisterRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
@@ -414,6 +429,7 @@ export interface FileRoutesByTo {
   '/dashboard/security': typeof DashboardSecurityRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/suppliers': typeof DashboardSuppliersRoute
+  '/dashboard/website': typeof DashboardWebsiteRoute
   '/platform/billing': typeof PlatformBillingRoute
   '/account': typeof AccountIndexRoute
   '/dashboard': typeof DashboardIndexRoute
@@ -448,6 +464,7 @@ export interface FileRoutesById {
   '/platform-login': typeof PlatformLoginRoute
   '/portal': typeof PortalRoute
   '/$tenantSlug/guest': typeof TenantSlugGuestRouteWithChildren
+  '/account/activate': typeof AccountActivateRoute
   '/account/login': typeof AccountLoginRoute
   '/account/register': typeof AccountRegisterRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
@@ -470,6 +487,7 @@ export interface FileRoutesById {
   '/dashboard/security': typeof DashboardSecurityRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/suppliers': typeof DashboardSuppliersRoute
+  '/dashboard/website': typeof DashboardWebsiteRoute
   '/platform/billing': typeof PlatformBillingRoute
   '/account/': typeof AccountIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
@@ -505,6 +523,7 @@ export interface FileRouteTypes {
     | '/platform-login'
     | '/portal'
     | '/$tenantSlug/guest'
+    | '/account/activate'
     | '/account/login'
     | '/account/register'
     | '/dashboard/accounting'
@@ -527,6 +546,7 @@ export interface FileRouteTypes {
     | '/dashboard/security'
     | '/dashboard/settings'
     | '/dashboard/suppliers'
+    | '/dashboard/website'
     | '/platform/billing'
     | '/account/'
     | '/dashboard/'
@@ -556,6 +576,7 @@ export interface FileRouteTypes {
     | '/dashboard-login'
     | '/platform-login'
     | '/portal'
+    | '/account/activate'
     | '/account/login'
     | '/account/register'
     | '/dashboard/accounting'
@@ -577,6 +598,7 @@ export interface FileRouteTypes {
     | '/dashboard/security'
     | '/dashboard/settings'
     | '/dashboard/suppliers'
+    | '/dashboard/website'
     | '/platform/billing'
     | '/account'
     | '/dashboard'
@@ -610,6 +632,7 @@ export interface FileRouteTypes {
     | '/platform-login'
     | '/portal'
     | '/$tenantSlug/guest'
+    | '/account/activate'
     | '/account/login'
     | '/account/register'
     | '/dashboard/accounting'
@@ -632,6 +655,7 @@ export interface FileRouteTypes {
     | '/dashboard/security'
     | '/dashboard/settings'
     | '/dashboard/suppliers'
+    | '/dashboard/website'
     | '/platform/billing'
     | '/account/'
     | '/dashboard/'
@@ -746,6 +770,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/platform/billing'
       preLoaderRoute: typeof PlatformBillingRouteImport
       parentRoute: typeof PlatformRoute
+    }
+    '/dashboard/website': {
+      id: '/dashboard/website'
+      path: '/website'
+      fullPath: '/dashboard/website'
+      preLoaderRoute: typeof DashboardWebsiteRouteImport
+      parentRoute: typeof DashboardRoute
     }
     '/dashboard/suppliers': {
       id: '/dashboard/suppliers'
@@ -901,6 +932,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountLoginRouteImport
       parentRoute: typeof AccountRoute
     }
+    '/account/activate': {
+      id: '/account/activate'
+      path: '/activate'
+      fullPath: '/account/activate'
+      preLoaderRoute: typeof AccountActivateRouteImport
+      parentRoute: typeof AccountRoute
+    }
     '/$tenantSlug/guest': {
       id: '/$tenantSlug/guest'
       path: '/$tenantSlug/guest'
@@ -1045,12 +1083,14 @@ declare module '@tanstack/react-router' {
 }
 
 interface AccountRouteChildren {
+  AccountActivateRoute: typeof AccountActivateRoute
   AccountLoginRoute: typeof AccountLoginRoute
   AccountRegisterRoute: typeof AccountRegisterRoute
   AccountIndexRoute: typeof AccountIndexRoute
 }
 
 const AccountRouteChildren: AccountRouteChildren = {
+  AccountActivateRoute: AccountActivateRoute,
   AccountLoginRoute: AccountLoginRoute,
   AccountRegisterRoute: AccountRegisterRoute,
   AccountIndexRoute: AccountIndexRoute,
@@ -1102,6 +1142,7 @@ interface DashboardRouteChildren {
   DashboardSecurityRoute: typeof DashboardSecurityRoute
   DashboardSettingsRoute: typeof DashboardSettingsRoute
   DashboardSuppliersRoute: typeof DashboardSuppliersRoute
+  DashboardWebsiteRoute: typeof DashboardWebsiteRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
 }
 
@@ -1126,6 +1167,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardSecurityRoute: DashboardSecurityRoute,
   DashboardSettingsRoute: DashboardSettingsRoute,
   DashboardSuppliersRoute: DashboardSuppliersRoute,
+  DashboardWebsiteRoute: DashboardWebsiteRoute,
   DashboardIndexRoute: DashboardIndexRoute,
 }
 

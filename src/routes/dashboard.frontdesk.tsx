@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CheckCircle2, IdCard, Key, Loader2, Plus, Receipt, Search } from "lucide-react";
+import { CheckCircle2, IdCard, Key, Loader2, Mail, Plus, Receipt, Search } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  activateGuestPortal,
   beginCheckIn,
   checkInReservation,
   checkOutReservation,
@@ -205,6 +206,9 @@ function FrontDeskPage() {
                         </div>
                         {new Date(r.checkOut) < now && <Badge tone="danger"><Receipt className="mr-1 h-3 w-3 inline" />Overdue</Badge>}
                       </div>
+                      <div className="mt-2">
+                        <ActivatePortalButton reservation={r} />
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -248,6 +252,36 @@ function Badge({ tone, children }: { tone: "primary" | "amber" | "danger"; child
         ? "bg-destructive/15 text-destructive"
         : "bg-primary/15 text-primary";
   return <span className={`inline-flex items-center px-2 py-0.5 text-[10px] uppercase tracking-wide font-medium ${cls}`}>{children}</span>;
+}
+
+// Front desk's one action to actually turn a booking into portal access —
+// never creates a second account for a returning guest (see
+// guestPortalActivationService.ts on the backend); safe to click again
+// later for the same guest, it just re-sends whatever's appropriate.
+function ActivatePortalButton({ reservation }: { reservation: Reservation }) {
+  const activate = useMutation({
+    mutationFn: () => activateGuestPortal(reservation.id),
+    onSuccess: (result) => {
+      if (result.emailSent) {
+        toast.success("Guest portal activated — email sent.");
+      } else {
+        toast.error(result.emailError ?? "Could not send the activation email.");
+      }
+    },
+    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not activate the guest portal."),
+  });
+
+  return (
+    <button
+      onClick={() => activate.mutate()}
+      disabled={activate.isPending}
+      className="btn-ghost text-xs"
+      title="Email this guest a link to their self-service portal"
+    >
+      {activate.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}
+      Activate guest portal
+    </button>
+  );
 }
 
 function CheckInDialog({ reservation, onDone }: { reservation: Reservation; onDone: () => void }) {

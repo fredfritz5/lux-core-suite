@@ -11,9 +11,11 @@ import {
   AccountAlreadyExistsError,
   EmailAlreadyInUseError,
   InvalidCredentialsError,
+  InvalidOrExpiredTokenError,
   NoGuestRecordError,
   loginGuest,
   registerGuestAccount,
+  setGuestPasswordFromToken,
   updateGuestProfile,
 } from "./guestAuthService.js";
 import { GUEST_SESSION_COOKIE_NAME, requireGuestAuth } from "./guestAuthMiddleware.js";
@@ -91,6 +93,40 @@ router.post(
     } catch (error) {
       if (error instanceof InvalidCredentialsError) {
         res.status(401).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const setPasswordSchema = z.object({
+  token: z.string().min(1),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+});
+
+// Redeems a portal-activation (or future forgot-password) token — public
+// and unauthenticated by definition, since the whole point is letting in
+// someone who doesn't have a session yet. Logs them straight in afterward,
+// same as register/login above, so the link is genuinely one click to a
+// working session, not "set a password, now separately go log in."
+router.post(
+  "/guest-auth/set-password",
+  authLimiter,
+  publicTenantMiddleware,
+  asyncHandler(async (req, res) => {
+    const parsed = setPasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const guest = await setGuestPasswordFromToken(req.publicTenantId!, parsed.data);
+      issueGuestSession(res, guest.id, req.publicTenantId!);
+      res.json({ guest: { id: guest.id, name: guest.name, email: guest.email, phone: guest.phone } });
+    } catch (error) {
+      if (error instanceof InvalidOrExpiredTokenError) {
+        res.status(400).json({ error: error.message });
         return;
       }
       throw error;

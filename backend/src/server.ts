@@ -27,7 +27,6 @@ import guestAuthRoutes from "./modules/guestAuth/guestAuthRoutes.js";
 import guestPortalRoutes from "./modules/guestPortal/guestPortalRoutes.js";
 import mediaRoutes from "./modules/media/mediaRoutes.js";
 import cmsRoutes from "./modules/cms/cmsRoutes.js";
-import { UPLOADS_ROOT } from "./modules/media/uploadStorage.js";
 import { startEventDispatcher } from "./shared/events/dispatcher.js";
 import { startReservationEventSubscriber } from "./modules/housekeeping/reservationEventSubscriber.js";
 import { startNotificationEventSubscriber } from "./modules/notifications/notificationEventSubscriber.js";
@@ -80,11 +79,6 @@ async function main() {
   );
   app.use(cookieParser());
   app.use(express.json());
-  // Uploaded photos are meant to be publicly viewable (guests browsing the
-  // site need to see them with no session) — served before any auth
-  // middleware, same reasoning as any other static asset. Local disk only;
-  // does not survive a Render redeploy (see uploadStorage.ts).
-  app.use("/uploads", express.static(UPLOADS_ROOT));
 
   app.get("/health", async (_req, res) => {
     await prisma.$queryRaw`SELECT 1`;

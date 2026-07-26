@@ -17,6 +17,12 @@ import { RoomLockError } from "../../shared/redis/roomLock.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth, requireRole } from "../auth/authMiddleware.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
+import { env } from "../../config/env.js";
+import {
+  activateGuestPortal,
+  GuestHasNoEmailError,
+  ReservationNotFoundError,
+} from "../guestAuth/guestPortalActivationService.js";
 
 function isNotFoundError(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
@@ -177,6 +183,32 @@ router.get(
     } catch (error) {
       if (isNotFoundError(error)) {
         res.status(404).json({ error: "Reservation not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+// Front desk's one action to turn a booking into real portal access — see
+// guestPortalActivationService.ts for what it actually does (never
+// creates a second account for a returning guest; only issues a new
+// password-setup token if this guest has never set one).
+router.post(
+  "/reservations/:id/activate-portal",
+  requireAuth,
+  requireRole("OWNER", "GM", "FRONT_DESK"),
+  asyncHandler(async (req, res) => {
+    try {
+      const result = await activateGuestPortal(req.auth!.tenantId, req.params.id, env.frontendUrl);
+      res.json(result);
+    } catch (error) {
+      if (error instanceof ReservationNotFoundError || isNotFoundError(error)) {
+        res.status(404).json({ error: "Reservation not found" });
+        return;
+      }
+      if (error instanceof GuestHasNoEmailError) {
+        res.status(400).json({ error: error.message });
         return;
       }
       throw error;

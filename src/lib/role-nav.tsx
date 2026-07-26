@@ -20,6 +20,7 @@ import {
   Truck,
   Users,
   Wallet,
+  Wand2,
 } from "lucide-react";
 import type { UserRole } from "@/lib/api/types";
 
@@ -72,6 +73,7 @@ const NAV: NavEntry[] = [
   { label: "Facilities", to: "/dashboard/facilities", icon: <CalendarRange className="h-4 w-4" />, section: "Property", roles: ["OWNER", "GM"] },
   { label: "OTA Channels", to: "/dashboard/channels", icon: <Radio className="h-4 w-4" />, section: "Property", roles: ["OWNER", "GM"] },
   { label: "Content", to: "/dashboard/content", icon: <FileText className="h-4 w-4" />, section: "Property", roles: ["OWNER", "GM"] },
+  { label: "Website Builder", to: "/dashboard/website", icon: <Wand2 className="h-4 w-4" />, section: "Property", roles: ["OWNER"] },
 
   // Finance
   { label: "Payments", to: "/dashboard/payments", icon: <CreditCard className="h-4 w-4" />, section: "Finance", roles: ["OWNER", "GM", "FRONT_DESK", "ACCOUNTING"] },

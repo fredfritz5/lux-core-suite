@@ -1,7 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { getGuestMe, loginGuest, logoutGuest, registerGuestAccount, updateGuestProfile } from "@/lib/api/guest-auth";
+import {
+  getGuestMe,
+  loginGuest,
+  logoutGuest,
+  registerGuestAccount,
+  setGuestPasswordFromToken,
+  updateGuestProfile,
+} from "@/lib/api/guest-auth";
 import { ApiError } from "@/lib/api/client";
 
 export const GUEST_AUTH_QUERY_KEY = ["guest-auth", "me"];
@@ -19,6 +26,17 @@ export function useGuestLogin() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ email, password }: { email: string; password: string }) => loginGuest(email, password),
+    onSuccess: (data) => queryClient.setQueryData(GUEST_AUTH_QUERY_KEY, data),
+  });
+}
+
+// Consumes a portal-activation link's token — same as login/register, it
+// logs the guest straight into a real session on success.
+export function useGuestSetPassword() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ token, password }: { token: string; password: string }) =>
+      setGuestPasswordFromToken(token, password),
     onSuccess: (data) => queryClient.setQueryData(GUEST_AUTH_QUERY_KEY, data),
   });
 }

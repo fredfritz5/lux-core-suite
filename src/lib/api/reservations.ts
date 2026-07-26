@@ -13,6 +13,16 @@ export function getReservationFolio(id: string) {
   return api.get<ReservationFolio>(`/reservations/${id}/folio`);
 }
 
+export interface ActivateGuestPortalResult {
+  guestId: string;
+  emailSent: boolean;
+  emailError?: string;
+}
+
+export function activateGuestPortal(id: string) {
+  return api.post<ActivateGuestPortalResult>(`/reservations/${id}/activate-portal`);
+}
+
 export function searchReservations(query: string) {
   return api.get<Reservation[]>(`/reservations/search?q=${encodeURIComponent(query)}`);
 }

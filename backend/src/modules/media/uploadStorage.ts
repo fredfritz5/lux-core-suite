@@ -1,15 +1,12 @@
 import multer from "multer";
-import fs from "node:fs";
-import path from "node:path";
-import crypto from "node:crypto";
-import type { Request } from "express";
+import { v2 as cloudinary } from "cloudinary";
+import { env } from "../../config/env.js";
 
-// Local disk today, one folder per tenant — a deliberate stopgap (Render's
-// filesystem is wiped on every redeploy, so this does NOT survive a
-// production deploy) until a real object-storage provider (Cloudflare R2)
-// is set up. Every consumer only ever reads MediaAsset.url, so swapping
-// the actual storage later never requires changing this shape.
-export const UPLOADS_ROOT = path.join(process.cwd(), "uploads");
+cloudinary.config({
+  cloud_name: env.cloudinary.cloudName,
+  api_key: env.cloudinary.apiKey,
+  api_secret: env.cloudinary.apiSecret,
+});
 
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
@@ -20,26 +17,14 @@ const ALLOWED_MIME_TYPES = new Set([
   "video/webm",
 ]);
 
-const storage = multer.diskStorage({
-  destination: (req: Request, _file, cb) => {
-    const tenantId = req.auth?.tenantId ?? req.publicTenantId;
-    if (!tenantId) {
-      cb(new Error("No tenant context for this upload"), "");
-      return;
-    }
-    const category = typeof req.body?.category === "string" ? req.body.category.toLowerCase() : "other";
-    const dir = path.join(UPLOADS_ROOT, tenantId, category);
-    fs.mkdirSync(dir, { recursive: true });
-    cb(null, dir);
-  },
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    cb(null, `${crypto.randomUUID()}${ext}`);
-  },
-});
-
+// Kept in memory only long enough to stream straight to Cloudinary — never
+// written to this server's own disk. Render's filesystem is wiped on every
+// redeploy, which is exactly what was silently destroying every previously
+// uploaded photo (the local-disk version of this file even said so in its
+// own comment). Cloudinary is the real, permanent store now; nothing here
+// needs to survive a redeploy because nothing here holds the file at all.
 export const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 15 * 1024 * 1024 }, // 15MB — generous for a photo, still guards against an accidental huge video
   fileFilter: (_req, file, cb) => {
     if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
@@ -50,9 +35,35 @@ export const upload = multer({
   },
 });
 
-// Turns a saved file's absolute disk path into the relative URL stored on
-// MediaAsset and served by server.ts's /uploads static route.
-export function toPublicUrl(absolutePath: string): string {
-  const relative = path.relative(UPLOADS_ROOT, absolutePath).split(path.sep).join("/");
-  return `/uploads/${relative}`;
+export interface CloudinaryUploadResult {
+  url: string;
+  publicId: string;
+}
+
+// One folder per tenant per category, same organizational shape the old
+// local-disk version used (uploads/{tenantId}/{category}/...) — just a
+// Cloudinary folder path instead of a real directory. `resource_type: auto`
+// picks image vs. video correctly without us needing to branch on mimetype.
+export function uploadBufferToCloudinary(
+  buffer: Buffer,
+  tenantId: string,
+  category: string,
+): Promise<CloudinaryUploadResult> {
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      { folder: `hospitality-core/${tenantId}/${category.toLowerCase()}`, resource_type: "auto" },
+      (error, result) => {
+        if (error || !result) {
+          reject(error ?? new Error("Cloudinary upload returned no result"));
+          return;
+        }
+        resolve({ url: result.secure_url, publicId: result.public_id });
+      },
+    );
+    stream.end(buffer);
+  });
+}
+
+export function deleteCloudinaryAsset(publicId: string): Promise<void> {
+  return cloudinary.uploader.destroy(publicId).then(() => undefined);
 }
