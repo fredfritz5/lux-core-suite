@@ -23,6 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  activateGuestPortal,
   beginCheckIn,
   cancelReservation,
   checkInReservation,
@@ -98,6 +99,14 @@ function ReservationsPage() {
   const checkOut = useMutation({ mutationFn: checkOutReservation, onSuccess: invalidate, onError });
   const cancel = useMutation({ mutationFn: cancelReservation, onSuccess: invalidate, onError });
   const noShow = useMutation({ mutationFn: markNoShow, onSuccess: invalidate, onError });
+  const activatePortal = useMutation({
+    mutationFn: activateGuestPortal,
+    onSuccess: (result) =>
+      result.emailSent
+        ? toast.success("Guest portal activated — email sent.")
+        : toast.error(result.emailError ?? "Could not send the activation email."),
+    onError,
+  });
 
   if (isLoading || !isReady) {
     return (
@@ -225,7 +234,10 @@ function ReservationsPage() {
                                 </>
                               )}
                               {r.status === "CHECKED_IN" && (
-                                <DropdownMenuItem onClick={() => checkOut.mutate(r.id)}>Check out</DropdownMenuItem>
+                                <>
+                                  <DropdownMenuItem onClick={() => activatePortal.mutate(r.id)}>Activate guest portal</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => checkOut.mutate(r.id)}>Check out</DropdownMenuItem>
+                                </>
                               )}
                             </DropdownMenuContent>
                           </DropdownMenu>
