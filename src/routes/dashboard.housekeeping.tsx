@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ClipboardList, Loader2, UserCircle2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { GuestServiceRequestsPanel } from "@/components/ops/GuestServiceRequestsPanel";
 import { useAuth, useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -58,6 +59,17 @@ const COLUMNS: { key: RoomStatus; label: string; tone: string }[] = [
 ];
 
 const UNASSIGNED = "unassigned";
+
+const HOUSEKEEPING_TYPE_LABELS: Record<string, string> = {
+  EXTRA_TOWELS: "Extra towels",
+  EXTRA_PILLOWS: "Extra pillows",
+  WATER: "Bottled water",
+  CLEANING: "Room cleaning",
+  DO_NOT_DISTURB: "Do not disturb",
+  MAKE_UP_ROOM: "Make up room",
+  BABY_COT: "Baby cot",
+  MAINTENANCE: "Maintenance issue",
+};
 
 function HousekeepingPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "HOUSEKEEPING"]);
@@ -235,6 +247,10 @@ function HousekeepingPage() {
           })}
         </div>
       )}
+
+      <div className="mt-8">
+        <GuestServiceRequestsPanel category="HOUSEKEEPING" typeLabels={HOUSEKEEPING_TYPE_LABELS} />
+      </div>
 
       {canAssign && (
         <div className="mt-8">

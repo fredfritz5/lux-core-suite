@@ -1,5 +1,14 @@
 import { api } from "./client";
-import type { FacilityBooking, Reservation, ReservationFolio } from "./types";
+import type {
+  FacilityBooking,
+  GuestServiceCategory,
+  GuestServiceRequest,
+  KitchenOrder,
+  LaundryRequest,
+  MenuItem,
+  Reservation,
+  ReservationFolio,
+} from "./types";
 
 export function listMyReservations() {
   return api.get<Reservation[]>("/guest/reservations");
@@ -19,4 +28,40 @@ export function listMyFacilityBookings() {
 
 export function createMyFacilityBooking(input: { facilityId: string; startsAt: string; endsAt: string }) {
   return api.post<FacilityBooking>("/guest/facility-bookings", input);
+}
+
+// --- Room Service ---
+
+export function getMyHotelMenu() {
+  return api.get<MenuItem[]>("/guest/menu");
+}
+
+export function placeMyKitchenOrder(input: { items: { menuItemId: string; quantity: number }[]; notes?: string }) {
+  return api.post<KitchenOrder>("/guest/kitchen-orders", input);
+}
+
+export function listMyKitchenOrders() {
+  return api.get<KitchenOrder[]>("/guest/kitchen-orders");
+}
+
+// --- Laundry ---
+
+export function createMyLaundryRequest(input: { itemsDescription: string }) {
+  return api.post<LaundryRequest>("/guest/laundry-requests", input);
+}
+
+export function listMyLaundryRequests() {
+  return api.get<LaundryRequest[]>("/guest/laundry-requests");
+}
+
+// --- Housekeeping + Concierge requests ---
+
+export function createMyServiceRequest(input: { category: GuestServiceCategory; type: string; details?: string }) {
+  return api.post<GuestServiceRequest>("/guest/service-requests", input);
+}
+
+export function listMyServiceRequests(category?: GuestServiceCategory) {
+  return api.get<GuestServiceRequest[]>(
+    category ? `/guest/service-requests?category=${category}` : "/guest/service-requests",
+  );
 }

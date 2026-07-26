@@ -2,7 +2,22 @@ import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CalendarDays, Car, CreditCard, Loader2, LogOut, User, Utensils, X } from "lucide-react";
+import {
+  CalendarDays,
+  CalendarRange,
+  Car,
+  ConciergeBell,
+  CreditCard,
+  Loader2,
+  LogOut,
+  LifeBuoy,
+  Shirt,
+  Sparkles,
+  User,
+  UtensilsCrossed,
+  Utensils,
+  X,
+} from "lucide-react";
 import { SiteShell } from "@/components/site/SiteShell";
 import roomSuite from "@/assets/room-suite.jpg";
 import { useGuestLogout, useRequireGuestAuth } from "@/hooks/use-guest-auth";
@@ -134,7 +149,20 @@ function GuestPage() {
           </button>
         </div>
 
-        <div className="mt-12 grid gap-8 lg:grid-cols-[1.5fr_1fr]">
+        <div className="mt-10 flex flex-wrap gap-3">
+          {accessLevel === "FULL" && (
+            <>
+              <Link to="/account/room-service" className="btn-ghost text-xs"><UtensilsCrossed className="h-3.5 w-3.5" /> Room Service</Link>
+              <Link to="/account/laundry" className="btn-ghost text-xs"><Shirt className="h-3.5 w-3.5" /> Laundry</Link>
+              <Link to="/account/housekeeping" className="btn-ghost text-xs"><Sparkles className="h-3.5 w-3.5" /> Housekeeping</Link>
+              <Link to="/account/concierge" className="btn-ghost text-xs"><ConciergeBell className="h-3.5 w-3.5" /> Concierge</Link>
+              <Link to="/account/facilities" className="btn-ghost text-xs"><CalendarRange className="h-3.5 w-3.5" /> Facilities</Link>
+            </>
+          )}
+          <Link to="/account/support" className="btn-ghost text-xs"><LifeBuoy className="h-3.5 w-3.5" /> Support</Link>
+        </div>
+
+        <div className="mt-8 grid gap-8 lg:grid-cols-[1.5fr_1fr]">
           {/* Upcoming stay card */}
           <div className="relative overflow-hidden bg-card border border-hairline">
             {reservations.isLoading ? (

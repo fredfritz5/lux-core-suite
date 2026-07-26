@@ -1,0 +1,64 @@
+import type { GuestServiceCategory, GuestServiceRequestStatus } from "@prisma/client";
+import { withTenant } from "../../shared/db/tenantContext.js";
+import { getActiveReservation } from "../guestAuth/activeReservation.js";
+
+// Covers both Housekeeping (extra towels, DND, make-up room...) and
+// Concierge (taxi, wake-up call, tours...) — see the schema comment on
+// GuestServiceRequest for why these share one model instead of two.
+export async function createGuestServiceRequest(
+  tenantId: string,
+  guestId: string,
+  input: { category: GuestServiceCategory; type: string; details?: string },
+) {
+  return withTenant(tenantId, async (tx) => {
+    const reservation = await getActiveReservation(tx, guestId);
+    return tx.guestServiceRequest.create({
+      data: {
+        tenantId,
+        propertyId: reservation.propertyId,
+        roomId: reservation.roomId,
+        reservationId: reservation.id,
+        guestId,
+        category: input.category,
+        type: input.type,
+        details: input.details,
+      },
+    });
+  });
+}
+
+export async function listMyGuestServiceRequests(tenantId: string, guestId: string, category?: GuestServiceCategory) {
+  return withTenant(tenantId, (tx) =>
+    tx.guestServiceRequest.findMany({
+      where: { guestId, category },
+      orderBy: { createdAt: "desc" },
+    }),
+  );
+}
+
+// Staff side — a plain status field, not a state machine: unlike
+// Kitchen/Laundry (which model a real physical production line),
+// these requests are simple enough that any status can reasonably follow
+// any other (a request marked "in progress" by mistake just gets set back
+// to "requested"), so enforcing strict transitions would only get in the
+// way of a human correcting a mis-click.
+export async function listGuestServiceRequests(
+  tenantId: string,
+  filters: { category?: GuestServiceCategory; propertyId?: string },
+) {
+  return withTenant(tenantId, (tx) =>
+    tx.guestServiceRequest.findMany({
+      where: { category: filters.category, propertyId: filters.propertyId },
+      include: { room: true, guest: true },
+      orderBy: { createdAt: "desc" },
+    }),
+  );
+}
+
+export async function updateGuestServiceRequestStatus(
+  tenantId: string,
+  id: string,
+  status: GuestServiceRequestStatus,
+) {
+  return withTenant(tenantId, (tx) => tx.guestServiceRequest.update({ where: { id }, data: { status } }));
+}

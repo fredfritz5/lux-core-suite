@@ -1,13 +1,21 @@
 import { Router } from "express";
 import { z } from "zod";
+import { GuestServiceCategory } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireGuestAuth } from "../guestAuth/guestAuthMiddleware.js";
+import { getActiveReservation, NoActiveStayError } from "../guestAuth/activeReservation.js";
 import { getReservationFolio } from "../reservations/folioService.js";
 import { cancelReservation } from "../reservations/reservationService.js";
 import { InvalidStatusTransitionError } from "../reservations/reservationStateMachine.js";
 import { createFacilityBooking, FacilityNotAvailableError } from "../facilities/facilityService.js";
 import { FacilityLockError } from "../../shared/redis/roomLock.js";
+import { listMenuItems, createKitchenOrder } from "../kitchen/kitchenService.js";
+import { createLaundryRequest } from "../laundry/laundryService.js";
+import {
+  createGuestServiceRequest,
+  listMyGuestServiceRequests,
+} from "../guestServices/guestServiceRequestService.js";
 
 const router = Router();
 
@@ -137,6 +145,182 @@ router.post(
       }
       throw error;
     }
+  }),
+);
+
+// ---------------------------------------------------------------------
+// Room Service — reuses the exact same createKitchenOrder/listMenuItems
+// staff-side already relies on, just fed from the guest's own active
+// reservation instead of a staff-provided roomId/guestName. Orders placed
+// here show up on the kitchen's existing staff dashboard automatically —
+// same table, no separate guest-order queue was needed.
+// ---------------------------------------------------------------------
+
+router.get(
+  "/guest/menu",
+  requireGuestAuth,
+  asyncHandler(async (req, res) => {
+    try {
+      const items = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        return listMenuItems(req.guestAuth!.tenantId, reservation.propertyId);
+      });
+      res.json(items);
+    } catch (error) {
+      if (error instanceof NoActiveStayError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const createGuestKitchenOrderSchema = z.object({
+  items: z.array(z.object({ menuItemId: z.string(), quantity: z.number().int().positive() })).min(1),
+  notes: z.string().optional(),
+});
+
+router.post(
+  "/guest/kitchen-orders",
+  requireGuestAuth,
+  asyncHandler(async (req, res) => {
+    const parsed = createGuestKitchenOrderSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const order = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        const guest = await tx.guest.findUniqueOrThrow({ where: { id: req.guestAuth!.guestId } });
+        return createKitchenOrder(req.guestAuth!.tenantId, {
+          propertyId: reservation.propertyId,
+          roomId: reservation.roomId,
+          guestName: guest.name,
+          notes: parsed.data.notes,
+          items: parsed.data.items,
+        });
+      });
+      res.status(201).json(order);
+    } catch (error) {
+      if (error instanceof NoActiveStayError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.get(
+  "/guest/kitchen-orders",
+  requireGuestAuth,
+  asyncHandler(async (req, res) => {
+    const orders = await withTenant(req.guestAuth!.tenantId, (tx) =>
+      tx.kitchenOrder.findMany({
+        where: { reservation: { guestId: req.guestAuth!.guestId } },
+        include: { items: { include: { menuItem: true } } },
+        orderBy: { createdAt: "desc" },
+      }),
+    );
+    res.json(orders);
+  }),
+);
+
+// ---------------------------------------------------------------------
+// Laundry — same reuse pattern: createLaundryRequest already existed for
+// staff, this just supplies it with the guest's own active room/stay.
+// ---------------------------------------------------------------------
+
+const createGuestLaundryRequestSchema = z.object({
+  itemsDescription: z.string().min(1),
+});
+
+router.post(
+  "/guest/laundry-requests",
+  requireGuestAuth,
+  asyncHandler(async (req, res) => {
+    const parsed = createGuestLaundryRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const request = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        return createLaundryRequest(req.guestAuth!.tenantId, {
+          propertyId: reservation.propertyId,
+          roomId: reservation.roomId,
+          itemsDescription: parsed.data.itemsDescription,
+        });
+      });
+      res.status(201).json(request);
+    } catch (error) {
+      if (error instanceof NoActiveStayError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.get(
+  "/guest/laundry-requests",
+  requireGuestAuth,
+  asyncHandler(async (req, res) => {
+    const requests = await withTenant(req.guestAuth!.tenantId, (tx) =>
+      tx.laundryRequest.findMany({
+        where: { reservation: { guestId: req.guestAuth!.guestId } },
+        orderBy: { createdAt: "desc" },
+      }),
+    );
+    res.json(requests);
+  }),
+);
+
+// ---------------------------------------------------------------------
+// Housekeeping + Concierge requests — the one genuinely new model here
+// (GuestServiceRequest), covering both categories.
+// ---------------------------------------------------------------------
+
+const createGuestServiceRequestSchema = z.object({
+  category: z.nativeEnum(GuestServiceCategory),
+  type: z.string().min(1),
+  details: z.string().optional(),
+});
+
+router.post(
+  "/guest/service-requests",
+  requireGuestAuth,
+  asyncHandler(async (req, res) => {
+    const parsed = createGuestServiceRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const request = await createGuestServiceRequest(req.guestAuth!.tenantId, req.guestAuth!.guestId, parsed.data);
+      res.status(201).json(request);
+    } catch (error) {
+      if (error instanceof NoActiveStayError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.get(
+  "/guest/service-requests",
+  requireGuestAuth,
+  asyncHandler(async (req, res) => {
+    const category =
+      typeof req.query.category === "string" ? (req.query.category as GuestServiceCategory) : undefined;
+    const requests = await listMyGuestServiceRequests(req.guestAuth!.tenantId, req.guestAuth!.guestId, category);
+    res.json(requests);
   }),
 );
 

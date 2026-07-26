@@ -41,8 +41,14 @@ import { Route as DashboardContentRouteImport } from './routes/dashboard.content
 import { Route as DashboardChannelsRouteImport } from './routes/dashboard.channels'
 import { Route as DashboardAnalyticsRouteImport } from './routes/dashboard.analytics'
 import { Route as DashboardAccountingRouteImport } from './routes/dashboard.accounting'
+import { Route as AccountSupportRouteImport } from './routes/account.support'
+import { Route as AccountRoomServiceRouteImport } from './routes/account.room-service'
 import { Route as AccountRegisterRouteImport } from './routes/account.register'
 import { Route as AccountLoginRouteImport } from './routes/account.login'
+import { Route as AccountLaundryRouteImport } from './routes/account.laundry'
+import { Route as AccountHousekeepingRouteImport } from './routes/account.housekeeping'
+import { Route as AccountFacilitiesRouteImport } from './routes/account.facilities'
+import { Route as AccountConciergeRouteImport } from './routes/account.concierge'
 import { Route as AccountActivateRouteImport } from './routes/account.activate'
 import { Route as TenantSlugGuestRouteImport } from './routes/$tenantSlug.guest'
 import { Route as DashboardOwnerIndexRouteImport } from './routes/dashboard.owner.index'
@@ -225,6 +231,16 @@ const DashboardAccountingRoute = DashboardAccountingRouteImport.update({
   path: '/accounting',
   getParentRoute: () => DashboardRoute,
 } as any)
+const AccountSupportRoute = AccountSupportRouteImport.update({
+  id: '/support',
+  path: '/support',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountRoomServiceRoute = AccountRoomServiceRouteImport.update({
+  id: '/room-service',
+  path: '/room-service',
+  getParentRoute: () => AccountRoute,
+} as any)
 const AccountRegisterRoute = AccountRegisterRouteImport.update({
   id: '/register',
   path: '/register',
@@ -233,6 +249,26 @@ const AccountRegisterRoute = AccountRegisterRouteImport.update({
 const AccountLoginRoute = AccountLoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountLaundryRoute = AccountLaundryRouteImport.update({
+  id: '/laundry',
+  path: '/laundry',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountHousekeepingRoute = AccountHousekeepingRouteImport.update({
+  id: '/housekeeping',
+  path: '/housekeeping',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountFacilitiesRoute = AccountFacilitiesRouteImport.update({
+  id: '/facilities',
+  path: '/facilities',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountConciergeRoute = AccountConciergeRouteImport.update({
+  id: '/concierge',
+  path: '/concierge',
   getParentRoute: () => AccountRoute,
 } as any)
 const AccountActivateRoute = AccountActivateRouteImport.update({
@@ -355,8 +391,14 @@ export interface FileRoutesByFullPath {
   '/portal': typeof PortalRoute
   '/$tenantSlug/guest': typeof TenantSlugGuestRouteWithChildren
   '/account/activate': typeof AccountActivateRoute
+  '/account/concierge': typeof AccountConciergeRoute
+  '/account/facilities': typeof AccountFacilitiesRoute
+  '/account/housekeeping': typeof AccountHousekeepingRoute
+  '/account/laundry': typeof AccountLaundryRoute
   '/account/login': typeof AccountLoginRoute
   '/account/register': typeof AccountRegisterRoute
+  '/account/room-service': typeof AccountRoomServiceRoute
+  '/account/support': typeof AccountSupportRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/channels': typeof DashboardChannelsRoute
@@ -408,8 +450,14 @@ export interface FileRoutesByTo {
   '/platform-login': typeof PlatformLoginRoute
   '/portal': typeof PortalRoute
   '/account/activate': typeof AccountActivateRoute
+  '/account/concierge': typeof AccountConciergeRoute
+  '/account/facilities': typeof AccountFacilitiesRoute
+  '/account/housekeeping': typeof AccountHousekeepingRoute
+  '/account/laundry': typeof AccountLaundryRoute
   '/account/login': typeof AccountLoginRoute
   '/account/register': typeof AccountRegisterRoute
+  '/account/room-service': typeof AccountRoomServiceRoute
+  '/account/support': typeof AccountSupportRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/channels': typeof DashboardChannelsRoute
@@ -465,8 +513,14 @@ export interface FileRoutesById {
   '/portal': typeof PortalRoute
   '/$tenantSlug/guest': typeof TenantSlugGuestRouteWithChildren
   '/account/activate': typeof AccountActivateRoute
+  '/account/concierge': typeof AccountConciergeRoute
+  '/account/facilities': typeof AccountFacilitiesRoute
+  '/account/housekeeping': typeof AccountHousekeepingRoute
+  '/account/laundry': typeof AccountLaundryRoute
   '/account/login': typeof AccountLoginRoute
   '/account/register': typeof AccountRegisterRoute
+  '/account/room-service': typeof AccountRoomServiceRoute
+  '/account/support': typeof AccountSupportRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/channels': typeof DashboardChannelsRoute
@@ -524,8 +578,14 @@ export interface FileRouteTypes {
     | '/portal'
     | '/$tenantSlug/guest'
     | '/account/activate'
+    | '/account/concierge'
+    | '/account/facilities'
+    | '/account/housekeeping'
+    | '/account/laundry'
     | '/account/login'
     | '/account/register'
+    | '/account/room-service'
+    | '/account/support'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
     | '/dashboard/channels'
@@ -577,8 +637,14 @@ export interface FileRouteTypes {
     | '/platform-login'
     | '/portal'
     | '/account/activate'
+    | '/account/concierge'
+    | '/account/facilities'
+    | '/account/housekeeping'
+    | '/account/laundry'
     | '/account/login'
     | '/account/register'
+    | '/account/room-service'
+    | '/account/support'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
     | '/dashboard/channels'
@@ -633,8 +699,14 @@ export interface FileRouteTypes {
     | '/portal'
     | '/$tenantSlug/guest'
     | '/account/activate'
+    | '/account/concierge'
+    | '/account/facilities'
+    | '/account/housekeeping'
+    | '/account/laundry'
     | '/account/login'
     | '/account/register'
+    | '/account/room-service'
+    | '/account/support'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
     | '/dashboard/channels'
@@ -918,6 +990,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAccountingRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/account/support': {
+      id: '/account/support'
+      path: '/support'
+      fullPath: '/account/support'
+      preLoaderRoute: typeof AccountSupportRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/account/room-service': {
+      id: '/account/room-service'
+      path: '/room-service'
+      fullPath: '/account/room-service'
+      preLoaderRoute: typeof AccountRoomServiceRouteImport
+      parentRoute: typeof AccountRoute
+    }
     '/account/register': {
       id: '/account/register'
       path: '/register'
@@ -930,6 +1016,34 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/account/login'
       preLoaderRoute: typeof AccountLoginRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/account/laundry': {
+      id: '/account/laundry'
+      path: '/laundry'
+      fullPath: '/account/laundry'
+      preLoaderRoute: typeof AccountLaundryRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/account/housekeeping': {
+      id: '/account/housekeeping'
+      path: '/housekeeping'
+      fullPath: '/account/housekeeping'
+      preLoaderRoute: typeof AccountHousekeepingRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/account/facilities': {
+      id: '/account/facilities'
+      path: '/facilities'
+      fullPath: '/account/facilities'
+      preLoaderRoute: typeof AccountFacilitiesRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/account/concierge': {
+      id: '/account/concierge'
+      path: '/concierge'
+      fullPath: '/account/concierge'
+      preLoaderRoute: typeof AccountConciergeRouteImport
       parentRoute: typeof AccountRoute
     }
     '/account/activate': {
@@ -1084,15 +1198,27 @@ declare module '@tanstack/react-router' {
 
 interface AccountRouteChildren {
   AccountActivateRoute: typeof AccountActivateRoute
+  AccountConciergeRoute: typeof AccountConciergeRoute
+  AccountFacilitiesRoute: typeof AccountFacilitiesRoute
+  AccountHousekeepingRoute: typeof AccountHousekeepingRoute
+  AccountLaundryRoute: typeof AccountLaundryRoute
   AccountLoginRoute: typeof AccountLoginRoute
   AccountRegisterRoute: typeof AccountRegisterRoute
+  AccountRoomServiceRoute: typeof AccountRoomServiceRoute
+  AccountSupportRoute: typeof AccountSupportRoute
   AccountIndexRoute: typeof AccountIndexRoute
 }
 
 const AccountRouteChildren: AccountRouteChildren = {
   AccountActivateRoute: AccountActivateRoute,
+  AccountConciergeRoute: AccountConciergeRoute,
+  AccountFacilitiesRoute: AccountFacilitiesRoute,
+  AccountHousekeepingRoute: AccountHousekeepingRoute,
+  AccountLaundryRoute: AccountLaundryRoute,
   AccountLoginRoute: AccountLoginRoute,
   AccountRegisterRoute: AccountRegisterRoute,
+  AccountRoomServiceRoute: AccountRoomServiceRoute,
+  AccountSupportRoute: AccountSupportRoute,
   AccountIndexRoute: AccountIndexRoute,
 }
 

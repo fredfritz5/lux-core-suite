@@ -27,6 +27,7 @@ import guestAuthRoutes from "./modules/guestAuth/guestAuthRoutes.js";
 import guestPortalRoutes from "./modules/guestPortal/guestPortalRoutes.js";
 import mediaRoutes from "./modules/media/mediaRoutes.js";
 import cmsRoutes from "./modules/cms/cmsRoutes.js";
+import guestServicesRoutes from "./modules/guestServices/guestServicesRoutes.js";
 import { startEventDispatcher } from "./shared/events/dispatcher.js";
 import { startReservationEventSubscriber } from "./modules/housekeeping/reservationEventSubscriber.js";
 import { startNotificationEventSubscriber } from "./modules/notifications/notificationEventSubscriber.js";
@@ -108,6 +109,7 @@ async function main() {
   app.use(guestPortalRoutes);
   app.use(mediaRoutes);
   app.use(cmsRoutes);
+  app.use(guestServicesRoutes);
 
   startEventDispatcher();
   await startReservationEventSubscriber();

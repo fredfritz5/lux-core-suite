@@ -396,6 +396,27 @@ export interface FacilityBooking {
   guest?: Guest;
 }
 
+// --- Guest service requests (Housekeeping + Concierge) ---
+
+export type GuestServiceCategory = "HOUSEKEEPING" | "CONCIERGE";
+export type GuestServiceRequestStatus = "REQUESTED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+
+export interface GuestServiceRequest {
+  id: string;
+  tenantId: string;
+  propertyId: string;
+  roomId: string | null;
+  reservationId: string | null;
+  guestId: string;
+  category: GuestServiceCategory;
+  type: string;
+  details: string | null;
+  status: GuestServiceRequestStatus;
+  createdAt: string;
+  room?: Room;
+  guest?: Guest;
+}
+
 // --- Media ---
 
 export type MediaCategory = "ROOM" | "FACILITY" | "GALLERY" | "PROFILE" | "HERO" | "OTHER";

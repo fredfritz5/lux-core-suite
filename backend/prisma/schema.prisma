@@ -49,6 +49,7 @@ model Tenant {
   channels          Channel[]
   facilities        Facility[]
   facilityBookings  FacilityBooking[]
+  guestServiceRequests GuestServiceRequest[]
   staffActivityLogs StaffActivityLog[]
   mediaAssets       MediaAsset[]
   heroContent       HeroContent?
@@ -88,12 +89,57 @@ model Guest {
   passwordResetToken       String?   @unique
   passwordResetExpiresAt   DateTime?
 
-  tenant           Tenant            @relation(fields: [tenantId], references: [id])
-  reservations     Reservation[]
-  facilityBookings FacilityBooking[]
+  tenant               Tenant                @relation(fields: [tenantId], references: [id])
+  reservations         Reservation[]
+  facilityBookings     FacilityBooking[]
+  guestServiceRequests GuestServiceRequest[]
 
   @@index([tenantId])
   @@map("guests")
+}
+
+enum GuestServiceCategory {
+  HOUSEKEEPING
+  CONCIERGE
+}
+
+enum GuestServiceRequestStatus {
+  REQUESTED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+// Covers both Housekeeping requests (extra towels, DND, make-up room...)
+// and Concierge requests (taxi, wake-up call, tours...) with one model —
+// they're the same real shape underneath (a guest asks for something, a
+// department works it, it moves through a status), unlike Room Service and
+// Laundry, which already had their own real staff-side models
+// (KitchenOrder, LaundryRequest) this reuses instead of duplicating.
+// `type` is a plain string, not its own enum, on purpose — same reasoning
+// as MediaAsset.linkedToId: a new request type (e.g. adding "Newspaper
+// delivery" to Concierge) shouldn't need a migration.
+model GuestServiceRequest {
+  id            String                    @id @default(cuid())
+  tenantId      String
+  propertyId    String
+  roomId        String?
+  reservationId String?
+  guestId       String
+  category      GuestServiceCategory
+  type          String
+  details       String?
+  status        GuestServiceRequestStatus @default(REQUESTED)
+  createdAt     DateTime                  @default(now())
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  property    Property     @relation(fields: [propertyId], references: [id])
+  room        Room?        @relation(fields: [roomId], references: [id])
+  reservation Reservation? @relation(fields: [reservationId], references: [id])
+  guest       Guest        @relation(fields: [guestId], references: [id])
+
+  @@index([tenantId, category])
+  @@map("guest_service_requests")
 }
 
 model EventLog {
@@ -156,6 +202,7 @@ model Property {
   purchaseOrders    PurchaseOrder[]
   expenses          Expense[]
   staffActivityLogs StaffActivityLog[]
+  guestServiceRequests GuestServiceRequest[]
 
   @@index([tenantId])
   @@map("properties")
@@ -218,6 +265,7 @@ model Room {
   laundryRequests LaundryRequest[]
   channels        Channel[]
   assignedTo      User?            @relation("RoomAssignee", fields: [assignedToUserId], references: [id])
+  guestServiceRequests GuestServiceRequest[]
 
   @@index([tenantId])
   @@map("rooms")
@@ -285,6 +333,7 @@ model Reservation {
   payments        Payment[]
   kitchenOrders   KitchenOrder[]
   laundryRequests LaundryRequest[]
+  guestServiceRequests GuestServiceRequest[]
 
   @@index([tenantId])
   @@map("reservations")
