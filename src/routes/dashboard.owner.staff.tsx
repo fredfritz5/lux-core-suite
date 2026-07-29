@@ -42,15 +42,15 @@ function OwnerStaffPage() {
   }
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={getNavForRole(user!.role)} accent="ink">
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={getNavForRole(user!.role)}>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Users className="h-5 w-5 text-primary" />
-          <h1 className="font-sans text-2xl font-semibold tracking-tight text-white">Staff</h1>
+          <h1 className="font-sans text-2xl font-semibold tracking-tight">Staff</h1>
         </div>
         <NewStaffDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["staff"] })} />
       </div>
-      <p className="mt-2 text-sm text-white/60">Staff accounts and access across your properties.</p>
+      <p className="mt-2 text-sm text-subtle">Staff accounts and access across your properties.</p>
 
       <div className="mt-8">
         <Panel title={`Staff · ${(staff.data ?? []).length}`}>

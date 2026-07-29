@@ -55,11 +55,11 @@ function OwnerPage() {
   const avgOccupancy = report.data?.occupancy ?? 0;
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={getNavForRole(user!.role)} accent="ink">
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={getNavForRole(user!.role)}>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div>
           <div className="eyebrow !text-primary">Portfolio</div>
-          <h1 className="font-sans text-2xl font-semibold tracking-tight mt-2 text-white">
+          <h1 className="font-sans text-2xl font-semibold tracking-tight mt-2">
             {(properties.data?.length ?? 0) > 1
               ? `${properties.data!.length} properties. One view.`
               : (properties.data?.[0]?.name ?? "Your property")}
@@ -69,7 +69,7 @@ function OwnerPage() {
 
       {busy ? (
         <div className="mt-16 grid h-64 place-items-center">
-          <Loader2 className="h-6 w-6 animate-spin text-white/60" />
+          <Loader2 className="h-6 w-6 animate-spin text-subtle" />
         </div>
       ) : (
         <>

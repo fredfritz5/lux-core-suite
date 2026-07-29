@@ -53,16 +53,16 @@ function OwnerRevenuePage() {
   const totalPending = byProperty.reduce((sum, r) => sum + r.pending, 0);
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={getNavForRole(user!.role)} accent="ink">
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={getNavForRole(user!.role)}>
       <div className="flex items-center gap-3">
         <BarChart3 className="h-5 w-5 text-primary" />
-        <h1 className="font-sans text-2xl font-semibold tracking-tight text-white">Revenue</h1>
+        <h1 className="font-sans text-2xl font-semibold tracking-tight">Revenue</h1>
       </div>
-      <p className="mt-2 text-sm text-white/60">Portfolio-wide collections, computed live from every property's payments.</p>
+      <p className="mt-2 text-sm text-subtle">Portfolio-wide collections, computed live from every property's payments.</p>
 
       {busy ? (
         <div className="mt-16 grid h-64 place-items-center">
-          <Loader2 className="h-6 w-6 animate-spin text-white/60" />
+          <Loader2 className="h-6 w-6 animate-spin text-subtle" />
         </div>
       ) : (
         <>

@@ -40,22 +40,22 @@ function OwnerPropertiesPage() {
   const busy = properties.isLoading || roomTypes.isLoading || rooms.isLoading;
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={getNavForRole(user!.role)} accent="ink">
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={getNavForRole(user!.role)}>
       <div className="flex items-center gap-3">
         <Building2 className="h-5 w-5 text-primary" />
-        <h1 className="font-sans text-2xl font-semibold tracking-tight text-white">Properties</h1>
+        <h1 className="font-sans text-2xl font-semibold tracking-tight">Properties</h1>
       </div>
-      <p className="mt-2 text-sm text-white/60">
+      <p className="mt-2 text-sm text-subtle">
         Every property in your portfolio, its room types and current inventory. Add or edit inventory from
         Operations → Properties.
       </p>
 
       {busy ? (
         <div className="mt-16 grid h-64 place-items-center">
-          <Loader2 className="h-6 w-6 animate-spin text-white/60" />
+          <Loader2 className="h-6 w-6 animate-spin text-subtle" />
         </div>
       ) : byProperty.length === 0 ? (
-        <p className="mt-8 text-sm text-white/60">No properties yet.</p>
+        <p className="mt-8 text-sm text-subtle">No properties yet.</p>
       ) : (
         <div className="mt-8 grid gap-6 md:grid-cols-2">
           {byProperty.map(({ property, roomTypes: types, rooms: propertyRooms }) => (

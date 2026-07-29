@@ -38,9 +38,9 @@ function OwnerAnalyticsPage() {
 
   if (report.isLoading || !report.data) {
     return (
-      <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={getNavForRole(user!.role)} accent="ink">
+      <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={getNavForRole(user!.role)}>
         <div className="grid h-64 place-items-center">
-          <Loader2 className="h-6 w-6 animate-spin text-white/60" />
+          <Loader2 className="h-6 w-6 animate-spin text-subtle" />
         </div>
       </OpsShell>
     );
@@ -53,12 +53,12 @@ function OwnerAnalyticsPage() {
   );
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={getNavForRole(user!.role)} accent="ink">
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={getNavForRole(user!.role)}>
       <div className="flex items-center gap-3">
         <LineChartIcon className="h-5 w-5 text-primary" />
-        <h1 className="font-sans text-2xl font-semibold tracking-tight text-white">Analytics</h1>
+        <h1 className="font-sans text-2xl font-semibold tracking-tight">Analytics</h1>
       </div>
-      <p className="mt-2 text-sm text-white/60">Channel mix, cancellations and staff output — across the whole portfolio.</p>
+      <p className="mt-2 text-sm text-subtle">Channel mix, cancellations and staff output — across the whole portfolio.</p>
 
       <div className="mt-8 grid gap-6 xl:grid-cols-3">
         <Panel title="Booking sources">

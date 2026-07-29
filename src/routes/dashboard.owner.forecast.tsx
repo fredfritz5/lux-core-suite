@@ -17,14 +17,14 @@ function ForecastPage() {
   }
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={getNavForRole(user!.role)} accent="ink">
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={getNavForRole(user!.role)}>
       <div className="flex items-center gap-3">
         <PiggyBank className="h-5 w-5 text-primary" />
-        <h1 className="font-sans text-2xl font-semibold tracking-tight text-white">Forecast</h1>
+        <h1 className="font-sans text-2xl font-semibold tracking-tight">Forecast</h1>
       </div>
-      <p className="mt-2 text-sm text-white/60">Revenue and occupancy projections.</p>
+      <p className="mt-2 text-sm text-subtle">Revenue and occupancy projections.</p>
 
-      <div className="mt-8 flex flex-col items-center gap-3 border border-white/10 bg-card p-12 text-center">
+      <div className="mt-8 flex flex-col items-center gap-3 border border-hairline bg-card p-12 text-center">
         <PiggyBank className="h-8 w-8 text-subtle" />
         <h2 className="font-sans font-semibold text-lg">Not built yet</h2>
         <p className="max-w-md text-sm text-subtle">
