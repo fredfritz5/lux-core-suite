@@ -371,7 +371,7 @@ function CustomizeDialog({
                 <Label>
                   {g.name}
                   {g.minSelect > 0 && <span className="text-destructive"> *</span>}
-                  {!isSingle && <span className="text-subtle font-normal"> — pick up to {g.maxSelect}</span>}
+                  {!isSingle && <span className="text-subtle font-normal"> — pick any number</span>}
                 </Label>
                 {isSingle ? (
                   <RadioGroup

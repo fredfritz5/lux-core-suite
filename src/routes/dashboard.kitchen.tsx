@@ -304,11 +304,25 @@ function NewMenuItemDialog({ onCreated }: { onCreated: () => void }) {
 // options (e.g. "Large", +KSh 200) for one specific menu item. An item with
 // no groups behaves exactly as before everywhere else in the app — this
 // dialog is the only place groups/options get created at all.
+// A group is one of exactly two simple kinds — no numbers for staff to
+// configure: a Variant (guest must pick exactly one, e.g. Size) or Toppings
+// (guest can pick any number of them, e.g. Extra cheese + Extra sauce
+// together). Maps to minSelect/maxSelect under the hood, but staff never
+// see or set those numbers directly.
+const GROUP_TYPES = {
+  VARIANT: { label: "Variant — guest picks one", minSelect: 1, maxSelect: 1 },
+  TOPPINGS: { label: "Toppings — guest can pick any number", minSelect: 0, maxSelect: 20 },
+} as const;
+type GroupType = keyof typeof GROUP_TYPES;
+
+function groupTypeLabel(minSelect: number, maxSelect: number): string {
+  return maxSelect === 1 ? "Pick one" : "Pick any";
+}
+
 function ManageOptionsDialog({ menuItem, onChanged }: { menuItem: MenuItem; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
   const [groupName, setGroupName] = useState("");
-  const [minSelect, setMinSelect] = useState("0");
-  const [maxSelect, setMaxSelect] = useState("1");
+  const [groupType, setGroupType] = useState<GroupType>("VARIANT");
   const [optionDrafts, setOptionDrafts] = useState<Record<string, { name: string; priceDelta: string }>>({});
 
   const addGroup = useMutation({
@@ -316,13 +330,12 @@ function ManageOptionsDialog({ menuItem, onChanged }: { menuItem: MenuItem; onCh
       createMenuItemOptionGroup({
         menuItemId: menuItem.id,
         name: groupName,
-        minSelect: Number(minSelect),
-        maxSelect: Number(maxSelect),
+        minSelect: GROUP_TYPES[groupType].minSelect,
+        maxSelect: GROUP_TYPES[groupType].maxSelect,
       }),
     onSuccess: () => {
       setGroupName("");
-      setMinSelect("0");
-      setMaxSelect("1");
+      setGroupType("VARIANT");
       onChanged();
     },
     onError: () => toast.error("Could not add that group."),
@@ -364,15 +377,15 @@ function ManageOptionsDialog({ menuItem, onChanged }: { menuItem: MenuItem; onCh
           <DialogTitle className="font-sans">{menuItem.name} — customization options</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-subtle -mt-2">
-          E.g. a "Size" group (min 1, max 1 — required, single choice) or an "Add-ons" group (min 0, max 3 — optional,
-          up to 3).
+          Add what this item comes with — a group like "Size" (guest picks one) or "Toppings" (guest can pick any
+          number), then list its choices underneath it.
         </p>
         <div className="space-y-4 max-h-[50vh] overflow-y-auto">
           {(menuItem.optionGroups ?? []).map((g) => (
             <div key={g.id} className="border border-hairline p-3">
               <div className="flex items-center justify-between">
                 <div className="text-sm font-medium">
-                  {g.name} <span className="text-[11px] text-subtle">(min {g.minSelect}, max {g.maxSelect})</span>
+                  {g.name} <span className="text-[11px] text-subtle">({groupTypeLabel(g.minSelect, g.maxSelect)})</span>
                 </div>
                 <button onClick={() => removeGroup.mutate(g.id)} className="text-subtle hover:text-destructive">
                   <Trash2 className="h-3.5 w-3.5" />
@@ -421,21 +434,19 @@ function ManageOptionsDialog({ menuItem, onChanged }: { menuItem: MenuItem; onCh
         <div className="border-t border-hairline pt-4">
           <Label>New group</Label>
           <div className="mt-1.5 flex gap-2">
-            <Input placeholder="e.g. Size" className="text-sm" value={groupName} onChange={(e) => setGroupName(e.target.value)} />
-            <Input
-              type="number"
-              placeholder="Min"
-              className="text-sm w-16"
-              value={minSelect}
-              onChange={(e) => setMinSelect(e.target.value)}
-            />
-            <Input
-              type="number"
-              placeholder="Max"
-              className="text-sm w-16"
-              value={maxSelect}
-              onChange={(e) => setMaxSelect(e.target.value)}
-            />
+            <Input placeholder="e.g. Size, Toppings" className="text-sm" value={groupName} onChange={(e) => setGroupName(e.target.value)} />
+            <Select value={groupType} onValueChange={(v) => setGroupType(v as GroupType)}>
+              <SelectTrigger className="text-sm w-48 shrink-0">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(GROUP_TYPES).map(([key, t]) => (
+                  <SelectItem key={key} value={key}>
+                    {t.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <button
             onClick={() => addGroup.mutate()}
