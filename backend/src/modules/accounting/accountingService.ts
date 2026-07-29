@@ -68,7 +68,7 @@ export async function getRevenueByDepartment(tenantId: string, propertyId?: stri
       }),
       tx.kitchenOrder.findMany({
         where: { status: { not: "CANCELLED" }, ...(propertyId ? { propertyId } : {}) },
-        include: { items: { include: { menuItem: true } } },
+        include: { items: { include: { options: true } } },
       }),
       tx.laundryRequest.findMany({
         where: { price: { not: null }, ...(propertyId ? { propertyId } : {}) },
@@ -85,7 +85,11 @@ export async function getRevenueByDepartment(tenantId: string, propertyId?: stri
     );
     const kitchen = kitchenOrders.reduce(
       (sum, order) =>
-        sum + order.items.reduce((s, item) => s + Number(item.menuItem.price) * item.quantity, 0),
+        sum +
+        order.items.reduce((s, item) => {
+          const optionsTotal = item.options.reduce((os, o) => os + Number(o.priceDelta), 0);
+          return s + (Number(item.unitPrice) + optionsTotal) * item.quantity;
+        }, 0),
       0,
     );
     const laundry = laundryRequests.reduce((sum, r) => sum + Number(r.price), 0);

@@ -389,12 +389,55 @@ model MenuItem {
   available  Boolean          @default(true)
   createdAt  DateTime         @default(now())
 
-  tenant     Tenant             @relation(fields: [tenantId], references: [id])
-  property   Property           @relation(fields: [propertyId], references: [id])
-  orderItems KitchenOrderItem[]
+  tenant       Tenant                 @relation(fields: [tenantId], references: [id])
+  property     Property               @relation(fields: [propertyId], references: [id])
+  orderItems   KitchenOrderItem[]
+  optionGroups MenuItemOptionGroup[]
 
   @@index([tenantId])
   @@map("menu_items")
+}
+
+// A customization axis for one specific menu item — e.g. "Size" (required,
+// pick exactly one) or "Add-ons" (optional, pick any number). Deliberately
+// owned by one MenuItem rather than a shared modifier library reusable
+// across items: a single hotel's menu is small enough that "Burger's Size
+// options" and "Coffee's Size options" being unrelated rows costs nothing,
+// and avoids the extra indirection a shared-library model would need to
+// stay decoupled from cross-item drift.
+model MenuItemOptionGroup {
+  id         String   @id @default(cuid())
+  tenantId   String
+  menuItemId String
+  name       String
+  // How many options from this group a guest must/may pick. minSelect=1
+  // maxSelect=1 is a required single choice (Size); minSelect=0 with a
+  // higher maxSelect is optional multi-select (Add-ons, up to N).
+  minSelect  Int      @default(0)
+  maxSelect  Int      @default(1)
+  createdAt  DateTime @default(now())
+
+  menuItem MenuItem           @relation(fields: [menuItemId], references: [id])
+  options  MenuItemOption[]
+
+  @@index([tenantId])
+  @@map("menu_item_option_groups")
+}
+
+model MenuItemOption {
+  id       String  @id @default(cuid())
+  tenantId String
+  groupId  String
+  name     String
+  // Added to the base item's price when this option is selected — 0 for a
+  // free option like "No onions".
+  priceDelta Decimal @db.Decimal(10, 2) @default(0)
+  createdAt  DateTime @default(now())
+
+  group MenuItemOptionGroup @relation(fields: [groupId], references: [id])
+
+  @@index([tenantId])
+  @@map("menu_item_options")
 }
 
 enum KitchenOrderStatus {
@@ -432,17 +475,40 @@ model KitchenOrder {
 }
 
 model KitchenOrderItem {
-  id             String @id @default(cuid())
+  id             String  @id @default(cuid())
   tenantId       String
   kitchenOrderId String
   menuItemId     String
   quantity       Int
+  // The menu item's price at the moment this order was placed — folio
+  // charges are computed from this, never from MenuItem.price live, so a
+  // later menu price change never silently re-prices a past order.
+  unitPrice      Decimal @db.Decimal(10, 2)
 
-  kitchenOrder KitchenOrder @relation(fields: [kitchenOrderId], references: [id])
-  menuItem     MenuItem     @relation(fields: [menuItemId], references: [id])
+  kitchenOrder KitchenOrder             @relation(fields: [kitchenOrderId], references: [id])
+  menuItem     MenuItem                 @relation(fields: [menuItemId], references: [id])
+  options      KitchenOrderItemOption[]
 
   @@index([tenantId])
   @@map("kitchen_order_items")
+}
+
+// One selected option on one order line — name and priceDelta are a
+// snapshot taken at order time (not a live FK to MenuItemOption), for the
+// same reason KitchenOrderItem.unitPrice is a snapshot: a later edit or
+// removal of the option itself must never change what a past order's folio
+// says the guest was charged.
+model KitchenOrderItemOption {
+  id                 String  @id @default(cuid())
+  tenantId           String
+  kitchenOrderItemId String
+  name               String
+  priceDelta         Decimal @db.Decimal(10, 2)
+
+  kitchenOrderItem KitchenOrderItem @relation(fields: [kitchenOrderItemId], references: [id])
+
+  @@index([tenantId])
+  @@map("kitchen_order_item_options")
 }
 
 // --- Laundry ---

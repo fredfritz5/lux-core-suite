@@ -36,7 +36,10 @@ export function getMyHotelMenu() {
   return api.get<MenuItem[]>("/guest/menu");
 }
 
-export function placeMyKitchenOrder(input: { items: { menuItemId: string; quantity: number }[]; notes?: string }) {
+export function placeMyKitchenOrder(input: {
+  items: { menuItemId: string; quantity: number; optionIds?: string[] }[];
+  notes?: string;
+}) {
   return api.post<KitchenOrder>("/guest/kitchen-orders", input);
 }
 

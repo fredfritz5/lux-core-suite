@@ -29,12 +29,19 @@ export async function getReservationFolio(tenantId: string, reservationId: strin
 
     const kitchenOrders = await tx.kitchenOrder.findMany({
       where: { reservationId, status: { not: "CANCELLED" } },
-      include: { items: { include: { menuItem: true } } },
+      include: { items: { include: { options: true } } },
     });
+    // Priced from each item's own unitPrice/option snapshots — taken at the
+    // moment the order was placed — never from the menu's current live
+    // price, so a later menu price change never silently re-prices a past
+    // order's folio.
     const kitchenLineItems = kitchenOrders.map((order) => ({
       id: order.id,
       label: `Kitchen order (${order.items.length} item${order.items.length === 1 ? "" : "s"})`,
-      amount: order.items.reduce((sum, item) => sum + Number(item.menuItem.price) * item.quantity, 0),
+      amount: order.items.reduce((sum, item) => {
+        const optionsTotal = item.options.reduce((s, o) => s + Number(o.priceDelta), 0);
+        return sum + (Number(item.unitPrice) + optionsTotal) * item.quantity;
+      }, 0),
     }));
 
     const laundryRequests = await tx.laundryRequest.findMany({ where: { reservationId } });

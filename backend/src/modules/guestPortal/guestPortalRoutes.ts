@@ -10,7 +10,7 @@ import { cancelReservation } from "../reservations/reservationService.js";
 import { InvalidStatusTransitionError } from "../reservations/reservationStateMachine.js";
 import { createFacilityBooking, FacilityNotAvailableError } from "../facilities/facilityService.js";
 import { FacilityLockError } from "../../shared/redis/roomLock.js";
-import { listMenuItems, createKitchenOrder } from "../kitchen/kitchenService.js";
+import { listMenuItems, createKitchenOrder, InvalidMenuItemOptionsError } from "../kitchen/kitchenService.js";
 import { createLaundryRequest } from "../laundry/laundryService.js";
 import {
   createGuestServiceRequest,
@@ -177,7 +177,15 @@ router.get(
 );
 
 const createGuestKitchenOrderSchema = z.object({
-  items: z.array(z.object({ menuItemId: z.string(), quantity: z.number().int().positive() })).min(1),
+  items: z
+    .array(
+      z.object({
+        menuItemId: z.string(),
+        quantity: z.number().int().positive(),
+        optionIds: z.array(z.string()).optional(),
+      }),
+    )
+    .min(1),
   notes: z.string().optional(),
 });
 
@@ -204,7 +212,7 @@ router.post(
       });
       res.status(201).json(order);
     } catch (error) {
-      if (error instanceof NoActiveStayError) {
+      if (error instanceof NoActiveStayError || error instanceof InvalidMenuItemOptionsError) {
         res.status(400).json({ error: error.message });
         return;
       }
@@ -220,7 +228,7 @@ router.get(
     const orders = await withTenant(req.guestAuth!.tenantId, (tx) =>
       tx.kitchenOrder.findMany({
         where: { reservation: { guestId: req.guestAuth!.guestId } },
-        include: { items: { include: { menuItem: true } } },
+        include: { items: { include: { menuItem: true, options: true } } },
         orderBy: { createdAt: "desc" },
       }),
     );

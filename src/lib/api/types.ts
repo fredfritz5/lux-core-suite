@@ -201,6 +201,22 @@ export interface DashboardReport {
 
 export type MenuItemCategory = "FOOD" | "BEVERAGE" | "OTHER";
 
+export interface MenuItemOption {
+  id: string;
+  groupId: string;
+  name: string;
+  priceDelta: string;
+}
+
+export interface MenuItemOptionGroup {
+  id: string;
+  menuItemId: string;
+  name: string;
+  minSelect: number;
+  maxSelect: number;
+  options: MenuItemOption[];
+}
+
 export interface MenuItem {
   id: string;
   tenantId: string;
@@ -210,16 +226,25 @@ export interface MenuItem {
   category: MenuItemCategory;
   available: boolean;
   createdAt: string;
+  optionGroups?: MenuItemOptionGroup[];
 }
 
 export type KitchenOrderStatus = "PENDING" | "PREPARING" | "READY" | "DELIVERED" | "CANCELLED";
+
+export interface KitchenOrderItemOption {
+  id: string;
+  name: string;
+  priceDelta: string;
+}
 
 export interface KitchenOrderItem {
   id: string;
   kitchenOrderId: string;
   menuItemId: string;
   quantity: number;
+  unitPrice: string;
   menuItem?: MenuItem;
+  options?: KitchenOrderItemOption[];
 }
 
 export interface KitchenOrder {

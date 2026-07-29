@@ -4,6 +4,10 @@ import { Prisma } from "@prisma/client";
 import {
   createKitchenOrder,
   createMenuItem,
+  createMenuItemOption,
+  createMenuItemOptionGroup,
+  deleteMenuItemOption,
+  deleteMenuItemOptionGroup,
   listKitchenOrders,
   listMenuItems,
   setMenuItemAvailability,
@@ -11,6 +15,7 @@ import {
   markReady,
   markDelivered,
   cancelOrder,
+  InvalidMenuItemOptionsError,
 } from "./kitchenService.js";
 import { InvalidKitchenOrderTransitionError } from "./kitchenOrderStateMachine.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
@@ -68,6 +73,73 @@ router.patch(
   }),
 );
 
+const createOptionGroupSchema = z.object({
+  menuItemId: z.string(),
+  name: z.string().min(1),
+  minSelect: z.coerce.number().int().min(0).default(0),
+  maxSelect: z.coerce.number().int().min(1).default(1),
+});
+
+router.post(
+  "/menu-items/option-groups",
+  requireAuth,
+  requireRole("OWNER", "GM"),
+  asyncHandler(async (req, res) => {
+    const parsed = createOptionGroupSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    if (parsed.data.maxSelect < parsed.data.minSelect) {
+      res.status(400).json({ error: "maxSelect must be at least minSelect." });
+      return;
+    }
+    const group = await createMenuItemOptionGroup(req.auth!.tenantId, parsed.data);
+    res.status(201).json(group);
+  }),
+);
+
+router.delete(
+  "/menu-items/option-groups/:id",
+  requireAuth,
+  requireRole("OWNER", "GM"),
+  asyncHandler(async (req, res) => {
+    await deleteMenuItemOptionGroup(req.auth!.tenantId, req.params.id);
+    res.status(204).end();
+  }),
+);
+
+const createOptionSchema = z.object({
+  groupId: z.string(),
+  name: z.string().min(1),
+  priceDelta: z.coerce.number().default(0),
+});
+
+router.post(
+  "/menu-items/options",
+  requireAuth,
+  requireRole("OWNER", "GM"),
+  asyncHandler(async (req, res) => {
+    const parsed = createOptionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    const option = await createMenuItemOption(req.auth!.tenantId, parsed.data);
+    res.status(201).json(option);
+  }),
+);
+
+router.delete(
+  "/menu-items/options/:id",
+  requireAuth,
+  requireRole("OWNER", "GM"),
+  asyncHandler(async (req, res) => {
+    await deleteMenuItemOption(req.auth!.tenantId, req.params.id);
+    res.status(204).end();
+  }),
+);
+
 router.get(
   "/kitchen-orders",
   requireAuth,
@@ -82,7 +154,15 @@ const createKitchenOrderSchema = z.object({
   roomId: z.string().optional(),
   guestName: z.string().min(1),
   notes: z.string().optional(),
-  items: z.array(z.object({ menuItemId: z.string(), quantity: z.coerce.number().int().positive() })).min(1),
+  items: z
+    .array(
+      z.object({
+        menuItemId: z.string(),
+        quantity: z.coerce.number().int().positive(),
+        optionIds: z.array(z.string()).optional(),
+      }),
+    )
+    .min(1),
 });
 
 router.post(
@@ -95,8 +175,16 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const order = await createKitchenOrder(req.auth!.tenantId, parsed.data);
-    res.status(201).json(order);
+    try {
+      const order = await createKitchenOrder(req.auth!.tenantId, parsed.data);
+      res.status(201).json(order);
+    } catch (error) {
+      if (error instanceof InvalidMenuItemOptionsError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
