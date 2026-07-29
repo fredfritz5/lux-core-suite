@@ -4,7 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, Search, Users } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
+import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
+import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import {
   Dialog,
   DialogContent,
@@ -19,17 +21,22 @@ import { getNavForRole } from "@/lib/role-nav";
 
 export const Route = createFileRoute("/dashboard/guests")({
   head: () => ({ meta: [{ title: "Guests — Admin" }, { name: "robots", content: "noindex" }] }),
-  component: GuestsPage,
+  component: () => (
+    <PropertyProvider>
+      <GuestsPage />
+    </PropertyProvider>
+  ),
 });
 
 function GuestsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK"]);
+  const { filterPropertyId } = usePropertyContext();
   const [query, setQuery] = useState("");
   const queryClient = useQueryClient();
 
   const guests = useQuery({
-    queryKey: ["guests"],
-    queryFn: listGuests,
+    queryKey: ["guests", filterPropertyId],
+    queryFn: () => listGuests(filterPropertyId),
     enabled: isReady,
   });
 
@@ -61,7 +68,10 @@ function GuestsPage() {
           <Users className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Guests</h1>
         </div>
-        <NewGuestDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["guests"] })} />
+        <div className="flex items-center gap-3">
+          <PropertySwitcher />
+          <NewGuestDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["guests"] })} />
+        </div>
       </div>
 
       <div className="mt-8 grid gap-4 md:grid-cols-3">

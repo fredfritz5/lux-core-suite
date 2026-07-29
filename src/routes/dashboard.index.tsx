@@ -11,6 +11,7 @@ import {
 } from "recharts";
 import { ChevronRight, ExternalLink, Loader2, RefreshCw } from "lucide-react";
 import { OpsShell, StatCard, Panel } from "@/components/ops/OpsShell";
+import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import { getDashboardReport } from "@/lib/api/reports";
@@ -43,22 +44,22 @@ const ROOM_TILE: Record<RoomStatus, string> = {
 
 function AdminPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "ACCOUNTING", "AI_SERVICE"]);
-  const { selectedPropertyId } = usePropertyContext();
+  const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 
   const report = useQuery({
-    queryKey: ["reports", "dashboard", selectedPropertyId],
-    queryFn: () => getDashboardReport(selectedPropertyId),
+    queryKey: ["reports", "dashboard", filterPropertyId],
+    queryFn: () => getDashboardReport(filterPropertyId),
     enabled: isReady,
   });
   const reservations = useQuery({
-    queryKey: ["reservations", selectedPropertyId],
-    queryFn: () => listReservations(selectedPropertyId),
+    queryKey: ["reservations", filterPropertyId],
+    queryFn: () => listReservations(filterPropertyId),
     enabled: isReady,
   });
   const rooms = useQuery({
-    queryKey: ["rooms", selectedPropertyId],
-    queryFn: () => listRooms(selectedPropertyId),
+    queryKey: ["rooms", filterPropertyId],
+    queryFn: () => listRooms(filterPropertyId),
     enabled: isReady,
   });
   const tenant = useQuery({ queryKey: ["tenants", "me"], queryFn: getMyTenant, enabled: isReady });
@@ -89,9 +90,12 @@ function AdminPage() {
           <div className="eyebrow">Today</div>
           <h1 className="font-sans text-2xl font-semibold tracking-tight mt-2">Operations dashboard</h1>
         </div>
-        <button onClick={handleRefresh} className="btn-ghost text-xs">
-          <RefreshCw className="h-3.5 w-3.5" /> Refresh
-        </button>
+        <div className="flex items-center gap-3">
+          <PropertySwitcher />
+          <button onClick={handleRefresh} className="btn-ghost text-xs">
+            <RefreshCw className="h-3.5 w-3.5" /> Refresh
+          </button>
+        </div>
       </div>
 
       {report.isLoading || reservations.isLoading || rooms.isLoading ? (

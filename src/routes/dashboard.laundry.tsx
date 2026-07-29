@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, Shirt } from "lucide-react";
 import { OpsShell } from "@/components/ops/OpsShell";
+import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import {
@@ -39,12 +40,12 @@ const COLUMNS: { key: LaundryStatus; label: string; tone: string }[] = [
 
 function LaundryPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "LAUNDRY", "FRONT_DESK"]);
-  const { selectedPropertyId } = usePropertyContext();
+  const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 
   const requests = useQuery({
-    queryKey: ["laundry-requests", selectedPropertyId],
-    queryFn: () => listLaundryRequests(selectedPropertyId),
+    queryKey: ["laundry-requests", filterPropertyId],
+    queryFn: () => listLaundryRequests(filterPropertyId),
     enabled: isReady,
   });
 
@@ -71,7 +72,10 @@ function LaundryPage() {
           <Shirt className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Laundry</h1>
         </div>
-        <NewRequestDialog onCreated={invalidate} />
+        <div className="flex items-center gap-3">
+          <PropertySwitcher />
+          <NewRequestDialog onCreated={invalidate} />
+        </div>
       </div>
       <p className="mt-2 text-sm text-subtle">Every linen and guest laundry request, live.</p>
 

@@ -31,6 +31,7 @@ import guestServicesRoutes from "./modules/guestServices/guestServicesRoutes.js"
 import { startEventDispatcher } from "./shared/events/dispatcher.js";
 import { startReservationEventSubscriber } from "./modules/housekeeping/reservationEventSubscriber.js";
 import { startNotificationEventSubscriber } from "./modules/notifications/notificationEventSubscriber.js";
+import { startCheckoutPasswordExpirySubscriber } from "./modules/guestAuth/checkoutPasswordExpirySubscriber.js";
 import { startOtaSyncPoller } from "./modules/channels/otaSyncPoller.js";
 
 // Accepts the bare platform domain and its two staff subdomains
@@ -114,6 +115,7 @@ async function main() {
   startEventDispatcher();
   await startReservationEventSubscriber();
   await startNotificationEventSubscriber();
+  await startCheckoutPasswordExpirySubscriber();
   startOtaSyncPoller();
 
   app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, Truck } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import {
@@ -47,13 +48,13 @@ const PO_TONE: Record<PurchaseOrderStatus, string> = {
 
 function SuppliersPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "ACCOUNTING"]);
-  const { selectedPropertyId } = usePropertyContext();
+  const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 
   const suppliers = useQuery({ queryKey: ["suppliers"], queryFn: listSuppliers, enabled: isReady });
   const purchaseOrders = useQuery({
-    queryKey: ["purchase-orders", selectedPropertyId],
-    queryFn: () => listPurchaseOrders(selectedPropertyId),
+    queryKey: ["purchase-orders", filterPropertyId],
+    queryFn: () => listPurchaseOrders(filterPropertyId),
     enabled: isReady,
   });
 
@@ -79,12 +80,13 @@ function SuppliersPage() {
           <Truck className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Suppliers</h1>
         </div>
-        <div className="flex gap-3">
+        <div className="flex items-center gap-3">
+          <PropertySwitcher />
           <NewSupplierDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["suppliers"] })} />
-          {selectedPropertyId && (
+          {filterPropertyId && (
             <NewPurchaseOrderDialog
               supplierIds={(suppliers.data ?? []).map((s) => s.id)}
-              propertyId={selectedPropertyId}
+              propertyId={filterPropertyId}
               onCreated={invalidatePOs}
             />
           )}

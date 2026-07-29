@@ -5,10 +5,22 @@ import type { Property } from "@/lib/api/types";
 
 const STORAGE_KEY = "hc_selected_property_id";
 
+// The sentinel for "every property, blended" — distinct from any real
+// property id (which are cuids), so it can never collide with one.
+export const ALL_PROPERTIES = "ALL" as const;
+
 interface PropertyContextValue {
   properties: Property[];
+  // Raw selection, including the ALL_PROPERTIES sentinel — only the
+  // switcher UI itself should read this directly.
   selectedPropertyId: string | undefined;
   setSelectedPropertyId: (id: string) => void;
+  // The actual value every list/report query should filter by:
+  // undefined when ALL_PROPERTIES is selected (meaning "don't filter"),
+  // otherwise the real property id. This is what every page's query calls
+  // should use — never selectedPropertyId directly — so "All properties"
+  // means "no propertyId filter" instead of a literal, nonexistent id.
+  filterPropertyId: string | undefined;
   isLoading: boolean;
 }
 
@@ -19,7 +31,8 @@ const PropertyContext = createContext<PropertyContextValue | undefined>(undefine
 // property case) gets a switcher; every list/report/create action below it
 // scopes to whichever property is currently selected, so a room, an
 // expense, or a dashboard number from Property A never bleeds into
-// Property B's view. Persisted to localStorage so it survives a refresh.
+// Property B's view, unless "All properties" is chosen. Persisted to
+// localStorage so it survives a refresh.
 export function PropertyProvider({ children }: { children: ReactNode }) {
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties });
   const [selectedPropertyId, setSelectedPropertyIdState] = useState<string | undefined>(() => {
@@ -31,10 +44,15 @@ export function PropertyProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (list.length === 0) return;
-    const stillValid = selectedPropertyId && list.some((p) => p.id === selectedPropertyId);
+    const stillValid =
+      selectedPropertyId === ALL_PROPERTIES || (selectedPropertyId && list.some((p) => p.id === selectedPropertyId));
     if (!stillValid) {
-      setSelectedPropertyIdState(list[0].id);
-      window.localStorage.setItem(STORAGE_KEY, list[0].id);
+      // Falls back to "All properties" rather than an arbitrary property —
+      // this is also what happens the very first time (no saved
+      // selection yet) and whenever a previously-selected property has
+      // been deleted out from under the current selection.
+      setSelectedPropertyIdState(ALL_PROPERTIES);
+      window.localStorage.setItem(STORAGE_KEY, ALL_PROPERTIES);
     }
     // Only re-run when the property list itself changes shape — not on
     // every selectedPropertyId change, or picking a property would
@@ -47,9 +65,17 @@ export function PropertyProvider({ children }: { children: ReactNode }) {
     window.localStorage.setItem(STORAGE_KEY, id);
   };
 
+  const filterPropertyId = selectedPropertyId === ALL_PROPERTIES ? undefined : selectedPropertyId;
+
   const value = useMemo(
-    () => ({ properties: list, selectedPropertyId, setSelectedPropertyId, isLoading: properties.isLoading }),
-    [list, selectedPropertyId, properties.isLoading],
+    () => ({
+      properties: list,
+      selectedPropertyId,
+      setSelectedPropertyId,
+      filterPropertyId,
+      isLoading: properties.isLoading,
+    }),
+    [list, selectedPropertyId, filterPropertyId, properties.isLoading],
   );
 
   return <PropertyContext.Provider value={value}>{children}</PropertyContext.Provider>;

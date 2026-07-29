@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { CalendarRange, Loader2, Plus, Trash2 } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
 import { MediaUploader } from "@/components/ops/MediaUploader";
+import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import {
@@ -46,12 +47,12 @@ const FACILITY_TYPES: FacilityType[] = [
 
 function FacilitiesPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
-  const { selectedPropertyId } = usePropertyContext();
+  const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 
   const facilities = useQuery({
-    queryKey: ["facilities", selectedPropertyId],
-    queryFn: () => listFacilities(selectedPropertyId),
+    queryKey: ["facilities", filterPropertyId],
+    queryFn: () => listFacilities(filterPropertyId),
     enabled: isReady,
   });
 
@@ -85,7 +86,10 @@ function FacilitiesPage() {
           <CalendarRange className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Facilities</h1>
         </div>
-        <NewFacilityDialog propertyId={selectedPropertyId} onCreated={invalidate} />
+        <div className="flex items-center gap-3">
+          <PropertySwitcher />
+          {filterPropertyId && <NewFacilityDialog propertyId={filterPropertyId} onCreated={invalidate} />}
+        </div>
       </div>
 
       <div className="mt-8 flex flex-wrap gap-4">

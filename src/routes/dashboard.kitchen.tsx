@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ChefHat, Loader2, Plus, Settings2, Trash2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import {
@@ -56,17 +57,17 @@ const COLUMNS: { key: KitchenOrderStatus; label: string; tone: string }[] = [
 
 function KitchenPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "KITCHEN", "FRONT_DESK"]);
-  const { selectedPropertyId } = usePropertyContext();
+  const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 
   const orders = useQuery({
-    queryKey: ["kitchen-orders", selectedPropertyId],
-    queryFn: () => listKitchenOrders(selectedPropertyId),
+    queryKey: ["kitchen-orders", filterPropertyId],
+    queryFn: () => listKitchenOrders(filterPropertyId),
     enabled: isReady,
   });
   const menuItems = useQuery({
-    queryKey: ["menu-items", selectedPropertyId],
-    queryFn: () => listMenuItems(selectedPropertyId),
+    queryKey: ["menu-items", filterPropertyId],
+    queryFn: () => listMenuItems(filterPropertyId),
     enabled: isReady,
   });
 
@@ -101,9 +102,10 @@ function KitchenPage() {
           <ChefHat className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Kitchen</h1>
         </div>
-        <div className="flex gap-3">
+        <div className="flex items-center gap-3">
+          <PropertySwitcher />
           <NewMenuItemDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["menu-items"] })} />
-          <NewOrderDialog propertyId={selectedPropertyId} onCreated={invalidateOrders} />
+          <NewOrderDialog propertyId={filterPropertyId} onCreated={invalidateOrders} />
         </div>
       </div>
       <p className="mt-2 text-sm text-subtle">Room service and restaurant orders, live.</p>

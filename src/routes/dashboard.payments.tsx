@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CreditCard, Loader2, Plus } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
+import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import {
@@ -39,12 +40,12 @@ const STATUS_TONE: Record<PaymentStatus, string> = {
 
 function PaymentsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK", "ACCOUNTING"]);
-  const { selectedPropertyId } = usePropertyContext();
+  const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 
   const payments = useQuery({
-    queryKey: ["payments", selectedPropertyId],
-    queryFn: () => listPayments(selectedPropertyId),
+    queryKey: ["payments", filterPropertyId],
+    queryFn: () => listPayments(filterPropertyId),
     enabled: isReady,
   });
 
@@ -68,7 +69,10 @@ function PaymentsPage() {
           <CreditCard className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Payments</h1>
         </div>
-        <RecordPaymentDialog onRecorded={() => queryClient.invalidateQueries({ queryKey: ["payments"] })} />
+        <div className="flex items-center gap-3">
+          <PropertySwitcher />
+          <RecordPaymentDialog onRecorded={() => queryClient.invalidateQueries({ queryKey: ["payments"] })} />
+        </div>
       </div>
 
       <div className="mt-8 grid gap-4 md:grid-cols-3">

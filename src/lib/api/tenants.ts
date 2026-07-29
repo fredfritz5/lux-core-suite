@@ -21,6 +21,10 @@ export function createProperty(name: string) {
   return api.post<Property>("/properties", { name });
 }
 
+export function deleteProperty(propertyId: string) {
+  return api.delete<void>(`/properties/${propertyId}`);
+}
+
 export function listRoomTypes(propertyId?: string) {
   return api.get<RoomType[]>(propertyId ? `/room-types?propertyId=${propertyId}` : "/room-types");
 }

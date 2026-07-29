@@ -7,6 +7,7 @@ import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth, requireRole } from "../auth/authMiddleware.js";
 import { generateUniqueSlug } from "./slug.js";
+import { deleteProperty, PropertyHasHistoryError } from "./propertyService.js";
 
 const router = Router();
 
@@ -125,6 +126,24 @@ router.get(
       tx.property.findMany({ orderBy: { createdAt: "asc" } }),
     );
     res.json(properties);
+  }),
+);
+
+router.delete(
+  "/properties/:id",
+  requireAuth,
+  requireRole("OWNER", "GM"),
+  asyncHandler(async (req, res) => {
+    try {
+      await deleteProperty(req.auth!.tenantId, req.params.id);
+      res.status(204).end();
+    } catch (error) {
+      if (error instanceof PropertyHasHistoryError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 

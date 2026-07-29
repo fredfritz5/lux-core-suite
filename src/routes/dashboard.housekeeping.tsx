@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ClipboardList, Loader2, UserCircle2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { GuestServiceRequestsPanel } from "@/components/ops/GuestServiceRequestsPanel";
 import { useAuth, useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
@@ -76,23 +77,23 @@ function HousekeepingPage() {
   const { data: auth } = useAuth();
   const canAssign = auth?.user.role === "OWNER" || auth?.user.role === "GM";
   const queryClient = useQueryClient();
-  const { selectedPropertyId } = usePropertyContext();
+  const { filterPropertyId } = usePropertyContext();
 
   const rooms = useQuery({
-    queryKey: ["rooms", selectedPropertyId],
-    queryFn: () => listRooms(selectedPropertyId),
+    queryKey: ["rooms", filterPropertyId],
+    queryFn: () => listRooms(filterPropertyId),
     enabled: isReady,
   });
   const reservations = useQuery({
-    queryKey: ["reservations", selectedPropertyId],
-    queryFn: () => listReservations(selectedPropertyId),
+    queryKey: ["reservations", filterPropertyId],
+    queryFn: () => listReservations(filterPropertyId),
     enabled: isReady,
   });
   const staff = useQuery({ queryKey: ["staff"], queryFn: listStaff, enabled: isReady && canAssign });
   const housekeepers = (staff.data ?? []).filter((s) => s.role === "HOUSEKEEPING");
   const activity = useQuery({
-    queryKey: ["staff-activity", selectedPropertyId],
-    queryFn: () => listStaffActivity(selectedPropertyId),
+    queryKey: ["staff-activity", filterPropertyId],
+    queryFn: () => listStaffActivity(filterPropertyId),
     enabled: isReady && canAssign,
   });
 
@@ -124,9 +125,12 @@ function HousekeepingPage() {
 
   return (
     <OpsShell brand="Hospitality" role={`Housekeeping · ${user!.email}`} items={getNavForRole(user!.role)}>
-      <div className="flex items-center gap-3">
-        <ClipboardList className="h-5 w-5 text-primary" />
-        <h1 className="font-sans text-2xl font-semibold tracking-tight">Housekeeping</h1>
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <ClipboardList className="h-5 w-5 text-primary" />
+          <h1 className="font-sans text-2xl font-semibold tracking-tight">Housekeeping</h1>
+        </div>
+        <PropertySwitcher />
       </div>
       <p className="mt-2 text-sm text-subtle">
         Every room's real servicing status. Move a room forward as work happens — nothing here is simulated.

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Download, ListChecks, Loader2 } from "lucide-react";
 import { OpsShell } from "@/components/ops/OpsShell";
+import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import { listReservations } from "@/lib/api/reservations";
@@ -31,19 +32,23 @@ function downloadCsv(filename: string, rows: (string | number)[][]) {
 
 function ReportsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "ACCOUNTING"]);
-  const { selectedPropertyId } = usePropertyContext();
+  const { filterPropertyId } = usePropertyContext();
 
   const reservations = useQuery({
-    queryKey: ["reservations", selectedPropertyId],
-    queryFn: () => listReservations(selectedPropertyId),
+    queryKey: ["reservations", filterPropertyId],
+    queryFn: () => listReservations(filterPropertyId),
     enabled: isReady,
   });
   const payments = useQuery({
-    queryKey: ["payments", selectedPropertyId],
-    queryFn: () => listPayments(selectedPropertyId),
+    queryKey: ["payments", filterPropertyId],
+    queryFn: () => listPayments(filterPropertyId),
     enabled: isReady,
   });
-  const guests = useQuery({ queryKey: ["guests"], queryFn: listGuests, enabled: isReady });
+  const guests = useQuery({
+    queryKey: ["guests", filterPropertyId],
+    queryFn: () => listGuests(filterPropertyId),
+    enabled: isReady,
+  });
 
   if (isLoading || !isReady) {
     return (
@@ -97,9 +102,12 @@ function ReportsPage() {
 
   return (
     <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={getNavForRole(user!.role)}>
-      <div className="flex items-center gap-3">
-        <ListChecks className="h-5 w-5 text-primary" />
-        <h1 className="font-sans text-2xl font-semibold tracking-tight">Reports</h1>
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <ListChecks className="h-5 w-5 text-primary" />
+          <h1 className="font-sans text-2xl font-semibold tracking-tight">Reports</h1>
+        </div>
+        <PropertySwitcher />
       </div>
       <p className="mt-2 text-sm text-subtle">Export your live data as CSV for accounting, audits, or further analysis.</p>
 

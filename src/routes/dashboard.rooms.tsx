@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { BedDouble, Loader2 } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
+import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import { listRooms } from "@/lib/api/tenants";
@@ -29,10 +30,10 @@ const TILE: Record<RoomStatus, string> = {
 
 function RoomsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING"]);
-  const { selectedPropertyId } = usePropertyContext();
+  const { filterPropertyId } = usePropertyContext();
   const rooms = useQuery({
-    queryKey: ["rooms", selectedPropertyId],
-    queryFn: () => listRooms(selectedPropertyId),
+    queryKey: ["rooms", filterPropertyId],
+    queryFn: () => listRooms(filterPropertyId),
     enabled: isReady,
   });
 
@@ -52,9 +53,12 @@ function RoomsPage() {
 
   return (
     <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={getNavForRole(user!.role)}>
-      <div className="flex items-center gap-3">
-        <BedDouble className="h-5 w-5 text-primary" />
-        <h1 className="font-sans text-2xl font-semibold tracking-tight">Rooms</h1>
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <BedDouble className="h-5 w-5 text-primary" />
+          <h1 className="font-sans text-2xl font-semibold tracking-tight">Rooms</h1>
+        </div>
+        <PropertySwitcher />
       </div>
 
       <div className="mt-8 grid gap-4 md:grid-cols-4">

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, Wallet } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
+import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import {
@@ -32,23 +33,23 @@ export const Route = createFileRoute("/dashboard/accounting")({
 
 function AccountingPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "ACCOUNTING"]);
-  const { selectedPropertyId } = usePropertyContext();
+  const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 
   const summary = useQuery({
-    queryKey: ["accounting", "summary", selectedPropertyId],
-    queryFn: () => getAccountingSummary(selectedPropertyId),
-    enabled: Boolean(selectedPropertyId) && isReady,
+    queryKey: ["accounting", "summary", filterPropertyId],
+    queryFn: () => getAccountingSummary(filterPropertyId),
+    enabled: isReady,
   });
   const expenses = useQuery({
-    queryKey: ["expenses", selectedPropertyId],
-    queryFn: () => listExpenses(selectedPropertyId),
-    enabled: Boolean(selectedPropertyId) && isReady,
+    queryKey: ["expenses", filterPropertyId],
+    queryFn: () => listExpenses(filterPropertyId),
+    enabled: isReady,
   });
   const byDepartment = useQuery({
-    queryKey: ["accounting", "revenue-by-department", selectedPropertyId],
-    queryFn: () => getRevenueByDepartment(selectedPropertyId),
-    enabled: Boolean(selectedPropertyId) && isReady,
+    queryKey: ["accounting", "revenue-by-department", filterPropertyId],
+    queryFn: () => getRevenueByDepartment(filterPropertyId),
+    enabled: isReady,
   });
 
   if (isLoading || !isReady) {
@@ -66,15 +67,18 @@ function AccountingPage() {
           <Wallet className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Accounting</h1>
         </div>
-        {selectedPropertyId && (
-          <NewExpenseDialog
-            propertyId={selectedPropertyId}
-            onCreated={() => {
-              queryClient.invalidateQueries({ queryKey: ["expenses"] });
-              queryClient.invalidateQueries({ queryKey: ["accounting", "summary"] });
-            }}
-          />
-        )}
+        <div className="flex items-center gap-3">
+          <PropertySwitcher />
+          {filterPropertyId && (
+            <NewExpenseDialog
+              propertyId={filterPropertyId}
+              onCreated={() => {
+                queryClient.invalidateQueries({ queryKey: ["expenses"] });
+                queryClient.invalidateQueries({ queryKey: ["accounting", "summary"] });
+              }}
+            />
+          )}
+        </div>
       </div>
       <p className="mt-2 text-sm text-subtle">Revenue collected, money spent, and the difference.</p>
 

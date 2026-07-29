@@ -101,6 +101,21 @@ export async function setGuestPasswordFromToken(
   });
 }
 
+// Clears the guest's password the moment their stay ends — an immediate,
+// full lockout rather than the earlier READONLY-only downgrade. A session
+// token issued before checkout is still cryptographically valid, so this
+// alone doesn't kill an already-open session; requireGuestAuth checks
+// passwordHash live on every request specifically so clearing it here
+// actually takes effect immediately, not just on the next login attempt.
+// Their NEXT stay reactivates the portal exactly like a first-time guest —
+// activateGuestPortal already only issues a new password-setup email when
+// !guest.passwordHash, so this reuses that path with no new mechanism.
+export async function expireGuestPassword(tenantId: string, guestId: string) {
+  return withTenant(tenantId, (tx) =>
+    tx.guest.update({ where: { id: guestId }, data: { passwordHash: null } }),
+  );
+}
+
 // Same email-collision rule as registration — a guest changing their email
 // to one another passworded account already logs in with would silently
 // let two accounts share a sign-in identity, so it's rejected the same way.

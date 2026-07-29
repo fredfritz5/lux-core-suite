@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CalendarCheck, Loader2, MoreHorizontal, Plus } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
+import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import {
@@ -80,13 +81,13 @@ function matchesTab(r: Reservation, tab: Tab, today: string) {
 
 function ReservationsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK"]);
-  const { selectedPropertyId } = usePropertyContext();
+  const { filterPropertyId } = usePropertyContext();
   const [tab, setTab] = useState<Tab>("All");
   const queryClient = useQueryClient();
 
   const reservations = useQuery({
-    queryKey: ["reservations", selectedPropertyId],
-    queryFn: () => listReservations(selectedPropertyId),
+    queryKey: ["reservations", filterPropertyId],
+    queryFn: () => listReservations(filterPropertyId),
     enabled: isReady,
   });
 
@@ -134,7 +135,10 @@ function ReservationsPage() {
           <CalendarCheck className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Reservations</h1>
         </div>
-        <NewReservationDialog propertyId={selectedPropertyId} onCreated={invalidate} />
+        <div className="flex items-center gap-3">
+          <PropertySwitcher />
+          <NewReservationDialog propertyId={filterPropertyId} onCreated={invalidate} />
+        </div>
       </div>
 
       <div className="mt-8 grid gap-4 md:grid-cols-4">

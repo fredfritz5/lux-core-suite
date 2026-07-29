@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, ShieldAlert } from "lucide-react";
 import { OpsShell, StatCard } from "@/components/ops/OpsShell";
+import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import {
@@ -38,12 +39,12 @@ const TYPE_TONE: Record<SecurityLogType, string> = {
 
 function SecurityPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "SECURITY"]);
-  const { selectedPropertyId } = usePropertyContext();
+  const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 
   const logs = useQuery({
-    queryKey: ["security-logs", selectedPropertyId],
-    queryFn: () => listSecurityLogs(selectedPropertyId),
+    queryKey: ["security-logs", filterPropertyId],
+    queryFn: () => listSecurityLogs(filterPropertyId),
     enabled: isReady,
   });
 
@@ -72,7 +73,10 @@ function SecurityPage() {
           <ShieldAlert className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Security</h1>
         </div>
-        <NewLogDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["security-logs"] })} />
+        <div className="flex items-center gap-3">
+          <PropertySwitcher />
+          <NewLogDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["security-logs"] })} />
+        </div>
       </div>
       <p className="mt-2 text-sm text-subtle">Visitor log, incidents and patrol notes for your property.</p>
 

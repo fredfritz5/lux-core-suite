@@ -2,15 +2,28 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Building2, Loader2, Plus } from "lucide-react";
+import { Building2, Loader2, Plus, Trash2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { MediaUploader } from "@/components/ops/MediaUploader";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider } from "@/hooks/use-property-context";
+import { ApiError } from "@/lib/api/client";
 import {
   createProperty,
   createRoom,
   createRoomType,
+  deleteProperty,
   listProperties,
   listRoomTypes,
   listRooms,
@@ -61,7 +74,50 @@ function NewPropertyForm({ onCreated }: { onCreated: () => void }) {
   );
 }
 
-function PropertyCard({ propertyId, propertyName }: { propertyId: string; propertyName: string }) {
+function DeletePropertyButton({ propertyId, propertyName, onDeleted }: { propertyId: string; propertyName: string; onDeleted: () => void }) {
+  const remove = useMutation({
+    mutationFn: () => deleteProperty(propertyId),
+    onSuccess: () => {
+      toast.success(`${propertyName} deleted`);
+      onDeleted();
+    },
+    onError: (error: unknown) =>
+      toast.error(error instanceof ApiError ? error.message : "Could not delete this property."),
+  });
+
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger className="text-subtle hover:text-destructive">
+        <Trash2 className="h-4 w-4" />
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete {propertyName}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This can only succeed if the property has never had a reservation, order, or other real activity — if it
+            has, deletion will be blocked rather than destroying that history. This can't be undone.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={() => remove.mutate()} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+            {remove.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Delete"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+function PropertyCard({
+  propertyId,
+  propertyName,
+  onDeleted,
+}: {
+  propertyId: string;
+  propertyName: string;
+  onDeleted: () => void;
+}) {
   const queryClient = useQueryClient();
   const [rtName, setRtName] = useState("");
   const [rtPrice, setRtPrice] = useState("");
@@ -93,7 +149,7 @@ function PropertyCard({ propertyId, propertyName }: { propertyId: string; proper
   });
 
   return (
-    <Panel title={propertyName}>
+    <Panel title={propertyName} action={<DeletePropertyButton propertyId={propertyId} propertyName={propertyName} onDeleted={onDeleted} />}>
       <div className="p-6 grid gap-8 md:grid-cols-2">
         <div>
           <div className="eyebrow">Room types</div>
@@ -215,7 +271,12 @@ function PropertiesPage() {
       ) : (
         <div className="mt-8 space-y-8">
           {(properties.data ?? []).map((p) => (
-            <PropertyCard key={p.id} propertyId={p.id} propertyName={p.name} />
+            <PropertyCard
+              key={p.id}
+              propertyId={p.id}
+              propertyName={p.name}
+              onDeleted={() => queryClient.invalidateQueries({ queryKey: ["properties"] })}
+            />
           ))}
         </div>
       )}

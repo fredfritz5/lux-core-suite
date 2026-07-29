@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CheckCircle2, IdCard, Key, Loader2, Mail, Plus, Receipt, Search } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
+import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { GuestServiceRequestsPanel } from "@/components/ops/GuestServiceRequestsPanel";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
@@ -70,16 +71,16 @@ const ROOM_TILE: Record<RoomStatus, string> = {
 function FrontDeskPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK"]);
   const queryClient = useQueryClient();
-  const { selectedPropertyId } = usePropertyContext();
+  const { filterPropertyId } = usePropertyContext();
 
   const reservations = useQuery({
-    queryKey: ["reservations", selectedPropertyId],
-    queryFn: () => listReservations(selectedPropertyId),
+    queryKey: ["reservations", filterPropertyId],
+    queryFn: () => listReservations(filterPropertyId),
     enabled: isReady,
   });
   const rooms = useQuery({
-    queryKey: ["rooms", selectedPropertyId],
-    queryFn: () => listRooms(selectedPropertyId),
+    queryKey: ["rooms", filterPropertyId],
+    queryFn: () => listRooms(filterPropertyId),
     enabled: isReady,
   });
 
@@ -114,7 +115,10 @@ function FrontDeskPage() {
           <div className="eyebrow">Today</div>
           <h1 className="font-sans text-2xl font-semibold tracking-tight mt-2">Front desk</h1>
         </div>
-        <NewReservationDialog propertyId={selectedPropertyId} onCreated={invalidate} />
+        <div className="flex items-center gap-3">
+          <PropertySwitcher />
+          <NewReservationDialog propertyId={filterPropertyId} onCreated={invalidate} />
+        </div>
       </div>
       <p className="mt-2 text-sm text-subtle">Check guests in, check them out, and take walk-ins — everything the desk needs for today.</p>
 

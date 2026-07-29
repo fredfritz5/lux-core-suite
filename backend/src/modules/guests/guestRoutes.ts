@@ -11,8 +11,14 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
+    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
+    // Guest has no propertyId of its own — a guest belongs to the tenant,
+    // not to a single property — so "guests at property X" means "guests
+    // with at least one reservation there," filtered via the relation
+    // rather than a column on Guest itself.
     const guests = await withTenant(tenantId, (tx) =>
       tx.guest.findMany({
+        where: propertyId ? { reservations: { some: { propertyId } } } : undefined,
         include: {
           reservations: {
             orderBy: { checkIn: "desc" },

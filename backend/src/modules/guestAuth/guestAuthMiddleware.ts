@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import type { Request, Response, NextFunction } from "express";
 import { env } from "../../config/env.js";
+import { withTenant } from "../../shared/db/tenantContext.js";
 
 // A distinct cookie name from both the staff session (hc_session) and the
 // super-admin session (hc_super_session) — a guest, a staff member, and a
@@ -23,7 +24,7 @@ declare global {
   }
 }
 
-export function requireGuestAuth(req: Request, res: Response, next: NextFunction): void {
+export async function requireGuestAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   const token = req.cookies?.[GUEST_SESSION_COOKIE_NAME];
   if (!token) {
     res.status(401).json({ error: "Not logged in" });
@@ -40,6 +41,21 @@ export function requireGuestAuth(req: Request, res: Response, next: NextFunction
       res.status(401).json({ error: "Invalid session" });
       return;
     }
+
+    // Checked live, not just trusted from the JWT's signature — a guest's
+    // password is cleared the instant their stay checks out (see
+    // checkoutPasswordExpirySubscriber.ts), and a session token issued
+    // before that moment is still cryptographically valid on its own. This
+    // lookup is what actually makes checkout an *immediate* lockout rather
+    // than one that only takes effect the next time someone tries to log in.
+    const guest = await withTenant(payload.tenantId, (tx) =>
+      tx.guest.findUnique({ where: { id: payload.sub }, select: { passwordHash: true } }),
+    );
+    if (!guest || !guest.passwordHash) {
+      res.status(401).json({ error: "Your session has expired — please log in again." });
+      return;
+    }
+
     req.guestAuth = { guestId: payload.sub, tenantId: payload.tenantId };
     next();
   } catch {
