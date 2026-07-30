@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { Property, Room, RoomType, StaffUser, TenantSettings, UserRole } from "./types";
+import type { BedType, Property, Room, RoomAmenity, RoomCategory, RoomType, StaffUser, TenantSettings, UserRole } from "./types";
 
 export function registerTenant(input: { name: string; ownerEmail: string; ownerPassword: string }) {
   return api.post<TenantSettings>("/tenants", input);
@@ -29,20 +29,66 @@ export function deleteProperty(propertyId: string) {
   return api.delete<void>(`/properties/${propertyId}`);
 }
 
+export interface RoomTypeDetails {
+  category?: RoomCategory;
+  description?: string;
+  weekendPrice?: number;
+  holidayPrice?: number;
+  extraAdultCharge?: number;
+  extraChildCharge?: number;
+  maxAdults?: number;
+  maxChildren?: number;
+  maxOccupancy?: number;
+  numberOfBeds?: number;
+  bedConfiguration?: BedType[];
+  sizeSqm?: number;
+  sizeSqft?: number;
+  amenities?: RoomAmenity[];
+  smokingAllowed?: boolean;
+  petsAllowed?: boolean;
+  partiesAllowed?: boolean;
+  extraBedAllowed?: boolean;
+  childrenAllowed?: boolean;
+  visibility?: boolean;
+  minStay?: number;
+  maxStay?: number;
+  instantBooking?: boolean;
+  advanceBookingWindowDays?: number;
+  cancellationPolicy?: string;
+  refundPolicy?: string;
+  videoTourUrl?: string;
+  tour360Url?: string;
+}
+
 export function listRoomTypes(propertyId?: string) {
   return api.get<RoomType[]>(propertyId ? `/room-types?propertyId=${propertyId}` : "/room-types");
 }
 
-export function createRoomType(input: { propertyId: string; name: string; basePrice: number }) {
+export function createRoomType(input: { propertyId: string; name: string; basePrice: number } & RoomTypeDetails) {
   return api.post<RoomType>("/room-types", input);
+}
+
+export function updateRoomType(roomTypeId: string, input: { name?: string; basePrice?: number } & RoomTypeDetails) {
+  return api.patch<RoomType>(`/room-types/${roomTypeId}`, input);
 }
 
 export function listRooms(propertyId?: string) {
   return api.get<Room[]>(propertyId ? `/rooms?propertyId=${propertyId}` : "/rooms");
 }
 
-export function createRoom(input: { propertyId: string; roomTypeId: string; label: string }) {
+export function createRoom(input: { propertyId: string; roomTypeId: string; label: string; name?: string; floor?: string; wing?: string }) {
   return api.post<Room>("/rooms", input);
+}
+
+export function createRoomsBulk(input: {
+  propertyId: string;
+  roomTypeId: string;
+  labels: string[];
+  name?: string;
+  floor?: string;
+  wing?: string;
+}) {
+  return api.post<Room[]>("/rooms/bulk", input);
 }
 
 export function listStaff() {

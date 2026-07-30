@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { Building2, Loader2, Plus, Trash2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { MediaUploader } from "@/components/ops/MediaUploader";
+import { RoomTypeFormDialog } from "@/components/rooms/RoomTypeFormDialog";
+import { BulkCreateRoomsDialog } from "@/components/rooms/BulkCreateRoomsDialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,13 +24,13 @@ import { ApiError } from "@/lib/api/client";
 import {
   createProperty,
   createRoom,
-  createRoomType,
   deleteProperty,
   listProperties,
   listRoomTypes,
   listRooms,
 } from "@/lib/api/tenants";
 import { currency } from "@/lib/format";
+import { ROOM_CATEGORY_LABELS } from "@/lib/room-taxonomy";
 import { useNavForRole } from "@/lib/role-nav";
 
 export const Route = createFileRoute("/dashboard/properties")({
@@ -119,24 +121,11 @@ function PropertyCard({
   onDeleted: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [rtName, setRtName] = useState("");
-  const [rtPrice, setRtPrice] = useState("");
   const [roomLabel, setRoomLabel] = useState("");
   const [roomTypeId, setRoomTypeId] = useState("");
 
   const roomTypes = useQuery({ queryKey: ["room-types", propertyId], queryFn: () => listRoomTypes(propertyId) });
   const rooms = useQuery({ queryKey: ["rooms", propertyId], queryFn: () => listRooms(propertyId) });
-
-  const createType = useMutation({
-    mutationFn: () => createRoomType({ propertyId, name: rtName, basePrice: Number(rtPrice) }),
-    onSuccess: () => {
-      setRtName("");
-      setRtPrice("");
-      queryClient.invalidateQueries({ queryKey: ["room-types", propertyId] });
-      toast.success("Room type added");
-    },
-    onError: () => toast.error("Could not add the room type."),
-  });
 
   const createRoomMut = useMutation({
     mutationFn: () => createRoom({ propertyId, roomTypeId, label: roomLabel }),
@@ -152,13 +141,44 @@ function PropertyCard({
     <Panel title={propertyName} action={<DeletePropertyButton propertyId={propertyId} propertyName={propertyName} onDeleted={onDeleted} />}>
       <div className="p-6 grid gap-8 md:grid-cols-2">
         <div>
-          <div className="eyebrow">Room types</div>
+          <div className="flex items-center justify-between">
+            <div className="eyebrow">Room types</div>
+            <RoomTypeFormDialog
+              propertyId={propertyId}
+              trigger={
+                <button type="button" className="btn-ghost text-xs">
+                  <Plus className="h-3.5 w-3.5" /> New room type
+                </button>
+              }
+            />
+          </div>
           <ul className="mt-4 space-y-4">
             {(roomTypes.data ?? []).map((rt) => (
               <li key={rt.id} className="border-b border-hairline pb-4">
-                <div className="flex justify-between text-sm">
-                  <span>{rt.name}</span>
-                  <span className="text-subtle">{currency(rt.basePrice)} / night</span>
+                <div className="flex justify-between items-start text-sm gap-2">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">{rt.name}</span>
+                      <span className="text-[10px] uppercase tracking-wide text-subtle border border-hairline px-1.5 py-0.5">
+                        {ROOM_CATEGORY_LABELS[rt.category]}
+                      </span>
+                      {!rt.visibility && (
+                        <span className="text-[10px] uppercase tracking-wide text-subtle">Hidden</span>
+                      )}
+                    </div>
+                    <div className="text-xs text-subtle mt-1">
+                      {rt.maxOccupancy ? `Sleeps ${rt.maxOccupancy} · ` : ""}
+                      {rt.amenities.length} amenities
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-subtle">{currency(rt.basePrice)} / night</span>
+                    <RoomTypeFormDialog
+                      propertyId={propertyId}
+                      existing={rt}
+                      trigger={<button className="text-xs text-subtle hover:text-foreground underline">Edit</button>}
+                    />
+                  </div>
                 </div>
                 <div className="mt-2">
                   <MediaUploader category="ROOM" linkedToId={rt.id} label="Photos" />
@@ -166,34 +186,21 @@ function PropertyCard({
               </li>
             ))}
           </ul>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (rtName.trim() && rtPrice) createType.mutate();
-            }}
-            className="mt-4 flex gap-2"
-          >
-            <input
-              value={rtName}
-              onChange={(e) => setRtName(e.target.value)}
-              placeholder="Room type name"
-              className="flex-1 border-b border-foreground/60 bg-transparent px-1 py-1.5 text-sm outline-none"
-            />
-            <input
-              value={rtPrice}
-              onChange={(e) => setRtPrice(e.target.value)}
-              placeholder="Rate/night"
-              type="number"
-              className="w-28 border-b border-foreground/60 bg-transparent px-1 py-1.5 text-sm outline-none"
-            />
-            <button type="submit" disabled={createType.isPending} className="btn-ghost text-xs">
-              Add
-            </button>
-          </form>
         </div>
 
         <div>
-          <div className="eyebrow">Rooms</div>
+          <div className="flex items-center justify-between">
+            <div className="eyebrow">Rooms</div>
+            <BulkCreateRoomsDialog
+              propertyId={propertyId}
+              roomTypes={roomTypes.data ?? []}
+              trigger={
+                <button type="button" className="btn-ghost text-xs">
+                  <Plus className="h-3.5 w-3.5" /> Bulk create
+                </button>
+              }
+            />
+          </div>
           <ul className="mt-4 flex flex-wrap gap-2">
             {(rooms.data ?? []).map((r) => (
               <li key={r.id} className="border border-hairline px-3 py-1 text-sm">

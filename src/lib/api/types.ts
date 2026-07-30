@@ -42,14 +42,135 @@ export interface Property {
   createdAt: string;
 }
 
+export type RoomCategory =
+  | "STANDARD"
+  | "SUPERIOR"
+  | "DELUXE"
+  | "EXECUTIVE"
+  | "SUITE"
+  | "FAMILY"
+  | "ACCESSIBLE"
+  | "SPECIALTY"
+  | "LONG_STAY";
+
+export type BedType = "SINGLE" | "DOUBLE" | "QUEEN" | "KING" | "TWIN" | "SOFA_BED" | "BUNK_BED";
+
+export type RoomAmenity =
+  // Comfort
+  | "AIR_CONDITIONING"
+  | "HEATING"
+  | "CEILING_FAN"
+  | "BLACKOUT_CURTAINS"
+  | "SOUNDPROOF_ROOM"
+  | "PRIVATE_BALCONY"
+  | "TERRACE"
+  | "SEATING_AREA"
+  | "WORK_DESK"
+  | "WARDROBE"
+  | "IRON"
+  | "IRONING_BOARD"
+  | "SAFE"
+  | "ALARM_CLOCK"
+  // Bedroom
+  | "PREMIUM_MATTRESS"
+  | "LUXURY_LINEN"
+  | "EXTRA_PILLOWS"
+  | "BABY_COT_AVAILABLE"
+  | "MOSQUITO_NET"
+  // Bathroom
+  | "PRIVATE_BATHROOM"
+  | "BATHTUB"
+  | "SHOWER"
+  | "JACUZZI"
+  | "BIDET"
+  | "HAIR_DRYER"
+  | "BATHROBES"
+  | "SLIPPERS"
+  | "TOWELS"
+  | "COMPLIMENTARY_TOILETRIES"
+  | "VANITY_MIRROR"
+  // Entertainment
+  | "SMART_TV"
+  | "CABLE_TV"
+  | "NETFLIX_READY"
+  | "STREAMING_SERVICES"
+  | "BLUETOOTH_SPEAKER"
+  // Internet
+  | "FREE_WIFI"
+  | "ETHERNET_CONNECTION"
+  // Kitchen
+  | "MINI_FRIDGE"
+  | "MICROWAVE"
+  | "COFFEE_MACHINE"
+  | "ELECTRIC_KETTLE"
+  | "DINING_TABLE"
+  | "KITCHENETTE"
+  | "MINI_BAR"
+  // Food & beverage
+  | "COMPLIMENTARY_WATER"
+  | "COMPLIMENTARY_TEA"
+  | "COMPLIMENTARY_COFFEE"
+  | "WELCOME_DRINK"
+  | "FRUIT_BASKET"
+  // Views
+  | "OCEAN_VIEW"
+  | "POOL_VIEW"
+  | "GARDEN_VIEW"
+  | "CITY_VIEW"
+  | "MOUNTAIN_VIEW"
+  | "LAKE_VIEW"
+  | "COURTYARD_VIEW"
+  // Accessibility
+  | "WHEELCHAIR_ACCESSIBLE"
+  | "ELEVATOR_ACCESS"
+  | "GRAB_RAILS"
+  | "WIDE_DOORWAY"
+  // Business
+  | "OFFICE_CHAIR"
+  | "CHARGING_STATION"
+  | "USB_CHARGING_PORTS"
+  // Security
+  | "SMOKE_DETECTOR"
+  | "CARBON_MONOXIDE_DETECTOR"
+  | "ELECTRONIC_DOOR_LOCK"
+  | "CCTV_CORRIDOR";
+
 // Prisma serializes Decimal fields as strings over JSON — never trust these
 // to already be numbers; run them through Number(...) before doing math.
 export interface RoomType {
   id: string;
   tenantId: string;
   propertyId: string;
+  category: RoomCategory;
   name: string;
+  description: string | null;
   basePrice: string;
+  weekendPrice: string | null;
+  holidayPrice: string | null;
+  extraAdultCharge: string | null;
+  extraChildCharge: string | null;
+  maxAdults: number | null;
+  maxChildren: number | null;
+  maxOccupancy: number | null;
+  numberOfBeds: number | null;
+  bedConfiguration: BedType[];
+  sizeSqm: string | null;
+  sizeSqft: string | null;
+  amenities: RoomAmenity[];
+  smokingAllowed: boolean;
+  petsAllowed: boolean;
+  partiesAllowed: boolean;
+  extraBedAllowed: boolean;
+  childrenAllowed: boolean;
+  visibility: boolean;
+  minStay: number | null;
+  maxStay: number | null;
+  instantBooking: boolean;
+  advanceBookingWindowDays: number | null;
+  cancellationPolicy: string | null;
+  refundPolicy: string | null;
+  videoTourUrl: string | null;
+  tour360Url: string | null;
   createdAt: string;
 }
 
@@ -68,8 +189,17 @@ export interface Room {
   propertyId: string;
   roomTypeId: string;
   label: string;
+  name: string | null;
+  floor: string | null;
+  wing: string | null;
   status: RoomStatus;
   assignedToUserId: string | null;
+  lastCleanedAt: string | null;
+  lastInspectedAt: string | null;
+  linenChanged: boolean;
+  towelsReplaced: boolean;
+  maintenanceNeeded: boolean;
+  outOfOrderReason: string | null;
   createdAt: string;
   roomType?: RoomType;
   property?: Property;

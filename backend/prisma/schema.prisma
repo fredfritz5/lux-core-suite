@@ -231,12 +231,157 @@ model Property {
   @@map("properties")
 }
 
+// The 9 top-level groupings hotels actually organize room types under —
+// name stays free text (e.g. "Executive King Room") so a property can
+// call its own room types whatever it wants; category is the fixed,
+// reportable axis (grouping, filtering, and the guest site's category
+// picker all key off this, not off parsing free-text names).
+enum RoomCategory {
+  STANDARD
+  SUPERIOR
+  DELUXE
+  EXECUTIVE
+  SUITE
+  FAMILY
+  ACCESSIBLE
+  SPECIALTY
+  LONG_STAY
+}
+
+enum BedType {
+  SINGLE
+  DOUBLE
+  QUEEN
+  KING
+  TWIN
+  SOFA_BED
+  BUNK_BED
+}
+
+// Every real amenity a room type can offer, as actual checkboxes rather
+// than a free-text field — chosen deliberately over a text field so
+// filtering/reporting/the guest site's amenity icons all work off real,
+// consistent values instead of parsing whatever a staff member typed.
+enum RoomAmenity {
+  // Comfort
+  AIR_CONDITIONING
+  HEATING
+  CEILING_FAN
+  BLACKOUT_CURTAINS
+  SOUNDPROOF_ROOM
+  PRIVATE_BALCONY
+  TERRACE
+  SEATING_AREA
+  WORK_DESK
+  WARDROBE
+  IRON
+  IRONING_BOARD
+  SAFE
+  ALARM_CLOCK
+  // Bedroom
+  PREMIUM_MATTRESS
+  LUXURY_LINEN
+  EXTRA_PILLOWS
+  BABY_COT_AVAILABLE
+  MOSQUITO_NET
+  // Bathroom
+  PRIVATE_BATHROOM
+  BATHTUB
+  SHOWER
+  JACUZZI
+  BIDET
+  HAIR_DRYER
+  BATHROBES
+  SLIPPERS
+  TOWELS
+  COMPLIMENTARY_TOILETRIES
+  VANITY_MIRROR
+  // Entertainment
+  SMART_TV
+  CABLE_TV
+  NETFLIX_READY
+  STREAMING_SERVICES
+  BLUETOOTH_SPEAKER
+  // Internet
+  FREE_WIFI
+  ETHERNET_CONNECTION
+  // Kitchen
+  MINI_FRIDGE
+  MICROWAVE
+  COFFEE_MACHINE
+  ELECTRIC_KETTLE
+  DINING_TABLE
+  KITCHENETTE
+  MINI_BAR
+  // Food & beverage
+  COMPLIMENTARY_WATER
+  COMPLIMENTARY_TEA
+  COMPLIMENTARY_COFFEE
+  WELCOME_DRINK
+  FRUIT_BASKET
+  // Views
+  OCEAN_VIEW
+  POOL_VIEW
+  GARDEN_VIEW
+  CITY_VIEW
+  MOUNTAIN_VIEW
+  LAKE_VIEW
+  COURTYARD_VIEW
+  // Accessibility
+  WHEELCHAIR_ACCESSIBLE
+  ELEVATOR_ACCESS
+  GRAB_RAILS
+  WIDE_DOORWAY
+  // Business
+  OFFICE_CHAIR
+  CHARGING_STATION
+  USB_CHARGING_PORTS
+  // Security
+  SMOKE_DETECTOR
+  CARBON_MONOXIDE_DETECTOR
+  ELECTRONIC_DOOR_LOCK
+  CCTV_CORRIDOR
+}
+
 model RoomType {
-  id         String   @id @default(cuid())
+  id         String       @id @default(cuid())
   tenantId   String
   propertyId String
+  category   RoomCategory @default(STANDARD)
   name       String
+  description String?
   basePrice  Decimal  @db.Decimal(10, 2)
+  // All optional/defaulted — every field below is a genuine enrichment a
+  // property can fill in over time, never a blocker to creating a room
+  // type with just a name and a price the way this always worked before.
+  weekendPrice     Decimal? @db.Decimal(10, 2)
+  holidayPrice     Decimal? @db.Decimal(10, 2)
+  extraAdultCharge Decimal? @db.Decimal(10, 2)
+  extraChildCharge Decimal? @db.Decimal(10, 2)
+  maxAdults        Int?
+  maxChildren      Int?
+  maxOccupancy     Int?
+  numberOfBeds     Int?
+  bedConfiguration BedType[]      @default([])
+  sizeSqm          Decimal?       @db.Decimal(6, 2)
+  sizeSqft         Decimal?       @db.Decimal(6, 2)
+  amenities        RoomAmenity[]  @default([])
+  smokingAllowed   Boolean        @default(false)
+  petsAllowed      Boolean        @default(false)
+  partiesAllowed   Boolean        @default(false)
+  extraBedAllowed  Boolean        @default(true)
+  childrenAllowed  Boolean        @default(true)
+  // Whether this room type is shown on the public guest site at all —
+  // lets a property finish setting one up privately before it's bookable.
+  visibility       Boolean        @default(true)
+  minStay          Int?
+  maxStay          Int?
+  instantBooking   Boolean        @default(true)
+  advanceBookingWindowDays Int?
+  cancellationPolicy String?
+  refundPolicy        String?
+  videoTourUrl        String?
+  tour360Url          String?
   createdAt  DateTime @default(now())
 
   property Property @relation(fields: [propertyId], references: [id])
@@ -268,18 +413,29 @@ model Room {
   propertyId       String
   roomTypeId       String
   label            String
-  // READY, not DIRTY: DIRTY means "just vacated, needs cleaning before the
-  // next guest" — it doesn't describe a brand-new room that's never been
-  // used. Defaulting new rooms to DIRTY meant a freshly-added room could be
-  // booked and checked in, but OCCUPIED is only reachable from READY, so
-  // the room's status would silently fail to update with no error surfaced
-  // to whoever checked the guest in.
+  // Optional, distinct from label: label is the short internal identifier
+  // used everywhere today (front desk, housekeeping boards, room lists);
+  // name is an optional guest-facing display name (e.g. "Ocean Breeze")
+  // layered on top, not a replacement — keeps every existing call site
+  // that reads label working unchanged.
+  name             String?
+  floor            String?
+  wing             String?
   status           RoomStatus @default(READY)
   createdAt        DateTime   @default(now())
   // Which housekeeping staff member this room's current cleaning task is
   // assigned to — cleared automatically once the room passes inspection
   // (the task is done), not a permanent "owner" of the room.
   assignedToUserId String?
+
+  // Housekeeping detail — not shown on the guest site, only on internal
+  // housekeeping/front-desk views.
+  lastCleanedAt     DateTime?
+  lastInspectedAt   DateTime?
+  linenChanged      Boolean   @default(false)
+  towelsReplaced    Boolean   @default(false)
+  maintenanceNeeded Boolean   @default(false)
+  outOfOrderReason  String?
 
   property        Property         @relation(fields: [propertyId], references: [id])
   roomType        RoomType         @relation(fields: [roomTypeId], references: [id])
