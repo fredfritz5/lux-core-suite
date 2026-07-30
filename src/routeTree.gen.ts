@@ -30,6 +30,7 @@ import { Route as DashboardPropertiesRouteImport } from './routes/dashboard.prop
 import { Route as DashboardPermissionsRouteImport } from './routes/dashboard.permissions'
 import { Route as DashboardPaymentsRouteImport } from './routes/dashboard.payments'
 import { Route as DashboardOwnerRouteImport } from './routes/dashboard.owner'
+import { Route as DashboardMaintenanceRouteImport } from './routes/dashboard.maintenance'
 import { Route as DashboardLaundryRouteImport } from './routes/dashboard.laundry'
 import { Route as DashboardKitchenRouteImport } from './routes/dashboard.kitchen'
 import { Route as DashboardInvoicesRouteImport } from './routes/dashboard.invoices'
@@ -173,6 +174,11 @@ const DashboardPaymentsRoute = DashboardPaymentsRouteImport.update({
 const DashboardOwnerRoute = DashboardOwnerRouteImport.update({
   id: '/owner',
   path: '/owner',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardMaintenanceRoute = DashboardMaintenanceRouteImport.update({
+  id: '/maintenance',
+  path: '/maintenance',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardLaundryRoute = DashboardLaundryRouteImport.update({
@@ -403,6 +409,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/invoices': typeof DashboardInvoicesRoute
   '/dashboard/kitchen': typeof DashboardKitchenRoute
   '/dashboard/laundry': typeof DashboardLaundryRoute
+  '/dashboard/maintenance': typeof DashboardMaintenanceRoute
   '/dashboard/owner': typeof DashboardOwnerRouteWithChildren
   '/dashboard/payments': typeof DashboardPaymentsRoute
   '/dashboard/permissions': typeof DashboardPermissionsRoute
@@ -461,6 +468,7 @@ export interface FileRoutesByTo {
   '/dashboard/invoices': typeof DashboardInvoicesRoute
   '/dashboard/kitchen': typeof DashboardKitchenRoute
   '/dashboard/laundry': typeof DashboardLaundryRoute
+  '/dashboard/maintenance': typeof DashboardMaintenanceRoute
   '/dashboard/payments': typeof DashboardPaymentsRoute
   '/dashboard/permissions': typeof DashboardPermissionsRoute
   '/dashboard/properties': typeof DashboardPropertiesRoute
@@ -523,6 +531,7 @@ export interface FileRoutesById {
   '/dashboard/invoices': typeof DashboardInvoicesRoute
   '/dashboard/kitchen': typeof DashboardKitchenRoute
   '/dashboard/laundry': typeof DashboardLaundryRoute
+  '/dashboard/maintenance': typeof DashboardMaintenanceRoute
   '/dashboard/owner': typeof DashboardOwnerRouteWithChildren
   '/dashboard/payments': typeof DashboardPaymentsRoute
   '/dashboard/permissions': typeof DashboardPermissionsRoute
@@ -587,6 +596,7 @@ export interface FileRouteTypes {
     | '/dashboard/invoices'
     | '/dashboard/kitchen'
     | '/dashboard/laundry'
+    | '/dashboard/maintenance'
     | '/dashboard/owner'
     | '/dashboard/payments'
     | '/dashboard/permissions'
@@ -645,6 +655,7 @@ export interface FileRouteTypes {
     | '/dashboard/invoices'
     | '/dashboard/kitchen'
     | '/dashboard/laundry'
+    | '/dashboard/maintenance'
     | '/dashboard/payments'
     | '/dashboard/permissions'
     | '/dashboard/properties'
@@ -706,6 +717,7 @@ export interface FileRouteTypes {
     | '/dashboard/invoices'
     | '/dashboard/kitchen'
     | '/dashboard/laundry'
+    | '/dashboard/maintenance'
     | '/dashboard/owner'
     | '/dashboard/payments'
     | '/dashboard/permissions'
@@ -899,6 +911,13 @@ declare module '@tanstack/react-router' {
       path: '/owner'
       fullPath: '/dashboard/owner'
       preLoaderRoute: typeof DashboardOwnerRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/maintenance': {
+      id: '/dashboard/maintenance'
+      path: '/maintenance'
+      fullPath: '/dashboard/maintenance'
+      preLoaderRoute: typeof DashboardMaintenanceRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/laundry': {
@@ -1239,6 +1258,7 @@ interface DashboardRouteChildren {
   DashboardInvoicesRoute: typeof DashboardInvoicesRoute
   DashboardKitchenRoute: typeof DashboardKitchenRoute
   DashboardLaundryRoute: typeof DashboardLaundryRoute
+  DashboardMaintenanceRoute: typeof DashboardMaintenanceRoute
   DashboardOwnerRoute: typeof DashboardOwnerRouteWithChildren
   DashboardPaymentsRoute: typeof DashboardPaymentsRoute
   DashboardPermissionsRoute: typeof DashboardPermissionsRoute
@@ -1263,6 +1283,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardInvoicesRoute: DashboardInvoicesRoute,
   DashboardKitchenRoute: DashboardKitchenRoute,
   DashboardLaundryRoute: DashboardLaundryRoute,
+  DashboardMaintenanceRoute: DashboardMaintenanceRoute,
   DashboardOwnerRoute: DashboardOwnerRouteWithChildren,
   DashboardPaymentsRoute: DashboardPaymentsRoute,
   DashboardPermissionsRoute: DashboardPermissionsRoute,

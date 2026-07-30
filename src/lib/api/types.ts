@@ -587,6 +587,45 @@ export interface GuestServiceRequest {
   guest?: Guest;
 }
 
+// --- Maintenance ---
+
+export type MaintenanceCategory =
+  | "ELECTRICAL"
+  | "PLUMBING"
+  | "HVAC"
+  | "APPLIANCE"
+  | "FURNITURE"
+  | "STRUCTURAL"
+  | "PEST_CONTROL"
+  | "OTHER";
+
+export type MaintenancePriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+
+export type MaintenanceStatus = "REPORTED" | "ASSIGNED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+
+export interface MaintenanceTask {
+  id: string;
+  tenantId: string;
+  propertyId: string;
+  roomId: string | null;
+  category: MaintenanceCategory;
+  priority: MaintenancePriority;
+  status: MaintenanceStatus;
+  description: string;
+  cost: string | null;
+  resolutionNotes: string | null;
+  resolvedAt: string | null;
+  isRecurring: boolean;
+  recurAfterDays: number | null;
+  nextDueAt: string | null;
+  reportedByUserId: string | null;
+  assignedToUserId: string | null;
+  createdAt: string;
+  room?: Room | null;
+  reportedBy?: { id: string; email: string } | null;
+  assignedTo?: { id: string; email: string } | null;
+}
+
 // --- Media ---
 
 export type MediaCategory = "ROOM" | "FACILITY" | "GALLERY" | "PROFILE" | "HERO" | "OTHER";

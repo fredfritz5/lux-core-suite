@@ -1,0 +1,102 @@
+import { MaintenanceCategory, MaintenancePriority, MaintenanceStatus, Prisma } from "@prisma/client";
+import { withTenant } from "../../shared/db/tenantContext.js";
+import { assertValidMaintenanceTransition } from "./maintenanceStateMachine.js";
+
+export async function listMaintenanceTasks(
+  tenantId: string,
+  filters: { propertyId?: string; status?: MaintenanceStatus; roomId?: string } = {},
+) {
+  return withTenant(tenantId, (tx) =>
+    tx.maintenanceTask.findMany({
+      where: {
+        propertyId: filters.propertyId,
+        status: filters.status,
+        roomId: filters.roomId,
+      },
+      include: {
+        room: true,
+        reportedBy: { select: { id: true, email: true } },
+        assignedTo: { select: { id: true, email: true } },
+      },
+      orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+    }),
+  );
+}
+
+export async function createMaintenanceTask(
+  tenantId: string,
+  input: {
+    propertyId: string;
+    roomId?: string;
+    category?: MaintenanceCategory;
+    priority?: MaintenancePriority;
+    description: string;
+    reportedByUserId?: string;
+    isRecurring?: boolean;
+    recurAfterDays?: number;
+  },
+) {
+  return withTenant(tenantId, (tx) => tx.maintenanceTask.create({ data: { tenantId, ...input } }));
+}
+
+async function runTransition(
+  tx: Prisma.TransactionClient,
+  taskId: string,
+  to: MaintenanceStatus,
+  extra: Prisma.MaintenanceTaskUncheckedUpdateInput = {},
+) {
+  const task = await tx.maintenanceTask.findUniqueOrThrow({ where: { id: taskId } });
+  assertValidMaintenanceTransition(task.status, to);
+  return tx.maintenanceTask.update({ where: { id: taskId }, data: { status: to, ...extra } });
+}
+
+export async function assignMaintenanceTask(tenantId: string, taskId: string, userId: string) {
+  return withTenant(tenantId, (tx) => runTransition(tx, taskId, "ASSIGNED", { assignedToUserId: userId }));
+}
+
+export async function startMaintenanceTask(tenantId: string, taskId: string) {
+  return withTenant(tenantId, (tx) => runTransition(tx, taskId, "IN_PROGRESS"));
+}
+
+// Completing a recurring task creates its own successor immediately,
+// dated recurAfterDays out — a fixed AC service or fire-extinguisher
+// check shouldn't depend on a person remembering to log the next one.
+// The successor is a fresh REPORTED task, unassigned, so whoever owns
+// scheduling actually assigns it when its time comes rather than it
+// silently inheriting the previous task's assignee.
+export async function completeMaintenanceTask(
+  tenantId: string,
+  taskId: string,
+  extra: { resolutionNotes?: string; cost?: number } = {},
+) {
+  return withTenant(tenantId, async (tx) => {
+    const task = await runTransition(tx, taskId, "COMPLETED", {
+      resolvedAt: new Date(),
+      resolutionNotes: extra.resolutionNotes,
+      cost: extra.cost,
+    });
+
+    if (task.isRecurring && task.recurAfterDays) {
+      const nextDueAt = new Date(Date.now() + task.recurAfterDays * 24 * 60 * 60 * 1000);
+      await tx.maintenanceTask.create({
+        data: {
+          tenantId,
+          propertyId: task.propertyId,
+          roomId: task.roomId,
+          category: task.category,
+          priority: task.priority,
+          description: task.description,
+          isRecurring: true,
+          recurAfterDays: task.recurAfterDays,
+          nextDueAt,
+        },
+      });
+    }
+
+    return task;
+  });
+}
+
+export async function cancelMaintenanceTask(tenantId: string, taskId: string) {
+  return withTenant(tenantId, (tx) => runTransition(tx, taskId, "CANCELLED"));
+}

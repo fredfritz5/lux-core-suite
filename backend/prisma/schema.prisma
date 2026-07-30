@@ -41,6 +41,7 @@ model Tenant {
   menuItems         MenuItem[]
   kitchenOrders     KitchenOrder[]
   laundryRequests   LaundryRequest[]
+  maintenanceTasks  MaintenanceTask[]
   securityLogs      SecurityLog[]
   suppliers         Supplier[]
   purchaseOrders    PurchaseOrder[]
@@ -202,6 +203,8 @@ model User {
   tenant            Tenant             @relation(fields: [tenantId], references: [id])
   assignedRooms     Room[]             @relation("RoomAssignee")
   staffActivityLogs StaffActivityLog[]
+  maintenanceTasksReported MaintenanceTask[] @relation("MaintenanceReporter")
+  maintenanceTasksAssigned MaintenanceTask[] @relation("MaintenanceAssignee")
 
   @@index([tenantId])
   @@map("users")
@@ -220,6 +223,7 @@ model Property {
   menuItems         MenuItem[]
   kitchenOrders     KitchenOrder[]
   laundryRequests   LaundryRequest[]
+  maintenanceTasks  MaintenanceTask[]
   securityLogs      SecurityLog[]
   facilities        Facility[]
   purchaseOrders    PurchaseOrder[]
@@ -442,6 +446,7 @@ model Room {
   reservations    Reservation[]
   kitchenOrders   KitchenOrder[]
   laundryRequests LaundryRequest[]
+  maintenanceTasks MaintenanceTask[]
   channels        Channel[]
   assignedTo      User?            @relation("RoomAssignee", fields: [assignedToUserId], references: [id])
   guestServiceRequests GuestServiceRequest[]
@@ -728,6 +733,71 @@ model LaundryRequest {
 
   @@index([tenantId])
   @@map("laundry_requests")
+}
+
+// --- Maintenance ---
+
+enum MaintenanceCategory {
+  ELECTRICAL
+  PLUMBING
+  HVAC
+  APPLIANCE
+  FURNITURE
+  STRUCTURAL
+  PEST_CONTROL
+  OTHER
+}
+
+enum MaintenancePriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum MaintenanceStatus {
+  REPORTED
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model MaintenanceTask {
+  id          String              @id @default(cuid())
+  tenantId    String
+  propertyId  String
+  // Nullable — many real maintenance issues aren't about any one room at
+  // all (a broken generator, a leaking roof over the lobby, a pool pump).
+  roomId      String?
+  category    MaintenanceCategory @default(OTHER)
+  priority    MaintenancePriority @default(MEDIUM)
+  status      MaintenanceStatus   @default(REPORTED)
+  description String
+  cost        Decimal?            @db.Decimal(10, 2)
+  resolutionNotes String?
+  resolvedAt      DateTime?
+  // Preventive maintenance: when set, completing this task creates its own
+  // successor dated recurAfterDays later — a recurring AC service or
+  // fire-extinguisher check that shouldn't depend on a person remembering
+  // to log the next one by hand. nextDueAt is only ever set on the
+  // successor task itself (its own createdAt + recurAfterDays), so a
+  // maintenance calendar view can sort/filter on it directly.
+  isRecurring    Boolean  @default(false)
+  recurAfterDays Int?
+  nextDueAt      DateTime?
+  reportedByUserId String?
+  assignedToUserId String?
+  createdAt        DateTime @default(now())
+
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+  property   Property @relation(fields: [propertyId], references: [id])
+  room       Room?    @relation(fields: [roomId], references: [id])
+  reportedBy User?    @relation("MaintenanceReporter", fields: [reportedByUserId], references: [id])
+  assignedTo User?    @relation("MaintenanceAssignee", fields: [assignedToUserId], references: [id])
+
+  @@index([tenantId])
+  @@map("maintenance_tasks")
 }
 
 // --- Security ---

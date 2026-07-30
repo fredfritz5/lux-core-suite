@@ -19,6 +19,7 @@ import {
   Truck,
   Users,
   Wallet,
+  Wrench,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import type { UserRole } from "@/lib/api/types";
@@ -73,6 +74,7 @@ const NAV: NavEntry[] = [
   { label: "Kitchen", to: "/dashboard/kitchen", icon: <ChefHat className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "KITCHEN", "FRONT_DESK"], resource: "kitchen_orders" },
   { label: "Laundry", to: "/dashboard/laundry", icon: <Shirt className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "LAUNDRY", "FRONT_DESK"], resource: "laundry_request" },
   { label: "Security", to: "/dashboard/security", icon: <ShieldAlert className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "SECURITY"], resource: "security" },
+  { label: "Maintenance", to: "/dashboard/maintenance", icon: <Wrench className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING", "SECURITY"], resource: "maintenance_report" },
   { label: "Guests", to: "/dashboard/guests", icon: <Users className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK"] },
 
   // Property — setup and inventory, Owner/GM only.
