@@ -7,7 +7,7 @@ import { useRequireAuth } from "@/hooks/use-auth";
 import { listProperties, listRooms } from "@/lib/api/tenants";
 import { listPayments } from "@/lib/api/payments";
 import { getDashboardReport } from "@/lib/api/reports";
-import { getNavForRole } from "@/lib/role-nav";
+import { useNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
 
 export const Route = createFileRoute("/dashboard/owner/")({
@@ -55,7 +55,7 @@ function OwnerPage() {
   const avgOccupancy = report.data?.occupancy ?? 0;
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={getNavForRole(user!.role)}>
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={useNavForRole(user!.role)}>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div>
           <div className="eyebrow !text-primary">Portfolio</div>

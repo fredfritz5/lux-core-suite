@@ -10,7 +10,8 @@ import {
 } from "./laundryService.js";
 import { InvalidLaundryTransitionError } from "./laundryStateMachine.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
-import { requireAuth, requireRole } from "../auth/authMiddleware.js";
+import { requireAuth } from "../auth/authMiddleware.js";
+import { requirePermission } from "../permissions/permissionMiddleware.js";
 
 const router = Router();
 
@@ -37,7 +38,7 @@ const createLaundryRequestSchema = z.object({
 router.post(
   "/laundry-requests",
   requireAuth,
-  requireRole("OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING", "LAUNDRY"),
+  requirePermission("laundry_request"),
   asyncHandler(async (req, res) => {
     const parsed = createLaundryRequestSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -53,7 +54,7 @@ function registerTransitionRoute(path: string, transition: (tenantId: string, id
   router.patch(
     path,
     requireAuth,
-    requireRole("OWNER", "GM", "LAUNDRY"),
+    requirePermission("laundry_manage"),
     asyncHandler(async (req, res) => {
       try {
         const request = await transition(req.auth!.tenantId, req.params.id);

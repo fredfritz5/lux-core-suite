@@ -17,7 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createGuest, listGuests } from "@/lib/api/guests";
-import { getNavForRole } from "@/lib/role-nav";
+import { useNavForRole } from "@/lib/role-nav";
 
 export const Route = createFileRoute("/dashboard/guests")({
   head: () => ({ meta: [{ title: "Guests — Admin" }, { name: "robots", content: "noindex" }] }),
@@ -62,7 +62,7 @@ function GuestsPage() {
   });
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={getNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Users className="h-5 w-5 text-primary" />

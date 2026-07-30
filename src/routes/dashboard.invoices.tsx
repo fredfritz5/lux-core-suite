@@ -8,7 +8,7 @@ import { useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import { listReservations } from "@/lib/api/reservations";
 import { listPayments } from "@/lib/api/payments";
-import { getNavForRole } from "@/lib/role-nav";
+import { useNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
 
 export const Route = createFileRoute("/dashboard/invoices")({
@@ -62,7 +62,7 @@ function InvoicesPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={getNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <Receipt className="h-5 w-5 text-primary" />

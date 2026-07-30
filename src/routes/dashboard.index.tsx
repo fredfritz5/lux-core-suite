@@ -18,7 +18,7 @@ import { getDashboardReport } from "@/lib/api/reports";
 import { listReservations } from "@/lib/api/reservations";
 import { getMyTenant, listRooms } from "@/lib/api/tenants";
 import { currency } from "@/lib/format";
-import { getNavForRole } from "@/lib/role-nav";
+import { useNavForRole } from "@/lib/role-nav";
 import type { RoomStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/")({
@@ -84,7 +84,7 @@ function AdminPage() {
   };
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={getNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div>
           <div className="eyebrow">Today</div>

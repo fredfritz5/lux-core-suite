@@ -17,11 +17,12 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ApiError } from "@/lib/api/client";
-import { createStaff, getMyTenant, listStaff } from "@/lib/api/tenants";
-import { getNavForRole } from "@/lib/role-nav";
+import { createStaff, getMyTenant, listStaff, updateEnabledFacilityTypes } from "@/lib/api/tenants";
+import { useNavForRole } from "@/lib/role-nav";
 import { roleLabel } from "@/lib/format";
-import type { UserRole } from "@/lib/api/types";
+import type { FacilityType, TenantSettings, UserRole } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/settings")({
   head: () => ({ meta: [{ title: "Settings — Admin" }, { name: "robots", content: "noindex" }] }),
@@ -46,7 +47,7 @@ function SettingsPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={getNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Settings className="h-5 w-5 text-primary" />
@@ -65,6 +66,20 @@ function SettingsPage() {
           ) : tenant.data ? (
             <div className="p-6">
               <DomainModule tenant={tenant.data} canEditDomain={user!.role === "OWNER"} />
+            </div>
+          ) : null}
+        </Panel>
+      </div>
+
+      <div className="mt-8">
+        <Panel title="Facilities you offer">
+          {tenant.isLoading ? (
+            <div className="grid h-32 place-items-center">
+              <Loader2 className="h-5 w-5 animate-spin text-subtle" />
+            </div>
+          ) : tenant.data ? (
+            <div className="p-6">
+              <FacilityTypesForm tenant={tenant.data} canEdit={user!.role === "OWNER"} />
             </div>
           ) : null}
         </Panel>
@@ -123,6 +138,53 @@ function SettingsPage() {
         </Panel>
       </div>
     </OpsShell>
+  );
+}
+
+const FACILITY_TYPE_LABELS: Record<FacilityType, string> = {
+  EVENT_SPACE: "Event space",
+  CONFERENCE_ROOM: "Conference room",
+  POOL: "Pool",
+  GYM: "Gym",
+  SPA: "Spa",
+  RESTAURANT_TABLE: "Restaurant table",
+  OTHER: "Other",
+};
+
+// Used to be a Super Admin-only lever (a plan-gating tool, since retired
+// along with the rest of that console) — an Owner now turns on whichever
+// facility types their own property actually offers, directly. Enabling a
+// type here doesn't create anything by itself; the Owner still creates
+// the actual Facility (with its price, capacity, etc.) on the Facilities
+// page — this just controls which types are even available to pick from.
+function FacilityTypesForm({ tenant, canEdit }: { tenant: TenantSettings; canEdit: boolean }) {
+  const queryClient = useQueryClient();
+  const update = useMutation({
+    mutationFn: updateEnabledFacilityTypes,
+    onSuccess: (data) => queryClient.setQueryData(["tenants", "me"], data),
+    onError: () => toast.error("Could not update facility types."),
+  });
+
+  const toggle = (type: FacilityType, enabled: boolean) => {
+    const next = enabled
+      ? [...tenant.enabledFacilityTypes, type]
+      : tenant.enabledFacilityTypes.filter((t) => t !== type);
+    update.mutate(next);
+  };
+
+  return (
+    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      {(Object.keys(FACILITY_TYPE_LABELS) as FacilityType[]).map((type) => (
+        <label key={type} className="flex items-center gap-2 text-sm">
+          <Checkbox
+            checked={tenant.enabledFacilityTypes.includes(type)}
+            disabled={!canEdit || update.isPending}
+            onCheckedChange={(v) => toggle(type, Boolean(v))}
+          />
+          {FACILITY_TYPE_LABELS[type]}
+        </label>
+      ))}
+    </div>
   );
 }
 

@@ -19,7 +19,8 @@ import {
 } from "./kitchenService.js";
 import { InvalidKitchenOrderTransitionError } from "./kitchenOrderStateMachine.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
-import { requireAuth, requireRole } from "../auth/authMiddleware.js";
+import { requireAuth } from "../auth/authMiddleware.js";
+import { requirePermission } from "../permissions/permissionMiddleware.js";
 
 const router = Router();
 
@@ -46,7 +47,7 @@ const createMenuItemSchema = z.object({
 router.post(
   "/menu-items",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("kitchen_menu"),
   asyncHandler(async (req, res) => {
     const parsed = createMenuItemSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -61,7 +62,7 @@ router.post(
 router.patch(
   "/menu-items/:id/availability",
   requireAuth,
-  requireRole("OWNER", "GM", "KITCHEN"),
+  requirePermission("kitchen_manage"),
   asyncHandler(async (req, res) => {
     const parsed = z.object({ available: z.boolean() }).safeParse(req.body);
     if (!parsed.success) {
@@ -83,7 +84,7 @@ const createOptionGroupSchema = z.object({
 router.post(
   "/menu-items/option-groups",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("kitchen_menu"),
   asyncHandler(async (req, res) => {
     const parsed = createOptionGroupSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -102,7 +103,7 @@ router.post(
 router.delete(
   "/menu-items/option-groups/:id",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("kitchen_menu"),
   asyncHandler(async (req, res) => {
     await deleteMenuItemOptionGroup(req.auth!.tenantId, req.params.id);
     res.status(204).end();
@@ -118,7 +119,7 @@ const createOptionSchema = z.object({
 router.post(
   "/menu-items/options",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("kitchen_menu"),
   asyncHandler(async (req, res) => {
     const parsed = createOptionSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -133,7 +134,7 @@ router.post(
 router.delete(
   "/menu-items/options/:id",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("kitchen_menu"),
   asyncHandler(async (req, res) => {
     await deleteMenuItemOption(req.auth!.tenantId, req.params.id);
     res.status(204).end();
@@ -168,7 +169,7 @@ const createKitchenOrderSchema = z.object({
 router.post(
   "/kitchen-orders",
   requireAuth,
-  requireRole("OWNER", "GM", "FRONT_DESK", "KITCHEN"),
+  requirePermission("kitchen_orders"),
   asyncHandler(async (req, res) => {
     const parsed = createKitchenOrderSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -192,7 +193,7 @@ function registerTransitionRoute(path: string, transition: (tenantId: string, id
   router.patch(
     path,
     requireAuth,
-    requireRole("OWNER", "GM", "KITCHEN"),
+    requirePermission("kitchen_manage"),
     asyncHandler(async (req, res) => {
       try {
         const order = await transition(req.auth!.tenantId, req.params.id);

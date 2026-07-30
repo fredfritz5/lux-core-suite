@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createLaundryRequest, listLaundryRequests, markLaundryDelivered, markLaundryReady, startLaundry } from "@/lib/api/laundry";
 import { listProperties, listRooms } from "@/lib/api/tenants";
-import { getNavForRole } from "@/lib/role-nav";
+import { useNavForRole } from "@/lib/role-nav";
 import type { LaundryStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/laundry")({
@@ -66,7 +66,7 @@ function LaundryPage() {
   const all = requests.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Laundry · ${user!.email}`} items={getNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Laundry · ${user!.email}`} items={useNavForRole(user!.role)}>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Shirt className="h-5 w-5 text-primary" />

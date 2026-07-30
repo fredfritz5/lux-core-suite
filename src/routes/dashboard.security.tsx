@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createSecurityLog, listSecurityLogs, resolveSecurityLog } from "@/lib/api/security";
 import { listProperties } from "@/lib/api/tenants";
-import { getNavForRole } from "@/lib/role-nav";
+import { useNavForRole } from "@/lib/role-nav";
 import type { SecurityLogType } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/security")({
@@ -67,7 +67,7 @@ function SecurityPage() {
   const visitors = all.filter((l) => l.type === "VISITOR").length;
 
   return (
-    <OpsShell brand="Hospitality" role={`Security · ${user!.email}`} items={getNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Security · ${user!.email}`} items={useNavForRole(user!.role)}>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <ShieldAlert className="h-5 w-5 text-primary" />

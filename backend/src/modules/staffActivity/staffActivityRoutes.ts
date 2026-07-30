@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
-import { requireAuth, requireRole } from "../auth/authMiddleware.js";
+import { requireAuth } from "../auth/authMiddleware.js";
+import { requirePermission } from "../permissions/permissionMiddleware.js";
 
 const router = Router();
 
@@ -15,7 +16,7 @@ const router = Router();
 router.get(
   "/staff-activity",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("staff_activity"),
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
     const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;

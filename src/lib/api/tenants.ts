@@ -13,6 +13,10 @@ export function updateTenantDomain(domain: string) {
   return api.patch<TenantSettings>("/tenants/me/domain", { domain });
 }
 
+export function updateEnabledFacilityTypes(enabledFacilityTypes: string[]) {
+  return api.patch<TenantSettings>("/tenants/me/facility-types", { enabledFacilityTypes });
+}
+
 export function listProperties() {
   return api.get<Property[]>("/properties");
 }

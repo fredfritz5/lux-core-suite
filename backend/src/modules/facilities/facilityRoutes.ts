@@ -13,7 +13,8 @@ import {
 } from "./facilityService.js";
 import { FacilityLockError } from "../../shared/redis/roomLock.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
-import { requireAuth, requireRole } from "../auth/authMiddleware.js";
+import { requireAuth } from "../auth/authMiddleware.js";
+import { requirePermission } from "../permissions/permissionMiddleware.js";
 
 const router = Router();
 
@@ -54,7 +55,7 @@ const createFacilitySchema = z.object({
 router.post(
   "/facilities",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("facilities_manage"),
   asyncHandler(async (req, res) => {
     const parsed = createFacilitySchema.safeParse(req.body);
     if (!parsed.success) {
@@ -77,7 +78,7 @@ router.post(
 router.delete(
   "/facilities/:id",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("facilities_manage"),
   asyncHandler(async (req, res) => {
     try {
       await deleteFacility(req.auth!.tenantId, req.params.id);
@@ -113,7 +114,7 @@ const createFacilityBookingSchema = z.object({
 router.post(
   "/facility-bookings",
   requireAuth,
-  requireRole("OWNER", "GM", "FRONT_DESK"),
+  requirePermission("facilities_book"),
   asyncHandler(async (req, res) => {
     const parsed = createFacilityBookingSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -142,7 +143,7 @@ router.post(
 router.patch(
   "/facility-bookings/:id/cancel",
   requireAuth,
-  requireRole("OWNER", "GM", "FRONT_DESK"),
+  requirePermission("facilities_book"),
   asyncHandler(async (req, res) => {
     try {
       const booking = await cancelFacilityBooking(req.auth!.tenantId, req.params.id);

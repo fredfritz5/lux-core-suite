@@ -29,7 +29,7 @@ import {
   listRooms,
 } from "@/lib/api/tenants";
 import { currency } from "@/lib/format";
-import { getNavForRole } from "@/lib/role-nav";
+import { useNavForRole } from "@/lib/role-nav";
 
 export const Route = createFileRoute("/dashboard/properties")({
   head: () => ({ meta: [{ title: "Properties — Admin" }, { name: "robots", content: "noindex" }] }),
@@ -250,7 +250,7 @@ function PropertiesPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={getNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
       <div className="flex items-center gap-3">
         <Building2 className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Properties</h1>

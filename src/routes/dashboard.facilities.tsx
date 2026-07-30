@@ -21,7 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { createFacility, deleteFacility, listFacilities } from "@/lib/api/facilities";
-import { getNavForRole } from "@/lib/role-nav";
+import { useNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
 import { FACILITY_TYPE_FIELDS, type FacilitySettings, type FacilitySettingsValue } from "@/lib/facility-fields";
 import type { Facility, FacilityPricingMode, FacilityType } from "@/lib/api/types";
@@ -80,7 +80,7 @@ function FacilitiesPage() {
   );
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={getNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <CalendarRange className="h-5 w-5 text-primary" />

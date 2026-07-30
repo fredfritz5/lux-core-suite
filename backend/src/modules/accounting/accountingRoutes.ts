@@ -2,7 +2,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { createExpense, getAccountingSummary, getRevenueByDepartment, listExpenses } from "./accountingService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
-import { requireAuth, requireRole } from "../auth/authMiddleware.js";
+import { requireAuth } from "../auth/authMiddleware.js";
+import { requirePermission } from "../permissions/permissionMiddleware.js";
 
 const router = Router();
 
@@ -13,7 +14,7 @@ function propertyIdFilter(req: { query: Record<string, unknown> }): string | und
 router.get(
   "/expenses",
   requireAuth,
-  requireRole("OWNER", "GM", "ACCOUNTING"),
+  requirePermission("accounting"),
   asyncHandler(async (req, res) => {
     res.json(await listExpenses(req.auth!.tenantId, propertyIdFilter(req)));
   }),
@@ -29,7 +30,7 @@ const createExpenseSchema = z.object({
 router.post(
   "/expenses",
   requireAuth,
-  requireRole("OWNER", "GM", "ACCOUNTING"),
+  requirePermission("accounting"),
   asyncHandler(async (req, res) => {
     const parsed = createExpenseSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -44,7 +45,7 @@ router.post(
 router.get(
   "/accounting/summary",
   requireAuth,
-  requireRole("OWNER", "GM", "ACCOUNTING"),
+  requirePermission("accounting"),
   asyncHandler(async (req, res) => {
     res.json(await getAccountingSummary(req.auth!.tenantId, propertyIdFilter(req)));
   }),
@@ -53,7 +54,7 @@ router.get(
 router.get(
   "/accounting/revenue-by-department",
   requireAuth,
-  requireRole("OWNER", "GM", "ACCOUNTING"),
+  requirePermission("accounting"),
   asyncHandler(async (req, res) => {
     res.json(await getRevenueByDepartment(req.auth!.tenantId, propertyIdFilter(req)));
   }),

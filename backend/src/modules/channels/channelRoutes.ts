@@ -3,7 +3,8 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { listChannels, createChannel, deleteChannel, getRoomAvailabilityIcs } from "./channelService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
-import { requireAuth, requireRole } from "../auth/authMiddleware.js";
+import { requireAuth } from "../auth/authMiddleware.js";
+import { requirePermission } from "../permissions/permissionMiddleware.js";
 
 const router = Router();
 
@@ -31,7 +32,7 @@ router.get(
 router.get(
   "/channels",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("channels"),
   asyncHandler(async (req, res) => {
     res.json(await listChannels(req.auth!.tenantId));
   }),
@@ -46,7 +47,7 @@ const createChannelSchema = z.object({
 router.post(
   "/channels",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("channels"),
   asyncHandler(async (req, res) => {
     const parsed = createChannelSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -61,7 +62,7 @@ router.post(
 router.delete(
   "/channels/:id",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("channels"),
   asyncHandler(async (req, res) => {
     try {
       await deleteChannel(req.auth!.tenantId, req.params.id);

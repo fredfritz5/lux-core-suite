@@ -2,7 +2,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { GuestServiceCategory, GuestServiceRequestStatus } from "@prisma/client";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
-import { requireAuth, requireRole } from "../auth/authMiddleware.js";
+import { requireAuth } from "../auth/authMiddleware.js";
+import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { listGuestServiceRequests, updateGuestServiceRequestStatus } from "./guestServiceRequestService.js";
 
 const router = Router();
@@ -10,7 +11,7 @@ const router = Router();
 router.get(
   "/guest-service-requests",
   requireAuth,
-  requireRole("OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING"),
+  requirePermission("guest_services"),
   asyncHandler(async (req, res) => {
     const category =
       typeof req.query.category === "string" ? (req.query.category as GuestServiceCategory) : undefined;
@@ -25,7 +26,7 @@ const updateStatusSchema = z.object({ status: z.nativeEnum(GuestServiceRequestSt
 router.patch(
   "/guest-service-requests/:id/status",
   requireAuth,
-  requireRole("OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING"),
+  requirePermission("guest_services"),
   asyncHandler(async (req, res) => {
     const parsed = updateStatusSchema.safeParse(req.body);
     if (!parsed.success) {

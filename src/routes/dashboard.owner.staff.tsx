@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api/client";
 import { createStaff, listStaff } from "@/lib/api/tenants";
-import { getNavForRole } from "@/lib/role-nav";
+import { useNavForRole } from "@/lib/role-nav";
 import { roleLabel } from "@/lib/format";
 import type { UserRole } from "@/lib/api/types";
 
@@ -42,7 +42,7 @@ function OwnerStaffPage() {
   }
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={getNavForRole(user!.role)}>
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={useNavForRole(user!.role)}>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Users className="h-5 w-5 text-primary" />

@@ -3,7 +3,8 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { createSecurityLog, listSecurityLogs, resolveSecurityLog } from "./securityService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
-import { requireAuth, requireRole } from "../auth/authMiddleware.js";
+import { requireAuth } from "../auth/authMiddleware.js";
+import { requirePermission } from "../permissions/permissionMiddleware.js";
 
 const router = Router();
 
@@ -14,7 +15,7 @@ function isNotFoundError(error: unknown): boolean {
 router.get(
   "/security-logs",
   requireAuth,
-  requireRole("OWNER", "GM", "SECURITY"),
+  requirePermission("security"),
   asyncHandler(async (req, res) => {
     const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
     res.json(await listSecurityLogs(req.auth!.tenantId, propertyId));
@@ -30,7 +31,7 @@ const createSecurityLogSchema = z.object({
 router.post(
   "/security-logs",
   requireAuth,
-  requireRole("OWNER", "GM", "SECURITY", "FRONT_DESK"),
+  requirePermission("security_create"),
   asyncHandler(async (req, res) => {
     const parsed = createSecurityLogSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -45,7 +46,7 @@ router.post(
 router.patch(
   "/security-logs/:id/resolve",
   requireAuth,
-  requireRole("OWNER", "GM", "SECURITY"),
+  requirePermission("security"),
   asyncHandler(async (req, res) => {
     try {
       const log = await resolveSecurityLog(req.auth!.tenantId, req.params.id);

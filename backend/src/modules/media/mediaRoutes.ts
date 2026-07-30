@@ -2,7 +2,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { MediaCategory } from "@prisma/client";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
-import { requireAuth, requireRole } from "../auth/authMiddleware.js";
+import { requireAuth } from "../auth/authMiddleware.js";
+import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { upload, uploadBufferToCloudinary } from "./uploadStorage.js";
 import { createMediaAsset, deleteMediaAsset, listMediaAssets, MediaAssetNotFoundError } from "./mediaService.js";
 
@@ -20,7 +21,7 @@ const uploadBodySchema = z.object({
 router.post(
   "/media/upload",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("media"),
   upload.single("file"),
   asyncHandler(async (req, res) => {
     const parsed = uploadBodySchema.safeParse(req.body);
@@ -56,7 +57,7 @@ router.get(
 router.delete(
   "/media/:id",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("media"),
   asyncHandler(async (req, res) => {
     try {
       await deleteMediaAsset(req.auth!.tenantId, req.params.id);

@@ -15,7 +15,8 @@ import { getReservationFolio } from "./folioService.js";
 import { InvalidStatusTransitionError } from "./reservationStateMachine.js";
 import { RoomLockError } from "../../shared/redis/roomLock.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
-import { requireAuth, requireRole } from "../auth/authMiddleware.js";
+import { requireAuth } from "../auth/authMiddleware.js";
+import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { env } from "../../config/env.js";
 import {
@@ -46,7 +47,7 @@ const createReservationSchema = z.object({
 router.post(
   "/reservations",
   requireAuth,
-  requireRole("OWNER", "GM", "FRONT_DESK", "AI_SERVICE"),
+  requirePermission("reservations"),
   asyncHandler(async (req, res) => {
     const parsed = createReservationSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -128,7 +129,7 @@ const registrationSchema = z.object({
 router.patch(
   "/reservations/:id/registration",
   requireAuth,
-  requireRole("OWNER", "GM", "FRONT_DESK"),
+  requirePermission("reservations"),
   asyncHandler(async (req, res) => {
     const parsed = registrationSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -175,7 +176,7 @@ router.get(
 router.get(
   "/reservations/:id/folio",
   requireAuth,
-  requireRole("OWNER", "GM", "FRONT_DESK"),
+  requirePermission("reservations"),
   asyncHandler(async (req, res) => {
     try {
       const folio = await getReservationFolio(req.auth!.tenantId, req.params.id);
@@ -197,7 +198,7 @@ router.get(
 router.post(
   "/reservations/:id/activate-portal",
   requireAuth,
-  requireRole("OWNER", "GM", "FRONT_DESK"),
+  requirePermission("reservations"),
   asyncHandler(async (req, res) => {
     try {
       const result = await activateGuestPortal(req.auth!.tenantId, req.params.id, env.frontendUrl);
@@ -223,7 +224,7 @@ router.post(
 router.patch(
   "/reservations/:id/begin-check-in",
   requireAuth,
-  requireRole("OWNER", "GM", "FRONT_DESK"),
+  requirePermission("reservations"),
   asyncHandler(async (req, res) => {
     try {
       const reservation = await beginCheckIn(req.auth!.tenantId, req.params.id);
@@ -247,7 +248,7 @@ const checkInSchema = z.object({ keyLabel: z.string().optional() });
 router.patch(
   "/reservations/:id/check-in",
   requireAuth,
-  requireRole("OWNER", "GM", "FRONT_DESK"),
+  requirePermission("reservations"),
   asyncHandler(async (req, res) => {
     const parsed = checkInSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
@@ -279,7 +280,7 @@ router.patch(
 router.patch(
   "/reservations/:id/check-out",
   requireAuth,
-  requireRole("OWNER", "GM", "FRONT_DESK"),
+  requirePermission("reservations"),
   asyncHandler(async (req, res) => {
     try {
       const reservation = await checkOutReservation(req.auth!.tenantId, req.params.id);
@@ -301,7 +302,7 @@ router.patch(
 router.patch(
   "/reservations/:id/cancel",
   requireAuth,
-  requireRole("OWNER", "GM", "FRONT_DESK", "AI_SERVICE"),
+  requirePermission("reservations"),
   asyncHandler(async (req, res) => {
     try {
       const reservation = await cancelReservation(req.auth!.tenantId, req.params.id);
@@ -323,7 +324,7 @@ router.patch(
 router.patch(
   "/reservations/:id/no-show",
   requireAuth,
-  requireRole("OWNER", "GM", "FRONT_DESK"),
+  requirePermission("reservations"),
   asyncHandler(async (req, res) => {
     try {
       const reservation = await markNoShow(req.auth!.tenantId, req.params.id);

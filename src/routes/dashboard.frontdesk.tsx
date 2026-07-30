@@ -31,7 +31,7 @@ import {
 } from "@/lib/api/reservations";
 import { listRooms } from "@/lib/api/tenants";
 import { currency } from "@/lib/format";
-import { getNavForRole } from "@/lib/role-nav";
+import { useNavForRole } from "@/lib/role-nav";
 import type { IdType, Reservation, Room, RoomStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/frontdesk")({
@@ -116,7 +116,7 @@ function FrontDeskPage() {
   const busy = reservations.isLoading || rooms.isLoading;
 
   return (
-    <OpsShell brand="Hospitality" role={`Front Desk · ${user!.email}`} items={getNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Front Desk · ${user!.email}`} items={useNavForRole(user!.role)}>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div>
           <div className="eyebrow">Today</div>

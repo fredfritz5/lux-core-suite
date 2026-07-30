@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { listPayments, payWithCash, payWithMpesa } from "@/lib/api/payments";
 import { listReservations } from "@/lib/api/reservations";
-import { getNavForRole } from "@/lib/role-nav";
+import { useNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
 import type { PaymentStatus } from "@/lib/api/types";
 
@@ -63,7 +63,7 @@ function PaymentsPage() {
   const failed = all.filter((p) => p.status === "FAILED").length;
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={getNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <CreditCard className="h-5 w-5 text-primary" />

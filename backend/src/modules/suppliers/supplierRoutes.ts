@@ -12,7 +12,8 @@ import {
 } from "./supplierService.js";
 import { InvalidPurchaseOrderTransitionError } from "./purchaseOrderStateMachine.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
-import { requireAuth, requireRole } from "../auth/authMiddleware.js";
+import { requireAuth } from "../auth/authMiddleware.js";
+import { requirePermission } from "../permissions/permissionMiddleware.js";
 
 const router = Router();
 
@@ -23,7 +24,7 @@ function isNotFoundError(error: unknown): boolean {
 router.get(
   "/suppliers",
   requireAuth,
-  requireRole("OWNER", "GM", "ACCOUNTING"),
+  requirePermission("suppliers"),
   asyncHandler(async (req, res) => {
     res.json(await listSuppliers(req.auth!.tenantId));
   }),
@@ -39,7 +40,7 @@ const createSupplierSchema = z.object({
 router.post(
   "/suppliers",
   requireAuth,
-  requireRole("OWNER", "GM", "ACCOUNTING"),
+  requirePermission("suppliers"),
   asyncHandler(async (req, res) => {
     const parsed = createSupplierSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -54,7 +55,7 @@ router.post(
 router.get(
   "/purchase-orders",
   requireAuth,
-  requireRole("OWNER", "GM", "ACCOUNTING"),
+  requirePermission("suppliers"),
   asyncHandler(async (req, res) => {
     const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
     res.json(await listPurchaseOrders(req.auth!.tenantId, propertyId));
@@ -71,7 +72,7 @@ const createPurchaseOrderSchema = z.object({
 router.post(
   "/purchase-orders",
   requireAuth,
-  requireRole("OWNER", "GM", "ACCOUNTING"),
+  requirePermission("suppliers"),
   asyncHandler(async (req, res) => {
     const parsed = createPurchaseOrderSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -87,7 +88,7 @@ function registerTransitionRoute(path: string, transition: (tenantId: string, id
   router.patch(
     path,
     requireAuth,
-    requireRole("OWNER", "GM", "ACCOUNTING"),
+    requirePermission("suppliers"),
     asyncHandler(async (req, res) => {
       try {
         const order = await transition(req.auth!.tenantId, req.params.id);

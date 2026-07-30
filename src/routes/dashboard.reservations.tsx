@@ -34,7 +34,7 @@ import {
   markNoShow,
 } from "@/lib/api/reservations";
 import { listRooms } from "@/lib/api/tenants";
-import { getNavForRole } from "@/lib/role-nav";
+import { useNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
 import type { Reservation, ReservationStatus } from "@/lib/api/types";
 
@@ -135,7 +135,7 @@ function ReservationsPage() {
   };
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={getNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <CalendarCheck className="h-5 w-5 text-primary" />

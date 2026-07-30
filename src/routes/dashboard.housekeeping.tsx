@@ -21,7 +21,7 @@ import {
   startCleaning,
   submitForInspection,
 } from "@/lib/api/housekeeping";
-import { getNavForRole } from "@/lib/role-nav";
+import { useNavForRole } from "@/lib/role-nav";
 import type { Reservation, Room, RoomStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/housekeeping")({
@@ -124,7 +124,7 @@ function HousekeepingPage() {
   const all = rooms.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Housekeeping · ${user!.email}`} items={getNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Housekeeping · ${user!.email}`} items={useNavForRole(user!.role)}>
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <ClipboardList className="h-5 w-5 text-primary" />

@@ -13,7 +13,8 @@ import {
 } from "./roomStatusService.js";
 import { InvalidRoomStatusTransitionError } from "./roomStatusStateMachine.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
-import { requireAuth, requireRole } from "../auth/authMiddleware.js";
+import { requireAuth } from "../auth/authMiddleware.js";
+import { requirePermission } from "../permissions/permissionMiddleware.js";
 
 const router = Router();
 
@@ -28,7 +29,7 @@ function registerTransitionRoute(
   router.patch(
     path,
     requireAuth,
-    requireRole("OWNER", "GM", "HOUSEKEEPING"),
+    requirePermission("housekeeping"),
     asyncHandler(async (req, res) => {
       try {
         const room = await transition(req.auth!.tenantId, req.params.id);
@@ -63,7 +64,7 @@ const assignRoomSchema = z.object({ userId: z.string().nullable() });
 router.patch(
   "/rooms/:id/assign",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("housekeeping_assign"),
   asyncHandler(async (req, res) => {
     const parsed = assignRoomSchema.safeParse(req.body);
     if (!parsed.success) {

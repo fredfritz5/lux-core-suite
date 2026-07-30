@@ -1,14 +1,15 @@
 import { Router } from "express";
 import { getDashboardReport } from "./reportingService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
-import { requireAuth, requireRole } from "../auth/authMiddleware.js";
+import { requireAuth } from "../auth/authMiddleware.js";
+import { requirePermission } from "../permissions/permissionMiddleware.js";
 
 const router = Router();
 
 router.get(
   "/reports/dashboard",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("reports"),
   asyncHandler(async (req, res) => {
     const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
     const report = await getDashboardReport(req.auth!.tenantId, propertyId);

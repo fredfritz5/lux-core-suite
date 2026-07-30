@@ -5,7 +5,7 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { getDashboardReport } from "@/lib/api/reports";
-import { getNavForRole } from "@/lib/role-nav";
+import { useNavForRole } from "@/lib/role-nav";
 
 export const Route = createFileRoute("/dashboard/owner/analytics")({
   head: () => ({ meta: [{ title: "Analytics — Owner" }, { name: "robots", content: "noindex" }] }),
@@ -38,7 +38,7 @@ function OwnerAnalyticsPage() {
 
   if (report.isLoading || !report.data) {
     return (
-      <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={getNavForRole(user!.role)}>
+      <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={useNavForRole(user!.role)}>
         <div className="grid h-64 place-items-center">
           <Loader2 className="h-6 w-6 animate-spin text-subtle" />
         </div>
@@ -53,7 +53,7 @@ function OwnerAnalyticsPage() {
   );
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={getNavForRole(user!.role)}>
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={useNavForRole(user!.role)}>
       <div className="flex items-center gap-3">
         <LineChartIcon className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Analytics</h1>

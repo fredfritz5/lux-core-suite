@@ -27,11 +27,11 @@ model Tenant {
   // suspension is "this account isn't operational," not just "staff can't
   // log in but guests can still book and pay."
   suspendedAt          DateTime?
-  // Which facility types (event space, pool, gym, spa...) this tenant is
-  // even allowed to use — the Super Admin's plan/tier-gating lever. The
-  // tenant's own admin still has to actually create a Facility of an
-  // enabled type for it to appear anywhere; enabling a type alone shows
-  // nothing by itself.
+  // Which facility types (event space, pool, gym, spa...) this tenant
+  // offers — the Owner turns these on directly from Settings (was a Super
+  // Admin-only lever before that console was retired). Still has to
+  // actually create a Facility of an enabled type for it to appear
+  // anywhere; enabling a type alone shows nothing by itself.
   enabledFacilityTypes FacilityType[] @default([])
 
   properties        Property[]
@@ -56,6 +56,7 @@ model Tenant {
   policyEntries     PolicyEntry[]
   faqEntries        FaqEntry[]
   footerContent     FooterContent?
+  rolePermissions   RolePermission[]
 
   @@map("tenants")
 }
@@ -166,6 +167,28 @@ enum UserRole {
   SECURITY
   ACCOUNTING
   AI_SERVICE
+}
+
+// A "positive grant": a row existing means (tenantId, role, resource) is
+// allowed; no row means denied. OWNER is never checked against this table
+// at all (see requirePermission.ts) — the account holder can never lock
+// themselves out by misconfiguring their own permissions. Every other
+// role's access to every page/feature area is entirely data-driven from
+// here, seeded at migration time to match exactly what each role could
+// already do in code, so shipping this changes nothing until an Owner
+// actually edits a permission.
+model RolePermission {
+  id       String   @id @default(cuid())
+  tenantId String
+  role     UserRole
+  resource String
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, role, resource])
+  @@index([tenantId])
+  @@map("role_permissions")
 }
 
 model User {

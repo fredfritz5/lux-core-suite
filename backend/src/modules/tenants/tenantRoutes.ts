@@ -5,7 +5,9 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../shared/db/prisma.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
-import { requireAuth, requireRole } from "../auth/authMiddleware.js";
+import { requireAuth } from "../auth/authMiddleware.js";
+import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { seedDefaultPermissionsForTenant } from "../permissions/permissionService.js";
 import { generateUniqueSlug } from "./slug.js";
 import { deleteProperty, PropertyHasHistoryError } from "./propertyService.js";
 
@@ -46,6 +48,7 @@ router.post(
           },
         },
       });
+      await seedDefaultPermissionsForTenant(tenant.id);
 
       res.status(201).json(tenant);
     } catch (error) {
@@ -85,7 +88,7 @@ const updateTenantDomainSchema = z.object({
 router.patch(
   "/tenants/me/domain",
   requireAuth,
-  requireRole("OWNER"),
+  requirePermission("settings"),
   asyncHandler(async (req, res) => {
     const parsed = updateTenantDomainSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -110,10 +113,35 @@ router.patch(
   }),
 );
 
+const facilityTypeSchema = z.enum(["EVENT_SPACE", "CONFERENCE_ROOM", "POOL", "GYM", "SPA", "RESTAURANT_TABLE", "OTHER"]);
+const updateFacilityTypesSchema = z.object({ enabledFacilityTypes: z.array(facilityTypeSchema) });
+
+// Previously a Super Admin-only lever (a plan-gating tool) — now that the
+// Super Admin console is retired, an Owner enables whichever facility
+// types their own property actually offers, directly.
+router.patch(
+  "/tenants/me/facility-types",
+  requireAuth,
+  requirePermission("settings"),
+  asyncHandler(async (req, res) => {
+    const parsed = updateFacilityTypesSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    const tenant = await prisma.tenant.update({
+      where: { id: req.auth!.tenantId },
+      data: { enabledFacilityTypes: parsed.data.enabledFacilityTypes },
+      select: { id: true, name: true, slug: true, domain: true, enabledFacilityTypes: true },
+    });
+    res.json(tenant);
+  }),
+);
+
 router.post(
   "/properties",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("properties"),
   asyncHandler(async (req, res) => {
     const parsed = z.object({ name: z.string().min(1) }).safeParse(req.body);
     if (!parsed.success) {
@@ -144,7 +172,7 @@ router.get(
 router.delete(
   "/properties/:id",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("properties"),
   asyncHandler(async (req, res) => {
     try {
       await deleteProperty(req.auth!.tenantId, req.params.id);
@@ -162,7 +190,7 @@ router.delete(
 router.post(
   "/room-types",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("properties"),
   asyncHandler(async (req, res) => {
     const parsed = z
       .object({
@@ -200,7 +228,7 @@ router.get(
 router.post(
   "/rooms",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("properties"),
   asyncHandler(async (req, res) => {
     const parsed = z
       .object({ propertyId: z.string(), roomTypeId: z.string(), label: z.string().min(1) })
@@ -251,7 +279,7 @@ const createStaffSchema = z.object({
 router.post(
   "/staff",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("staff"),
   asyncHandler(async (req, res) => {
     const parsed = createStaffSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -281,7 +309,7 @@ router.post(
 router.get(
   "/staff",
   requireAuth,
-  requireRole("OWNER", "GM"),
+  requirePermission("staff"),
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
     const staff = await prisma.user.findMany({

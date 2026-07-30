@@ -8,7 +8,7 @@ import { useRequireAuth } from "@/hooks/use-auth";
 import { listProperties } from "@/lib/api/tenants";
 import { listPayments } from "@/lib/api/payments";
 import { getDashboardReport } from "@/lib/api/reports";
-import { getNavForRole } from "@/lib/role-nav";
+import { useNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
 
 export const Route = createFileRoute("/dashboard/owner/revenue")({
@@ -53,7 +53,7 @@ function OwnerRevenuePage() {
   const totalPending = byProperty.reduce((sum, r) => sum + r.pending, 0);
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={getNavForRole(user!.role)}>
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={useNavForRole(user!.role)}>
       <div className="flex items-center gap-3">
         <BarChart3 className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Revenue</h1>

@@ -3,7 +3,8 @@ import { z } from "zod";
 import { env } from "../../config/env.js";
 import { initiateMpesaPayment, recordCashPayment, handleMpesaCallback } from "./paymentService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
-import { requireAuth, requireRole } from "../auth/authMiddleware.js";
+import { requireAuth } from "../auth/authMiddleware.js";
+import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 
 const router = Router();
@@ -33,7 +34,7 @@ const mpesaPaymentSchema = z.object({
 router.post(
   "/reservations/:id/pay/mpesa",
   requireAuth,
-  requireRole("OWNER", "GM", "FRONT_DESK"),
+  requirePermission("payments"),
   asyncHandler(async (req, res) => {
     const parsed = mpesaPaymentSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -62,7 +63,7 @@ const cashPaymentSchema = z.object({
 router.post(
   "/reservations/:id/pay/cash",
   requireAuth,
-  requireRole("OWNER", "GM", "FRONT_DESK"),
+  requirePermission("payments"),
   asyncHandler(async (req, res) => {
     const parsed = cashPaymentSchema.safeParse(req.body);
     if (!parsed.success) {

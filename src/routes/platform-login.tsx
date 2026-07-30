@@ -1,11 +1,16 @@
 import { useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, redirect } from "@tanstack/react-router";
 import { KeyRound, Loader2 } from "lucide-react";
 import heroAerial from "@/assets/hero-aerial.jpg";
 import { useSuperLogin } from "@/hooks/use-super-auth";
 import { ApiError } from "@/lib/api/client";
 
+// Disabled (2026-07-30) — see platform.tsx for the matching disable on the
+// console itself. Kept in the codebase, not deleted.
 export const Route = createFileRoute("/platform-login")({
+  beforeLoad: () => {
+    throw redirect({ to: "/" });
+  },
   head: () => ({
     meta: [
       { title: "Platform Sign In — Hospitality Core" },
