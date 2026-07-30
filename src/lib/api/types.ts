@@ -504,8 +504,23 @@ export interface Channel {
   importUrl: string;
   lastSyncAt: string | null;
   lastSyncError: string | null;
+  commissionRatePercent: string | null;
   createdAt: string;
   room?: Room;
+}
+
+export interface OtaChannelReportRow {
+  channelId: string;
+  platform: ChannelPlatform;
+  roomLabel: string;
+  commissionRatePercent: number | null;
+  totalReservations: number;
+  cancelled: number;
+  noShow: number;
+  cancellationRate: number;
+  revenue: number;
+  commission: number | null;
+  netRevenue: number | null;
 }
 
 // --- Facilities ---

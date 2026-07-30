@@ -489,6 +489,11 @@ model Reservation {
   // source = EXTERNAL_CHANNEL — how the OTA sync poller recognizes "already
   // imported this one" on the next poll instead of creating a duplicate.
   externalUid String?           @unique
+  // Which OTA channel connection this booking came through, when
+  // source = EXTERNAL_CHANNEL — lets the revenue/commission report group by
+  // channel (and, through it, by platform) without re-parsing externalUid.
+  // Null for DIRECT/WALK_IN reservations, which have no channel at all.
+  channelId   String?
   createdAt   DateTime          @default(now())
 
   // Digital pre-arrival check-in: a guest can fill this in themselves right
@@ -509,6 +514,7 @@ model Reservation {
   property        Property         @relation(fields: [propertyId], references: [id])
   room            Room             @relation(fields: [roomId], references: [id])
   guest           Guest            @relation(fields: [guestId], references: [id])
+  channel         Channel?         @relation(fields: [channelId], references: [id])
   payments        Payment[]
   kitchenOrders   KitchenOrder[]
   laundryRequests LaundryRequest[]
@@ -879,10 +885,17 @@ model Channel {
   importUrl     String
   lastSyncAt    DateTime?
   lastSyncError String?
+  // The commission percentage this OTA takes on bookings through this
+  // channel (e.g. 15.00) — owner-entered, since it varies by the OTA's
+  // actual contract terms rather than being something we can infer. Null
+  // until the owner sets it; the revenue/commission report just shows
+  // revenue with no commission breakdown for a channel until then.
+  commissionRatePercent Decimal? @db.Decimal(5, 2)
   createdAt     DateTime        @default(now())
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
-  room   Room   @relation(fields: [roomId], references: [id])
+  tenant       Tenant        @relation(fields: [tenantId], references: [id])
+  room         Room          @relation(fields: [roomId], references: [id])
+  reservations Reservation[]
 
   @@index([tenantId])
   @@map("channels")

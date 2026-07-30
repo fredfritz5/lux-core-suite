@@ -35,6 +35,10 @@ interface CreateReservationInput {
   // imported this one" on the next poll via the unique constraint rather
   // than needing its own separate bookkeeping table.
   externalUid?: string;
+  // Set only when source is EXTERNAL_CHANNEL — which Channel connection
+  // this booking came through, so the revenue/commission report can group
+  // by channel without re-parsing externalUid.
+  channelId?: string;
 }
 
 export async function createReservation(input: CreateReservationInput) {
@@ -53,6 +57,7 @@ export async function createReservation(input: CreateReservationInput) {
             checkOut: input.checkOut,
             source: input.source,
             externalUid: input.externalUid,
+            channelId: input.channelId,
           },
           include: { guest: true, room: true },
         });

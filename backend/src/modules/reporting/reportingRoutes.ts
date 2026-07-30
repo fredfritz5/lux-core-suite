@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { getDashboardReport } from "./reportingService.js";
+import { getDashboardReport, getOtaChannelReport } from "./reportingService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
@@ -13,6 +13,16 @@ router.get(
   asyncHandler(async (req, res) => {
     const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
     const report = await getDashboardReport(req.auth!.tenantId, propertyId);
+    res.json(report);
+  }),
+);
+
+router.get(
+  "/reports/ota-channels",
+  requireAuth,
+  requirePermission("reports"),
+  asyncHandler(async (req, res) => {
+    const report = await getOtaChannelReport(req.auth!.tenantId);
     res.json(report);
   }),
 );

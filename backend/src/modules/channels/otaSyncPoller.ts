@@ -49,6 +49,7 @@ export async function syncAllChannels(): Promise<void> {
               checkOut: event.end,
               source: "EXTERNAL_CHANNEL",
               externalUid,
+              channelId: channel.id,
             });
             console.log(`[ota-sync] imported ${externalUid} for room ${channel.room.label}`);
           } catch (error) {

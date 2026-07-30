@@ -7,6 +7,70 @@ interface RevenueByDayRow {
   rooms: bigint;
 }
 
+interface OtaChannelRow {
+  channelId: string;
+  platform: string;
+  roomLabel: string;
+  commissionRatePercent: Prisma.Decimal | null;
+  totalReservations: bigint;
+  cancelled: bigint;
+  noShow: bigint;
+  revenue: Prisma.Decimal | null;
+}
+
+// Per-channel performance: revenue actually collected against bookings
+// that came through each OTA connection, the commission that revenue
+// implies (only once the owner has entered that channel's rate — see
+// Channel.commissionRatePercent), and how often those bookings fall
+// through. Grouped by channel (not just by platform) since a property
+// can have several rooms each connected to the same OTA, and commission
+// rates/negotiated terms can differ per listing.
+export async function getOtaChannelReport(tenantId: string) {
+  return withTenant(tenantId, async (tx) => {
+    const rows = await tx.$queryRaw<OtaChannelRow[]>`
+      SELECT
+        c.id AS "channelId",
+        c.platform::text AS platform,
+        r.label AS "roomLabel",
+        c."commissionRatePercent" AS "commissionRatePercent",
+        COUNT(DISTINCT res.id) AS "totalReservations",
+        COUNT(DISTINCT res.id) FILTER (WHERE res.status = 'CANCELLED') AS cancelled,
+        COUNT(DISTINCT res.id) FILTER (WHERE res.status = 'NO_SHOW') AS "noShow",
+        COALESCE(SUM(p.amount) FILTER (WHERE p.status = 'COMPLETED'), 0) AS revenue
+      FROM "channels" c
+      JOIN "rooms" r ON r.id = c."roomId"
+      LEFT JOIN "reservations" res ON res."channelId" = c.id
+      LEFT JOIN "payments" p ON p."reservationId" = res.id
+      GROUP BY c.id, c.platform, r.label, c."commissionRatePercent"
+      ORDER BY revenue DESC
+    `;
+
+    return rows.map((row) => {
+      const revenue = Number(row.revenue ?? 0);
+      const rate = row.commissionRatePercent !== null ? Number(row.commissionRatePercent) : null;
+      const commission = rate !== null ? Math.round(revenue * (rate / 100) * 100) / 100 : null;
+      const totalReservations = Number(row.totalReservations);
+      const cancelled = Number(row.cancelled);
+      const noShow = Number(row.noShow);
+      const fallenThrough = cancelled + noShow;
+
+      return {
+        channelId: row.channelId,
+        platform: row.platform,
+        roomLabel: row.roomLabel,
+        commissionRatePercent: rate,
+        totalReservations,
+        cancelled,
+        noShow,
+        cancellationRate: totalReservations > 0 ? Math.round((fallenThrough / totalReservations) * 1000) / 10 : 0,
+        revenue,
+        commission,
+        netRevenue: commission !== null ? Math.round((revenue - commission) * 100) / 100 : null,
+      };
+    });
+  });
+}
+
 export async function getDashboardReport(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, async (tx) => {
     const now = new Date();

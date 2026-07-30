@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
-import { listChannels, createChannel, deleteChannel, getRoomAvailabilityIcs } from "./channelService.js";
+import { listChannels, createChannel, deleteChannel, getRoomAvailabilityIcs, updateChannelCommissionRate } from "./channelService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
@@ -56,6 +56,37 @@ router.post(
     }
     const channel = await createChannel(req.auth!.tenantId, parsed.data);
     res.status(201).json(channel);
+  }),
+);
+
+const updateChannelSchema = z.object({
+  commissionRatePercent: z.coerce.number().min(0).max(100).nullable(),
+});
+
+router.patch(
+  "/channels/:id",
+  requireAuth,
+  requirePermission("channels"),
+  asyncHandler(async (req, res) => {
+    const parsed = updateChannelSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const channel = await updateChannelCommissionRate(
+        req.auth!.tenantId,
+        req.params.id,
+        parsed.data.commissionRatePercent,
+      );
+      res.json(channel);
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        res.status(404).json({ error: "Channel not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 

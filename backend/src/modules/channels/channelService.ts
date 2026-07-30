@@ -19,6 +19,16 @@ export async function deleteChannel(tenantId: string, channelId: string) {
   return withTenant(tenantId, (tx) => tx.channel.delete({ where: { id: channelId } }));
 }
 
+export async function updateChannelCommissionRate(
+  tenantId: string,
+  channelId: string,
+  commissionRatePercent: number | null,
+) {
+  return withTenant(tenantId, (tx) =>
+    tx.channel.update({ where: { id: channelId }, data: { commissionRatePercent } }),
+  );
+}
+
 // The export side of sync: called with the tenantId already known (encoded
 // in the URL, since an OTA's server polling this has no session and no
 // browser Origin header to resolve it from — see the route for why).

@@ -15,11 +15,12 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createChannel, deleteChannel, listChannels } from "@/lib/api/channels";
+import { createChannel, deleteChannel, getOtaChannelReport, listChannels, updateChannelCommissionRate } from "@/lib/api/channels";
 import { API_URL } from "@/lib/api/client";
 import { listRooms } from "@/lib/api/tenants";
+import { currency } from "@/lib/format";
 import { useNavForRole } from "@/lib/role-nav";
-import type { ChannelPlatform } from "@/lib/api/types";
+import type { ChannelPlatform, OtaChannelReportRow } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/channels")({
   head: () => ({ meta: [{ title: "OTA Channels — Admin" }, { name: "robots", content: "noindex" }] }),
@@ -156,7 +157,96 @@ function ChannelsPage() {
           )}
         </Panel>
       </div>
+
+      <div className="mt-8">
+        <OtaRevenuePanel />
+      </div>
     </OpsShell>
+  );
+}
+
+function OtaRevenuePanel() {
+  const report = useQuery({ queryKey: ["reports", "ota-channels"], queryFn: getOtaChannelReport });
+
+  return (
+    <Panel title="Revenue & commission by channel">
+      {report.isLoading ? (
+        <div className="grid h-32 place-items-center">
+          <Loader2 className="h-5 w-5 animate-spin text-subtle" />
+        </div>
+      ) : (report.data ?? []).length === 0 ? (
+        <p className="p-6 text-sm text-subtle">
+          Connect a channel above to start seeing its revenue, commission, and cancellation rate here.
+        </p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-[10px] uppercase tracking-widest text-subtle border-b border-hairline">
+                <th className="px-6 py-3">Channel</th>
+                <th className="px-6 py-3">Bookings</th>
+                <th className="px-6 py-3">Cancellation rate</th>
+                <th className="px-6 py-3">Revenue</th>
+                <th className="px-6 py-3">Commission rate</th>
+                <th className="px-6 py-3">Commission</th>
+                <th className="px-6 py-3">Net revenue</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-hairline">
+              {(report.data ?? []).map((row) => (
+                <OtaRevenueRow key={row.channelId} row={row} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+function OtaRevenueRow({ row }: { row: OtaChannelReportRow }) {
+  const [rate, setRate] = useState(row.commissionRatePercent?.toString() ?? "");
+  const queryClient = useQueryClient();
+
+  const save = useMutation({
+    mutationFn: (value: number | null) => updateChannelCommissionRate(row.channelId, value),
+    onSuccess: () => {
+      toast.success("Commission rate saved");
+      queryClient.invalidateQueries({ queryKey: ["reports", "ota-channels"] });
+    },
+    onError: () => toast.error("Could not save the commission rate."),
+  });
+
+  return (
+    <tr className="hover:bg-stone/60 transition">
+      <td className="px-6 py-3">
+        <div className="font-medium">{PLATFORM_LABELS[row.platform]}</div>
+        <div className="text-[11px] text-subtle">{row.roomLabel}</div>
+      </td>
+      <td className="px-6 py-3">{row.totalReservations}</td>
+      <td className="px-6 py-3">{row.cancellationRate}%</td>
+      <td className="px-6 py-3">{currency(row.revenue)}</td>
+      <td className="px-6 py-3">
+        <div className="flex items-center gap-1.5">
+          <Input
+            type="number"
+            min={0}
+            max={100}
+            value={rate}
+            onChange={(e) => setRate(e.target.value)}
+            onBlur={() => {
+              const next = rate.trim() === "" ? null : Number(rate);
+              if (next !== row.commissionRatePercent) save.mutate(next);
+            }}
+            className="w-20 h-8 text-sm"
+            placeholder="—"
+          />
+          <span className="text-subtle text-xs">%</span>
+        </div>
+      </td>
+      <td className="px-6 py-3">{row.commission !== null ? currency(row.commission) : "—"}</td>
+      <td className="px-6 py-3">{row.netRevenue !== null ? currency(row.netRevenue) : "—"}</td>
+    </tr>
   );
 }
 
