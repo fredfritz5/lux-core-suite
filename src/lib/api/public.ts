@@ -23,8 +23,8 @@ export function listPublicProperties() {
   return api.get<Property[]>("/public/properties");
 }
 
-export function listPublicRoomTypes() {
-  return api.get<RoomType[]>("/public/room-types");
+export function listPublicRoomTypes(propertyId?: string) {
+  return api.get<RoomType[]>(propertyId ? `/public/room-types?propertyId=${propertyId}` : "/public/room-types");
 }
 
 export function checkAvailability(input: { roomTypeId: string; checkIn: string; checkOut: string }) {
@@ -61,8 +61,8 @@ export function payPublicReservationWithMpesa(
   return api.post(`/public/reservations/${reservationId}/pay/mpesa`, input);
 }
 
-export function listPublicFacilities() {
-  return api.get<Facility[]>("/public/facilities");
+export function listPublicFacilities(propertyId?: string) {
+  return api.get<Facility[]>(propertyId ? `/public/facilities?propertyId=${propertyId}` : "/public/facilities");
 }
 
 export function checkFacilityAvailability(input: { facilityId: string; startsAt: string; endsAt: string }) {

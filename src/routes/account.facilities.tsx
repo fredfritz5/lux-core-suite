@@ -30,7 +30,7 @@ export const Route = createFileRoute("/account/facilities")({
 
 function FacilitiesPage() {
   const { isLoading, isReady } = useRequireGuestAuth();
-  const facilities = useQuery({ queryKey: ["public", "facilities"], queryFn: listPublicFacilities, enabled: isReady });
+  const facilities = useQuery({ queryKey: ["public", "facilities"], queryFn: () => listPublicFacilities(), enabled: isReady });
   const bookings = useQuery({ queryKey: ["guest", "facility-bookings"], queryFn: listMyFacilityBookings, enabled: isReady });
   const [bookingFor, setBookingFor] = useState<Facility | null>(null);
 

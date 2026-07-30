@@ -1,9 +1,10 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { SiteShell } from "@/components/site/SiteShell";
 import { PageHero } from "@/components/site/PageHero";
-import { listPublicFacilities } from "@/lib/api/public";
+import { listPublicProperties, listPublicFacilities } from "@/lib/api/public";
 import { currency } from "@/lib/format";
 import pool from "@/assets/facility-pool.jpg";
 import spa from "@/assets/spa.jpg";
@@ -60,12 +61,40 @@ function facilityDeepLink(tenantSlug: string, type: FacilityType): string {
 
 function FacilitiesPage() {
   const { tenantSlug } = Route.useParams();
-  const facilities = useQuery({ queryKey: ["public", "facilities"], queryFn: listPublicFacilities });
+  const properties = useQuery({ queryKey: ["public", "properties"], queryFn: listPublicProperties });
+  const [propertyId, setPropertyId] = useState<string | undefined>(undefined);
+  const facilities = useQuery({
+    queryKey: ["public", "facilities", propertyId],
+    queryFn: () => listPublicFacilities(propertyId),
+  });
   const items = facilities.data ?? [];
+  const showPropertyFilter = (properties.data ?? []).length > 1;
+  const propertyName = (id: string) => properties.data?.find((p) => p.id === id)?.name;
 
   return (
     <SiteShell>
       <PageHero eyebrow="Facilities" title="Space to gather, space to breathe." image={pool} />
+
+      {showPropertyFilter && (
+        <div className="container-page -mt-8 mb-8 flex flex-wrap gap-2">
+          <button
+            onClick={() => setPropertyId(undefined)}
+            className={propertyId === undefined ? "btn-primary text-xs" : "btn-ghost text-xs"}
+          >
+            All properties
+          </button>
+          {(properties.data ?? []).map((p) => (
+            <button
+              key={p.id}
+              onClick={() => setPropertyId(p.id)}
+              className={propertyId === p.id ? "btn-primary text-xs" : "btn-ghost text-xs"}
+            >
+              {p.name}
+            </button>
+          ))}
+        </div>
+      )}
+
       <section className="container-page py-32">
         {facilities.isLoading ? (
           <div className="grid h-40 place-items-center">
@@ -87,7 +116,10 @@ function FacilitiesPage() {
                 </div>
                 <div className="mt-6 flex items-baseline justify-between gap-4">
                   <div>
-                    <div className="eyebrow">{LABELS[f.type]}</div>
+                    <div className="eyebrow">
+                      {LABELS[f.type]}
+                      {showPropertyFilter && propertyName(f.propertyId) && ` · ${propertyName(f.propertyId)}`}
+                    </div>
                     <h3 className="font-display text-3xl mt-1">{f.name}</h3>
                   </div>
                   <div className="text-subtle text-sm shrink-0">

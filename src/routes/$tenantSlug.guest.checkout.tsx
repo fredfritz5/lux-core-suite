@@ -44,9 +44,13 @@ function Checkout() {
   const navigate = useNavigate();
 
   const properties = useQuery({ queryKey: ["public", "properties"], queryFn: listPublicProperties });
-  const roomTypes = useQuery({ queryKey: ["public", "room-types"], queryFn: listPublicRoomTypes });
+  const roomTypes = useQuery({ queryKey: ["public", "room-types"], queryFn: () => listPublicRoomTypes() });
   const room = roomTypes.data?.find((r) => r.id === roomTypeId);
-  const property = properties.data?.[0];
+  // Derived from the room the guest actually picked, never just "whichever
+  // property loaded first" — a tenant with more than one property would
+  // otherwise book (and display) the wrong one entirely whenever a guest
+  // chose a room that didn't belong to properties[0].
+  const property = properties.data?.find((p) => p.id === room?.propertyId);
 
   const {
     register,

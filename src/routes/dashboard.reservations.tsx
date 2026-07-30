@@ -91,7 +91,13 @@ function ReservationsPage() {
     enabled: isReady,
   });
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["reservations"] });
+  // Check-in/check-out/cancel/no-show all change a room's status too, now
+  // synchronously on the backend — invalidating rooms alongside
+  // reservations means the room board reflects that immediately.
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ["reservations"] });
+    queryClient.invalidateQueries({ queryKey: ["rooms"] });
+  };
   const onError = (error: unknown) =>
     toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
 

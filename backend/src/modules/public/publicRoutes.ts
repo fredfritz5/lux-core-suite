@@ -49,8 +49,9 @@ router.get(
   "/public/room-types",
   browseLimiter,
   asyncHandler(async (req, res) => {
+    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
     const roomTypes = await withTenant(req.publicTenantId!, (tx) =>
-      tx.roomType.findMany({ orderBy: { basePrice: "asc" } }),
+      tx.roomType.findMany({ where: propertyId ? { propertyId } : undefined, orderBy: { basePrice: "asc" } }),
     );
     res.json(roomTypes);
   }),
@@ -202,10 +203,11 @@ router.get(
   "/public/facilities",
   browseLimiter,
   asyncHandler(async (req, res) => {
+    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
     const facilities = await withTenant(req.publicTenantId!, async (tx) => {
       const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: req.publicTenantId! } });
       return tx.facility.findMany({
-        where: { type: { in: tenant.enabledFacilityTypes } },
+        where: { type: { in: tenant.enabledFacilityTypes }, ...(propertyId ? { propertyId } : {}) },
         orderBy: { createdAt: "asc" },
       });
     });

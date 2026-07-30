@@ -1,46 +1,56 @@
-import { RoomStatus } from "@prisma/client";
+import { Prisma, RoomStatus } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertValidRoomStatusTransition } from "./roomStatusStateMachine.js";
 import { publishEvent } from "../../shared/events/outbox.js";
 import { logStaffActivity } from "../../shared/staffActivity/staffActivityLog.js";
 
-async function transitionRoomStatus(tenantId: string, roomId: string, to: RoomStatus) {
-  return withTenant(tenantId, async (tx) => {
-    const room = await tx.room.findUniqueOrThrow({ where: { id: roomId } });
-    assertValidRoomStatusTransition(room.status, to);
+async function runTransition(tx: Prisma.TransactionClient, tenantId: string, roomId: string, to: RoomStatus) {
+  const room = await tx.room.findUniqueOrThrow({ where: { id: roomId } });
+  assertValidRoomStatusTransition(room.status, to);
 
-    // A room passing inspection means its current cleaning task is done —
-    // clear the assignment in the same transition rather than a separate
-    // step, so an assignee's board never shows a room they've finished.
-    const updated = await tx.room.update({
-      where: { id: roomId },
-      data: { status: to, ...(to === "READY" ? { assignedToUserId: null } : {}) },
+  // A room passing inspection means its current cleaning task is done —
+  // clear the assignment in the same transition rather than a separate
+  // step, so an assignee's board never shows a room they've finished.
+  const updated = await tx.room.update({
+    where: { id: roomId },
+    data: { status: to, ...(to === "READY" ? { assignedToUserId: null } : {}) },
+  });
+
+  if (to === "READY") {
+    await publishEvent(tx, tenantId, "room.ready", {
+      roomId,
+      roomLabel: updated.label,
     });
 
-    if (to === "READY") {
-      await publishEvent(tx, tenantId, "room.ready", {
-        roomId,
-        roomLabel: updated.label,
+    // Productivity is credited to whoever was assigned the task, not
+    // whoever happened to click "pass" — a GM inspecting a room a
+    // housekeeper actually cleaned shouldn't take credit for the clean.
+    // If nobody was ever assigned, there's no honest attribution to make,
+    // so nothing is logged rather than guessing.
+    if (room.assignedToUserId) {
+      await logStaffActivity(tx, {
+        tenantId,
+        propertyId: room.propertyId,
+        userId: room.assignedToUserId,
+        action: "room.cleaned",
+        refLabel: `Room ${updated.label}`,
       });
-
-      // Productivity is credited to whoever was assigned the task, not
-      // whoever happened to click "pass" — a GM inspecting a room a
-      // housekeeper actually cleaned shouldn't take credit for the clean.
-      // If nobody was ever assigned, there's no honest attribution to make,
-      // so nothing is logged rather than guessing.
-      if (room.assignedToUserId) {
-        await logStaffActivity(tx, {
-          tenantId,
-          propertyId: room.propertyId,
-          userId: room.assignedToUserId,
-          action: "room.cleaned",
-          refLabel: `Room ${updated.label}`,
-        });
-      }
     }
+  }
 
-    return updated;
-  });
+  return updated;
+}
+
+// Runs in whichever transaction is passed in, when the caller already has
+// one open (see reservationService.ts's check-in/check-out, which need the
+// room status change to land atomically with the reservation transition
+// itself — not as a separate, eventually-consistent step). Opens its own
+// when called standalone (every other caller, including the reservation
+// event subscriber's now-redundant, harmless double-application of the
+// same transition).
+async function transitionRoomStatus(tenantId: string, roomId: string, to: RoomStatus, tx?: Prisma.TransactionClient) {
+  if (tx) return runTransition(tx, tenantId, roomId, to);
+  return withTenant(tenantId, (freshTx) => runTransition(freshTx, tenantId, roomId, to));
 }
 
 export const startCleaning = (tenantId: string, roomId: string) =>
@@ -67,13 +77,19 @@ export const flagOutOfOrder = (tenantId: string, roomId: string) =>
 export const markBackInService = (tenantId: string, roomId: string) =>
   transitionRoomStatus(tenantId, roomId, "DIRTY");
 
-// The next two are never called from a route — only from the reservation
-// event subscriber, reacting to a guest actually checking in/out.
-export const markOccupied = (tenantId: string, roomId: string) =>
-  transitionRoomStatus(tenantId, roomId, "OCCUPIED");
+// Called synchronously from reservationService.ts's own transaction (via
+// the tx param) the instant a guest checks in/out — not just reactively
+// from the event subscriber below, which would otherwise leave a real gap
+// where the room's displayed status lags behind the reservation's until a
+// separate async consumer happens to catch up. The subscriber still calls
+// these too, with no tx of its own — a harmless, already-tolerated no-op
+// once the synchronous call has already made the transition (see
+// InvalidRoomStatusTransitionError handling in reservationEventSubscriber.ts).
+export const markOccupied = (tenantId: string, roomId: string, tx?: Prisma.TransactionClient) =>
+  transitionRoomStatus(tenantId, roomId, "OCCUPIED", tx);
 
-export const markDirty = (tenantId: string, roomId: string) =>
-  transitionRoomStatus(tenantId, roomId, "DIRTY");
+export const markDirty = (tenantId: string, roomId: string, tx?: Prisma.TransactionClient) =>
+  transitionRoomStatus(tenantId, roomId, "DIRTY", tx);
 
 // A supervisor (OWNER/GM) assigns a room's current cleaning task to a
 // housekeeping staff member. Not a permanent owner of the room — just who's

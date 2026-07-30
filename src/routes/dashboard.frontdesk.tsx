@@ -84,7 +84,14 @@ function FrontDeskPage() {
     enabled: isReady,
   });
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["reservations"] });
+  // Check-in/check-out both change a room's status too, now synchronously
+  // on the backend — invalidating rooms alongside reservations means the
+  // room board actually reflects that on the very next render, not just
+  // whenever something else happens to refetch it.
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ["reservations"] });
+    queryClient.invalidateQueries({ queryKey: ["rooms"] });
+  };
   const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
   const startCheckIn = useMutation({ mutationFn: beginCheckIn, onSuccess: invalidate, onError });
 

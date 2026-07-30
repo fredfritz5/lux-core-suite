@@ -1,10 +1,11 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { SiteShell } from "@/components/site/SiteShell";
 import { PageHero } from "@/components/site/PageHero";
 import { BookingWidget } from "@/components/site/BookingWidget";
-import { listPublicMedia, mediaUrl, listPublicRoomTypes } from "@/lib/api/public";
+import { listPublicMedia, mediaUrl, listPublicProperties, listPublicRoomTypes } from "@/lib/api/public";
 import { currency } from "@/lib/format";
 import type { RoomType } from "@/lib/api/types";
 
@@ -39,7 +40,14 @@ const PLACEHOLDER_IMAGES = [roomDeluxe, roomSuite, roomPresidential];
 
 function RoomsPage() {
   const { checkIn, checkOut } = Route.useSearch();
-  const roomTypes = useQuery({ queryKey: ["public", "room-types"], queryFn: listPublicRoomTypes });
+  const properties = useQuery({ queryKey: ["public", "properties"], queryFn: listPublicProperties });
+  const [propertyId, setPropertyId] = useState<string | undefined>(undefined);
+  const roomTypes = useQuery({
+    queryKey: ["public", "room-types", propertyId],
+    queryFn: () => listPublicRoomTypes(propertyId),
+  });
+  const showPropertyFilter = (properties.data ?? []).length > 1;
+  const propertyName = (id: string) => properties.data?.find((p) => p.id === id)?.name;
 
   return (
     <SiteShell>
@@ -54,6 +62,26 @@ function RoomsPage() {
         <BookingWidget floating />
       </div>
 
+      {showPropertyFilter && (
+        <div className="container-page mt-16 flex flex-wrap gap-2">
+          <button
+            onClick={() => setPropertyId(undefined)}
+            className={propertyId === undefined ? "btn-primary text-xs" : "btn-ghost text-xs"}
+          >
+            All properties
+          </button>
+          {(properties.data ?? []).map((p) => (
+            <button
+              key={p.id}
+              onClick={() => setPropertyId(p.id)}
+              className={propertyId === p.id ? "btn-primary text-xs" : "btn-ghost text-xs"}
+            >
+              {p.name}
+            </button>
+          ))}
+        </div>
+      )}
+
       <section className="container-page py-32 space-y-24">
         {roomTypes.isLoading ? (
           <div className="grid h-40 place-items-center">
@@ -66,6 +94,7 @@ function RoomsPage() {
             <RoomTypeArticle
               key={r.id}
               roomType={r}
+              propertyName={showPropertyFilter ? propertyName(r.propertyId) : undefined}
               flip={i % 2 === 1}
               fallbackImage={PLACEHOLDER_IMAGES[i % PLACEHOLDER_IMAGES.length]}
               checkIn={checkIn}
@@ -80,12 +109,14 @@ function RoomsPage() {
 
 function RoomTypeArticle({
   roomType: r,
+  propertyName,
   flip,
   fallbackImage,
   checkIn,
   checkOut,
 }: {
   roomType: RoomType;
+  propertyName?: string;
   flip: boolean;
   fallbackImage: string;
   checkIn?: string;
@@ -105,6 +136,7 @@ function RoomTypeArticle({
         <img src={image} alt={r.name} loading="lazy" className="h-full w-full object-cover" />
       </div>
       <div>
+        {propertyName && <div className="eyebrow">{propertyName}</div>}
         <h2 className="display-md mt-4">{r.name}</h2>
         <div className="mt-8 flex flex-wrap items-center gap-6 border-y border-hairline py-6">
           <div>

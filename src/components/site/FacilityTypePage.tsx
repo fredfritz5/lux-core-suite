@@ -33,7 +33,7 @@ export function FacilityTypePage({
   const { tenantSlug } = useParams({ strict: false }) as { tenantSlug?: string };
   const bookHref: string = `/${tenantSlug}/guest/book`;
   const contactHref: string = `/${tenantSlug}/guest/contact`;
-  const facilities = useQuery({ queryKey: ["public", "facilities"], queryFn: listPublicFacilities });
+  const facilities = useQuery({ queryKey: ["public", "facilities"], queryFn: () => listPublicFacilities() });
   const facility = (facilities.data ?? []).find((f) => f.type === facilityType);
   const photos = useQuery({
     queryKey: ["public-media", "FACILITY", facility?.id],

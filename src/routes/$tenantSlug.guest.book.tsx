@@ -37,7 +37,7 @@ function BookPage() {
   const search = Route.useSearch();
   const [checkIn] = useState(search.checkIn);
   const [checkOut] = useState(search.checkOut);
-  const roomTypes = useQuery({ queryKey: ["public", "room-types"], queryFn: listPublicRoomTypes });
+  const roomTypes = useQuery({ queryKey: ["public", "room-types"], queryFn: () => listPublicRoomTypes() });
   const dateSearch = useMemo(() => ({ checkIn, checkOut }), [checkIn, checkOut]);
 
   return (

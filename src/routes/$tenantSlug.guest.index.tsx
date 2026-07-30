@@ -157,7 +157,7 @@ const ROOM_IMAGES = [roomDeluxe, roomSuite, roomPresidential];
 function FeaturedRooms() {
   const { tenantSlug } = Route.useParams();
   const roomsHref: string = `/${tenantSlug}/guest/rooms`;
-  const roomTypes = useQuery({ queryKey: ["public", "room-types"], queryFn: listPublicRoomTypes });
+  const roomTypes = useQuery({ queryKey: ["public", "room-types"], queryFn: () => listPublicRoomTypes() });
   const rooms = (roomTypes.data ?? []).slice(0, 3);
 
   return (
@@ -234,7 +234,7 @@ const FACILITY_LABELS: Record<FacilityType, string> = {
 function Facilities() {
   const { tenantSlug } = Route.useParams();
   const facilitiesHref: string = `/${tenantSlug}/guest/facilities`;
-  const facilities = useQuery({ queryKey: ["public", "facilities"], queryFn: listPublicFacilities });
+  const facilities = useQuery({ queryKey: ["public", "facilities"], queryFn: () => listPublicFacilities() });
   const items = facilities.data ?? [];
 
   if (!facilities.isLoading && items.length === 0) return null;

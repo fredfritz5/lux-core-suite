@@ -59,7 +59,7 @@ function facilityDeepLink(tenantSlug: string, type: FacilityType): string {
 
 function ExperiencesPage() {
   const { tenantSlug } = Route.useParams();
-  const facilities = useQuery({ queryKey: ["public", "facilities"], queryFn: listPublicFacilities });
+  const facilities = useQuery({ queryKey: ["public", "facilities"], queryFn: () => listPublicFacilities() });
   const items = facilities.data ?? [];
 
   return (

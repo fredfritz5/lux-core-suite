@@ -5,6 +5,8 @@ import { assertValidTransition } from "./reservationStateMachine.js";
 import { publishEvent } from "../../shared/events/outbox.js";
 import { logStaffActivity } from "../../shared/staffActivity/staffActivityLog.js";
 import { findOrCreateGuest, type GuestInput } from "../guests/guestService.js";
+import { markOccupied, markDirty } from "../housekeeping/roomStatusService.js";
+import { InvalidRoomStatusTransitionError } from "../housekeeping/roomStatusStateMachine.js";
 
 const EXCLUSION_VIOLATION_SQLSTATE = "23P01";
 
@@ -185,6 +187,20 @@ async function transitionReservation(
     const updated = await tx.reservation.update({ where: { id: reservationId }, data });
 
     if (to === "CHECKED_IN") {
+      // Synchronous, in the same transaction as the reservation itself —
+      // not left to the event subscriber alone, which reacts to the event
+      // published just below but on its own separate connection, moments
+      // later. Without this, a guest could check in and the room board
+      // would still show it as READY/available until that separate step
+      // caught up. Tolerates the room already being OCCUPIED (e.g. a
+      // duplicate click) the same way the subscriber does — the reservation
+      // transition is the one that must not silently fail, not this.
+      try {
+        await markOccupied(tenantId, updated.roomId, tx);
+      } catch (error) {
+        if (!(error instanceof InvalidRoomStatusTransitionError)) throw error;
+      }
+
       await publishEvent(tx, tenantId, "reservation.checked_in", {
         reservationId,
         roomId: updated.roomId,
@@ -204,6 +220,15 @@ async function transitionReservation(
         });
       }
     } else if (to === "CHECKED_OUT") {
+      // Same reasoning as the check-in branch above, in reverse — the room
+      // reads DIRTY the instant checkout completes, not once a separate
+      // async consumer happens to catch up.
+      try {
+        await markDirty(tenantId, updated.roomId, tx);
+      } catch (error) {
+        if (!(error instanceof InvalidRoomStatusTransitionError)) throw error;
+      }
+
       await publishEvent(tx, tenantId, "reservation.checked_out", {
         reservationId,
         roomId: updated.roomId,

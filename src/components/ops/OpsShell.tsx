@@ -1,10 +1,34 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, type UIEvent } from "react";
 import { LogOut } from "lucide-react";
 import { NotificationBell } from "./NotificationBell";
 import { HeaderSearch } from "./HeaderSearch";
 
 type Item = { label: string; to: string; icon: ReactNode; section?: string };
+
+const NAV_SCROLL_KEY = "hc_nav_scroll_top";
+
+// Every dashboard page renders its own complete OpsShell instance (see
+// dashboard.tsx for why), so the sidebar <nav> is a brand-new DOM element
+// on every navigation — TanStack Router's scrollRestoration tracks the
+// window, not this nested scrollable element, so without this it silently
+// resets to the top on every single page change, forcing a rescroll to
+// reach anything further down the list. sessionStorage (not component
+// state) is what survives across that remount.
+function useRestoredNavScroll() {
+  const ref = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const saved = sessionStorage.getItem(NAV_SCROLL_KEY);
+    if (saved && ref.current) ref.current.scrollTop = Number(saved);
+  }, []);
+
+  const onScroll = (e: UIEvent<HTMLElement>) => {
+    sessionStorage.setItem(NAV_SCROLL_KEY, String(e.currentTarget.scrollTop));
+  };
+
+  return { ref, onScroll };
+}
 
 export function OpsShell({
   brand,
@@ -30,6 +54,7 @@ export function OpsShell({
 }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const isDark = accent === "ink";
+  const navScroll = useRestoredNavScroll();
 
   return (
     <div className={`min-h-screen ${isDark ? "bg-ink text-white" : "bg-background text-foreground"}`}>
@@ -45,7 +70,7 @@ export function OpsShell({
             </Link>
             <div className={`mt-1 text-[11px] tracking-[0.2em] uppercase ${isDark ? "text-white/50" : "text-subtle"}`}>{role}</div>
           </div>
-          <nav className="px-4 flex-1 space-y-1 overflow-y-auto">
+          <nav ref={navScroll.ref} onScroll={navScroll.onScroll} className="px-4 flex-1 space-y-1 overflow-y-auto">
             {items.map((it, i) => {
               const active = path === it.to;
               const newSection = it.section && it.section !== items[i - 1]?.section;
