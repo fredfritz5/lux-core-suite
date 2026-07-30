@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { sendEmail } from "../../shared/email/email.js";
 import { renderActivationEmail } from "./activationEmailTemplate.js";
+import { renderPasswordResetEmail } from "./passwordResetEmailTemplate.js";
 
 export class ReservationNotFoundError extends Error {
   constructor() {
@@ -85,5 +86,31 @@ export async function activateGuestPortal(tenantId: string, reservationId: strin
     });
 
     return { guestId: reservation.guestId, emailSent: emailResult.delivered, emailError: emailResult.error };
+  });
+}
+
+// Guest-initiated (unauthenticated, from /account/login's "Forgot password?"
+// link) — reuses the exact same passwordResetToken/passwordResetExpiresAt
+// fields and /account/activate redemption flow as activateGuestPortal
+// above, since "consume a token, set a new password" is identical either
+// way; only how the token gets issued differs. Deliberately silent on no
+// match (never throws, never signals which branch ran) — the route always
+// returns the same generic response, so this can't be used to probe which
+// emails have a portal account.
+export async function requestGuestPasswordReset(tenantId: string, email: string, siteOrigin: string): Promise<void> {
+  return withTenant(tenantId, async (tx) => {
+    const guest = await tx.guest.findFirst({ where: { tenantId, email, passwordHash: { not: null } } });
+    if (!guest) return;
+
+    const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+    const token = crypto.randomBytes(32).toString("hex");
+    await tx.guest.update({
+      where: { id: guest.id },
+      data: { passwordResetToken: token, passwordResetExpiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS) },
+    });
+
+    const resetUrl = `${siteOrigin}/account/activate?token=${token}&preview=${tenant.slug}`;
+    const html = renderPasswordResetEmail({ guestName: guest.name, hotelName: tenant.name, resetUrl });
+    await sendEmail({ to: guest.email!, subject: `Reset your ${tenant.name} guest portal password`, html });
   });
 }

@@ -80,6 +80,9 @@ function GuestLoginPage() {
               />
             </label>
             {error && <p className="text-sm text-destructive">{error}</p>}
+            <div className="flex items-center justify-between -mt-2">
+              <Link to="/account/forgot-password" className="link-underline text-xs text-subtle">Forgot password?</Link>
+            </div>
             <button type="submit" disabled={login.isPending} className="btn-primary mt-4 disabled:opacity-50">
               {login.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
               Sign in

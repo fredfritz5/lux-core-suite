@@ -16,6 +16,10 @@ export function setGuestPasswordFromToken(token: string, password: string) {
   return api.post<{ guest: GuestAuthUser }>("/guest-auth/set-password", { token, password });
 }
 
+export function requestGuestPasswordReset(email: string) {
+  return api.post<{ message: string }>("/guest-auth/forgot-password", { email });
+}
+
 export function logoutGuest() {
   return api.post<void>("/guest-auth/logout");
 }

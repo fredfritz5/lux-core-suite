@@ -47,6 +47,7 @@ import { Route as AccountRegisterRouteImport } from './routes/account.register'
 import { Route as AccountLoginRouteImport } from './routes/account.login'
 import { Route as AccountLaundryRouteImport } from './routes/account.laundry'
 import { Route as AccountHousekeepingRouteImport } from './routes/account.housekeeping'
+import { Route as AccountForgotPasswordRouteImport } from './routes/account.forgot-password'
 import { Route as AccountFacilitiesRouteImport } from './routes/account.facilities'
 import { Route as AccountConciergeRouteImport } from './routes/account.concierge'
 import { Route as AccountActivateRouteImport } from './routes/account.activate'
@@ -261,6 +262,11 @@ const AccountHousekeepingRoute = AccountHousekeepingRouteImport.update({
   path: '/housekeeping',
   getParentRoute: () => AccountRoute,
 } as any)
+const AccountForgotPasswordRoute = AccountForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => AccountRoute,
+} as any)
 const AccountFacilitiesRoute = AccountFacilitiesRouteImport.update({
   id: '/facilities',
   path: '/facilities',
@@ -393,6 +399,7 @@ export interface FileRoutesByFullPath {
   '/account/activate': typeof AccountActivateRoute
   '/account/concierge': typeof AccountConciergeRoute
   '/account/facilities': typeof AccountFacilitiesRoute
+  '/account/forgot-password': typeof AccountForgotPasswordRoute
   '/account/housekeeping': typeof AccountHousekeepingRoute
   '/account/laundry': typeof AccountLaundryRoute
   '/account/login': typeof AccountLoginRoute
@@ -452,6 +459,7 @@ export interface FileRoutesByTo {
   '/account/activate': typeof AccountActivateRoute
   '/account/concierge': typeof AccountConciergeRoute
   '/account/facilities': typeof AccountFacilitiesRoute
+  '/account/forgot-password': typeof AccountForgotPasswordRoute
   '/account/housekeeping': typeof AccountHousekeepingRoute
   '/account/laundry': typeof AccountLaundryRoute
   '/account/login': typeof AccountLoginRoute
@@ -515,6 +523,7 @@ export interface FileRoutesById {
   '/account/activate': typeof AccountActivateRoute
   '/account/concierge': typeof AccountConciergeRoute
   '/account/facilities': typeof AccountFacilitiesRoute
+  '/account/forgot-password': typeof AccountForgotPasswordRoute
   '/account/housekeeping': typeof AccountHousekeepingRoute
   '/account/laundry': typeof AccountLaundryRoute
   '/account/login': typeof AccountLoginRoute
@@ -580,6 +589,7 @@ export interface FileRouteTypes {
     | '/account/activate'
     | '/account/concierge'
     | '/account/facilities'
+    | '/account/forgot-password'
     | '/account/housekeeping'
     | '/account/laundry'
     | '/account/login'
@@ -639,6 +649,7 @@ export interface FileRouteTypes {
     | '/account/activate'
     | '/account/concierge'
     | '/account/facilities'
+    | '/account/forgot-password'
     | '/account/housekeeping'
     | '/account/laundry'
     | '/account/login'
@@ -701,6 +712,7 @@ export interface FileRouteTypes {
     | '/account/activate'
     | '/account/concierge'
     | '/account/facilities'
+    | '/account/forgot-password'
     | '/account/housekeeping'
     | '/account/laundry'
     | '/account/login'
@@ -1032,6 +1044,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountHousekeepingRouteImport
       parentRoute: typeof AccountRoute
     }
+    '/account/forgot-password': {
+      id: '/account/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/account/forgot-password'
+      preLoaderRoute: typeof AccountForgotPasswordRouteImport
+      parentRoute: typeof AccountRoute
+    }
     '/account/facilities': {
       id: '/account/facilities'
       path: '/facilities'
@@ -1200,6 +1219,7 @@ interface AccountRouteChildren {
   AccountActivateRoute: typeof AccountActivateRoute
   AccountConciergeRoute: typeof AccountConciergeRoute
   AccountFacilitiesRoute: typeof AccountFacilitiesRoute
+  AccountForgotPasswordRoute: typeof AccountForgotPasswordRoute
   AccountHousekeepingRoute: typeof AccountHousekeepingRoute
   AccountLaundryRoute: typeof AccountLaundryRoute
   AccountLoginRoute: typeof AccountLoginRoute
@@ -1213,6 +1233,7 @@ const AccountRouteChildren: AccountRouteChildren = {
   AccountActivateRoute: AccountActivateRoute,
   AccountConciergeRoute: AccountConciergeRoute,
   AccountFacilitiesRoute: AccountFacilitiesRoute,
+  AccountForgotPasswordRoute: AccountForgotPasswordRoute,
   AccountHousekeepingRoute: AccountHousekeepingRoute,
   AccountLaundryRoute: AccountLaundryRoute,
   AccountLoginRoute: AccountLoginRoute,

@@ -6,6 +6,7 @@ import {
   loginGuest,
   logoutGuest,
   registerGuestAccount,
+  requestGuestPasswordReset,
   setGuestPasswordFromToken,
   updateGuestProfile,
 } from "@/lib/api/guest-auth";
@@ -39,6 +40,13 @@ export function useGuestSetPassword() {
       setGuestPasswordFromToken(token, password),
     onSuccess: (data) => queryClient.setQueryData(GUEST_AUTH_QUERY_KEY, data),
   });
+}
+
+// Never resolves to "found" or "not found" — the backend always returns the
+// same generic message regardless, so there's nothing user-specific to set
+// in the cache here, just a plain fire-and-report mutation.
+export function useGuestRequestPasswordReset() {
+  return useMutation({ mutationFn: requestGuestPasswordReset });
 }
 
 export function useGuestRegister() {

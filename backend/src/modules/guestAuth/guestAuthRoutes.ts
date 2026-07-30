@@ -18,6 +18,7 @@ import {
   setGuestPasswordFromToken,
   updateGuestProfile,
 } from "./guestAuthService.js";
+import { requestGuestPasswordReset } from "./guestPortalActivationService.js";
 import { GUEST_SESSION_COOKIE_NAME, requireGuestAuth } from "./guestAuthMiddleware.js";
 
 const router = Router();
@@ -131,6 +132,26 @@ router.post(
       }
       throw error;
     }
+  }),
+);
+
+const forgotPasswordSchema = z.object({ email: z.string().email() });
+
+// Deliberately the same JSON response whether or not the email matched a
+// portal account — see requestGuestPasswordReset's comment. Never throws
+// on a miss, so there's nothing here to catch/branch on either.
+router.post(
+  "/guest-auth/forgot-password",
+  authLimiter,
+  publicTenantMiddleware,
+  asyncHandler(async (req, res) => {
+    const parsed = forgotPasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    await requestGuestPasswordReset(req.publicTenantId!, parsed.data.email, env.frontendUrl);
+    res.json({ message: "If an account exists for that email, we've sent a password reset link." });
   }),
 );
 
