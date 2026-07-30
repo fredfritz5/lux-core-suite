@@ -32,21 +32,33 @@ router.post(
     // that possible: {slug}.{platform domain} resolves straight to them.
     const slug = await generateUniqueSlug(parsed.data.name);
 
-    const tenant = await prisma.tenant.create({
-      data: {
-        name: parsed.data.name,
-        slug,
-        users: {
-          create: {
-            email: parsed.data.ownerEmail,
-            passwordHash,
-            role: "OWNER",
+    try {
+      const tenant = await prisma.tenant.create({
+        data: {
+          name: parsed.data.name,
+          slug,
+          users: {
+            create: {
+              email: parsed.data.ownerEmail,
+              passwordHash,
+              role: "OWNER",
+            },
           },
         },
-      },
-    });
+      });
 
-    res.status(201).json(tenant);
+      res.status(201).json(tenant);
+    } catch (error) {
+      // User.email is unique across the whole platform, not just within a
+      // tenant — a staff member at an existing property signing up for a
+      // brand-new one with the same email hits this constraint. Previously
+      // unhandled, surfacing as a raw 500 with no real explanation.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        res.status(409).json({ error: "An account with this email already exists — sign in instead, or use a different email." });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
