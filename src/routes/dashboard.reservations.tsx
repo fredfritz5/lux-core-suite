@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -33,7 +33,7 @@ import {
   listReservations,
   markNoShow,
 } from "@/lib/api/reservations";
-import { listRooms } from "@/lib/api/tenants";
+import { listProperties, listRooms } from "@/lib/api/tenants";
 import { useNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
 import type { Reservation, ReservationStatus } from "@/lib/api/types";
@@ -143,7 +143,7 @@ function ReservationsPage() {
         </div>
         <div className="flex items-center gap-3">
           <PropertySwitcher />
-          <NewReservationDialog propertyId={filterPropertyId} onCreated={invalidate} />
+          <NewReservationDialog onCreated={invalidate} />
         </div>
       </div>
 
@@ -265,8 +265,9 @@ function ReservationsPage() {
   );
 }
 
-function NewReservationDialog({ propertyId, onCreated }: { propertyId?: string; onCreated: () => void }) {
+function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
   const [open, setOpen] = useState(false);
+  const [propertyId, setPropertyId] = useState("");
   const [roomId, setRoomId] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -274,10 +275,22 @@ function NewReservationDialog({ propertyId, onCreated }: { propertyId?: string; 
   const [checkIn, setCheckIn] = useState("");
   const [checkOut, setCheckOut] = useState("");
 
+  // Deliberately its own property picker, not the page-level filter —
+  // that filter defaults to "All properties" (and, for a single-property
+  // tenant, never even shows a switcher to change it), so borrowing it
+  // here meant a reservation could never actually be created: propertyId
+  // would always be empty and there'd be no way to tell why.
+  const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: open });
+  useEffect(() => {
+    if (open && !propertyId && properties.data?.length === 1) {
+      setPropertyId(properties.data[0].id);
+    }
+  }, [open, propertyId, properties.data]);
+
   const rooms = useQuery({
     queryKey: ["rooms", propertyId],
-    queryFn: () => listRooms(propertyId),
-    enabled: open,
+    queryFn: () => listRooms(propertyId || undefined),
+    enabled: open && Boolean(propertyId),
   });
   const availableRooms = useMemo(
     () => (rooms.data ?? []).filter((r) => r.status === "READY" || r.status === "OCCUPIED"),
@@ -290,6 +303,7 @@ function NewReservationDialog({ propertyId, onCreated }: { propertyId?: string; 
       toast.success("Reservation created");
       onCreated();
       setOpen(false);
+      setPropertyId("");
       setRoomId("");
       setName("");
       setPhone("");
@@ -302,7 +316,7 @@ function NewReservationDialog({ propertyId, onCreated }: { propertyId?: string; 
 
   const submit = () => {
     if (!propertyId || !roomId || !name || !checkIn || !checkOut) {
-      toast.error("Fill in room, guest name, and both dates.");
+      toast.error("Fill in property, room, guest name, and both dates.");
       return;
     }
     create.mutate({
@@ -325,11 +339,28 @@ function NewReservationDialog({ propertyId, onCreated }: { propertyId?: string; 
           <DialogTitle className="font-sans">New reservation</DialogTitle>
         </DialogHeader>
         <div className="grid gap-4">
+          {(properties.data?.length ?? 0) > 1 && (
+            <div>
+              <Label>Property</Label>
+              <Select value={propertyId} onValueChange={(v) => { setPropertyId(v); setRoomId(""); }}>
+                <SelectTrigger className="mt-1.5">
+                  <SelectValue placeholder="Select property" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(properties.data ?? []).map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <div>
             <Label>Room</Label>
             <Select value={roomId} onValueChange={setRoomId}>
               <SelectTrigger className="mt-1.5">
-                <SelectValue placeholder={rooms.isLoading ? "Loading rooms…" : "Select a room"} />
+                <SelectValue placeholder={!propertyId ? "Select a property first" : rooms.isLoading ? "Loading rooms…" : "Select a room"} />
               </SelectTrigger>
               <SelectContent>
                 {availableRooms.map((r) => (
