@@ -75,7 +75,7 @@ export function SiteHeader({ transparent = false }: { transparent?: boolean }) {
               solid ? "text-foreground" : "text-white"
             }`}
           >
-            Guest
+            Guest Portal
           </Link>
           <Link to={bookNowHref} className="btn-primary">
             Book Now
