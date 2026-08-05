@@ -23,6 +23,10 @@ export function activateGuestPortal(id: string) {
   return api.post<ActivateGuestPortalResult>(`/reservations/${id}/activate-portal`);
 }
 
+export function deactivateGuestPortal(id: string) {
+  return api.post<{ guestId: string }>(`/reservations/${id}/deactivate-portal`);
+}
+
 export function searchReservations(query: string) {
   return api.get<Reservation[]>(`/reservations/search?q=${encodeURIComponent(query)}`);
 }

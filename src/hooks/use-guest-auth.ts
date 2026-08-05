@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import {
+  changeGuestPassword,
   getGuestMe,
   loginGuest,
   logoutGuest,
@@ -61,6 +62,14 @@ export function useGuestUpdateProfile() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: updateGuestProfile,
+    onSuccess: (data) => queryClient.setQueryData(GUEST_AUTH_QUERY_KEY, data),
+  });
+}
+
+export function useGuestChangePassword() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: changeGuestPassword,
     onSuccess: (data) => queryClient.setQueryData(GUEST_AUTH_QUERY_KEY, data),
   });
 }

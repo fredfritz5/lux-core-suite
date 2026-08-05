@@ -1,7 +1,9 @@
 import crypto from "node:crypto";
+import bcrypt from "bcryptjs";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { sendEmail } from "../../shared/email/email.js";
-import { renderActivationEmail } from "./activationEmailTemplate.js";
+import { generateTemporaryPassword } from "../../shared/security/tempPassword.js";
+import { renderTemporaryPasswordEmail } from "./temporaryPasswordEmailTemplate.js";
 import { renderPasswordResetEmail } from "./passwordResetEmailTemplate.js";
 
 export class ReservationNotFoundError extends Error {
@@ -22,13 +24,21 @@ const RESET_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 // creates a second account for a returning guest — Reservation.guestId
 // already links this stay to whichever Guest row findOrCreateGuest
 // resolved at booking time (deduped by phone), so "attach the reservation"
-// is already true before this even runs. What this actually does:
-// - First-ever activation (no passwordHash yet): issue a password-setup
-//   token and email a "set your password" link.
-// - Returning guest (already has a password from a previous stay): no
-//   token needed, just email them that this new stay is ready to view.
+// is already true before this even runs. Always issues a fresh,
+// system-generated temporary password and emails it directly (rather than
+// a "set your own password" link) — simpler for a guest reading this on
+// their phone, and the same action works unchanged as "reactivate" for a
+// guest whose access was previously switched off (see
+// deactivateGuestPortal): passwordHash being null is passwordHash being
+// null, whether this is truly the first time or not.
 export async function activateGuestPortal(tenantId: string, reservationId: string, siteOrigin: string) {
-  return withTenant(tenantId, async (tx) => {
+  // sendEmail is a real call to an external API — deliberately done AFTER
+  // this transaction closes, not inside it. Prisma's interactive
+  // transactions have a hard timeout (5s by default); an email provider
+  // running slow could exceed it and roll back the password write out
+  // from under an email that already went out, leaving the guest holding
+  // a temporary password that was never actually saved.
+  const { reservation, tenant, isReactivation, temporaryPassword } = await withTenant(tenantId, async (tx) => {
     const [reservation, tenant] = await Promise.all([
       tx.reservation.findUnique({
         where: { id: reservationId },
@@ -39,53 +49,73 @@ export async function activateGuestPortal(tenantId: string, reservationId: strin
     if (!reservation) throw new ReservationNotFoundError();
     if (!reservation.guest.email) throw new GuestHasNoEmailError();
 
-    const needsPasswordSetup = !reservation.guest.passwordHash;
-    let setPasswordUrl: string | null = null;
+    const isReactivation = reservation.guest.portalActivatedAt !== null;
+    const temporaryPassword = generateTemporaryPassword();
+    const passwordHash = await bcrypt.hash(temporaryPassword, 10);
 
-    if (needsPasswordSetup) {
-      const token = crypto.randomBytes(32).toString("hex");
-      await tx.guest.update({
-        where: { id: reservation.guestId },
-        data: {
-          passwordResetToken: token,
-          passwordResetExpiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS),
-          portalActivatedAt: reservation.guest.portalActivatedAt ?? new Date(),
-        },
-      });
-      // /account isn't path-scoped by tenant slug (unlike /{slug}/guest) —
-      // a fresh browser opening this link from an email has no session
-      // context at all, so the slug rides along as ?preview=, the exact
-      // same query param client.ts already captures globally on any page
-      // load (not just the guest-site routes) and carries forward via the
-      // x-tenant-slug header for the rest of the session.
-      setPasswordUrl = `${siteOrigin}/account/activate?token=${token}&preview=${tenant.slug}`;
-    } else if (!reservation.guest.portalActivatedAt) {
-      // Had a password already (e.g. set outside this flow) but never
-      // formally marked activated — record it now without touching the
-      // password itself.
-      await tx.guest.update({ where: { id: reservation.guestId }, data: { portalActivatedAt: new Date() } });
-    }
-
-    const html = renderActivationEmail({
-      guestName: reservation.guest.name,
-      hotelName: tenant.name,
-      reservationId: reservation.id,
-      roomLabel: reservation.room.label,
-      checkIn: reservation.checkIn,
-      checkOut: reservation.checkOut,
-      loginUrl: `${siteOrigin}/account/login?preview=${tenant.slug}`,
-      setPasswordUrl,
+    await tx.guest.update({
+      where: { id: reservation.guestId },
+      data: {
+        passwordHash,
+        passwordIsTemporary: true,
+        portalActivatedAt: reservation.guest.portalActivatedAt ?? new Date(),
+        // Supersedes any outstanding forgot-password token — no reason to
+        // leave one live once the password's just been reset this way.
+        passwordResetToken: null,
+        passwordResetExpiresAt: null,
+      },
     });
 
-    const emailResult = await sendEmail({
-      to: reservation.guest.email,
-      subject: needsPasswordSetup
-        ? `Set up your ${tenant.name} guest portal`
-        : `Your upcoming stay at ${tenant.name}`,
-      html,
-    });
+    return { reservation, tenant, isReactivation, temporaryPassword };
+  });
 
-    return { guestId: reservation.guestId, emailSent: emailResult.delivered, emailError: emailResult.error };
+  const html = renderTemporaryPasswordEmail({
+    guestName: reservation.guest.name,
+    hotelName: tenant.name,
+    reservationId: reservation.id,
+    roomLabel: reservation.room.label,
+    checkIn: reservation.checkIn,
+    checkOut: reservation.checkOut,
+    temporaryPassword,
+    // /account isn't path-scoped by tenant slug (unlike /{slug}/guest) —
+    // a fresh browser opening this from an email has no session context
+    // at all, so the slug rides along as ?preview=, the exact same query
+    // param client.ts already captures globally on any page load (not
+    // just the guest-site routes) and carries forward via the
+    // x-tenant-slug header for the rest of the session.
+    loginUrl: `${siteOrigin}/account/login?preview=${tenant.slug}`,
+    isReactivation,
+  });
+
+  const emailResult = await sendEmail({
+    to: reservation.guest.email!,
+    subject: isReactivation
+      ? `Your ${tenant.name} guest portal access has been reactivated`
+      : `Your ${tenant.name} guest portal is ready`,
+    html,
+  });
+
+  return { guestId: reservation.guestId, emailSent: emailResult.delivered, emailError: emailResult.error };
+}
+
+// Staff-triggered from the reservation page — revokes portal access
+// immediately, the same mechanism checkout already applies automatically
+// (see checkoutPasswordExpirySubscriber.ts), just available on demand
+// rather than only at checkout: a booking issue, a security concern, or
+// simply a guest asking for it. portalActivatedAt is deliberately left
+// untouched — it still answers "has this guest ever had portal access,"
+// not "do they have it right now"; that distinction is exactly what lets
+// the reservations page tell "Activate" (never activated) apart from
+// "Reactivate" (deactivated, needs a fresh temporary password).
+export async function deactivateGuestPortal(tenantId: string, reservationId: string) {
+  return withTenant(tenantId, async (tx) => {
+    const reservation = await tx.reservation.findUnique({ where: { id: reservationId } });
+    if (!reservation) throw new ReservationNotFoundError();
+    await tx.guest.update({
+      where: { id: reservation.guestId },
+      data: { passwordHash: null, passwordIsTemporary: false },
+    });
+    return { guestId: reservation.guestId };
   });
 }
 
@@ -98,9 +128,11 @@ export async function activateGuestPortal(tenantId: string, reservationId: strin
 // returns the same generic response, so this can't be used to probe which
 // emails have a portal account.
 export async function requestGuestPasswordReset(tenantId: string, email: string, siteOrigin: string): Promise<void> {
-  return withTenant(tenantId, async (tx) => {
+  // Same reasoning as activateGuestPortal above — sendEmail happens after
+  // this transaction closes, not inside it.
+  const result = await withTenant(tenantId, async (tx) => {
     const guest = await tx.guest.findFirst({ where: { tenantId, email, passwordHash: { not: null } } });
-    if (!guest) return;
+    if (!guest) return null;
 
     const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId } });
     const token = crypto.randomBytes(32).toString("hex");
@@ -109,8 +141,12 @@ export async function requestGuestPasswordReset(tenantId: string, email: string,
       data: { passwordResetToken: token, passwordResetExpiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS) },
     });
 
-    const resetUrl = `${siteOrigin}/account/activate?token=${token}&preview=${tenant.slug}`;
-    const html = renderPasswordResetEmail({ guestName: guest.name, hotelName: tenant.name, resetUrl });
-    await sendEmail({ to: guest.email!, subject: `Reset your ${tenant.name} guest portal password`, html });
+    return { guest, tenant, token };
   });
+  if (!result) return;
+
+  const { guest, tenant, token } = result;
+  const resetUrl = `${siteOrigin}/account/activate?token=${token}&preview=${tenant.slug}`;
+  const html = renderPasswordResetEmail({ guestName: guest.name, hotelName: tenant.name, resetUrl });
+  await sendEmail({ to: guest.email!, subject: `Reset your ${tenant.name} guest portal password`, html });
 }

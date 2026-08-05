@@ -25,6 +25,10 @@ export interface GuestAuthUser {
   name: string;
   email: string | null;
   phone: string | null;
+  // True until the guest changes the temporary password emailed to them
+  // at activation — the portal nudges a "change your password" banner
+  // while this is true.
+  passwordIsTemporary: boolean;
 }
 
 export interface TenantSettings {
@@ -213,6 +217,11 @@ export interface Guest {
   phone: string | null;
   email: string | null;
   createdAt: string;
+  // Never a raw credential — see backend guestService.toSafeGuest, which
+  // is what every endpoint including a Guest relation is required to
+  // route through before it reaches the client.
+  portalActivatedAt: string | null;
+  portalActive: boolean;
   reservations?: Reservation[];
 }
 

@@ -31,3 +31,7 @@ export function getGuestMe() {
 export function updateGuestProfile(input: { name: string; email: string; phone: string }) {
   return api.patch<{ guest: GuestAuthUser }>("/guest-auth/me", input);
 }
+
+export function changeGuestPassword(input: { currentPassword: string; newPassword: string }) {
+  return api.post<{ guest: GuestAuthUser }>("/guest-auth/change-password", input);
+}

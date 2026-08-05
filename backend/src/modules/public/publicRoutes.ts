@@ -20,8 +20,18 @@ import {
 } from "../facilities/facilityService.js";
 import { notifyStaff } from "../notifications/notificationService.js";
 import { listMediaAssets } from "../media/mediaService.js";
-import { MediaCategory } from "@prisma/client";
+import { MediaCategory, type Guest } from "@prisma/client";
 import { getFooter, getHero, listFaqs, listPolicies } from "../cms/cmsService.js";
+import { toSafeGuest } from "../guests/guestService.js";
+
+// Same reasoning as reservationRoutes.ts's own copy of this — a Guest
+// relation carries real login credentials that a booking response has no
+// business exposing, and this is doubly true here since these routes are
+// completely unauthenticated: anyone with a reservation id could otherwise
+// pull another guest's passwordHash/reset token straight off this API.
+function sanitizeReservation<T extends { guest: Guest }>(reservation: T): Omit<T, "guest"> & { guest: ReturnType<typeof toSafeGuest> } {
+  return { ...reservation, guest: toSafeGuest(reservation.guest) };
+}
 
 const router = Router();
 
@@ -109,7 +119,7 @@ router.post(
         tenantId: req.publicTenantId!,
         ...parsed.data,
       });
-      res.status(201).json(reservation);
+      res.status(201).json(sanitizeReservation(reservation));
     } catch (error) {
       if (error instanceof NoRoomsAvailableError || error instanceof RoomLockError) {
         res.status(409).json({ error: error.message });
@@ -134,7 +144,7 @@ router.get(
       res.status(404).json({ error: "Reservation not found" });
       return;
     }
-    res.json(reservation);
+    res.json(sanitizeReservation(reservation));
   }),
 );
 

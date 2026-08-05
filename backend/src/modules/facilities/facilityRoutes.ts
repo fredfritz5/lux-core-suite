@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { Prisma } from "@prisma/client";
+import { Prisma, type Guest } from "@prisma/client";
 import {
   cancelFacilityBooking,
   createFacility,
@@ -15,6 +15,13 @@ import { FacilityLockError } from "../../shared/redis/roomLock.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { toSafeGuest } from "../guests/guestService.js";
+
+// Same reasoning as reservationRoutes.ts's copy — a Guest relation carries
+// real login credentials a booking response has no business exposing.
+function sanitizeBooking<T extends { guest: Guest }>(booking: T): Omit<T, "guest"> & { guest: ReturnType<typeof toSafeGuest> } {
+  return { ...booking, guest: toSafeGuest(booking.guest) };
+}
 
 const router = Router();
 
@@ -98,7 +105,8 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const facilityId = typeof req.query.facilityId === "string" ? req.query.facilityId : undefined;
-    res.json(await listFacilityBookings(req.auth!.tenantId, facilityId));
+    const bookings = await listFacilityBookings(req.auth!.tenantId, facilityId);
+    res.json(bookings.map(sanitizeBooking));
   }),
 );
 
@@ -129,7 +137,7 @@ router.post(
         startsAt: parsed.data.startsAt,
         endsAt: parsed.data.endsAt,
       });
-      res.status(201).json(booking);
+      res.status(201).json(sanitizeBooking(booking));
     } catch (error) {
       if (error instanceof FacilityNotAvailableError || error instanceof FacilityLockError) {
         res.status(409).json({ error: error.message });

@@ -31,6 +31,12 @@ export class InvalidOrExpiredTokenError extends Error {
   }
 }
 
+export class IncorrectCurrentPasswordError extends Error {
+  constructor() {
+    super("Current password is incorrect.");
+  }
+}
+
 // A guest can only ever activate portal access on a Guest row that already
 // exists — and a Guest row only ever exists because a real booking created
 // one (see guestService.findOrCreateGuest, deduped by phone). This is the
@@ -114,6 +120,30 @@ export async function expireGuestPassword(tenantId: string, guestId: string) {
   return withTenant(tenantId, (tx) =>
     tx.guest.update({ where: { id: guestId }, data: { passwordHash: null } }),
   );
+}
+
+// A logged-in guest changing their own password, current-password
+// verified — distinct from setGuestPasswordFromToken above (which trusts
+// a one-time emailed token instead, for someone who can't log in at all
+// yet). Always clears passwordIsTemporary: whatever password they land on
+// through this path, it's one they chose themselves, not the one emailed
+// to them at activation.
+export async function changeGuestPassword(
+  tenantId: string,
+  guestId: string,
+  input: { currentPassword: string; newPassword: string },
+) {
+  return withTenant(tenantId, async (tx) => {
+    const guest = await tx.guest.findUniqueOrThrow({ where: { id: guestId } });
+    const valid = guest.passwordHash ? await bcrypt.compare(input.currentPassword, guest.passwordHash) : false;
+    if (!valid) throw new IncorrectCurrentPasswordError();
+
+    const passwordHash = await bcrypt.hash(input.newPassword, 10);
+    return tx.guest.update({
+      where: { id: guestId },
+      data: { passwordHash, passwordIsTemporary: false },
+    });
+  });
 }
 
 // Same email-collision rule as registration — a guest changing their email

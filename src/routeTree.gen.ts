@@ -44,6 +44,7 @@ import { Route as DashboardAccountingRouteImport } from './routes/dashboard.acco
 import { Route as AccountSupportRouteImport } from './routes/account.support'
 import { Route as AccountRoomServiceRouteImport } from './routes/account.room-service'
 import { Route as AccountRegisterRouteImport } from './routes/account.register'
+import { Route as AccountProfileRouteImport } from './routes/account.profile'
 import { Route as AccountLoginRouteImport } from './routes/account.login'
 import { Route as AccountLaundryRouteImport } from './routes/account.laundry'
 import { Route as AccountHousekeepingRouteImport } from './routes/account.housekeeping'
@@ -247,6 +248,11 @@ const AccountRegisterRoute = AccountRegisterRouteImport.update({
   path: '/register',
   getParentRoute: () => AccountRoute,
 } as any)
+const AccountProfileRoute = AccountProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => AccountRoute,
+} as any)
 const AccountLoginRoute = AccountLoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -403,6 +409,7 @@ export interface FileRoutesByFullPath {
   '/account/housekeeping': typeof AccountHousekeepingRoute
   '/account/laundry': typeof AccountLaundryRoute
   '/account/login': typeof AccountLoginRoute
+  '/account/profile': typeof AccountProfileRoute
   '/account/register': typeof AccountRegisterRoute
   '/account/room-service': typeof AccountRoomServiceRoute
   '/account/support': typeof AccountSupportRoute
@@ -463,6 +470,7 @@ export interface FileRoutesByTo {
   '/account/housekeeping': typeof AccountHousekeepingRoute
   '/account/laundry': typeof AccountLaundryRoute
   '/account/login': typeof AccountLoginRoute
+  '/account/profile': typeof AccountProfileRoute
   '/account/register': typeof AccountRegisterRoute
   '/account/room-service': typeof AccountRoomServiceRoute
   '/account/support': typeof AccountSupportRoute
@@ -527,6 +535,7 @@ export interface FileRoutesById {
   '/account/housekeeping': typeof AccountHousekeepingRoute
   '/account/laundry': typeof AccountLaundryRoute
   '/account/login': typeof AccountLoginRoute
+  '/account/profile': typeof AccountProfileRoute
   '/account/register': typeof AccountRegisterRoute
   '/account/room-service': typeof AccountRoomServiceRoute
   '/account/support': typeof AccountSupportRoute
@@ -593,6 +602,7 @@ export interface FileRouteTypes {
     | '/account/housekeeping'
     | '/account/laundry'
     | '/account/login'
+    | '/account/profile'
     | '/account/register'
     | '/account/room-service'
     | '/account/support'
@@ -653,6 +663,7 @@ export interface FileRouteTypes {
     | '/account/housekeeping'
     | '/account/laundry'
     | '/account/login'
+    | '/account/profile'
     | '/account/register'
     | '/account/room-service'
     | '/account/support'
@@ -716,6 +727,7 @@ export interface FileRouteTypes {
     | '/account/housekeeping'
     | '/account/laundry'
     | '/account/login'
+    | '/account/profile'
     | '/account/register'
     | '/account/room-service'
     | '/account/support'
@@ -1023,6 +1035,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountRegisterRouteImport
       parentRoute: typeof AccountRoute
     }
+    '/account/profile': {
+      id: '/account/profile'
+      path: '/profile'
+      fullPath: '/account/profile'
+      preLoaderRoute: typeof AccountProfileRouteImport
+      parentRoute: typeof AccountRoute
+    }
     '/account/login': {
       id: '/account/login'
       path: '/login'
@@ -1223,6 +1242,7 @@ interface AccountRouteChildren {
   AccountHousekeepingRoute: typeof AccountHousekeepingRoute
   AccountLaundryRoute: typeof AccountLaundryRoute
   AccountLoginRoute: typeof AccountLoginRoute
+  AccountProfileRoute: typeof AccountProfileRoute
   AccountRegisterRoute: typeof AccountRegisterRoute
   AccountRoomServiceRoute: typeof AccountRoomServiceRoute
   AccountSupportRoute: typeof AccountSupportRoute
@@ -1237,6 +1257,7 @@ const AccountRouteChildren: AccountRouteChildren = {
   AccountHousekeepingRoute: AccountHousekeepingRoute,
   AccountLaundryRoute: AccountLaundryRoute,
   AccountLoginRoute: AccountLoginRoute,
+  AccountProfileRoute: AccountProfileRoute,
   AccountRegisterRoute: AccountRegisterRoute,
   AccountRoomServiceRoute: AccountRoomServiceRoute,
   AccountSupportRoute: AccountSupportRoute,

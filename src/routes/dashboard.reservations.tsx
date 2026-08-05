@@ -30,6 +30,7 @@ import {
   checkInReservation,
   checkOutReservation,
   createReservation,
+  deactivateGuestPortal,
   listReservations,
   markNoShow,
 } from "@/lib/api/reservations";
@@ -108,10 +109,20 @@ function ReservationsPage() {
   const noShow = useMutation({ mutationFn: markNoShow, onSuccess: invalidate, onError });
   const activatePortal = useMutation({
     mutationFn: activateGuestPortal,
-    onSuccess: (result) =>
+    onSuccess: (result) => {
+      invalidate();
       result.emailSent
         ? toast.success("Guest portal activated — email sent.")
-        : toast.error(result.emailError ?? "Could not send the activation email."),
+        : toast.error(result.emailError ?? "Could not send the activation email.");
+    },
+    onError,
+  });
+  const deactivatePortal = useMutation({
+    mutationFn: deactivateGuestPortal,
+    onSuccess: () => {
+      invalidate();
+      toast.success("Guest portal access deactivated");
+    },
     onError,
   });
 
@@ -245,7 +256,13 @@ function ReservationsPage() {
                               )}
                               {r.status === "CHECKED_IN" && (
                                 <>
-                                  <DropdownMenuItem onClick={() => activatePortal.mutate(r.id)}>Activate guest portal</DropdownMenuItem>
+                                  {r.guest?.portalActive ? (
+                                    <DropdownMenuItem onClick={() => deactivatePortal.mutate(r.id)}>Deactivate guest portal</DropdownMenuItem>
+                                  ) : (
+                                    <DropdownMenuItem onClick={() => activatePortal.mutate(r.id)}>
+                                      {r.guest?.portalActivatedAt ? "Reactivate guest portal" : "Activate guest portal"}
+                                    </DropdownMenuItem>
+                                  )}
                                   <DropdownMenuItem onClick={() => checkOut.mutate(r.id)}>Check out</DropdownMenuItem>
                                 </>
                               )}

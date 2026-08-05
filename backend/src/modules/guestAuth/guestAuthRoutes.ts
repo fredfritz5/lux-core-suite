@@ -10,9 +10,11 @@ import { publicTenantMiddleware } from "../../shared/http/publicTenant.js";
 import {
   AccountAlreadyExistsError,
   EmailAlreadyInUseError,
+  IncorrectCurrentPasswordError,
   InvalidCredentialsError,
   InvalidOrExpiredTokenError,
   NoGuestRecordError,
+  changeGuestPassword,
   loginGuest,
   registerGuestAccount,
   setGuestPasswordFromToken,
@@ -38,6 +40,12 @@ function issueGuestSession(res: Response, guestId: string, tenantId: string) {
   res.cookie(GUEST_SESSION_COOKIE_NAME, token, { ...SESSION_COOKIE_OPTIONS, maxAge: SESSION_MAX_AGE_MS });
 }
 
+// The one shape every route below sends back — never the raw Guest row,
+// which also carries passwordHash/passwordResetToken.
+function toGuestAuthPayload(guest: { id: string; name: string; email: string | null; phone: string | null; passwordIsTemporary: boolean }) {
+  return { id: guest.id, name: guest.name, email: guest.email, phone: guest.phone, passwordIsTemporary: guest.passwordIsTemporary };
+}
+
 const registerSchema = z.object({
   phone: z.string().min(1),
   email: z.string().email(),
@@ -57,7 +65,7 @@ router.post(
     try {
       const guest = await registerGuestAccount(req.publicTenantId!, parsed.data);
       issueGuestSession(res, guest.id, req.publicTenantId!);
-      res.status(201).json({ guest: { id: guest.id, name: guest.name, email: guest.email, phone: guest.phone } });
+      res.status(201).json({ guest: toGuestAuthPayload(guest) });
     } catch (error) {
       if (
         error instanceof NoGuestRecordError ||
@@ -90,7 +98,7 @@ router.post(
     try {
       const guest = await loginGuest(req.publicTenantId!, parsed.data);
       issueGuestSession(res, guest.id, req.publicTenantId!);
-      res.json({ guest: { id: guest.id, name: guest.name, email: guest.email, phone: guest.phone } });
+      res.json({ guest: toGuestAuthPayload(guest) });
     } catch (error) {
       if (error instanceof InvalidCredentialsError) {
         res.status(401).json({ error: error.message });
@@ -124,7 +132,7 @@ router.post(
     try {
       const guest = await setGuestPasswordFromToken(req.publicTenantId!, parsed.data);
       issueGuestSession(res, guest.id, req.publicTenantId!);
-      res.json({ guest: { id: guest.id, name: guest.name, email: guest.email, phone: guest.phone } });
+      res.json({ guest: toGuestAuthPayload(guest) });
     } catch (error) {
       if (error instanceof InvalidOrExpiredTokenError) {
         res.status(400).json({ error: error.message });
@@ -162,14 +170,14 @@ router.get(
     const guest = await withTenant(req.guestAuth!.tenantId, (tx) =>
       tx.guest.findUnique({
         where: { id: req.guestAuth!.guestId },
-        select: { id: true, name: true, email: true, phone: true },
+        select: { id: true, name: true, email: true, phone: true, passwordIsTemporary: true },
       }),
     );
     if (!guest) {
       res.status(401).json({ error: "Session no longer valid" });
       return;
     }
-    res.json({ guest });
+    res.json({ guest: toGuestAuthPayload(guest) });
   }),
 );
 
@@ -190,9 +198,41 @@ router.patch(
     }
     try {
       const guest = await updateGuestProfile(req.guestAuth!.tenantId, req.guestAuth!.guestId, parsed.data);
-      res.json({ guest: { id: guest.id, name: guest.name, email: guest.email, phone: guest.phone } });
+      res.json({ guest: toGuestAuthPayload(guest) });
     } catch (error) {
       if (error instanceof EmailAlreadyInUseError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(8, "Password must be at least 8 characters"),
+});
+
+// The self-service counterpart to set-password/forgot-password — those
+// two are for someone who can't log in yet at all (token-based); this is
+// for an already-logged-in guest choosing their own password, current one
+// verified rather than a token. Always clears passwordIsTemporary — see
+// changeGuestPassword.
+router.post(
+  "/guest-auth/change-password",
+  requireGuestAuth,
+  asyncHandler(async (req, res) => {
+    const parsed = changePasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const guest = await changeGuestPassword(req.guestAuth!.tenantId, req.guestAuth!.guestId, parsed.data);
+      res.json({ guest: toGuestAuthPayload(guest) });
+    } catch (error) {
+      if (error instanceof IncorrectCurrentPasswordError) {
         res.status(400).json({ error: error.message });
         return;
       }

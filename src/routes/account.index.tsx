@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -78,6 +78,7 @@ function GuestPage() {
   const { guest, isLoading, isReady } = useRequireGuestAuth();
   const logout = useGuestLogout();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   // The tenant slug carried over from the guest's own booking site visit
   // (set by $tenantSlug.guest.tsx's beforeLoad) — /account itself isn't
   // path-scoped by tenant, so this is the one place that context survives.
@@ -148,6 +149,13 @@ function GuestPage() {
             <LogOut className="h-4 w-4" /> Sign out
           </button>
         </div>
+
+        {guest!.passwordIsTemporary && (
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border border-primary/30 bg-primary/5 px-5 py-3">
+            <p className="text-sm">You're still using the temporary password we emailed you — worth changing it.</p>
+            <Link to="/account/profile" className="btn-ghost text-xs shrink-0">Change password</Link>
+          </div>
+        )}
 
         <div className="mt-10 flex flex-wrap gap-3">
           {accessLevel === "FULL" && (
@@ -243,7 +251,7 @@ function GuestPage() {
               onClick={nextStay ? () => setBillsOpen(true) : undefined}
             />
             <Tile icon={<CalendarDays className="h-4 w-4" />} label="Past stays" value={`${pastCount} stays`} />
-            <Tile icon={<User className="h-4 w-4" />} label="Profile" value={guest!.name} />
+            <Tile icon={<User className="h-4 w-4" />} label="Profile" value={guest!.name} onClick={() => navigate({ to: "/account/profile" })} />
           </div>
         </div>
       </div>

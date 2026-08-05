@@ -5,6 +5,7 @@ import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { listGuestServiceRequests, updateGuestServiceRequestStatus } from "./guestServiceRequestService.js";
+import { toSafeGuest } from "../guests/guestService.js";
 
 const router = Router();
 
@@ -17,7 +18,7 @@ router.get(
       typeof req.query.category === "string" ? (req.query.category as GuestServiceCategory) : undefined;
     const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
     const requests = await listGuestServiceRequests(req.auth!.tenantId, { category, propertyId });
-    res.json(requests);
+    res.json(requests.map((r) => ({ ...r, guest: toSafeGuest(r.guest) })));
   }),
 );
 

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { Prisma, ReservationSource } from "@prisma/client";
+import { Prisma, ReservationSource, type Guest } from "@prisma/client";
 import {
   createReservation,
   RoomNotAvailableError,
@@ -19,14 +19,24 @@ import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { env } from "../../config/env.js";
+import { toSafeGuest } from "../guests/guestService.js";
 import {
   activateGuestPortal,
+  deactivateGuestPortal,
   GuestHasNoEmailError,
   ReservationNotFoundError,
 } from "../guestAuth/guestPortalActivationService.js";
 
 function isNotFoundError(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
+}
+
+// Every route below that includes a Guest relation must send the response
+// through this first — see toSafeGuest for why (passwordHash/
+// passwordResetToken have no business leaving the server in a reservation
+// payload, staff-facing or, worse, the public booking endpoints).
+function sanitizeReservation<T extends { guest: Guest }>(reservation: T): Omit<T, "guest"> & { guest: ReturnType<typeof toSafeGuest> } {
+  return { ...reservation, guest: toSafeGuest(reservation.guest) };
 }
 
 const router = Router();
@@ -60,7 +70,7 @@ router.post(
         tenantId: req.auth!.tenantId,
         ...parsed.data,
       });
-      res.status(201).json(reservation);
+      res.status(201).json(sanitizeReservation(reservation));
     } catch (error) {
       if (error instanceof RoomNotAvailableError || error instanceof RoomLockError) {
         res.status(409).json({ error: error.message });
@@ -84,7 +94,7 @@ router.get(
         orderBy: { checkIn: "desc" },
       }),
     );
-    res.json(reservations);
+    res.json(reservations.map(sanitizeReservation));
   }),
 );
 
@@ -117,7 +127,7 @@ router.get(
         take: 20,
       }),
     );
-    res.json(reservations);
+    res.json(reservations.map(sanitizeReservation));
   }),
 );
 
@@ -169,7 +179,7 @@ router.get(
       res.status(404).json({ error: "Reservation not found" });
       return;
     }
-    res.json(reservation);
+    res.json(sanitizeReservation(reservation));
   }),
 );
 
@@ -192,9 +202,10 @@ router.get(
 );
 
 // Front desk's one action to turn a booking into real portal access — see
-// guestPortalActivationService.ts for what it actually does (never
-// creates a second account for a returning guest; only issues a new
-// password-setup token if this guest has never set one).
+// guestPortalActivationService.ts for what it actually does. Also the
+// "Reactivate" action for a guest whose access was previously switched
+// off: same endpoint, since issuing a fresh temporary password is exactly
+// right either way.
 router.post(
   "/reservations/:id/activate-portal",
   requireAuth,
@@ -210,6 +221,24 @@ router.post(
       }
       if (error instanceof GuestHasNoEmailError) {
         res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.post(
+  "/reservations/:id/deactivate-portal",
+  requireAuth,
+  requirePermission("reservations"),
+  asyncHandler(async (req, res) => {
+    try {
+      const result = await deactivateGuestPortal(req.auth!.tenantId, req.params.id);
+      res.json(result);
+    } catch (error) {
+      if (error instanceof ReservationNotFoundError || isNotFoundError(error)) {
+        res.status(404).json({ error: "Reservation not found" });
         return;
       }
       throw error;

@@ -16,6 +16,7 @@ import {
   createGuestServiceRequest,
   listMyGuestServiceRequests,
 } from "../guestServices/guestServiceRequestService.js";
+import { toSafeGuest } from "../guests/guestService.js";
 
 const router = Router();
 
@@ -137,7 +138,7 @@ router.post(
         startsAt: parsed.data.startsAt,
         endsAt: parsed.data.endsAt,
       });
-      res.status(201).json(booking);
+      res.status(201).json({ ...booking, guest: toSafeGuest(booking.guest) });
     } catch (error) {
       if (error instanceof FacilityNotAvailableError || error instanceof FacilityLockError) {
         res.status(409).json({ error: error.message });

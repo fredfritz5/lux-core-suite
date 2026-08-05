@@ -3,6 +3,7 @@ import { z } from "zod";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
+import { toSafeGuest } from "./guestService.js";
 
 const router = Router();
 
@@ -28,7 +29,10 @@ router.get(
         orderBy: { createdAt: "desc" },
       }),
     );
-    res.json(guests);
+    // This is the tenant's full guest list, loaded on every visit to the
+    // Guests page — the single most-fetched place a passwordHash/reset
+    // token could otherwise have leaked from.
+    res.json(guests.map(({ reservations, ...guest }) => ({ ...toSafeGuest(guest), reservations })));
   }),
 );
 
@@ -52,7 +56,7 @@ router.post(
     const guest = await withTenant(tenantId, (tx) =>
       tx.guest.create({ data: { tenantId, ...parsed.data } }),
     );
-    res.status(201).json(guest);
+    res.status(201).json(toSafeGuest(guest));
   }),
 );
 

@@ -77,6 +77,12 @@ model Guest {
   // password (enforced in guestAuthService at register time), since
   // email itself was never deduped the way phone is.
   passwordHash String?
+  // True from the moment activateGuestPortal issues a system-generated
+  // temporary password until the guest successfully changes it themselves
+  // via POST /guest-auth/change-password — lets the portal nudge "you're
+  // still on the password we emailed you" without storing or comparing
+  // the actual temporary value anywhere past that one email.
+  passwordIsTemporary Boolean @default(false)
   createdAt DateTime @default(now())
   // Set the moment front desk first activates portal access for this
   // guest (see guestPortalActivationService.ts) — kept forever, even
@@ -84,10 +90,12 @@ model Guest {
   // access," not "is their current stay active." Reservation.status is
   // what actually gates what they can do right now.
   portalActivatedAt DateTime?
-  // Both null except during the brief window between an activation email
-  // (or a self-service "forgot password") being sent and the guest using
-  // it. The token itself is what's emailed, not a lookup id, so a leaked
-  // email search history can't be used to guess it.
+  // Null except during the brief window between a self-service "forgot
+  // password" request and the guest using it — activation itself no
+  // longer uses these (it emails a ready-to-use temporary password
+  // directly instead, see activateGuestPortal). The token itself is
+  // what's emailed, not a lookup id, so a leaked email search history
+  // can't be used to guess it.
   passwordResetToken       String?   @unique
   passwordResetExpiresAt   DateTime?
 

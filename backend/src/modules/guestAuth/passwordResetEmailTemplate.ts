@@ -1,6 +1,5 @@
-// Inline styles only, no external stylesheet — same reasoning as
-// activationEmailTemplate.ts: email clients strip or ignore <link>/<style>
-// tags inconsistently.
+// Inline styles only, no external stylesheet — email clients strip or
+// ignore <link>/<style> tags inconsistently.
 const PRIMARY = "#2F6B4F";
 const INK = "#1F2933";
 

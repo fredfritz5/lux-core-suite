@@ -6,6 +6,7 @@ import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
+import { toSafeGuest } from "../guests/guestService.js";
 
 const router = Router();
 
@@ -22,7 +23,12 @@ router.get(
         orderBy: { createdAt: "desc" },
       }),
     );
-    res.json(payments);
+    res.json(
+      payments.map((p) => ({
+        ...p,
+        reservation: { ...p.reservation, guest: toSafeGuest(p.reservation.guest) },
+      })),
+    );
   }),
 );
 

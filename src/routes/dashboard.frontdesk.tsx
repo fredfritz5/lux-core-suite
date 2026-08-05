@@ -25,6 +25,7 @@ import {
   checkOutReservation,
   completeRegistration,
   createReservation,
+  deactivateGuestPortal,
   getReservationFolio,
   listReservations,
   searchReservations,
@@ -227,7 +228,7 @@ function FrontDeskPage() {
                         {new Date(r.checkOut) < now && <Badge tone="danger"><Receipt className="mr-1 h-3 w-3 inline" />Overdue</Badge>}
                       </div>
                       <div className="mt-2">
-                        <ActivatePortalButton reservation={r} />
+                        <ActivatePortalButton reservation={r} onDone={invalidate} />
                       </div>
                     </li>
                   ))}
@@ -281,11 +282,14 @@ function Badge({ tone, children }: { tone: "primary" | "amber" | "danger"; child
 // Front desk's one action to actually turn a booking into portal access —
 // never creates a second account for a returning guest (see
 // guestPortalActivationService.ts on the backend); safe to click again
-// later for the same guest, it just re-sends whatever's appropriate.
-function ActivatePortalButton({ reservation }: { reservation: Reservation }) {
+// later for the same guest (whether that's a genuine first activation or
+// a reactivation after Deactivate below), it just issues a fresh
+// temporary password and emails it either way.
+function ActivatePortalButton({ reservation, onDone }: { reservation: Reservation; onDone: () => void }) {
   const activate = useMutation({
     mutationFn: () => activateGuestPortal(reservation.id),
     onSuccess: (result) => {
+      onDone();
       if (result.emailSent) {
         toast.success("Guest portal activated — email sent.");
       } else {
@@ -294,16 +298,33 @@ function ActivatePortalButton({ reservation }: { reservation: Reservation }) {
     },
     onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not activate the guest portal."),
   });
+  const deactivate = useMutation({
+    mutationFn: () => deactivateGuestPortal(reservation.id),
+    onSuccess: () => {
+      onDone();
+      toast.success("Guest portal access deactivated");
+    },
+    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not deactivate the guest portal."),
+  });
+
+  if (reservation.guest?.portalActive) {
+    return (
+      <button onClick={() => deactivate.mutate()} disabled={deactivate.isPending} className="btn-ghost text-xs" title="Revoke this guest's portal access">
+        {deactivate.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}
+        Deactivate guest portal
+      </button>
+    );
+  }
 
   return (
     <button
       onClick={() => activate.mutate()}
       disabled={activate.isPending}
       className="btn-ghost text-xs"
-      title="Email this guest a link to their self-service portal"
+      title="Email this guest a temporary password for their self-service portal"
     >
       {activate.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}
-      Activate guest portal
+      {reservation.guest?.portalActivatedAt ? "Reactivate guest portal" : "Activate guest portal"}
     </button>
   );
 }
