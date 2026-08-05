@@ -59,15 +59,25 @@ export const env = {
         apiSecret: required("CLOUDINARY_API_SECRET"),
     },
     // Real transactional email (guest portal activation, password resets).
-    // Defaults to Resend's own shared test address — works immediately with
-    // zero setup, but that sender can only deliver to the email on the
-    // Resend account itself until a real domain is verified (a provider-side
-    // anti-spam restriction, not something we control). Swapping in a
-    // verified domain later is just changing RESEND_FROM_ADDRESS, no code
-    // change.
-    resend: {
-        apiKey: required("RESEND_API_KEY"),
-        fromAddress: process.env.RESEND_FROM_ADDRESS ?? "Hospitality Core <onboarding@resend.dev>",
+    // EMAIL_PROVIDER picks which one is live — the same one-line-env-change
+    // pattern as llm.provider below. Currently "gmail": sends through a
+    // real Gmail account's own SMTP (an App Password, not the account's
+    // login password — Google blocks plain password auth for this) as a
+    // stopgap, since neither Resend nor Brevo would deliver to arbitrary
+    // guests without first verifying a domain we don't have yet. Swapping
+    // back to "resend" (or to Brevo, once added) once a real domain is
+    // verified is just changing this one var, no code change.
+    email: {
+        provider: (process.env.EMAIL_PROVIDER ?? "gmail") as "gmail" | "resend",
+        gmail: {
+            user: process.env.GMAIL_USER,
+            appPassword: process.env.GMAIL_APP_PASSWORD,
+            fromAddress: process.env.GMAIL_FROM_ADDRESS,
+        },
+        resend: {
+            apiKey: process.env.RESEND_API_KEY,
+            fromAddress: process.env.RESEND_FROM_ADDRESS ?? "Hospitality Core <onboarding@resend.dev>",
+        },
     },
     // Whichever of these three is actually active is chosen by LLM_PROVIDER
     // alone — switching providers (e.g. when cost or quality tips the
