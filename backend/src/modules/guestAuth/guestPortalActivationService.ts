@@ -95,7 +95,20 @@ export async function activateGuestPortal(tenantId: string, reservationId: strin
     html,
   });
 
-  return { guestId: reservation.guestId, emailSent: emailResult.delivered, emailError: emailResult.error };
+  // Returned alongside the email result, not just logged — email delivery
+  // is genuinely unreliable right now (see the Gmail-SMTP-on-a-free-tier-
+  // host situation), so front desk needs a way to read the guest their
+  // login off the screen and hand it over directly (in person, WhatsApp,
+  // a note) regardless of whether the email actually lands. Shown once,
+  // here, right after generation — never stored anywhere beyond this
+  // response, since only the bcrypt hash persists.
+  return {
+    guestId: reservation.guestId,
+    username: reservation.guest.email!,
+    temporaryPassword,
+    emailSent: emailResult.delivered,
+    emailError: emailResult.error,
+  };
 }
 
 // Staff-triggered from the reservation page — revokes portal access

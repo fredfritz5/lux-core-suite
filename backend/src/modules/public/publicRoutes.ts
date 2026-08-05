@@ -98,7 +98,9 @@ const createPublicReservationSchema = z.object({
   guest: z.object({
     name: z.string().min(1),
     phone: z.string().min(1).optional(),
-    email: z.string().email().optional(),
+    // Required, not optional — see the same field on the staff-facing
+    // createReservationSchema in reservationRoutes.ts for why.
+    email: z.string().email(),
   }),
   checkIn: z.coerce.date(),
   checkOut: z.coerce.date(),

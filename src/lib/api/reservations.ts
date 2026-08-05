@@ -15,6 +15,8 @@ export function getReservationFolio(id: string) {
 
 export interface ActivateGuestPortalResult {
   guestId: string;
+  username: string;
+  temporaryPassword: string;
   emailSent: boolean;
   emailError?: string;
 }
@@ -34,7 +36,7 @@ export function searchReservations(query: string) {
 export interface CreateReservationInput {
   propertyId: string;
   roomId: string;
-  guest: { name: string; phone?: string; email?: string };
+  guest: { name: string; phone?: string; email: string };
   checkIn: string;
   checkOut: string;
   source?: ReservationSource;

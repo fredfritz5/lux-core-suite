@@ -47,7 +47,11 @@ const createReservationSchema = z.object({
   guest: z.object({
     name: z.string().min(1),
     phone: z.string().min(1).optional(),
-    email: z.string().email().optional(),
+    // Required, not optional — every guest needs to be reachable for
+    // guest-portal activation (email is the only login identifier the
+    // portal has), so a reservation without one would create a guest who
+    // can never be given portal access at all.
+    email: z.string().email(),
   }),
   checkIn: z.coerce.date(),
   checkOut: z.coerce.date(),

@@ -29,7 +29,9 @@ export const Route = createFileRoute("/$tenantSlug/guest/checkout")({
 const schema = z.object({
   name: z.string().min(1, "Name is required"),
   phone: z.string().min(1, "Phone is required for M-Pesa payment"),
-  email: z.union([z.literal(""), z.string().email()]).optional(),
+  // Required, not optional — needed to activate guest portal access later,
+  // the only login identifier the portal has.
+  email: z.string().min(1, "Email is required").email("Enter a valid email"),
 });
 type FormValues = z.infer<typeof schema>;
 
@@ -63,7 +65,7 @@ function Checkout() {
       createPublicReservation({
         propertyId: property!.id,
         roomTypeId,
-        guest: { name: values.name, phone: values.phone, email: values.email || undefined },
+        guest: { name: values.name, phone: values.phone, email: values.email },
         checkIn,
         checkOut,
       }),
@@ -126,7 +128,7 @@ function Checkout() {
                 </label>
                 {errors.phone && <p className="text-xs text-destructive">{errors.phone.message}</p>}
                 <label className="block border-b border-foreground/60 pb-2">
-                  <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">Email (optional)</span>
+                  <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">Email</span>
                   <input type="email" {...register("email")} className="mt-2 w-full bg-transparent outline-none font-display text-xl" />
                 </label>
                 {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}

@@ -6,6 +6,7 @@ import { CheckCircle2, IdCard, Key, Loader2, Mail, Plus, Receipt, Search } from 
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
 import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { GuestServiceRequestsPanel } from "@/components/ops/GuestServiceRequestsPanel";
+import { GuestCredentialsDialog } from "@/components/ops/GuestCredentialsDialog";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import {
@@ -29,6 +30,7 @@ import {
   getReservationFolio,
   listReservations,
   searchReservations,
+  type ActivateGuestPortalResult,
 } from "@/lib/api/reservations";
 import { listProperties, listRooms } from "@/lib/api/tenants";
 import { currency } from "@/lib/format";
@@ -286,15 +288,12 @@ function Badge({ tone, children }: { tone: "primary" | "amber" | "danger"; child
 // a reactivation after Deactivate below), it just issues a fresh
 // temporary password and emails it either way.
 function ActivatePortalButton({ reservation, onDone }: { reservation: Reservation; onDone: () => void }) {
+  const [credentials, setCredentials] = useState<ActivateGuestPortalResult | null>(null);
   const activate = useMutation({
     mutationFn: () => activateGuestPortal(reservation.id),
     onSuccess: (result) => {
       onDone();
-      if (result.emailSent) {
-        toast.success("Guest portal activated — email sent.");
-      } else {
-        toast.error(result.emailError ?? "Could not send the activation email.");
-      }
+      setCredentials(result);
     },
     onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not activate the guest portal."),
   });
@@ -317,15 +316,18 @@ function ActivatePortalButton({ reservation, onDone }: { reservation: Reservatio
   }
 
   return (
-    <button
-      onClick={() => activate.mutate()}
-      disabled={activate.isPending}
-      className="btn-ghost text-xs"
-      title="Email this guest a temporary password for their self-service portal"
-    >
-      {activate.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}
-      {reservation.guest?.portalActivatedAt ? "Reactivate guest portal" : "Activate guest portal"}
-    </button>
+    <>
+      <button
+        onClick={() => activate.mutate()}
+        disabled={activate.isPending}
+        className="btn-ghost text-xs"
+        title="Email this guest a temporary password for their self-service portal"
+      >
+        {activate.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}
+        {reservation.guest?.portalActivatedAt ? "Reactivate guest portal" : "Activate guest portal"}
+      </button>
+      {credentials && <GuestCredentialsDialog result={credentials} onClose={() => setCredentials(null)} />}
+    </>
   );
 }
 
@@ -592,14 +594,14 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
   });
 
   const submit = () => {
-    if (!propertyId || !roomId || !name || !checkIn || !checkOut) {
-      toast.error("Fill in property, room, guest name, and both dates.");
+    if (!propertyId || !roomId || !name || !email || !checkIn || !checkOut) {
+      toast.error("Fill in property, room, guest name, email, and both dates.");
       return;
     }
     create.mutate({
       propertyId,
       roomId,
-      guest: { name, phone: phone || undefined, email: email || undefined },
+      guest: { name, phone: phone || undefined, email },
       checkIn,
       checkOut,
       source: "WALK_IN",
@@ -668,8 +670,8 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
               <Input className="mt-1.5" value={phone} onChange={(e) => setPhone(e.target.value)} />
             </div>
             <div>
-              <Label>Email (optional)</Label>
-              <Input type="email" className="mt-1.5" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <Label>Email</Label>
+              <Input required type="email" className="mt-1.5" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Needed for guest portal access" />
             </div>
           </div>
           <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">

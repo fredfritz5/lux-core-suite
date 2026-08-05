@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { CalendarCheck, Loader2, MoreHorizontal, Plus } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
 import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
+import { GuestCredentialsDialog } from "@/components/ops/GuestCredentialsDialog";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import {
@@ -33,6 +34,7 @@ import {
   deactivateGuestPortal,
   listReservations,
   markNoShow,
+  type ActivateGuestPortalResult,
 } from "@/lib/api/reservations";
 import { listProperties, listRooms } from "@/lib/api/tenants";
 import { useNavForRole } from "@/lib/role-nav";
@@ -84,6 +86,7 @@ function ReservationsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK"]);
   const { filterPropertyId } = usePropertyContext();
   const [tab, setTab] = useState<Tab>("All");
+  const [credentials, setCredentials] = useState<ActivateGuestPortalResult | null>(null);
   const queryClient = useQueryClient();
 
   const reservations = useQuery({
@@ -111,9 +114,7 @@ function ReservationsPage() {
     mutationFn: activateGuestPortal,
     onSuccess: (result) => {
       invalidate();
-      result.emailSent
-        ? toast.success("Guest portal activated — email sent.")
-        : toast.error(result.emailError ?? "Could not send the activation email.");
+      setCredentials(result);
     },
     onError,
   });
@@ -278,6 +279,8 @@ function ReservationsPage() {
           )}
         </Panel>
       </div>
+
+      {credentials && <GuestCredentialsDialog result={credentials} onClose={() => setCredentials(null)} />}
     </OpsShell>
   );
 }
@@ -332,14 +335,14 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
   });
 
   const submit = () => {
-    if (!propertyId || !roomId || !name || !checkIn || !checkOut) {
-      toast.error("Fill in property, room, guest name, and both dates.");
+    if (!propertyId || !roomId || !name || !email || !checkIn || !checkOut) {
+      toast.error("Fill in property, room, guest name, email, and both dates.");
       return;
     }
     create.mutate({
       propertyId,
       roomId,
-      guest: { name, phone: phone || undefined, email: email || undefined },
+      guest: { name, phone: phone || undefined, email },
       checkIn,
       checkOut,
       source: "WALK_IN",
@@ -408,8 +411,8 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
               <Input className="mt-1.5" value={phone} onChange={(e) => setPhone(e.target.value)} />
             </div>
             <div>
-              <Label>Email (optional)</Label>
-              <Input type="email" className="mt-1.5" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <Label>Email</Label>
+              <Input required type="email" className="mt-1.5" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Needed for guest portal access" />
             </div>
           </div>
           <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">

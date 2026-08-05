@@ -37,7 +37,7 @@ export function checkAvailability(input: { roomTypeId: string; checkIn: string; 
 export interface CreatePublicReservationInput {
   propertyId: string;
   roomTypeId: string;
-  guest: { name: string; phone?: string; email?: string };
+  guest: { name: string; phone?: string; email: string };
   checkIn: string;
   checkOut: string;
 }
