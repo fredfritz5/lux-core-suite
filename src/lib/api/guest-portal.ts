@@ -22,6 +22,14 @@ export function cancelMyReservation(reservationId: string) {
   return api.patch<Reservation>(`/guest/reservations/${reservationId}/cancel`);
 }
 
+export function checkOutMyReservation(reservationId: string) {
+  return api.patch<Reservation>(`/guest/reservations/${reservationId}/checkout`);
+}
+
+export function payMyReservationWithMpesa(reservationId: string, input: { phoneNumber: string; amount: number }) {
+  return api.post<{ id: string; status: string }>(`/guest/reservations/${reservationId}/pay/mpesa`, input);
+}
+
 export function listMyFacilityBookings() {
   return api.get<FacilityBooking[]>("/guest/facility-bookings");
 }

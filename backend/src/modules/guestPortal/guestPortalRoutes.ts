@@ -1,12 +1,13 @@
 import { Router } from "express";
 import { z } from "zod";
 import { GuestServiceCategory } from "@prisma/client";
+import { env } from "../../config/env.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireGuestAuth } from "../guestAuth/guestAuthMiddleware.js";
 import { getActiveReservation, NoActiveStayError } from "../guestAuth/activeReservation.js";
 import { getReservationFolio } from "../reservations/folioService.js";
-import { cancelReservation } from "../reservations/reservationService.js";
+import { cancelReservation, checkOutReservation } from "../reservations/reservationService.js";
 import { InvalidStatusTransitionError } from "../reservations/reservationStateMachine.js";
 import { createFacilityBooking, FacilityNotAvailableError } from "../facilities/facilityService.js";
 import { FacilityLockError } from "../../shared/redis/roomLock.js";
@@ -17,6 +18,7 @@ import {
   listMyGuestServiceRequests,
 } from "../guestServices/guestServiceRequestService.js";
 import { toSafeGuest } from "../guests/guestService.js";
+import { initiateMpesaPayment } from "../payments/paymentService.js";
 
 const router = Router();
 
@@ -89,6 +91,81 @@ router.patch(
       }
       throw error;
     }
+  }),
+);
+
+// Self-service checkout — reuses the exact same checkOutReservation staff
+// already relies on (same synchronous room-status transition, same event
+// published), just gated by an extra guard staff don't need: a guest can
+// only do this themselves once their balance is actually settled. Front
+// desk can still check someone out with an outstanding balance (a human
+// judgment call, e.g. "bill to company"); a guest clicking a button on
+// their own phone cannot make that call for the property.
+router.patch(
+  "/guest/reservations/:id/checkout",
+  requireGuestAuth,
+  asyncHandler(async (req, res) => {
+    const reservation = await withTenant(req.guestAuth!.tenantId, (tx) =>
+      tx.reservation.findUnique({ where: { id: req.params.id }, select: { guestId: true, status: true } }),
+    );
+    if (!reservation || reservation.guestId !== req.guestAuth!.guestId) {
+      res.status(404).json({ error: "Reservation not found" });
+      return;
+    }
+    if (reservation.status !== "CHECKED_IN") {
+      res.status(400).json({ error: "This reservation isn't currently checked in." });
+      return;
+    }
+    const folio = await getReservationFolio(req.guestAuth!.tenantId, req.params.id);
+    if (folio.outstanding > 0) {
+      res.status(400).json({ error: "Please settle your outstanding balance before checking out." });
+      return;
+    }
+    try {
+      const updated = await checkOutReservation(req.guestAuth!.tenantId, req.params.id);
+      res.json(updated);
+    } catch (error) {
+      if (error instanceof InvalidStatusTransitionError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const guestMpesaPaymentSchema = z.object({
+  phoneNumber: z.string().regex(/^254\d{9}$/, "Phone number must be in format 2547XXXXXXXX"),
+  amount: z.coerce.number().positive(),
+});
+
+// Same initiateMpesaPayment staff already uses from the Payments page —
+// this is just that same STK push flow, fed from the guest's own session
+// instead of a staff member typing on their behalf.
+router.post(
+  "/guest/reservations/:id/pay/mpesa",
+  requireGuestAuth,
+  asyncHandler(async (req, res) => {
+    const parsed = guestMpesaPaymentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    const reservation = await withTenant(req.guestAuth!.tenantId, (tx) =>
+      tx.reservation.findUnique({ where: { id: req.params.id }, select: { guestId: true } }),
+    );
+    if (!reservation || reservation.guestId !== req.guestAuth!.guestId) {
+      res.status(404).json({ error: "Reservation not found" });
+      return;
+    }
+    const payment = await initiateMpesaPayment({
+      tenantId: req.guestAuth!.tenantId,
+      reservationId: req.params.id,
+      phoneNumber: parsed.data.phoneNumber,
+      amount: parsed.data.amount,
+      callbackBaseUrl: env.mpesa.callbackBaseUrl,
+    });
+    res.status(202).json(payment);
   }),
 );
 

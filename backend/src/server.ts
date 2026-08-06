@@ -30,11 +30,18 @@ import cmsRoutes from "./modules/cms/cmsRoutes.js";
 import guestServicesRoutes from "./modules/guestServices/guestServicesRoutes.js";
 import permissionRoutes from "./modules/permissions/permissionRoutes.js";
 import maintenanceRoutes from "./modules/maintenance/maintenanceRoutes.js";
+import guestRequestsRoutes from "./modules/guestRequests/guestRequestsRoutes.js";
+import lostFoundRoutes from "./modules/lostFound/lostFoundRoutes.js";
+import inventoryRoutes from "./modules/inventory/inventoryRoutes.js";
+import staffShiftRoutes from "./modules/staffShifts/staffShiftRoutes.js";
+import automationRoutes from "./modules/automation/automationRoutes.js";
+import aiRoutes from "./modules/ai/aiRoutes.js";
 import { startEventDispatcher } from "./shared/events/dispatcher.js";
 import { startReservationEventSubscriber } from "./modules/housekeeping/reservationEventSubscriber.js";
 import { startNotificationEventSubscriber } from "./modules/notifications/notificationEventSubscriber.js";
 import { startCheckoutPasswordExpirySubscriber } from "./modules/guestAuth/checkoutPasswordExpirySubscriber.js";
 import { startOtaSyncPoller } from "./modules/channels/otaSyncPoller.js";
+import { startAutomationEventSubscriber } from "./modules/automation/automationEventSubscriber.js";
 
 // Accepts the bare platform domain and its two staff subdomains
 // (hotel-operations.com, frontdesk.hotel-operations.com,
@@ -115,11 +122,18 @@ async function main() {
   app.use(guestServicesRoutes);
   app.use(permissionRoutes);
   app.use(maintenanceRoutes);
+  app.use(guestRequestsRoutes);
+  app.use(lostFoundRoutes);
+  app.use(inventoryRoutes);
+  app.use(staffShiftRoutes);
+  app.use(automationRoutes);
+  app.use(aiRoutes);
 
   startEventDispatcher();
   await startReservationEventSubscriber();
   await startNotificationEventSubscriber();
   await startCheckoutPasswordExpirySubscriber();
+  await startAutomationEventSubscriber();
   startOtaSyncPoller();
 
   app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

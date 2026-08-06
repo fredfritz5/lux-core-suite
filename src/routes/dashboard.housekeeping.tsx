@@ -1,13 +1,15 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ClipboardList, Loader2, UserCircle2 } from "lucide-react";
+import { ClipboardList, Loader2, Sparkles, UserCircle2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { GuestServiceRequestsPanel } from "@/components/ops/GuestServiceRequestsPanel";
 import { useAuth, useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { listRooms, listStaff } from "@/lib/api/tenants";
 import { listStaffActivity } from "@/lib/api/staff-activity";
 import { listReservations } from "@/lib/api/reservations";
@@ -21,6 +23,7 @@ import {
   startCleaning,
   submitForInspection,
 } from "@/lib/api/housekeeping";
+import { generateHousekeepingPriority } from "@/lib/api/ai";
 import { useNavForRole } from "@/lib/role-nav";
 import type { Reservation, Room, RoomStatus } from "@/lib/api/types";
 
@@ -130,7 +133,10 @@ function HousekeepingPage() {
           <ClipboardList className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Housekeeping</h1>
         </div>
-        <PropertySwitcher />
+        <div className="flex items-center gap-3">
+          <PropertySwitcher />
+          <PrioritySuggestionDialog propertyId={filterPropertyId} />
+        </div>
       </div>
       <p className="mt-2 text-sm text-subtle">
         Every room's real servicing status. Move a room forward as work happens — nothing here is simulated.
@@ -290,5 +296,48 @@ function HousekeepingPage() {
         </div>
       )}
     </OpsShell>
+  );
+}
+
+// Advisory only — the model suggests an order and explains why, it never
+// assigns or reorders anything itself. A supervisor still moves rooms
+// through the board by hand, same as always; this just informs the call.
+function PrioritySuggestionDialog({ propertyId }: { propertyId?: string }) {
+  const [open, setOpen] = useState(false);
+  const [suggestion, setSuggestion] = useState<string | null>(null);
+
+  const generate = useMutation({
+    mutationFn: () => generateHousekeepingPriority(propertyId),
+    onSuccess: (data) => setSuggestion(data.suggestion),
+    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not generate a suggestion."),
+  });
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        setOpen(v);
+        if (v && !suggestion) generate.mutate();
+      }}
+    >
+      <DialogTrigger className="btn-ghost text-xs">
+        <Sparkles className="h-3.5 w-3.5" /> Suggest priority order
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="font-sans">Suggested cleaning order</DialogTitle>
+        </DialogHeader>
+        {generate.isPending ? (
+          <div className="flex items-center gap-2 py-6 text-sm text-subtle">
+            <Loader2 className="h-4 w-4 animate-spin" /> Looking at today's rooms and arrivals...
+          </div>
+        ) : (
+          <p className="whitespace-pre-line text-sm leading-relaxed">{suggestion}</p>
+        )}
+        <button onClick={() => generate.mutate()} disabled={generate.isPending} className="btn-ghost mt-2 text-xs self-start">
+          Regenerate
+        </button>
+      </DialogContent>
+    </Dialog>
   );
 }

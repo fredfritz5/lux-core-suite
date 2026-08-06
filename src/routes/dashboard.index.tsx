@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   Area,
   AreaChart,
@@ -9,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ChevronRight, ExternalLink, Loader2, RefreshCw } from "lucide-react";
+import { ChevronRight, ExternalLink, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { OpsShell, StatCard, Panel } from "@/components/ops/OpsShell";
 import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
@@ -17,6 +19,7 @@ import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-conte
 import { getDashboardReport } from "@/lib/api/reports";
 import { listReservations } from "@/lib/api/reservations";
 import { getMyTenant, listRooms } from "@/lib/api/tenants";
+import { generateDailySummary } from "@/lib/api/ai";
 import { currency } from "@/lib/format";
 import { useNavForRole } from "@/lib/role-nav";
 import type { RoomStatus } from "@/lib/api/types";
@@ -109,6 +112,10 @@ function AdminPage() {
             <StatCard label="ADR" value={currency(report.data?.adr ?? 0)} />
             <StatCard label="RevPAR" value={currency(report.data?.revpar ?? 0)} />
             <StatCard label="Today's revenue" value={currency(report.data?.revenueToday ?? 0, { compact: true })} tone="dark" />
+          </div>
+
+          <div className="mt-8">
+            <DailySummaryPanel propertyId={filterPropertyId} />
           </div>
 
           <div className="mt-8 grid gap-6 xl:grid-cols-[1.4fr_1fr]">
@@ -210,5 +217,45 @@ function AdminPage() {
         </>
       )}
     </OpsShell>
+  );
+}
+
+// Generated on demand, never on page load — a real completion costs real
+// time and (on most providers) real money, so it only ever happens on a
+// deliberate click. Not cached across visits: today's facts change
+// through the day, and re-running is one click away if they do.
+function DailySummaryPanel({ propertyId }: { propertyId?: string }) {
+  const [summary, setSummary] = useState<string | null>(null);
+
+  const generate = useMutation({
+    mutationFn: () => generateDailySummary(propertyId),
+    onSuccess: (data) => setSummary(data.summary),
+    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not generate the summary."),
+  });
+
+  return (
+    <Panel
+      title="Today, in brief"
+      action={
+        <button onClick={() => generate.mutate()} disabled={generate.isPending} className="btn-ghost text-xs">
+          {generate.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+          {summary ? "Regenerate" : "Generate summary"}
+        </button>
+      }
+    >
+      <div className="p-6">
+        {generate.isPending ? (
+          <div className="flex items-center gap-2 text-sm text-subtle">
+            <Loader2 className="h-4 w-4 animate-spin" /> Reading today's numbers...
+          </div>
+        ) : summary ? (
+          <p className="text-sm leading-relaxed">{summary}</p>
+        ) : (
+          <p className="text-sm text-subtle">
+            A plain-English briefing pulled from today's real arrivals, revenue, guest requests, inventory and staffing — generated on request.
+          </p>
+        )}
+      </div>
+    </Panel>
   );
 }

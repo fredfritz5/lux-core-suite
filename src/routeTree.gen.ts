@@ -21,6 +21,7 @@ import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
 import { Route as AccountIndexRouteImport } from './routes/account.index'
 import { Route as PlatformBillingRouteImport } from './routes/platform.billing'
 import { Route as DashboardSuppliersRouteImport } from './routes/dashboard.suppliers'
+import { Route as DashboardStaffRouteImport } from './routes/dashboard.staff'
 import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settings'
 import { Route as DashboardSecurityRouteImport } from './routes/dashboard.security'
 import { Route as DashboardRoomsRouteImport } from './routes/dashboard.rooms'
@@ -31,18 +32,25 @@ import { Route as DashboardPermissionsRouteImport } from './routes/dashboard.per
 import { Route as DashboardPaymentsRouteImport } from './routes/dashboard.payments'
 import { Route as DashboardOwnerRouteImport } from './routes/dashboard.owner'
 import { Route as DashboardMaintenanceRouteImport } from './routes/dashboard.maintenance'
+import { Route as DashboardLostFoundRouteImport } from './routes/dashboard.lost-found'
 import { Route as DashboardLaundryRouteImport } from './routes/dashboard.laundry'
 import { Route as DashboardKitchenRouteImport } from './routes/dashboard.kitchen'
 import { Route as DashboardInvoicesRouteImport } from './routes/dashboard.invoices'
+import { Route as DashboardInventoryRouteImport } from './routes/dashboard.inventory'
 import { Route as DashboardHousekeepingRouteImport } from './routes/dashboard.housekeeping'
 import { Route as DashboardGuestsRouteImport } from './routes/dashboard.guests'
+import { Route as DashboardGuestRequestsRouteImport } from './routes/dashboard.guest-requests'
 import { Route as DashboardFrontdeskRouteImport } from './routes/dashboard.frontdesk'
+import { Route as DashboardFinanceRouteImport } from './routes/dashboard.finance'
 import { Route as DashboardFacilitiesRouteImport } from './routes/dashboard.facilities'
+import { Route as DashboardConciergeRouteImport } from './routes/dashboard.concierge'
 import { Route as DashboardChannelsRouteImport } from './routes/dashboard.channels'
+import { Route as DashboardAutomationRouteImport } from './routes/dashboard.automation'
 import { Route as DashboardAnalyticsRouteImport } from './routes/dashboard.analytics'
 import { Route as DashboardAccountingRouteImport } from './routes/dashboard.accounting'
 import { Route as AccountSupportRouteImport } from './routes/account.support'
 import { Route as AccountRoomServiceRouteImport } from './routes/account.room-service'
+import { Route as AccountRoomRouteImport } from './routes/account.room'
 import { Route as AccountRegisterRouteImport } from './routes/account.register'
 import { Route as AccountProfileRouteImport } from './routes/account.profile'
 import { Route as AccountLoginRouteImport } from './routes/account.login'
@@ -133,6 +141,11 @@ const DashboardSuppliersRoute = DashboardSuppliersRouteImport.update({
   path: '/suppliers',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardStaffRoute = DashboardStaffRouteImport.update({
+  id: '/staff',
+  path: '/staff',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardSettingsRoute = DashboardSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -183,6 +196,11 @@ const DashboardMaintenanceRoute = DashboardMaintenanceRouteImport.update({
   path: '/maintenance',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardLostFoundRoute = DashboardLostFoundRouteImport.update({
+  id: '/lost-found',
+  path: '/lost-found',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardLaundryRoute = DashboardLaundryRouteImport.update({
   id: '/laundry',
   path: '/laundry',
@@ -198,6 +216,11 @@ const DashboardInvoicesRoute = DashboardInvoicesRouteImport.update({
   path: '/invoices',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardInventoryRoute = DashboardInventoryRouteImport.update({
+  id: '/inventory',
+  path: '/inventory',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardHousekeepingRoute = DashboardHousekeepingRouteImport.update({
   id: '/housekeeping',
   path: '/housekeeping',
@@ -208,9 +231,19 @@ const DashboardGuestsRoute = DashboardGuestsRouteImport.update({
   path: '/guests',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardGuestRequestsRoute = DashboardGuestRequestsRouteImport.update({
+  id: '/guest-requests',
+  path: '/guest-requests',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardFrontdeskRoute = DashboardFrontdeskRouteImport.update({
   id: '/frontdesk',
   path: '/frontdesk',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardFinanceRoute = DashboardFinanceRouteImport.update({
+  id: '/finance',
+  path: '/finance',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardFacilitiesRoute = DashboardFacilitiesRouteImport.update({
@@ -218,9 +251,19 @@ const DashboardFacilitiesRoute = DashboardFacilitiesRouteImport.update({
   path: '/facilities',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardConciergeRoute = DashboardConciergeRouteImport.update({
+  id: '/concierge',
+  path: '/concierge',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardChannelsRoute = DashboardChannelsRouteImport.update({
   id: '/channels',
   path: '/channels',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardAutomationRoute = DashboardAutomationRouteImport.update({
+  id: '/automation',
+  path: '/automation',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardAnalyticsRoute = DashboardAnalyticsRouteImport.update({
@@ -241,6 +284,11 @@ const AccountSupportRoute = AccountSupportRouteImport.update({
 const AccountRoomServiceRoute = AccountRoomServiceRouteImport.update({
   id: '/room-service',
   path: '/room-service',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountRoomRoute = AccountRoomRouteImport.update({
+  id: '/room',
+  path: '/room',
   getParentRoute: () => AccountRoute,
 } as any)
 const AccountRegisterRoute = AccountRegisterRouteImport.update({
@@ -411,18 +459,25 @@ export interface FileRoutesByFullPath {
   '/account/login': typeof AccountLoginRoute
   '/account/profile': typeof AccountProfileRoute
   '/account/register': typeof AccountRegisterRoute
+  '/account/room': typeof AccountRoomRoute
   '/account/room-service': typeof AccountRoomServiceRoute
   '/account/support': typeof AccountSupportRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
+  '/dashboard/automation': typeof DashboardAutomationRoute
   '/dashboard/channels': typeof DashboardChannelsRoute
+  '/dashboard/concierge': typeof DashboardConciergeRoute
   '/dashboard/facilities': typeof DashboardFacilitiesRoute
+  '/dashboard/finance': typeof DashboardFinanceRoute
   '/dashboard/frontdesk': typeof DashboardFrontdeskRoute
+  '/dashboard/guest-requests': typeof DashboardGuestRequestsRoute
   '/dashboard/guests': typeof DashboardGuestsRoute
   '/dashboard/housekeeping': typeof DashboardHousekeepingRoute
+  '/dashboard/inventory': typeof DashboardInventoryRoute
   '/dashboard/invoices': typeof DashboardInvoicesRoute
   '/dashboard/kitchen': typeof DashboardKitchenRoute
   '/dashboard/laundry': typeof DashboardLaundryRoute
+  '/dashboard/lost-found': typeof DashboardLostFoundRoute
   '/dashboard/maintenance': typeof DashboardMaintenanceRoute
   '/dashboard/owner': typeof DashboardOwnerRouteWithChildren
   '/dashboard/payments': typeof DashboardPaymentsRoute
@@ -433,6 +488,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/rooms': typeof DashboardRoomsRoute
   '/dashboard/security': typeof DashboardSecurityRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
+  '/dashboard/staff': typeof DashboardStaffRoute
   '/dashboard/suppliers': typeof DashboardSuppliersRoute
   '/platform/billing': typeof PlatformBillingRoute
   '/account/': typeof AccountIndexRoute
@@ -472,18 +528,25 @@ export interface FileRoutesByTo {
   '/account/login': typeof AccountLoginRoute
   '/account/profile': typeof AccountProfileRoute
   '/account/register': typeof AccountRegisterRoute
+  '/account/room': typeof AccountRoomRoute
   '/account/room-service': typeof AccountRoomServiceRoute
   '/account/support': typeof AccountSupportRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
+  '/dashboard/automation': typeof DashboardAutomationRoute
   '/dashboard/channels': typeof DashboardChannelsRoute
+  '/dashboard/concierge': typeof DashboardConciergeRoute
   '/dashboard/facilities': typeof DashboardFacilitiesRoute
+  '/dashboard/finance': typeof DashboardFinanceRoute
   '/dashboard/frontdesk': typeof DashboardFrontdeskRoute
+  '/dashboard/guest-requests': typeof DashboardGuestRequestsRoute
   '/dashboard/guests': typeof DashboardGuestsRoute
   '/dashboard/housekeeping': typeof DashboardHousekeepingRoute
+  '/dashboard/inventory': typeof DashboardInventoryRoute
   '/dashboard/invoices': typeof DashboardInvoicesRoute
   '/dashboard/kitchen': typeof DashboardKitchenRoute
   '/dashboard/laundry': typeof DashboardLaundryRoute
+  '/dashboard/lost-found': typeof DashboardLostFoundRoute
   '/dashboard/maintenance': typeof DashboardMaintenanceRoute
   '/dashboard/payments': typeof DashboardPaymentsRoute
   '/dashboard/permissions': typeof DashboardPermissionsRoute
@@ -493,6 +556,7 @@ export interface FileRoutesByTo {
   '/dashboard/rooms': typeof DashboardRoomsRoute
   '/dashboard/security': typeof DashboardSecurityRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
+  '/dashboard/staff': typeof DashboardStaffRoute
   '/dashboard/suppliers': typeof DashboardSuppliersRoute
   '/platform/billing': typeof PlatformBillingRoute
   '/account': typeof AccountIndexRoute
@@ -537,18 +601,25 @@ export interface FileRoutesById {
   '/account/login': typeof AccountLoginRoute
   '/account/profile': typeof AccountProfileRoute
   '/account/register': typeof AccountRegisterRoute
+  '/account/room': typeof AccountRoomRoute
   '/account/room-service': typeof AccountRoomServiceRoute
   '/account/support': typeof AccountSupportRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
+  '/dashboard/automation': typeof DashboardAutomationRoute
   '/dashboard/channels': typeof DashboardChannelsRoute
+  '/dashboard/concierge': typeof DashboardConciergeRoute
   '/dashboard/facilities': typeof DashboardFacilitiesRoute
+  '/dashboard/finance': typeof DashboardFinanceRoute
   '/dashboard/frontdesk': typeof DashboardFrontdeskRoute
+  '/dashboard/guest-requests': typeof DashboardGuestRequestsRoute
   '/dashboard/guests': typeof DashboardGuestsRoute
   '/dashboard/housekeeping': typeof DashboardHousekeepingRoute
+  '/dashboard/inventory': typeof DashboardInventoryRoute
   '/dashboard/invoices': typeof DashboardInvoicesRoute
   '/dashboard/kitchen': typeof DashboardKitchenRoute
   '/dashboard/laundry': typeof DashboardLaundryRoute
+  '/dashboard/lost-found': typeof DashboardLostFoundRoute
   '/dashboard/maintenance': typeof DashboardMaintenanceRoute
   '/dashboard/owner': typeof DashboardOwnerRouteWithChildren
   '/dashboard/payments': typeof DashboardPaymentsRoute
@@ -559,6 +630,7 @@ export interface FileRoutesById {
   '/dashboard/rooms': typeof DashboardRoomsRoute
   '/dashboard/security': typeof DashboardSecurityRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
+  '/dashboard/staff': typeof DashboardStaffRoute
   '/dashboard/suppliers': typeof DashboardSuppliersRoute
   '/platform/billing': typeof PlatformBillingRoute
   '/account/': typeof AccountIndexRoute
@@ -604,18 +676,25 @@ export interface FileRouteTypes {
     | '/account/login'
     | '/account/profile'
     | '/account/register'
+    | '/account/room'
     | '/account/room-service'
     | '/account/support'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
+    | '/dashboard/automation'
     | '/dashboard/channels'
+    | '/dashboard/concierge'
     | '/dashboard/facilities'
+    | '/dashboard/finance'
     | '/dashboard/frontdesk'
+    | '/dashboard/guest-requests'
     | '/dashboard/guests'
     | '/dashboard/housekeeping'
+    | '/dashboard/inventory'
     | '/dashboard/invoices'
     | '/dashboard/kitchen'
     | '/dashboard/laundry'
+    | '/dashboard/lost-found'
     | '/dashboard/maintenance'
     | '/dashboard/owner'
     | '/dashboard/payments'
@@ -626,6 +705,7 @@ export interface FileRouteTypes {
     | '/dashboard/rooms'
     | '/dashboard/security'
     | '/dashboard/settings'
+    | '/dashboard/staff'
     | '/dashboard/suppliers'
     | '/platform/billing'
     | '/account/'
@@ -665,18 +745,25 @@ export interface FileRouteTypes {
     | '/account/login'
     | '/account/profile'
     | '/account/register'
+    | '/account/room'
     | '/account/room-service'
     | '/account/support'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
+    | '/dashboard/automation'
     | '/dashboard/channels'
+    | '/dashboard/concierge'
     | '/dashboard/facilities'
+    | '/dashboard/finance'
     | '/dashboard/frontdesk'
+    | '/dashboard/guest-requests'
     | '/dashboard/guests'
     | '/dashboard/housekeeping'
+    | '/dashboard/inventory'
     | '/dashboard/invoices'
     | '/dashboard/kitchen'
     | '/dashboard/laundry'
+    | '/dashboard/lost-found'
     | '/dashboard/maintenance'
     | '/dashboard/payments'
     | '/dashboard/permissions'
@@ -686,6 +773,7 @@ export interface FileRouteTypes {
     | '/dashboard/rooms'
     | '/dashboard/security'
     | '/dashboard/settings'
+    | '/dashboard/staff'
     | '/dashboard/suppliers'
     | '/platform/billing'
     | '/account'
@@ -729,18 +817,25 @@ export interface FileRouteTypes {
     | '/account/login'
     | '/account/profile'
     | '/account/register'
+    | '/account/room'
     | '/account/room-service'
     | '/account/support'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
+    | '/dashboard/automation'
     | '/dashboard/channels'
+    | '/dashboard/concierge'
     | '/dashboard/facilities'
+    | '/dashboard/finance'
     | '/dashboard/frontdesk'
+    | '/dashboard/guest-requests'
     | '/dashboard/guests'
     | '/dashboard/housekeeping'
+    | '/dashboard/inventory'
     | '/dashboard/invoices'
     | '/dashboard/kitchen'
     | '/dashboard/laundry'
+    | '/dashboard/lost-found'
     | '/dashboard/maintenance'
     | '/dashboard/owner'
     | '/dashboard/payments'
@@ -751,6 +846,7 @@ export interface FileRouteTypes {
     | '/dashboard/rooms'
     | '/dashboard/security'
     | '/dashboard/settings'
+    | '/dashboard/staff'
     | '/dashboard/suppliers'
     | '/platform/billing'
     | '/account/'
@@ -874,6 +970,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardSuppliersRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/staff': {
+      id: '/dashboard/staff'
+      path: '/staff'
+      fullPath: '/dashboard/staff'
+      preLoaderRoute: typeof DashboardStaffRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/settings': {
       id: '/dashboard/settings'
       path: '/settings'
@@ -944,6 +1047,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardMaintenanceRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/lost-found': {
+      id: '/dashboard/lost-found'
+      path: '/lost-found'
+      fullPath: '/dashboard/lost-found'
+      preLoaderRoute: typeof DashboardLostFoundRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/laundry': {
       id: '/dashboard/laundry'
       path: '/laundry'
@@ -965,6 +1075,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardInvoicesRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/inventory': {
+      id: '/dashboard/inventory'
+      path: '/inventory'
+      fullPath: '/dashboard/inventory'
+      preLoaderRoute: typeof DashboardInventoryRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/housekeeping': {
       id: '/dashboard/housekeeping'
       path: '/housekeeping'
@@ -979,11 +1096,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardGuestsRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/guest-requests': {
+      id: '/dashboard/guest-requests'
+      path: '/guest-requests'
+      fullPath: '/dashboard/guest-requests'
+      preLoaderRoute: typeof DashboardGuestRequestsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/frontdesk': {
       id: '/dashboard/frontdesk'
       path: '/frontdesk'
       fullPath: '/dashboard/frontdesk'
       preLoaderRoute: typeof DashboardFrontdeskRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/finance': {
+      id: '/dashboard/finance'
+      path: '/finance'
+      fullPath: '/dashboard/finance'
+      preLoaderRoute: typeof DashboardFinanceRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/facilities': {
@@ -993,11 +1124,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardFacilitiesRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/concierge': {
+      id: '/dashboard/concierge'
+      path: '/concierge'
+      fullPath: '/dashboard/concierge'
+      preLoaderRoute: typeof DashboardConciergeRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/channels': {
       id: '/dashboard/channels'
       path: '/channels'
       fullPath: '/dashboard/channels'
       preLoaderRoute: typeof DashboardChannelsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/automation': {
+      id: '/dashboard/automation'
+      path: '/automation'
+      fullPath: '/dashboard/automation'
+      preLoaderRoute: typeof DashboardAutomationRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/analytics': {
@@ -1026,6 +1171,13 @@ declare module '@tanstack/react-router' {
       path: '/room-service'
       fullPath: '/account/room-service'
       preLoaderRoute: typeof AccountRoomServiceRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/account/room': {
+      id: '/account/room'
+      path: '/room'
+      fullPath: '/account/room'
+      preLoaderRoute: typeof AccountRoomRouteImport
       parentRoute: typeof AccountRoute
     }
     '/account/register': {
@@ -1244,6 +1396,7 @@ interface AccountRouteChildren {
   AccountLoginRoute: typeof AccountLoginRoute
   AccountProfileRoute: typeof AccountProfileRoute
   AccountRegisterRoute: typeof AccountRegisterRoute
+  AccountRoomRoute: typeof AccountRoomRoute
   AccountRoomServiceRoute: typeof AccountRoomServiceRoute
   AccountSupportRoute: typeof AccountSupportRoute
   AccountIndexRoute: typeof AccountIndexRoute
@@ -1259,6 +1412,7 @@ const AccountRouteChildren: AccountRouteChildren = {
   AccountLoginRoute: AccountLoginRoute,
   AccountProfileRoute: AccountProfileRoute,
   AccountRegisterRoute: AccountRegisterRoute,
+  AccountRoomRoute: AccountRoomRoute,
   AccountRoomServiceRoute: AccountRoomServiceRoute,
   AccountSupportRoute: AccountSupportRoute,
   AccountIndexRoute: AccountIndexRoute,
@@ -1292,14 +1446,20 @@ const DashboardOwnerRouteWithChildren = DashboardOwnerRoute._addFileChildren(
 interface DashboardRouteChildren {
   DashboardAccountingRoute: typeof DashboardAccountingRoute
   DashboardAnalyticsRoute: typeof DashboardAnalyticsRoute
+  DashboardAutomationRoute: typeof DashboardAutomationRoute
   DashboardChannelsRoute: typeof DashboardChannelsRoute
+  DashboardConciergeRoute: typeof DashboardConciergeRoute
   DashboardFacilitiesRoute: typeof DashboardFacilitiesRoute
+  DashboardFinanceRoute: typeof DashboardFinanceRoute
   DashboardFrontdeskRoute: typeof DashboardFrontdeskRoute
+  DashboardGuestRequestsRoute: typeof DashboardGuestRequestsRoute
   DashboardGuestsRoute: typeof DashboardGuestsRoute
   DashboardHousekeepingRoute: typeof DashboardHousekeepingRoute
+  DashboardInventoryRoute: typeof DashboardInventoryRoute
   DashboardInvoicesRoute: typeof DashboardInvoicesRoute
   DashboardKitchenRoute: typeof DashboardKitchenRoute
   DashboardLaundryRoute: typeof DashboardLaundryRoute
+  DashboardLostFoundRoute: typeof DashboardLostFoundRoute
   DashboardMaintenanceRoute: typeof DashboardMaintenanceRoute
   DashboardOwnerRoute: typeof DashboardOwnerRouteWithChildren
   DashboardPaymentsRoute: typeof DashboardPaymentsRoute
@@ -1310,6 +1470,7 @@ interface DashboardRouteChildren {
   DashboardRoomsRoute: typeof DashboardRoomsRoute
   DashboardSecurityRoute: typeof DashboardSecurityRoute
   DashboardSettingsRoute: typeof DashboardSettingsRoute
+  DashboardStaffRoute: typeof DashboardStaffRoute
   DashboardSuppliersRoute: typeof DashboardSuppliersRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
 }
@@ -1317,14 +1478,20 @@ interface DashboardRouteChildren {
 const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardAccountingRoute: DashboardAccountingRoute,
   DashboardAnalyticsRoute: DashboardAnalyticsRoute,
+  DashboardAutomationRoute: DashboardAutomationRoute,
   DashboardChannelsRoute: DashboardChannelsRoute,
+  DashboardConciergeRoute: DashboardConciergeRoute,
   DashboardFacilitiesRoute: DashboardFacilitiesRoute,
+  DashboardFinanceRoute: DashboardFinanceRoute,
   DashboardFrontdeskRoute: DashboardFrontdeskRoute,
+  DashboardGuestRequestsRoute: DashboardGuestRequestsRoute,
   DashboardGuestsRoute: DashboardGuestsRoute,
   DashboardHousekeepingRoute: DashboardHousekeepingRoute,
+  DashboardInventoryRoute: DashboardInventoryRoute,
   DashboardInvoicesRoute: DashboardInvoicesRoute,
   DashboardKitchenRoute: DashboardKitchenRoute,
   DashboardLaundryRoute: DashboardLaundryRoute,
+  DashboardLostFoundRoute: DashboardLostFoundRoute,
   DashboardMaintenanceRoute: DashboardMaintenanceRoute,
   DashboardOwnerRoute: DashboardOwnerRouteWithChildren,
   DashboardPaymentsRoute: DashboardPaymentsRoute,
@@ -1335,6 +1502,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardRoomsRoute: DashboardRoomsRoute,
   DashboardSecurityRoute: DashboardSecurityRoute,
   DashboardSettingsRoute: DashboardSettingsRoute,
+  DashboardStaffRoute: DashboardStaffRoute,
   DashboardSuppliersRoute: DashboardSuppliersRoute,
   DashboardIndexRoute: DashboardIndexRoute,
 }

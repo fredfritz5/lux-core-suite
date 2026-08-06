@@ -42,9 +42,14 @@ model Tenant {
   kitchenOrders     KitchenOrder[]
   laundryRequests   LaundryRequest[]
   maintenanceTasks  MaintenanceTask[]
+  lostFoundItems    LostFoundItem[]
   securityLogs      SecurityLog[]
   suppliers         Supplier[]
   purchaseOrders    PurchaseOrder[]
+  inventoryItems    InventoryItem[]
+  inventoryMovements InventoryMovement[]
+  staffShifts       StaffShift[]
+  automationRules   AutomationRule[]
   expenses          Expense[]
   notifications     Notification[]
   channels          Channel[]
@@ -213,6 +218,10 @@ model User {
   staffActivityLogs StaffActivityLog[]
   maintenanceTasksReported MaintenanceTask[] @relation("MaintenanceReporter")
   maintenanceTasksAssigned MaintenanceTask[] @relation("MaintenanceAssignee")
+  lostFoundItemsReported   LostFoundItem[]   @relation("LostFoundReporter")
+  lostFoundItemsResolved   LostFoundItem[]   @relation("LostFoundResolver")
+  inventoryMovementsRecorded InventoryMovement[]
+  staffShifts                StaffShift[]
 
   @@index([tenantId])
   @@map("users")
@@ -232,9 +241,12 @@ model Property {
   kitchenOrders     KitchenOrder[]
   laundryRequests   LaundryRequest[]
   maintenanceTasks  MaintenanceTask[]
+  lostFoundItems    LostFoundItem[]
   securityLogs      SecurityLog[]
   facilities        Facility[]
   purchaseOrders    PurchaseOrder[]
+  inventoryItems    InventoryItem[]
+  staffShifts       StaffShift[]
   expenses          Expense[]
   staffActivityLogs StaffActivityLog[]
   guestServiceRequests GuestServiceRequest[]
@@ -455,6 +467,7 @@ model Room {
   kitchenOrders   KitchenOrder[]
   laundryRequests LaundryRequest[]
   maintenanceTasks MaintenanceTask[]
+  lostFoundItems  LostFoundItem[]
   channels        Channel[]
   assignedTo      User?            @relation("RoomAssignee", fields: [assignedToUserId], references: [id])
   guestServiceRequests GuestServiceRequest[]
@@ -808,6 +821,61 @@ model MaintenanceTask {
   @@map("maintenance_tasks")
 }
 
+// --- Lost & Found ---
+
+enum LostFoundCategory {
+  ELECTRONICS
+  CLOTHING
+  JEWELRY
+  DOCUMENTS
+  BAGS
+  TOYS
+  OTHER
+}
+
+enum LostFoundStatus {
+  FOUND
+  CLAIMED
+  DISPOSED
+}
+
+model LostFoundItem {
+  id          String            @id @default(cuid())
+  tenantId    String
+  propertyId  String
+  // Nullable, same reasoning as MaintenanceTask.roomId — plenty of found
+  // items turn up in a public area (pool deck, lobby, parking) with no
+  // room to attach to at all.
+  roomId      String?
+  // Free text for exactly the cases roomId can't cover well even when
+  // it's set — "under the pool bar counter", "left in the shuttle van" —
+  // detail a room FK alone doesn't capture.
+  foundLocation String?
+  category    LostFoundCategory @default(OTHER)
+  status      LostFoundStatus   @default(FOUND)
+  description String
+  // Not a Guest FK — a found item is often claimed weeks after the guest's
+  // stay ended, or by someone the finder never formally identified as a
+  // system Guest record at all. Same reasoning as KitchenOrder.guestName:
+  // free text is honest about what's actually known.
+  claimedByName    String?
+  claimedByContact String?
+  resolutionNotes  String?
+  resolvedAt       DateTime?
+  reportedByUserId String?
+  resolvedByUserId String?
+  createdAt        DateTime @default(now())
+
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+  property   Property @relation(fields: [propertyId], references: [id])
+  room       Room?    @relation(fields: [roomId], references: [id])
+  reportedBy User?    @relation("LostFoundReporter", fields: [reportedByUserId], references: [id])
+  resolvedBy User?    @relation("LostFoundResolver", fields: [resolvedByUserId], references: [id])
+
+  @@index([tenantId])
+  @@map("lost_found_items")
+}
+
 // --- Security ---
 
 enum SecurityLogType {
@@ -852,6 +920,7 @@ model Supplier {
 
   tenant         Tenant          @relation(fields: [tenantId], references: [id])
   purchaseOrders PurchaseOrder[]
+  inventoryItems InventoryItem[]
 
   @@index([tenantId])
   @@map("suppliers")
@@ -880,6 +949,169 @@ model PurchaseOrder {
 
   @@index([tenantId])
   @@map("purchase_orders")
+}
+
+// --- Inventory ---
+
+enum InventoryCategory {
+  LINENS
+  TOILETRIES
+  CLEANING_SUPPLIES
+  FOOD_BEVERAGE
+  OFFICE_SUPPLIES
+  OTHER
+}
+
+// Purely categorical — why a movement happened — not sign-bearing. The
+// sign lives on InventoryMovement.quantity itself (see below), so this
+// never has to be interpreted to know which direction stock moved.
+enum InventoryMovementType {
+  RECEIVED
+  CONSUMED
+  ADJUSTED
+  WASTAGE
+}
+
+enum InventoryDepartment {
+  HOUSEKEEPING
+  KITCHEN
+  LAUNDRY
+  FRONT_DESK
+  OTHER
+}
+
+model InventoryItem {
+  id         String            @id @default(cuid())
+  tenantId   String
+  propertyId String
+  name       String
+  category   InventoryCategory @default(OTHER)
+  // Free text on purpose, same reasoning as Room.label — "pieces", "kg",
+  // "liters", "rolls" all need to coexist without a fixed enum forcing an
+  // awkward fit for whatever a hotel actually stocks.
+  unit       String
+  // The current on-hand count — a denormalized running total, not derived
+  // by summing InventoryMovement on every read. Kept correct by always
+  // updating it in the same transaction as the movement that caused it
+  // (see recordMovement in inventoryService.ts), the same discipline
+  // already used for Room.status alongside reservation transitions.
+  currentQuantity Decimal  @default(0) @db.Decimal(10, 2)
+  parLevel        Decimal  @default(0) @db.Decimal(10, 2)
+  reorderQuantity Decimal? @db.Decimal(10, 2)
+  supplierId      String?
+  createdAt       DateTime @default(now())
+
+  tenant    Tenant              @relation(fields: [tenantId], references: [id])
+  property  Property            @relation(fields: [propertyId], references: [id])
+  supplier  Supplier?           @relation(fields: [supplierId], references: [id])
+  movements InventoryMovement[]
+
+  @@index([tenantId])
+  @@map("inventory_items")
+}
+
+// An append-only ledger explaining every change to InventoryItem.
+// currentQuantity — same "real record of what actually happened" role
+// StaffActivityLog plays for completed work elsewhere in this schema.
+// quantity is a signed delta (positive = stock increased, negative =
+// stock decreased), always exactly equal to how much currentQuantity
+// changed by in the same transaction — so reading the ledger never
+// requires re-interpreting `type` to know direction.
+model InventoryMovement {
+  id               String                @id @default(cuid())
+  tenantId         String
+  itemId           String
+  type             InventoryMovementType
+  quantity         Decimal               @db.Decimal(10, 2)
+  department       InventoryDepartment?
+  note             String?
+  recordedByUserId String?
+  createdAt        DateTime              @default(now())
+
+  tenant     Tenant        @relation(fields: [tenantId], references: [id])
+  item       InventoryItem @relation(fields: [itemId], references: [id])
+  recordedBy User?         @relation(fields: [recordedByUserId], references: [id])
+
+  @@index([tenantId, itemId])
+  @@map("inventory_movements")
+}
+
+// --- Staff scheduling ---
+
+enum ShiftPeriod {
+  MORNING
+  AFTERNOON
+  NIGHT
+}
+
+enum ShiftAttendanceStatus {
+  SCHEDULED
+  PRESENT
+  ABSENT
+  LATE
+}
+
+// Staff *accounts* (who can log in, what role) are already tenant-wide —
+// see User below, no propertyId on it. A shift is the property-scoped
+// thing: which of the tenant's staff is actually expected to work at
+// *this* property, on *this* date, during *this* period. GM-facing only
+// for now (gated by the existing "staff" resource) — individual staff
+// self-service ("my schedule") is a natural follow-up, not built here.
+model StaffShift {
+  id         String                @id @default(cuid())
+  tenantId   String
+  propertyId String
+  userId     String
+  date       DateTime              @db.Date
+  period     ShiftPeriod
+  status     ShiftAttendanceStatus @default(SCHEDULED)
+  note       String?
+  createdAt  DateTime              @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+  user     User     @relation(fields: [userId], references: [id])
+
+  // The same person can't be scheduled twice for the same period on the
+  // same day — a real double-booking, not a legitimate edge case to allow.
+  @@unique([userId, date, period])
+  @@index([tenantId, propertyId, date])
+  @@map("staff_shifts")
+}
+
+// --- Automation ---
+
+// An Owner-configured reaction to a domain event that's already flowing
+// through the transactional outbox → Redis Streams pipeline (see
+// shared/events/outbox.ts, dispatcher.ts) — every reservation, payment,
+// housekeeping, and now inventory/staff event already gets published
+// there for other subscribers (notifications, housekeeping) to react to.
+// This is the generic, data-driven layer on top: instead of a fixed
+// if/else chain of hardcoded reactions, an Owner can wire "when X
+// happens, notify staff with this message" without a code change.
+// triggerEvent is a free string, not an enum, on purpose — matches
+// EventLog.type itself, which is also a string; the fixed catalog of
+// known event types lives in application code (automationEventCatalog.ts)
+// instead of the database, so adding a new triggerable event elsewhere in
+// the app is just adding one entry there, no migration.
+model AutomationRule {
+  id                String   @id @default(cuid())
+  tenantId          String
+  name              String
+  triggerEvent      String
+  notificationTitle String
+  // Supports {fieldName} placeholders, filled in from the triggering
+  // event's own payload at fire time — see automationEventSubscriber.ts.
+  // A field with no matching payload key is left as literal text rather
+  // than failing the whole notification.
+  notificationBody  String
+  enabled           Boolean  @default(true)
+  createdAt         DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, triggerEvent])
+  @@map("automation_rules")
 }
 
 // --- Accounting ---

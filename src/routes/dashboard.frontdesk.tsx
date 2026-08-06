@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { CheckCircle2, IdCard, Key, Loader2, Mail, Plus, Receipt, Search } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
 import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
-import { GuestServiceRequestsPanel } from "@/components/ops/GuestServiceRequestsPanel";
 import { GuestCredentialsDialog } from "@/components/ops/GuestCredentialsDialog";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
@@ -51,14 +50,6 @@ const ID_TYPE_LABELS: Record<IdType, string> = {
   PASSPORT: "Passport",
   DRIVING_LICENSE: "Driving license",
   OTHER: "Other",
-};
-
-const CONCIERGE_TYPE_LABELS: Record<string, string> = {
-  TAXI: "Taxi",
-  AIRPORT_TRANSFER: "Airport transfer",
-  TOURS: "Tours & excursions",
-  WAKE_UP_CALL: "Wake-up call",
-  RESTAURANT_RECOMMENDATION: "Restaurant recommendation",
 };
 
 const ROOM_TILE: Record<RoomStatus, string> = {
@@ -237,10 +228,6 @@ function FrontDeskPage() {
                 </ul>
               )}
             </Panel>
-          </div>
-
-          <div className="mt-6">
-            <GuestServiceRequestsPanel category="CONCIERGE" typeLabels={CONCIERGE_TYPE_LABELS} />
           </div>
 
           <div className="mt-6">

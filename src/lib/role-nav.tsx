@@ -1,15 +1,21 @@
 import {
   BarChart3,
   BedDouble,
+  Boxes,
   Building2,
   CalendarCheck,
+  CalendarClock,
   CalendarRange,
   ChefHat,
   ClipboardList,
+  ConciergeBell,
   CreditCard,
   Gauge,
   IdCard,
+  Inbox,
+  Landmark,
   ListChecks,
+  PackageSearch,
   PiggyBank,
   Radio,
   Receipt,
@@ -20,6 +26,7 @@ import {
   Users,
   Wallet,
   Wrench,
+  Zap,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import type { UserRole } from "@/lib/api/types";
@@ -69,13 +76,18 @@ const NAV: NavEntry[] = [
   { label: "Dashboard", to: "/dashboard", icon: <BarChart3 className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "ACCOUNTING", "AI_SERVICE"], resource: "reports" },
   { label: "Front Desk", to: "/dashboard/frontdesk", icon: <IdCard className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "reservations" },
   { label: "Reservations", to: "/dashboard/reservations", icon: <CalendarCheck className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "reservations" },
+  { label: "Guest Requests", to: "/dashboard/guest-requests", icon: <Inbox className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "guest_requests_queue" },
   { label: "Rooms", to: "/dashboard/rooms", icon: <BedDouble className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING"] },
   { label: "Housekeeping", to: "/dashboard/housekeeping", icon: <ClipboardList className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "HOUSEKEEPING"], resource: "housekeeping" },
   { label: "Kitchen", to: "/dashboard/kitchen", icon: <ChefHat className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "KITCHEN", "FRONT_DESK"], resource: "kitchen_orders" },
   { label: "Laundry", to: "/dashboard/laundry", icon: <Shirt className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "LAUNDRY", "FRONT_DESK"], resource: "laundry_request" },
   { label: "Security", to: "/dashboard/security", icon: <ShieldAlert className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "SECURITY"], resource: "security" },
   { label: "Maintenance", to: "/dashboard/maintenance", icon: <Wrench className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING", "SECURITY"], resource: "maintenance_report" },
+  { label: "Lost & Found", to: "/dashboard/lost-found", icon: <PackageSearch className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING", "SECURITY"], resource: "lost_found_report" },
+  { label: "Inventory", to: "/dashboard/inventory", icon: <Boxes className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "HOUSEKEEPING", "KITCHEN", "LAUNDRY", "ACCOUNTING"], resource: "inventory_report" },
+  { label: "Concierge", to: "/dashboard/concierge", icon: <ConciergeBell className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "concierge" },
   { label: "Guests", to: "/dashboard/guests", icon: <Users className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK"] },
+  { label: "Staff", to: "/dashboard/staff", icon: <CalendarClock className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM"], resource: "staff" },
 
   // Property — setup and inventory, Owner/GM only.
   { label: "Properties", to: "/dashboard/properties", icon: <Building2 className="h-4 w-4" />, section: "Property", roles: ["OWNER", "GM"], resource: "properties" },
@@ -83,6 +95,7 @@ const NAV: NavEntry[] = [
   { label: "OTA Channels", to: "/dashboard/channels", icon: <Radio className="h-4 w-4" />, section: "Property", roles: ["OWNER", "GM"], resource: "channels" },
 
   // Finance
+  { label: "Finance", to: "/dashboard/finance", icon: <Landmark className="h-4 w-4" />, section: "Finance", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "finance" },
   { label: "Payments", to: "/dashboard/payments", icon: <CreditCard className="h-4 w-4" />, section: "Finance", roles: ["OWNER", "GM", "FRONT_DESK", "ACCOUNTING"], resource: "payments" },
   { label: "Suppliers", to: "/dashboard/suppliers", icon: <Truck className="h-4 w-4" />, section: "Finance", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "suppliers" },
   { label: "Accounting", to: "/dashboard/accounting", icon: <Wallet className="h-4 w-4" />, section: "Finance", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "accounting" },
@@ -93,6 +106,7 @@ const NAV: NavEntry[] = [
   { label: "Analytics", to: "/dashboard/analytics", icon: <BarChart3 className="h-4 w-4" />, section: "Insights", roles: ["OWNER", "GM"] },
 
   // Setup
+  { label: "Automation", to: "/dashboard/automation", icon: <Zap className="h-4 w-4" />, section: "Setup", roles: ["OWNER", "GM"], resource: "automation" },
   { label: "Settings", to: "/dashboard/settings", icon: <Settings className="h-4 w-4" />, section: "Setup", roles: ["OWNER", "GM"], resource: "settings" },
   { label: "Staff Permissions", to: "/dashboard/permissions", icon: <ShieldAlert className="h-4 w-4" />, section: "Setup", roles: ["OWNER"] },
 ];

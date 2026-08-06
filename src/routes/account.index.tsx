@@ -8,6 +8,7 @@ import {
   Car,
   ConciergeBell,
   CreditCard,
+  DoorOpen,
   Loader2,
   LogOut,
   LifeBuoy,
@@ -23,12 +24,15 @@ import roomSuite from "@/assets/room-suite.jpg";
 import { useGuestLogout, useRequireGuestAuth } from "@/hooks/use-guest-auth";
 import {
   cancelMyReservation,
+  checkOutMyReservation,
   getMyReservationFolio,
   listMyFacilityBookings,
   listMyReservations,
+  payMyReservationWithMpesa,
 } from "@/lib/api/guest-portal";
 import { ApiError, getPreviewTenantSlug } from "@/lib/api/client";
 import { currency, formatDate } from "@/lib/format";
+import { guestJourneyStage, STAGE_COPY } from "@/lib/guestStage";
 import type { Reservation, ReservationStatus } from "@/lib/api/types";
 
 // Mirrors the backend's getGuestPortalAccessLevel (reservations/../guestAuth/
@@ -112,7 +116,17 @@ function GuestPage() {
   const nextStay = upcoming[0];
   const pastCount = all.filter((r) => r.status === "CHECKED_OUT").length;
   const accessLevel = overallAccessLevel(all);
+  const stage = guestJourneyStage(nextStay);
   const [billsOpen, setBillsOpen] = useState(false);
+
+  const checkOutNow = useMutation({
+    mutationFn: (id: string) => checkOutMyReservation(id),
+    onSuccess: () => {
+      toast.success("You're checked out — thank you for staying with us.");
+      queryClient.invalidateQueries({ queryKey: ["guest", "reservations"] });
+    },
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Could not check you out."),
+  });
 
   const bookings = facilityBookings.data ?? [];
   const upcomingBookings = bookings.filter((b) => b.status === "CONFIRMED" && new Date(b.startsAt) >= new Date());
@@ -134,8 +148,9 @@ function GuestPage() {
       <div className="pt-32 pb-24 container-page">
         <div className="flex items-baseline justify-between flex-wrap gap-6">
           <div>
-            <div className="eyebrow">Welcome back</div>
+            <div className="eyebrow">{STAGE_COPY[stage].eyebrow}</div>
             <h1 className="display-lg mt-3">Good day, {guest!.name.split(" ")[0]}.</h1>
+            <p className="mt-3 max-w-md text-subtle">{STAGE_COPY[stage].message}</p>
             <div className="mt-3 inline-flex items-center gap-1.5 border border-hairline bg-stone/40 px-2.5 py-1 text-[11px] uppercase tracking-widest text-subtle">
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
@@ -160,6 +175,7 @@ function GuestPage() {
         <div className="mt-10 flex flex-wrap gap-3">
           {accessLevel === "FULL" && (
             <>
+              <Link to="/account/room" className="btn-ghost text-xs"><DoorOpen className="h-3.5 w-3.5" /> Your Room</Link>
               <Link to="/account/room-service" className="btn-ghost text-xs"><UtensilsCrossed className="h-3.5 w-3.5" /> Room Service</Link>
               <Link to="/account/laundry" className="btn-ghost text-xs"><Shirt className="h-3.5 w-3.5" /> Laundry</Link>
               <Link to="/account/housekeeping" className="btn-ghost text-xs"><Sparkles className="h-3.5 w-3.5" /> Housekeeping</Link>
@@ -210,16 +226,34 @@ function GuestPage() {
                     </div>
                   </div>
                   <div className="mt-6 flex flex-wrap gap-3">
-                    <Link to={bookAgainHref} className="btn-primary">Book Another Stay</Link>
-                    {nextStay.status === "CONFIRMED" && (
-                      <button
-                        onClick={() => cancel.mutate(nextStay.id)}
-                        disabled={cancel.isPending}
-                        className="btn-ghost disabled:opacity-50"
-                      >
-                        {cancel.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                        Cancel
-                      </button>
+                    {nextStay.status === "CHECKED_IN" ? (
+                      <>
+                        <button
+                          onClick={() => checkOutNow.mutate(nextStay.id)}
+                          disabled={checkOutNow.isPending}
+                          className="btn-primary disabled:opacity-50"
+                        >
+                          {checkOutNow.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                          Check out now
+                        </button>
+                        <button onClick={() => setBillsOpen(true)} className="btn-ghost">
+                          View bill
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <Link to={bookAgainHref} className="btn-primary">Book Another Stay</Link>
+                        {nextStay.status === "CONFIRMED" && (
+                          <button
+                            onClick={() => cancel.mutate(nextStay.id)}
+                            disabled={cancel.isPending}
+                            className="btn-ghost disabled:opacity-50"
+                          >
+                            {cancel.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                            Cancel
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
@@ -330,10 +364,59 @@ function BillsDialog({ reservationId, onClose }: { reservationId: string; onClos
               <Row label="Paid" value={currency(folio.data.totalPaid)} />
               <Row label="Outstanding balance" value={currency(folio.data.outstanding)} bold />
             </div>
+            {folio.data.outstanding > 0 && <PayNowForm reservationId={reservationId} outstanding={folio.data.outstanding} />}
           </div>
         ) : (
           <p className="p-6 text-sm text-subtle">Could not load your bill.</p>
         )}
+      </div>
+    </div>
+  );
+}
+
+function PayNowForm({ reservationId, outstanding }: { reservationId: string; outstanding: number }) {
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [sent, setSent] = useState(false);
+
+  const pay = useMutation({
+    mutationFn: () => payMyReservationWithMpesa(reservationId, { phoneNumber, amount: outstanding }),
+    onSuccess: () => setSent(true),
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Could not start the payment."),
+  });
+
+  if (sent) {
+    return (
+      <div className="mt-6 border-t border-hairline pt-4">
+        <p className="text-sm">Check your phone — enter your M-Pesa PIN to complete the payment.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-6 border-t border-hairline pt-4">
+      <div className="text-[11px] tracking-[0.2em] uppercase text-subtle">Pay now</div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <input
+          type="tel"
+          value={phoneNumber}
+          onChange={(e) => setPhoneNumber(e.target.value)}
+          placeholder="2547XXXXXXXX"
+          className="flex-1 min-w-[10rem] border border-hairline bg-background px-3 py-2 text-sm"
+        />
+        <button
+          onClick={() => {
+            if (!/^254\d{9}$/.test(phoneNumber)) {
+              toast.error("Enter your number as 2547XXXXXXXX.");
+              return;
+            }
+            pay.mutate();
+          }}
+          disabled={pay.isPending}
+          className="btn-primary disabled:opacity-50"
+        >
+          {pay.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+          Pay {currency(outstanding)} with M-Pesa
+        </button>
       </div>
     </div>
   );

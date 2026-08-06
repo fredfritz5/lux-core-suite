@@ -6,7 +6,7 @@ export async function listLaundryRequests(tenantId: string, propertyId?: string)
   return withTenant(tenantId, (tx) =>
     tx.laundryRequest.findMany({
       where: propertyId ? { propertyId } : undefined,
-      include: { room: true },
+      include: { room: true, reservation: { include: { guest: true } } },
       orderBy: { createdAt: "desc" },
     }),
   );

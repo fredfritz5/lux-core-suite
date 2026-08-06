@@ -11,17 +11,25 @@ import type { UserRole } from "@prisma/client";
 // the current requireRole(...) calls are, no more and no less.
 export const RESOURCES = [
   "accounting",
+  "automation",
   "channels",
+  "concierge",
   "facilities_manage",
   "facilities_book",
+  "finance",
   "guest_services",
+  "guest_requests_queue",
   "housekeeping",
   "housekeeping_assign",
+  "inventory_report",
+  "inventory_manage",
   "kitchen_menu",
   "kitchen_orders",
   "kitchen_manage",
   "laundry_request",
   "laundry_manage",
+  "lost_found_report",
+  "lost_found_manage",
   "maintenance_report",
   "maintenance_manage",
   "media",
@@ -48,12 +56,23 @@ export type Resource = (typeof RESOURCES)[number];
 // those links to ACCOUNTING staff — the nav and the backend had drifted
 // apart; this seed reunites them.
 //
-// maintenance_report/maintenance_manage are the one exception to "matches
-// pre-existing behavior" — Maintenance is a brand-new module with no prior
-// requireRole(...) calls to match, so these defaults are a fresh product
-// call: whoever's actually likely to notice a broken fixture (front desk
-// hearing about it from a guest, housekeeping while cleaning, security on
-// patrol) can report one; only GM/Owner can assign, schedule, or resolve.
+// maintenance_report/maintenance_manage, lost_found_report/
+// lost_found_manage, and inventory_report/inventory_manage are the
+// exceptions to "matches pre-existing behavior" — all brand-new modules
+// with no prior requireRole(...) calls to match, so these defaults are
+// fresh product calls. The report/manage split repeats the same shape
+// each time: whoever actually touches the thing day to day (front desk
+// hearing about a broken fixture from a guest, housekeeping/kitchen/
+// laundry logging what they used) gets the low bar; committing the
+// tenant to something — assigning a repair, resolving a claim, ordering
+// more stock — stays with GM/Owner (and, module by module, whichever
+// other role actually owns that commitment: Front Desk for Lost & Found
+// since a guest asks at the front desk, Accounting for Inventory since
+// they already manage Suppliers and purchase orders). automation is GM/
+// Owner-only outright (no report-tier at all) — configuring a rule that
+// fires a tenant-wide notification is a decision-maker action, the same
+// bar as Properties/OTA Channels/Settings, not something to log day to
+// day the way a maintenance issue or a lost phone charger is.
 export const DEFAULT_ROLE_RESOURCES: Record<Exclude<UserRole, "OWNER" | "AI_SERVICE">, Resource[]> = {
   // GM is the one role that already matched OWNER on every single route
   // in the codebase before this system existed — every resource, no
@@ -61,17 +80,25 @@ export const DEFAULT_ROLE_RESOURCES: Record<Exclude<UserRole, "OWNER" | "AI_SERV
   // could do, and still can).
   GM: [
     "accounting",
+    "automation",
     "channels",
+    "concierge",
     "facilities_manage",
     "facilities_book",
+    "finance",
     "guest_services",
+    "guest_requests_queue",
     "housekeeping",
     "housekeeping_assign",
+    "inventory_report",
+    "inventory_manage",
     "kitchen_menu",
     "kitchen_orders",
     "kitchen_manage",
     "laundry_request",
     "laundry_manage",
+    "lost_found_report",
+    "lost_found_manage",
     "maintenance_report",
     "maintenance_manage",
     "media",
@@ -85,10 +112,10 @@ export const DEFAULT_ROLE_RESOURCES: Record<Exclude<UserRole, "OWNER" | "AI_SERV
     "staff_activity",
     "suppliers",
   ],
-  FRONT_DESK: ["facilities_book", "guest_services", "kitchen_orders", "laundry_request", "maintenance_report", "payments", "reservations", "security_create"],
-  HOUSEKEEPING: ["guest_services", "housekeeping", "laundry_request", "maintenance_report"],
-  KITCHEN: ["kitchen_orders", "kitchen_manage"],
-  LAUNDRY: ["laundry_request", "laundry_manage"],
-  SECURITY: ["security", "security_create", "maintenance_report"],
-  ACCOUNTING: ["accounting", "payments", "reports", "suppliers"],
+  FRONT_DESK: ["concierge", "facilities_book", "guest_services", "guest_requests_queue", "kitchen_orders", "laundry_request", "lost_found_report", "lost_found_manage", "maintenance_report", "payments", "reservations", "security_create"],
+  HOUSEKEEPING: ["guest_services", "housekeeping", "inventory_report", "laundry_request", "lost_found_report", "maintenance_report"],
+  KITCHEN: ["inventory_report", "kitchen_orders", "kitchen_manage"],
+  LAUNDRY: ["inventory_report", "laundry_request", "laundry_manage"],
+  SECURITY: ["security", "security_create", "lost_found_report", "maintenance_report"],
+  ACCOUNTING: ["accounting", "finance", "inventory_report", "inventory_manage", "payments", "reports", "suppliers"],
 };

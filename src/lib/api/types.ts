@@ -635,6 +635,102 @@ export interface MaintenanceTask {
   assignedTo?: { id: string; email: string } | null;
 }
 
+export type GuestRequestSource = "HOUSEKEEPING" | "CONCIERGE" | "KITCHEN" | "LAUNDRY";
+
+export interface GuestRequestQueueItem {
+  id: string;
+  source: GuestRequestSource;
+  summary: string;
+  guestLabel: string;
+  roomLabel: string | null;
+  status: string;
+  isOpen: boolean;
+  createdAt: string;
+}
+
+export type LostFoundCategory = "ELECTRONICS" | "CLOTHING" | "JEWELRY" | "DOCUMENTS" | "BAGS" | "TOYS" | "OTHER";
+export type LostFoundStatus = "FOUND" | "CLAIMED" | "DISPOSED";
+
+export interface LostFoundItem {
+  id: string;
+  tenantId: string;
+  propertyId: string;
+  roomId: string | null;
+  foundLocation: string | null;
+  category: LostFoundCategory;
+  status: LostFoundStatus;
+  description: string;
+  claimedByName: string | null;
+  claimedByContact: string | null;
+  resolutionNotes: string | null;
+  resolvedAt: string | null;
+  reportedByUserId: string | null;
+  resolvedByUserId: string | null;
+  createdAt: string;
+  room?: Room | null;
+  reportedBy?: { id: string; email: string } | null;
+  resolvedBy?: { id: string; email: string } | null;
+}
+
+export type InventoryCategory = "LINENS" | "TOILETRIES" | "CLEANING_SUPPLIES" | "FOOD_BEVERAGE" | "OFFICE_SUPPLIES" | "OTHER";
+export type InventoryMovementType = "RECEIVED" | "CONSUMED" | "ADJUSTED" | "WASTAGE";
+export type InventoryDepartment = "HOUSEKEEPING" | "KITCHEN" | "LAUNDRY" | "FRONT_DESK" | "OTHER";
+
+export interface InventoryItem {
+  id: string;
+  tenantId: string;
+  propertyId: string;
+  name: string;
+  category: InventoryCategory;
+  unit: string;
+  currentQuantity: string;
+  parLevel: string;
+  reorderQuantity: string | null;
+  supplierId: string | null;
+  createdAt: string;
+  supplier?: Supplier | null;
+}
+
+export interface InventoryMovement {
+  id: string;
+  tenantId: string;
+  itemId: string;
+  type: InventoryMovementType;
+  quantity: string;
+  department: InventoryDepartment | null;
+  note: string | null;
+  recordedByUserId: string | null;
+  createdAt: string;
+  recordedBy?: { id: string; email: string } | null;
+}
+
+export type ShiftPeriod = "MORNING" | "AFTERNOON" | "NIGHT";
+export type ShiftAttendanceStatus = "SCHEDULED" | "PRESENT" | "ABSENT" | "LATE";
+
+export interface StaffShift {
+  id: string;
+  tenantId: string;
+  propertyId: string;
+  userId: string;
+  date: string;
+  period: ShiftPeriod;
+  status: ShiftAttendanceStatus;
+  note: string | null;
+  createdAt: string;
+  user?: { id: string; email: string; role: UserRole };
+}
+
+export interface AutomationRule {
+  id: string;
+  tenantId: string;
+  name: string;
+  triggerEvent: string;
+  notificationTitle: string;
+  notificationBody: string;
+  enabled: boolean;
+  createdAt: string;
+}
+
 // --- Media ---
 
 export type MediaCategory = "ROOM" | "FACILITY" | "GALLERY" | "PROFILE" | "HERO" | "OTHER";
