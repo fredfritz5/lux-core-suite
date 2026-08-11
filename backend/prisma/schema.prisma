@@ -598,6 +598,14 @@ model MenuItem {
   price      Decimal          @db.Decimal(10, 2)
   category   MenuItemCategory @default(FOOD)
   available  Boolean          @default(true)
+  // One-liner shown on menu cards/quick views — kept distinct from the
+  // full description below the same way a product catalog separates a
+  // card blurb from its detail-page copy; both optional, neither blocks
+  // creating an item with just a name and a price the way this always
+  // worked before.
+  shortDescription String?
+  description      String?
+  prepTimeMinutes  Int?
   createdAt  DateTime         @default(now())
 
   tenant       Tenant                 @relation(fields: [tenantId], references: [id])
@@ -1336,6 +1344,7 @@ enum MediaCategory {
   GALLERY
   PROFILE
   HERO
+  MENU_ITEM
   OTHER
 }
 

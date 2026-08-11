@@ -16,7 +16,7 @@ function SupportPage() {
 
   if (isLoading || !isReady) {
     return (
-      <SiteShell>
+      <SiteShell portal>
         <div className="grid h-screen place-items-center">
           <Loader2 className="h-6 w-6 animate-spin text-subtle" />
         </div>
@@ -28,7 +28,7 @@ function SupportPage() {
   const email = footer.data?.contactEmail;
 
   return (
-    <SiteShell>
+    <SiteShell portal>
       <div className="pt-32 pb-24 container-page max-w-2xl">
         <div className="eyebrow">Support</div>
         <h1 className="display-lg mt-3">We're here, any hour.</h1>

@@ -2,9 +2,10 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ChefHat, Loader2, Plus, Settings2, Trash2 } from "lucide-react";
+import { ChefHat, ImageOff, Loader2, Pencil, Plus, Settings2, Trash2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
+import { MediaUploader } from "@/components/ops/MediaUploader";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
 import {
@@ -17,12 +18,15 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   cancelOrder,
   createKitchenOrder,
   createMenuItem,
+  updateMenuItem,
+  deleteMenuItem,
   createMenuItemOption,
   createMenuItemOptionGroup,
   deleteMenuItemOption,
@@ -33,8 +37,11 @@ import {
   markReady,
   setMenuItemAvailability,
   startPreparing,
+  type MenuItemInput,
 } from "@/lib/api/kitchen";
 import { listProperties, listRooms } from "@/lib/api/tenants";
+import { listMedia, mediaUrl } from "@/lib/api/media";
+import { ApiError } from "@/lib/api/client";
 import { currency } from "@/lib/format";
 import { useNavForRole } from "@/lib/role-nav";
 import type { KitchenOrderStatus, MenuItem, MenuItemCategory } from "@/lib/api/types";
@@ -185,15 +192,23 @@ function KitchenPage() {
           ) : (
             <div className="divide-y divide-hairline">
               {(menuItems.data ?? []).map((m) => (
-                <div key={m.id} className="flex items-center justify-between p-4">
-                  <div>
-                    <div className="text-sm font-medium">{m.name}</div>
-                    <div className="text-[11px] text-subtle">
-                      {m.category} · {currency(Number(m.price))}
-                      {(m.optionGroups ?? []).length > 0 && ` · ${m.optionGroups!.length} option group${m.optionGroups!.length === 1 ? "" : "s"}`}
+                <div key={m.id} className="flex items-center justify-between gap-4 p-4">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <MenuItemThumbnail menuItemId={m.id} />
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium">{m.name}</div>
+                      <div className="text-[11px] text-subtle">
+                        {m.category} · {currency(Number(m.price))}
+                        {(m.optionGroups ?? []).length > 0 && ` · ${m.optionGroups!.length} option group${m.optionGroups!.length === 1 ? "" : "s"}`}
+                      </div>
+                      {m.shortDescription && <p className="mt-0.5 text-[11px] text-subtle truncate max-w-md">{m.shortDescription}</p>}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-2">
+                    <EditMenuItemDialog
+                      menuItem={m}
+                      onChanged={() => queryClient.invalidateQueries({ queryKey: ["menu-items"] })}
+                    />
                     <ManageOptionsDialog
                       menuItem={m}
                       onChanged={() => queryClient.invalidateQueries({ queryKey: ["menu-items"] })}
@@ -215,17 +230,48 @@ function KitchenPage() {
   );
 }
 
+// One small query per row, same accepted pattern already used for
+// Facility photos on dashboard.facilities.tsx — a hotel's menu is small
+// enough that this costs nothing, and it's the only way to know whether a
+// given item actually has a photo without loading every image up front.
+function MenuItemThumbnail({ menuItemId }: { menuItemId: string }) {
+  const media = useQuery({ queryKey: ["media", "MENU_ITEM", menuItemId], queryFn: () => listMedia({ category: "MENU_ITEM", linkedToId: menuItemId }) });
+  const photo = media.data?.[0];
+
+  return (
+    <div className="h-12 w-12 shrink-0 overflow-hidden bg-stone grid place-items-center">
+      {photo ? (
+        <img src={mediaUrl(photo)} alt="" className="h-full w-full object-cover" />
+      ) : (
+        <ImageOff className="h-4 w-4 text-subtle" />
+      )}
+    </div>
+  );
+}
+
 function NewMenuItemDialog({ onCreated }: { onCreated: () => void }) {
   const [open, setOpen] = useState(false);
   const [propertyId, setPropertyId] = useState("");
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [category, setCategory] = useState<MenuItemCategory>("FOOD");
+  const [shortDescription, setShortDescription] = useState("");
+  const [description, setDescription] = useState("");
+  const [prepTimeMinutes, setPrepTimeMinutes] = useState("");
 
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: open });
 
   const create = useMutation({
-    mutationFn: () => createMenuItem({ propertyId, name, price: Number(price), category }),
+    mutationFn: () =>
+      createMenuItem({
+        propertyId,
+        name,
+        price: Number(price),
+        category,
+        shortDescription: shortDescription.trim() || undefined,
+        description: description.trim() || undefined,
+        prepTimeMinutes: prepTimeMinutes.trim() ? Number(prepTimeMinutes) : undefined,
+      }),
     onSuccess: () => {
       toast.success("Menu item added");
       onCreated();
@@ -234,6 +280,9 @@ function NewMenuItemDialog({ onCreated }: { onCreated: () => void }) {
       setName("");
       setPrice("");
       setCategory("FOOD");
+      setShortDescription("");
+      setDescription("");
+      setPrepTimeMinutes("");
     },
     onError: () => toast.error("Could not add the menu item."),
   });
@@ -293,9 +342,130 @@ function NewMenuItemDialog({ onCreated }: { onCreated: () => void }) {
               </SelectContent>
             </Select>
           </div>
+          <div>
+            <Label>Short description (shown on menu cards)</Label>
+            <Input className="mt-1.5" maxLength={200} value={shortDescription} onChange={(e) => setShortDescription(e.target.value)} placeholder="Fresh tilapia, grilled with lemon and herbs" />
+          </div>
+          <div>
+            <Label>Full description (optional)</Label>
+            <Textarea className="mt-1.5" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+          </div>
+          <div>
+            <Label>Prep time, minutes (optional)</Label>
+            <Input type="number" min={1} className="mt-1.5 w-32" value={prepTimeMinutes} onChange={(e) => setPrepTimeMinutes(e.target.value)} />
+          </div>
           <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add item"}
           </button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// Edit an existing item's own fields, plus its photos — the availability
+// toggle and customization options stay their own separate, focused
+// controls in the list row rather than folding into this one dialog.
+function EditMenuItemDialog({ menuItem, onChanged }: { menuItem: MenuItem; onChanged: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(menuItem.name);
+  const [price, setPrice] = useState(menuItem.price);
+  const [category, setCategory] = useState<MenuItemCategory>(menuItem.category);
+  const [shortDescription, setShortDescription] = useState(menuItem.shortDescription ?? "");
+  const [description, setDescription] = useState(menuItem.description ?? "");
+  const [prepTimeMinutes, setPrepTimeMinutes] = useState(menuItem.prepTimeMinutes?.toString() ?? "");
+
+  const save = useMutation({
+    mutationFn: () => {
+      const input: Partial<MenuItemInput> = {
+        name,
+        price: Number(price),
+        category,
+        shortDescription: shortDescription.trim() || undefined,
+        description: description.trim() || undefined,
+        prepTimeMinutes: prepTimeMinutes.trim() ? Number(prepTimeMinutes) : undefined,
+      };
+      return updateMenuItem(menuItem.id, input);
+    },
+    onSuccess: () => {
+      toast.success("Menu item updated");
+      onChanged();
+    },
+    onError: () => toast.error("Could not save these changes."),
+  });
+
+  const remove = useMutation({
+    mutationFn: () => deleteMenuItem(menuItem.id),
+    onSuccess: () => {
+      toast.success("Menu item deleted");
+      onChanged();
+      setOpen(false);
+    },
+    onError: (error: unknown) =>
+      toast.error(error instanceof ApiError ? error.message : "Could not delete this item."),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger className="btn-ghost text-xs inline-flex items-center gap-1.5">
+        <Pencil className="h-3.5 w-3.5" /> Edit
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="font-sans">{menuItem.name}</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-4">
+          <MediaUploader category="MENU_ITEM" linkedToId={menuItem.id} label="Photo" />
+          <div>
+            <Label>Name</Label>
+            <Input className="mt-1.5" value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label>Price (KSh)</Label>
+              <Input type="number" step="0.01" className="mt-1.5" value={price} onChange={(e) => setPrice(e.target.value)} />
+            </div>
+            <div>
+              <Label>Prep time, minutes</Label>
+              <Input type="number" min={1} className="mt-1.5" value={prepTimeMinutes} onChange={(e) => setPrepTimeMinutes(e.target.value)} />
+            </div>
+          </div>
+          <div>
+            <Label>Category</Label>
+            <Select value={category} onValueChange={(v) => setCategory(v as MenuItemCategory)}>
+              <SelectTrigger className="mt-1.5">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="FOOD">Food</SelectItem>
+                <SelectItem value="BEVERAGE">Beverage</SelectItem>
+                <SelectItem value="OTHER">Other</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Short description</Label>
+            <Input className="mt-1.5" maxLength={200} value={shortDescription} onChange={(e) => setShortDescription(e.target.value)} />
+          </div>
+          <div>
+            <Label>Full description</Label>
+            <Textarea className="mt-1.5" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+          </div>
+          <div className="flex items-center justify-between gap-3 border-t border-hairline pt-4">
+            <button
+              onClick={() => {
+                if (confirm(`Delete "${menuItem.name}"? This can't be undone.`)) remove.mutate();
+              }}
+              disabled={remove.isPending}
+              className="btn-ghost text-xs text-destructive hover:text-destructive"
+            >
+              {remove.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+              Delete item
+            </button>
+            <button onClick={() => save.mutate()} disabled={save.isPending} className="btn-primary justify-center">
+              {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save changes"}
+            </button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

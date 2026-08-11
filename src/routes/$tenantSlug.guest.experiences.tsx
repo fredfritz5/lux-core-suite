@@ -45,7 +45,7 @@ const LABELS: Record<FacilityType, string> = {
 };
 
 const DEEP_PAGE: Partial<Record<FacilityType, string>> = {
-  SPA: "/guest/spa",
+  SPA: "/guest/facilities",
   RESTAURANT_TABLE: "/guest/dining",
 };
 

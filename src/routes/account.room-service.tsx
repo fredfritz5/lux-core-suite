@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Minus, Plus, Settings2, Trash2, UtensilsCrossed } from "lucide-react";
+import { Clock, ImageOff, Loader2, Minus, Plus, Settings2, Trash2, UtensilsCrossed } from "lucide-react";
 import { SiteShell } from "@/components/site/SiteShell";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -18,6 +18,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useRequireGuestAuth } from "@/hooks/use-guest-auth";
 import { getMyHotelMenu, listMyKitchenOrders, placeMyKitchenOrder } from "@/lib/api/guest-portal";
 import { ApiError } from "@/lib/api/client";
+import { listPublicMedia, mediaUrl } from "@/lib/api/public";
+import { useScrollReveal } from "@/hooks/use-scroll-reveal";
 import { currency, formatDate } from "@/lib/format";
 import type { KitchenOrderStatus, MenuItem, MenuItemCategory } from "@/lib/api/types";
 
@@ -135,7 +137,7 @@ function RoomServicePage() {
 
   if (isLoading || !isReady) {
     return (
-      <SiteShell>
+      <SiteShell portal>
         <div className="grid h-screen place-items-center">
           <Loader2 className="h-6 w-6 animate-spin text-subtle" />
         </div>
@@ -151,7 +153,7 @@ function RoomServicePage() {
   const simpleQtyFor = (menuItemId: string) => cart.find((l) => l.key === lineKey(menuItemId, []))?.quantity ?? 0;
 
   return (
-    <SiteShell>
+    <SiteShell portal>
       <div className="pt-32 pb-24 container-page">
         <div className="flex items-center gap-3">
           <UtensilsCrossed className="h-5 w-5 text-primary" />
@@ -172,43 +174,14 @@ function RoomServicePage() {
                 const items = available.filter((m) => m.category === cat);
                 if (items.length === 0) return null;
                 return (
-                  <div key={cat} className="mb-10">
-                    <div className="text-[11px] uppercase tracking-widest text-subtle">{CATEGORY_LABEL[cat]}</div>
-                    <ul className="mt-4 divide-y divide-hairline border border-hairline">
-                      {items.map((m) => {
-                        const hasOptions = (m.optionGroups ?? []).length > 0;
-                        return (
-                          <li key={m.id} className="flex items-center justify-between gap-3 p-4">
-                            <div>
-                              <div className="font-medium text-sm">{m.name}</div>
-                              <div className="text-xs text-subtle">{currency(m.price)}</div>
-                            </div>
-                            {hasOptions ? (
-                              <CustomizeDialog menuItem={m} onAdd={(optionIds, qty) => addCustomizedLine(m.id, optionIds, qty)} />
-                            ) : (
-                              <div className="flex items-center gap-3">
-                                <button
-                                  type="button"
-                                  onClick={() => adjustSimpleQty(m.id, -1)}
-                                  className="p-1.5 border border-hairline text-subtle hover:text-foreground"
-                                >
-                                  <Minus className="h-3.5 w-3.5" />
-                                </button>
-                                <span className="w-5 text-center tabular-nums text-sm">{simpleQtyFor(m.id)}</span>
-                                <button
-                                  type="button"
-                                  onClick={() => adjustSimpleQty(m.id, 1)}
-                                  className="p-1.5 border border-hairline text-subtle hover:text-foreground"
-                                >
-                                  <Plus className="h-3.5 w-3.5" />
-                                </button>
-                              </div>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
+                  <RoomServiceCategorySection
+                    key={cat}
+                    label={CATEGORY_LABEL[cat]}
+                    items={items}
+                    simpleQtyFor={simpleQtyFor}
+                    onAdjust={adjustSimpleQty}
+                    onAddCustomized={addCustomizedLine}
+                  />
                 );
               })
             )}
@@ -313,6 +286,121 @@ function RoomServicePage() {
         </div>
       </div>
     </SiteShell>
+  );
+}
+
+// An image card per item — the photo is fetched via the same public,
+// unauthenticated media endpoint the pre-booking site uses (a guest has no
+// staff session, so the admin-only /media route isn't an option here);
+// the session-carried tenant slug already attached to every request by
+// api/client.ts is what resolves which tenant's photos to ask for.
+
+// One category's own grid, in its own component — same reason as Dining's
+// MenuCategorySection: the scroll-reveal hook needs a stable ref per grid,
+// which a .map() callback can't provide directly.
+function RoomServiceCategorySection({
+  label,
+  items,
+  simpleQtyFor,
+  onAdjust,
+  onAddCustomized,
+}: {
+  label: string;
+  items: MenuItem[];
+  simpleQtyFor: (menuItemId: string) => number;
+  onAdjust: (menuItemId: string, delta: number) => void;
+  onAddCustomized: (menuItemId: string, optionIds: string[], quantity: number) => void;
+}) {
+  const gridRef = useScrollReveal<HTMLDivElement>([items.length]);
+
+  return (
+    <div className="mb-12">
+      <div className="text-[11px] uppercase tracking-widest text-subtle">{label}</div>
+      <div ref={gridRef} className="mt-4 grid gap-6 sm:grid-cols-2">
+        {items.map((m) => (
+          <MenuItemCard
+            key={m.id}
+            menuItem={m}
+            quantity={simpleQtyFor(m.id)}
+            onAdjust={(delta) => onAdjust(m.id, delta)}
+            onAddCustomized={(optionIds, qty) => onAddCustomized(m.id, optionIds, qty)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MenuItemCard({
+  menuItem,
+  quantity,
+  onAdjust,
+  onAddCustomized,
+}: {
+  menuItem: MenuItem;
+  quantity: number;
+  onAdjust: (delta: number) => void;
+  onAddCustomized: (optionIds: string[], quantity: number) => void;
+}) {
+  const media = useQuery({
+    queryKey: ["public-media", "MENU_ITEM", menuItem.id],
+    queryFn: () => listPublicMedia({ category: "MENU_ITEM", linkedToId: menuItem.id }),
+  });
+  const photo = media.data?.[0];
+  const hasOptions = (menuItem.optionGroups ?? []).length > 0;
+
+  return (
+    <div className="group bg-card border border-hairline">
+      <div className="relative aspect-[4/3] overflow-hidden bg-stone">
+        {photo ? (
+          <img
+            src={mediaUrl(photo)}
+            alt={menuItem.name}
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-105"
+          />
+        ) : (
+          <div className="grid h-full w-full place-items-center">
+            <ImageOff className="h-6 w-6 text-subtle" />
+          </div>
+        )}
+      </div>
+      <div className="p-5">
+        <div className="flex items-start justify-between gap-3">
+          <h3 className="font-display text-lg leading-tight">{menuItem.name}</h3>
+          <span className="shrink-0 text-sm font-semibold tabular-nums">{currency(menuItem.price)}</span>
+        </div>
+        {menuItem.shortDescription && <p className="mt-1.5 text-sm text-subtle">{menuItem.shortDescription}</p>}
+        {menuItem.prepTimeMinutes && (
+          <div className="mt-2 flex items-center gap-1 text-[11px] text-subtle">
+            <Clock className="h-3 w-3" /> {menuItem.prepTimeMinutes} min
+          </div>
+        )}
+        <div className="mt-4">
+          {hasOptions ? (
+            <CustomizeDialog menuItem={menuItem} onAdd={onAddCustomized} />
+          ) : (
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => onAdjust(-1)}
+                className="p-1.5 border border-hairline text-subtle hover:text-foreground"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <span className="w-5 text-center tabular-nums text-sm">{quantity}</span>
+              <button
+                type="button"
+                onClick={() => onAdjust(1)}
+                className="p-1.5 border border-hairline text-subtle hover:text-foreground"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 

@@ -5,8 +5,26 @@ export function listMenuItems(propertyId?: string) {
   return api.get<MenuItem[]>(propertyId ? `/menu-items?propertyId=${propertyId}` : "/menu-items");
 }
 
-export function createMenuItem(input: { propertyId: string; name: string; price: number; category: MenuItemCategory }) {
+export interface MenuItemInput {
+  propertyId: string;
+  name: string;
+  price: number;
+  category: MenuItemCategory;
+  shortDescription?: string;
+  description?: string;
+  prepTimeMinutes?: number;
+}
+
+export function createMenuItem(input: MenuItemInput) {
   return api.post<MenuItem>("/menu-items", input);
+}
+
+export function updateMenuItem(menuItemId: string, input: Partial<MenuItemInput>) {
+  return api.patch<MenuItem>(`/menu-items/${menuItemId}`, input);
+}
+
+export function deleteMenuItem(menuItemId: string) {
+  return api.delete<void>(`/menu-items/${menuItemId}`);
 }
 
 export function setMenuItemAvailability(menuItemId: string, available: boolean) {

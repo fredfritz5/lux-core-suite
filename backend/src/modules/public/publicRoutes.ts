@@ -20,6 +20,7 @@ import {
 } from "../facilities/facilityService.js";
 import { notifyStaff } from "../notifications/notificationService.js";
 import { listMediaAssets } from "../media/mediaService.js";
+import { listMenuItems } from "../kitchen/kitchenService.js";
 import { MediaCategory, type Guest } from "@prisma/client";
 import { getFooter, getHero, listFaqs, listPolicies } from "../cms/cmsService.js";
 import { toSafeGuest } from "../guests/guestService.js";
@@ -335,6 +336,24 @@ router.get(
     const linkedToId = typeof req.query.linkedToId === "string" ? req.query.linkedToId : undefined;
     const assets = await listMediaAssets(req.publicTenantId!, { category, linkedToId });
     res.json(assets);
+  }),
+);
+
+// Read-only, showcase only — a guest browsing the pre-booking site can see
+// what's on the menu, but placing a real order still requires an active
+// CHECKED_IN reservation (see guestPortalRoutes.ts's /guest/kitchen-orders,
+// gated by getActiveReservation) — there is deliberately no public/
+// unauthenticated ordering path, only a public *read* of the same menu.
+// Only available items surface here, same reasoning as
+// /public/facilities filtering to enabled types — an 86'd item shouldn't
+// show up in a menu a prospective guest is browsing.
+router.get(
+  "/public/menu-items",
+  browseLimiter,
+  asyncHandler(async (req, res) => {
+    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
+    const items = await listMenuItems(req.publicTenantId!, propertyId);
+    res.json(items.filter((item) => item.available));
   }),
 );
 

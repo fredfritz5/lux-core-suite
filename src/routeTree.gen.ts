@@ -20,6 +20,7 @@ import { Route as PlatformIndexRouteImport } from './routes/platform.index'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
 import { Route as AccountIndexRouteImport } from './routes/account.index'
 import { Route as PlatformBillingRouteImport } from './routes/platform.billing'
+import { Route as DashboardWebsiteRouteImport } from './routes/dashboard.website'
 import { Route as DashboardSuppliersRouteImport } from './routes/dashboard.suppliers'
 import { Route as DashboardStaffRouteImport } from './routes/dashboard.staff'
 import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settings'
@@ -135,6 +136,11 @@ const PlatformBillingRoute = PlatformBillingRouteImport.update({
   id: '/billing',
   path: '/billing',
   getParentRoute: () => PlatformRoute,
+} as any)
+const DashboardWebsiteRoute = DashboardWebsiteRouteImport.update({
+  id: '/website',
+  path: '/website',
+  getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardSuppliersRoute = DashboardSuppliersRouteImport.update({
   id: '/suppliers',
@@ -490,6 +496,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/staff': typeof DashboardStaffRoute
   '/dashboard/suppliers': typeof DashboardSuppliersRoute
+  '/dashboard/website': typeof DashboardWebsiteRoute
   '/platform/billing': typeof PlatformBillingRoute
   '/account/': typeof AccountIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
@@ -558,6 +565,7 @@ export interface FileRoutesByTo {
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/staff': typeof DashboardStaffRoute
   '/dashboard/suppliers': typeof DashboardSuppliersRoute
+  '/dashboard/website': typeof DashboardWebsiteRoute
   '/platform/billing': typeof PlatformBillingRoute
   '/account': typeof AccountIndexRoute
   '/dashboard': typeof DashboardIndexRoute
@@ -632,6 +640,7 @@ export interface FileRoutesById {
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/staff': typeof DashboardStaffRoute
   '/dashboard/suppliers': typeof DashboardSuppliersRoute
+  '/dashboard/website': typeof DashboardWebsiteRoute
   '/platform/billing': typeof PlatformBillingRoute
   '/account/': typeof AccountIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
@@ -707,6 +716,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings'
     | '/dashboard/staff'
     | '/dashboard/suppliers'
+    | '/dashboard/website'
     | '/platform/billing'
     | '/account/'
     | '/dashboard/'
@@ -775,6 +785,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings'
     | '/dashboard/staff'
     | '/dashboard/suppliers'
+    | '/dashboard/website'
     | '/platform/billing'
     | '/account'
     | '/dashboard'
@@ -848,6 +859,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings'
     | '/dashboard/staff'
     | '/dashboard/suppliers'
+    | '/dashboard/website'
     | '/platform/billing'
     | '/account/'
     | '/dashboard/'
@@ -962,6 +974,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/platform/billing'
       preLoaderRoute: typeof PlatformBillingRouteImport
       parentRoute: typeof PlatformRoute
+    }
+    '/dashboard/website': {
+      id: '/dashboard/website'
+      path: '/website'
+      fullPath: '/dashboard/website'
+      preLoaderRoute: typeof DashboardWebsiteRouteImport
+      parentRoute: typeof DashboardRoute
     }
     '/dashboard/suppliers': {
       id: '/dashboard/suppliers'
@@ -1472,6 +1491,7 @@ interface DashboardRouteChildren {
   DashboardSettingsRoute: typeof DashboardSettingsRoute
   DashboardStaffRoute: typeof DashboardStaffRoute
   DashboardSuppliersRoute: typeof DashboardSuppliersRoute
+  DashboardWebsiteRoute: typeof DashboardWebsiteRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
 }
 
@@ -1504,6 +1524,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardSettingsRoute: DashboardSettingsRoute,
   DashboardStaffRoute: DashboardStaffRoute,
   DashboardSuppliersRoute: DashboardSuppliersRoute,
+  DashboardWebsiteRoute: DashboardWebsiteRoute,
   DashboardIndexRoute: DashboardIndexRoute,
 }
 

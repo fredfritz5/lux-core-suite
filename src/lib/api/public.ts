@@ -1,4 +1,4 @@
-import { api, API_URL } from "./client";
+import { api } from "./client";
 import type {
   Facility,
   FacilityBooking,
@@ -8,6 +8,7 @@ import type {
   IdType,
   MediaAsset,
   MediaCategory,
+  MenuItem,
   PolicyEntry,
   Property,
   Reservation,
@@ -65,6 +66,13 @@ export function listPublicFacilities(propertyId?: string) {
   return api.get<Facility[]>(propertyId ? `/public/facilities?propertyId=${propertyId}` : "/public/facilities");
 }
 
+// Read-only, showcase only — see publicRoutes.ts's own comment on this
+// endpoint. Placing a real order still requires an active reservation,
+// through the Guest Portal, never through this unauthenticated read.
+export function listPublicMenuItems(propertyId?: string) {
+  return api.get<MenuItem[]>(propertyId ? `/public/menu-items?propertyId=${propertyId}` : "/public/menu-items");
+}
+
 export function checkFacilityAvailability(input: { facilityId: string; startsAt: string; endsAt: string }) {
   const params = new URLSearchParams(input);
   return api.get<{ available: boolean }>(`/public/facilities/availability?${params.toString()}`);
@@ -103,8 +111,11 @@ export function listPublicMedia(params: { category?: MediaCategory; linkedToId?:
 // MediaAsset.url is a relative path (e.g. /uploads/{tenantId}/...) served by
 // the backend, not the frontend — always resolve it against the API's own
 // origin before using it in an <img src>.
+// See media.ts's own mediaUrl() for why this is a plain passthrough now —
+// MediaAsset.url is already a full Cloudinary secure_url, never a path
+// relative to this API.
 export function mediaUrl(asset: Pick<MediaAsset, "url">): string {
-  return `${API_URL}${asset.url}`;
+  return asset.url;
 }
 
 export function getPublicHero() {

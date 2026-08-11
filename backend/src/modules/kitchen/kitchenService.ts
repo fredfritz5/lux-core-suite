@@ -4,6 +4,11 @@ import { publishEvent } from "../../shared/events/outbox.js";
 import { assertValidKitchenOrderTransition } from "./kitchenOrderStateMachine.js";
 
 export class InvalidMenuItemOptionsError extends Error {}
+export class MenuItemHasOrdersError extends Error {
+  constructor() {
+    super("This item has already been ordered — mark it unavailable instead of deleting it.");
+  }
+}
 
 export async function listMenuItems(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, (tx) =>
@@ -15,17 +20,46 @@ export async function listMenuItems(tenantId: string, propertyId?: string) {
   );
 }
 
-export async function createMenuItem(
-  tenantId: string,
-  input: { propertyId: string; name: string; price: number; category: "FOOD" | "BEVERAGE" | "OTHER" },
-) {
+interface MenuItemInput {
+  propertyId: string;
+  name: string;
+  price: number;
+  category: "FOOD" | "BEVERAGE" | "OTHER";
+  shortDescription?: string;
+  description?: string;
+  prepTimeMinutes?: number;
+}
+
+export async function createMenuItem(tenantId: string, input: MenuItemInput) {
   return withTenant(tenantId, (tx) => tx.menuItem.create({ data: { tenantId, ...input } }));
+}
+
+export async function updateMenuItem(tenantId: string, menuItemId: string, input: Partial<MenuItemInput>) {
+  return withTenant(tenantId, (tx) => tx.menuItem.update({ where: { id: menuItemId }, data: input }));
 }
 
 export async function setMenuItemAvailability(tenantId: string, menuItemId: string, available: boolean) {
   return withTenant(tenantId, (tx) =>
     tx.menuItem.update({ where: { id: menuItemId }, data: { available } }),
   );
+}
+
+// A hard delete only makes sense for an item that's never actually been
+// ordered — one with real order history needs to stay for those past
+// orders' own records to still make sense, so it's marked unavailable
+// instead (setMenuItemAvailability). Cleans up its own option groups/
+// options first, the same manual cleanup deleteMenuItemOptionGroup already
+// does for a single group, just for all of an item's groups at once.
+export async function deleteMenuItem(tenantId: string, menuItemId: string) {
+  return withTenant(tenantId, async (tx) => {
+    const orderCount = await tx.kitchenOrderItem.count({ where: { menuItemId } });
+    if (orderCount > 0) throw new MenuItemHasOrdersError();
+
+    const groups = await tx.menuItemOptionGroup.findMany({ where: { menuItemId }, select: { id: true } });
+    await tx.menuItemOption.deleteMany({ where: { groupId: { in: groups.map((g) => g.id) } } });
+    await tx.menuItemOptionGroup.deleteMany({ where: { menuItemId } });
+    await tx.menuItem.delete({ where: { id: menuItemId } });
+  });
 }
 
 export async function createMenuItemOptionGroup(

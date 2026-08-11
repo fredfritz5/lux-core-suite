@@ -27,7 +27,7 @@ function ConciergePage() {
 
   if (isLoading || !isReady) {
     return (
-      <SiteShell>
+      <SiteShell portal>
         <div className="grid h-screen place-items-center">
           <Loader2 className="h-6 w-6 animate-spin text-subtle" />
         </div>
@@ -36,7 +36,7 @@ function ConciergePage() {
   }
 
   return (
-    <SiteShell>
+    <SiteShell portal>
       <div className="pt-32 pb-24 container-page">
         <div className="flex items-center gap-3">
           <ConciergeBell className="h-5 w-5 text-primary" />

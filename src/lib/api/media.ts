@@ -1,4 +1,4 @@
-import { api, API_URL } from "./client";
+import { api } from "./client";
 import type { MediaAsset, MediaCategory } from "./types";
 
 export function listMedia(params: { category?: MediaCategory; linkedToId?: string } = {}) {
@@ -22,8 +22,12 @@ export function deleteMedia(id: string) {
   return api.delete<void>(`/media/${id}`);
 }
 
-// MediaAsset.url is a relative path served by the backend, not the frontend —
-// always resolve it against the API's own origin before using it in an <img src>.
+// MediaAsset.url is already a full Cloudinary secure_url (see
+// uploadBufferToCloudinary) — never a path relative to this API. Genuinely
+// never exercised until now (zero MediaAsset rows existed anywhere in the
+// database before this session's photo work), so this was quietly wrong
+// since the switch to Cloudinary: prepending API_URL to an already-absolute
+// URL produced an unloadable string, not a real image source.
 export function mediaUrl(asset: Pick<MediaAsset, "url">): string {
-  return `${API_URL}${asset.url}`;
+  return asset.url;
 }

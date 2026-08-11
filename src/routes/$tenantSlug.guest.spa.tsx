@@ -1,27 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { FacilityTypePage } from "@/components/site/FacilityTypePage";
-import spa from "@/assets/spa.jpg";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+// Spa is no longer its own page — it's a section within Facilities (see
+// $tenantSlug.guest.facilities.tsx's type-grouped rendering). This route
+// only still exists so an old bookmark or shared link to /guest/spa lands
+// somewhere real instead of a 404.
 export const Route = createFileRoute("/$tenantSlug/guest/spa")({
-  head: () => ({
-    meta: [
-      { title: "The Spa — Hospitality Core" },
-      { name: "description", content: "A quiet space set aside for rest." },
-      { property: "og:title", content: "The Spa — Hospitality Core" },
-    ],
-  }),
-  component: SpaPage,
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/$tenantSlug/guest/facilities", params: { tenantSlug: params.tenantSlug } });
+  },
 });
-
-function SpaPage() {
-  return (
-    <FacilityTypePage
-      facilityType="SPA"
-      eyebrow="Wellness"
-      title="A house of stillness."
-      intro="A quiet space set aside for rest — treatments, sauna, and time away from the day."
-      image={spa}
-      fallbackDescription="Slow rituals, unhurried service."
-    />
-  );
-}

@@ -4,6 +4,7 @@ import { Camera, Loader2 } from "lucide-react";
 import { SiteShell } from "@/components/site/SiteShell";
 import { PageHero } from "@/components/site/PageHero";
 import { listPublicMedia, mediaUrl } from "@/lib/api/public";
+import { useScrollReveal } from "@/hooks/use-scroll-reveal";
 
 import heroAerial from "@/assets/hero-aerial.jpg";
 
@@ -24,6 +25,7 @@ function GalleryPage() {
     queryFn: () => listPublicMedia({ category: "GALLERY" }),
   });
   const images = media.data ?? [];
+  const gridRef = useScrollReveal<HTMLDivElement>([images.length]);
 
   return (
     <SiteShell>
@@ -44,7 +46,7 @@ function GalleryPage() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+          <div ref={gridRef} className="grid grid-cols-2 md:grid-cols-3 gap-4">
             {images.map((asset, i) => (
               <div
                 key={asset.id}

@@ -364,6 +364,9 @@ export interface MenuItem {
   price: string;
   category: MenuItemCategory;
   available: boolean;
+  shortDescription: string | null;
+  description: string | null;
+  prepTimeMinutes: number | null;
   createdAt: string;
   optionGroups?: MenuItemOptionGroup[];
 }
@@ -733,7 +736,7 @@ export interface AutomationRule {
 
 // --- Media ---
 
-export type MediaCategory = "ROOM" | "FACILITY" | "GALLERY" | "PROFILE" | "HERO" | "OTHER";
+export type MediaCategory = "ROOM" | "FACILITY" | "GALLERY" | "PROFILE" | "HERO" | "MENU_ITEM" | "OTHER";
 
 export interface MediaAsset {
   id: string;

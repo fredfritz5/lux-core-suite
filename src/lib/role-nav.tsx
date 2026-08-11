@@ -11,6 +11,7 @@ import {
   ConciergeBell,
   CreditCard,
   Gauge,
+  Globe,
   IdCard,
   Inbox,
   Landmark,
@@ -106,6 +107,7 @@ const NAV: NavEntry[] = [
   { label: "Analytics", to: "/dashboard/analytics", icon: <BarChart3 className="h-4 w-4" />, section: "Insights", roles: ["OWNER", "GM"] },
 
   // Setup
+  { label: "Website Content", to: "/dashboard/website", icon: <Globe className="h-4 w-4" />, section: "Setup", roles: ["OWNER", "GM"], resource: "settings" },
   { label: "Automation", to: "/dashboard/automation", icon: <Zap className="h-4 w-4" />, section: "Setup", roles: ["OWNER", "GM"], resource: "automation" },
   { label: "Settings", to: "/dashboard/settings", icon: <Settings className="h-4 w-4" />, section: "Setup", roles: ["OWNER", "GM"], resource: "settings" },
   { label: "Staff Permissions", to: "/dashboard/permissions", icon: <ShieldAlert className="h-4 w-4" />, section: "Setup", roles: ["OWNER"] },

@@ -4,6 +4,8 @@ import { Prisma } from "@prisma/client";
 import {
   createKitchenOrder,
   createMenuItem,
+  updateMenuItem,
+  deleteMenuItem,
   createMenuItemOption,
   createMenuItemOptionGroup,
   deleteMenuItemOption,
@@ -16,6 +18,7 @@ import {
   markDelivered,
   cancelOrder,
   InvalidMenuItemOptionsError,
+  MenuItemHasOrdersError,
 } from "./kitchenService.js";
 import { InvalidKitchenOrderTransitionError } from "./kitchenOrderStateMachine.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
@@ -42,6 +45,9 @@ const createMenuItemSchema = z.object({
   name: z.string().min(1),
   price: z.coerce.number().positive(),
   category: z.enum(["FOOD", "BEVERAGE", "OTHER"]).default("FOOD"),
+  shortDescription: z.string().max(200).optional(),
+  description: z.string().optional(),
+  prepTimeMinutes: z.coerce.number().int().positive().optional(),
 });
 
 router.post(
@@ -59,6 +65,23 @@ router.post(
   }),
 );
 
+const updateMenuItemSchema = createMenuItemSchema.partial();
+
+router.patch(
+  "/menu-items/:id",
+  requireAuth,
+  requirePermission("kitchen_menu"),
+  asyncHandler(async (req, res) => {
+    const parsed = updateMenuItemSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    const menuItem = await updateMenuItem(req.auth!.tenantId, req.params.id, parsed.data);
+    res.json(menuItem);
+  }),
+);
+
 router.patch(
   "/menu-items/:id/availability",
   requireAuth,
@@ -71,6 +94,24 @@ router.patch(
     }
     const menuItem = await setMenuItemAvailability(req.auth!.tenantId, req.params.id, parsed.data.available);
     res.json(menuItem);
+  }),
+);
+
+router.delete(
+  "/menu-items/:id",
+  requireAuth,
+  requirePermission("kitchen_menu"),
+  asyncHandler(async (req, res) => {
+    try {
+      await deleteMenuItem(req.auth!.tenantId, req.params.id);
+      res.status(204).end();
+    } catch (error) {
+      if (error instanceof MenuItemHasOrdersError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
