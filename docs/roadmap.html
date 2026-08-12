@@ -1,0 +1,344 @@
+<title>Hospitality Core — Full Walkthrough Roadmap</title>
+<style>
+  :root {
+    --bg: #F7F8F6;
+    --card: #FFFFFF;
+    --ink: #1F2933;
+    --subtle: #64748B;
+    --hairline: #E5E7EB;
+    --primary: #2F6B4F;
+    --primary-soft: #E9F1EC;
+    --danger: #B3492F;
+    --warn: #9A6B1E;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181A;
+      --card: #1C2124;
+      --ink: #EAEEF0;
+      --subtle: #93A0A8;
+      --hairline: #2C3336;
+      --primary: #5FAE87;
+      --primary-soft: #1B2B23;
+      --danger: #E08A6F;
+      --warn: #D8AE63;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #14181A; --card: #1C2124; --ink: #EAEEF0; --subtle: #93A0A8;
+    --hairline: #2C3336; --primary: #5FAE87; --primary-soft: #1B2B23;
+    --danger: #E08A6F; --warn: #D8AE63;
+  }
+  :root[data-theme="light"] {
+    --bg: #F7F8F6; --card: #FFFFFF; --ink: #1F2933; --subtle: #64748B;
+    --hairline: #E5E7EB; --primary: #2F6B4F; --primary-soft: #E9F1EC;
+    --danger: #B3492F; --warn: #9A6B1E;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    line-height: 1.55;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 3rem 1.5rem 6rem; }
+  header.page-head { margin-bottom: 2.5rem; }
+  header.page-head .eyebrow {
+    font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--primary); font-weight: 600; margin-bottom: 0.6rem;
+  }
+  header.page-head h1 { font-size: 1.85rem; margin: 0 0 0.6rem; letter-spacing: -0.01em; }
+  header.page-head p { color: var(--subtle); max-width: 60ch; margin: 0; font-size: 0.95rem; }
+
+  nav.toc {
+    background: var(--card); border: 1px solid var(--hairline); border-radius: 10px;
+    padding: 1.25rem 1.5rem; margin-bottom: 2.5rem;
+  }
+  nav.toc h2 { font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--subtle); margin: 0 0 0.75rem; }
+  nav.toc ol { columns: 2; column-gap: 2rem; margin: 0; padding-left: 1.1rem; font-size: 0.88rem; }
+  nav.toc li { margin-bottom: 0.35rem; break-inside: avoid; }
+  nav.toc a { color: var(--ink); text-decoration: none; }
+  nav.toc a:hover { color: var(--primary); }
+  @media (max-width: 620px) { nav.toc ol { columns: 1; } }
+
+  section.phase {
+    background: var(--card); border: 1px solid var(--hairline); border-radius: 12px;
+    padding: 1.75rem 1.85rem 1.5rem; margin-bottom: 1.5rem; scroll-margin-top: 1rem;
+  }
+  .phase-head { display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.35rem; }
+  .phase-num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--primary);
+    color: white; font-size: 0.78rem; font-weight: 700; flex-shrink: 0;
+  }
+  .phase-head h2 { font-size: 1.15rem; margin: 0; letter-spacing: -0.005em; }
+  .role-badges { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.6rem 0 1rem 2.35rem; }
+  .badge {
+    font-size: 0.68rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+    padding: 0.18rem 0.55rem; border-radius: 999px; background: var(--primary-soft); color: var(--primary);
+  }
+  .phase-note { margin: 0 0 1.1rem 2.35rem; color: var(--subtle); font-size: 0.88rem; max-width: 65ch; }
+
+  ul.steps { list-style: none; margin: 0; padding: 0 0 0 2.35rem; }
+  ul.steps li {
+    display: flex; align-items: flex-start; gap: 0.65rem; padding: 0.5rem 0;
+    border-top: 1px solid var(--hairline); font-size: 0.92rem;
+  }
+  ul.steps li:first-child { border-top: none; }
+  ul.steps input[type="checkbox"] {
+    margin-top: 0.2rem; width: 16px; height: 16px; accent-color: var(--primary); flex-shrink: 0; cursor: pointer;
+  }
+  ul.steps label { cursor: pointer; }
+  ul.steps .path {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 0.82rem;
+    background: var(--primary-soft); color: var(--primary); padding: 0.05rem 0.4rem; border-radius: 5px;
+  }
+  ul.steps .expect { display: block; color: var(--subtle); font-size: 0.84rem; margin-top: 0.15rem; }
+  ul.steps .flag {
+    display: inline-block; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.03em;
+    padding: 0.05rem 0.45rem; border-radius: 5px; margin-left: 0.4rem; vertical-align: 1px;
+  }
+  .flag.gap { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+  .flag.blocked { background: color-mix(in srgb, var(--danger) 18%, transparent); color: var(--danger); }
+
+  .callout {
+    margin: 0 0 1.1rem 2.35rem; padding: 0.75rem 1rem; border-radius: 8px;
+    background: color-mix(in srgb, var(--warn) 12%, transparent); border-left: 3px solid var(--warn);
+    font-size: 0.86rem; color: var(--ink);
+  }
+  footer.end { text-align: center; color: var(--subtle); font-size: 0.82rem; margin-top: 3rem; }
+</style>
+
+<div class="wrap">
+
+  <header class="page-head">
+    <div class="eyebrow">Hospitality Core</div>
+    <h1>Full walkthrough roadmap — every role, every page</h1>
+    <p>One continuous path through the whole platform, in the order a real hotel would actually hit it: a tenant signs up, gets unlocked, sets up their property, goes live to guests, and runs day-to-day operations. Check items off as you go. Anything already known to be incomplete is flagged inline — not hidden.</p>
+  </header>
+
+  <nav class="toc">
+    <h2>Phases</h2>
+    <ol>
+      <li><a href="#p1">1. Tenant signup (Owner)</a></li>
+      <li><a href="#p2">2. Unlock facility types (Super Admin)</a></li>
+      <li><a href="#p3">3. Property setup (Owner/GM)</a></li>
+      <li><a href="#p4">4. Staff accounts (Owner/GM)</a></li>
+      <li><a href="#p5">5. Site content (Owner/GM)</a></li>
+      <li><a href="#p6">6. Public guest site (no login)</a></li>
+      <li><a href="#p7">7. Booking → payment → confirmation</a></li>
+      <li><a href="#p8">8. Guest self-service portal</a></li>
+      <li><a href="#p9">9. Front Desk</a></li>
+      <li><a href="#p10">10. Housekeeping</a></li>
+      <li><a href="#p11">11. Kitchen</a></li>
+      <li><a href="#p12">12. Laundry</a></li>
+      <li><a href="#p13">13. Security</a></li>
+      <li><a href="#p14">14. Finance (Payments, Accounting, Invoices, Suppliers, Reports)</a></li>
+      <li><a href="#p15">15. Admin dashboard &amp; Analytics (GM/Owner)</a></li>
+      <li><a href="#p16">16. Owner portfolio view</a></li>
+      <li><a href="#p17">17. Super Admin, ongoing</a></li>
+    </ol>
+  </nav>
+
+  <section class="phase" id="p1">
+    <div class="phase-head"><span class="phase-num">1</span><h2>Tenant signup</h2></div>
+    <div class="role-badges"><span class="badge">Anyone → becomes Owner</span></div>
+    <p class="phase-note">The very first thing a new hotel does. Creates the tenant, the property record's owner, and logs you straight in.</p>
+    <ul class="steps">
+      <li><input type="checkbox" id="s1-1"><label for="s1-1">Go to the signup page, enter hotel name + owner email + password.<span class="expect">Expect: account created, redirected straight to <span class="path">/owner</span> (no separate login step needed).</span></label></li>
+      <li><input type="checkbox" id="s1-2"><label for="s1-2">Confirm you land on the Owner Portfolio dashboard, not a blank/error page.</label></li>
+    </ul>
+  </section>
+
+  <section class="phase" id="p2">
+    <div class="phase-head"><span class="phase-num">2</span><h2>Unlock facility types</h2></div>
+    <div class="role-badges"><span class="badge">Super Admin</span></div>
+    <p class="phase-note">A brand-new tenant has zero facility types enabled by default. Nothing in Facilities will work until this happens — this is a real gate, not a bug.</p>
+    <ul class="steps">
+      <li><input type="checkbox" id="s2-1"><label for="s2-1">Log in at <span class="path">/super-login</span> with your Super Admin account.</label></li>
+      <li><input type="checkbox" id="s2-2"><label for="s2-2">On <span class="path">/super</span>, find the new tenant in the Accounts table.</label></li>
+      <li><input type="checkbox" id="s2-3"><label for="s2-3">Click "Facilities" on that row, tick every facility type you want this tenant to be able to offer (Pool, Gym, Spa, Event Space, Conference Room, Restaurant Table, Other), Save.</label></li>
+      <li><input type="checkbox" id="s2-4"><label for="s2-4">Open <span class="path">/super/billing</span> just to see it.<span class="expect">Expect: an honest "not configured yet" placeholder, not a fake pricing page.</span></label></li>
+    </ul>
+  </section>
+
+  <section class="phase" id="p3">
+    <div class="phase-head"><span class="phase-num">3</span><h2>Property setup</h2></div>
+    <div class="role-badges"><span class="badge">Owner</span><span class="badge">GM</span></div>
+    <p class="phase-note">Back as the Owner. Build the actual inventory a guest will eventually book.</p>
+    <ul class="steps">
+      <li><input type="checkbox" id="s3-1"><label for="s3-1"><span class="path">/admin/properties</span> — add a property, then a room type or two with a base price, then a few real rooms under each type.</label></li>
+      <li><input type="checkbox" id="s3-2"><label for="s3-2">Upload a photo for a room type right there on the same page.<span class="expect">Expect: it shows up immediately in a small gallery grid.</span></label></li>
+      <li><input type="checkbox" id="s3-3"><label for="s3-3"><span class="path">/admin/rooms</span> — confirm every room you just added shows up in the room-status grid, all "Ready."</label></li>
+      <li><input type="checkbox" id="s3-4"><label for="s3-4"><span class="path">/admin/facilities</span> — add 2–3 facilities of the types you unlocked in Phase 2 (e.g. Pool, Spa). Fill in the type-specific fields (opening hours, pricing mode, etc.) — each facility type has its own real form, not a generic box.</label></li>
+      <li><input type="checkbox" id="s3-5"><label for="s3-5">Upload a photo to one facility.<span class="expect">Expect: same inline uploader pattern as room types.</span></label></li>
+    </ul>
+  </section>
+
+  <section class="phase" id="p4">
+    <div class="phase-head"><span class="phase-num">4</span><h2>Staff accounts</h2></div>
+    <div class="role-badges"><span class="badge">Owner</span><span class="badge">GM</span></div>
+    <ul class="steps">
+      <li><input type="checkbox" id="s4-1"><label for="s4-1"><span class="path">/admin/settings</span> — create one staff account per role you want to test: GM, Front Desk, Housekeeping, Kitchen, Laundry, Security, Accounting.<span class="expect">Write down each email/password — you'll log in as each of these later.</span></label></li>
+      <li><input type="checkbox" id="s4-2"><label for="s4-2">Confirm each appears in the staff table with the right role badge.</label></li>
+    </ul>
+  </section>
+
+  <section class="phase" id="p5">
+    <div class="phase-head"><span class="phase-num">5</span><h2>Site content</h2></div>
+    <div class="role-badges"><span class="badge">Owner</span><span class="badge">GM</span></div>
+    <p class="phase-note">Everything a guest reads on the public site before they ever log in.</p>
+    <ul class="steps">
+      <li><input type="checkbox" id="s5-1"><label for="s5-1"><span class="path">/admin/content</span> — set a homepage headline/subheadline, upload a hero image, add 1–2 policies, add 1–2 FAQ entries, set a footer tagline + contact email.</label></li>
+      <li><input type="checkbox" id="s5-2"><label for="s5-2"><span class="path">/admin/channels</span> — optionally connect an OTA (.ics) calendar for one room, and copy the export link for another.<span class="expect">Not required for the rest of this walkthrough — skip if you just want the core flow.</span></label></li>
+    </ul>
+  </section>
+
+  <section class="phase" id="p6">
+    <div class="phase-head"><span class="phase-num">6</span><h2>Public guest site</h2></div>
+    <div class="role-badges"><span class="badge">No login</span></div>
+    <p class="phase-note">Open a private/incognito window from here on, so you're not accidentally still logged in as staff.</p>
+    <ul class="steps">
+      <li><input type="checkbox" id="s6-1"><label for="s6-1">Homepage — confirm your real hotel name, the hero headline/image you just set, real room types, and real facilities all appear. No fake testimonials, no invented address.</label></li>
+      <li><input type="checkbox" id="s6-2"><label for="s6-2"><span class="path">/rooms</span> — see the room types you created, each with its uploaded photo (or a placeholder if none).</label></li>
+      <li><input type="checkbox" id="s6-3"><label for="s6-3"><span class="path">/facilities</span>, then click into <span class="path">/dining</span> or <span class="path">/spa</span> if you enabled those types — confirm real facility details, not "coming soon" (unless you genuinely didn't add one, in which case that honest state is correct).</label></li>
+      <li><input type="checkbox" id="s6-4"><label for="s6-4"><span class="path">/gallery</span> — shows only real uploaded gallery photos, or an honest empty state.</label></li>
+      <li><input type="checkbox" id="s6-5"><label for="s6-5"><span class="path">/policies</span> and <span class="path">/faq</span> — show exactly what you entered in Phase 5.</label></li>
+      <li><input type="checkbox" id="s6-6"><label for="s6-6"><span class="path">/contact</span> — submit the form.<span class="expect">Expect: no error; later, log in as staff and confirm a notification appeared.</span></label></li>
+    </ul>
+  </section>
+
+  <section class="phase" id="p7">
+    <div class="phase-head"><span class="phase-num">7</span><h2>Booking → payment → confirmation</h2></div>
+    <div class="role-badges"><span class="badge">No login</span></div>
+    <p class="phase-note">This is the one we just found and are fixing a real bug in — the M-Pesa callback URL. Confirm it's actually resolved before checking these off.</p>
+    <ul class="steps">
+      <li><input type="checkbox" id="s7-1"><label for="s7-1">From the homepage's booking widget, pick check-in/check-out dates → Reserve.</label></li>
+      <li><input type="checkbox" id="s7-2"><label for="s7-2"><span class="path">/book</span> — confirm only actually-available rooms are selectable for those dates.</label></li>
+      <li><input type="checkbox" id="s7-3"><label for="s7-3"><span class="path">/checkout</span> — fill in guest name, phone, email → submit.<span class="expect">Expect: a real reservation is created (status CONFIRMED).</span></label></li>
+      <li><input type="checkbox" id="s7-4"><label for="s7-4"><span class="path">/confirmation</span> — enter a real Safaricom test phone number, trigger the M-Pesa STK push.<span class="expect flag blocked">Currently blocked</span><span class="expect">Expect once fixed: a real prompt on the test phone, payment completes, status flips to paid — no more "Invalid CallBackURL" error.</span></label></li>
+      <li><input type="checkbox" id="s7-5"><label for="s7-5">On the same confirmation page, fill in the digital pre-arrival registration (ID type/number).</label></li>
+      <li><input type="checkbox" id="s7-6"><label for="s7-6">Click "Create your account" and register a guest portal login using this same phone number.</label></li>
+    </ul>
+  </section>
+
+  <section class="phase" id="p8">
+    <div class="phase-head"><span class="phase-num">8</span><h2>Guest self-service portal</h2></div>
+    <div class="role-badges"><span class="badge">Guest</span></div>
+    <ul class="steps">
+      <li><input type="checkbox" id="s8-1"><label for="s8-1"><span class="path">/guest/login</span> — log in with the account just created.</label></li>
+      <li><input type="checkbox" id="s8-2"><label for="s8-2"><span class="path">/guest</span> — confirm the upcoming-stay card shows the real reservation, correct dates and estimated total.</label></li>
+      <li><input type="checkbox" id="s8-3"><label for="s8-3">Click Cancel on that reservation (only works while status is CONFIRMED).<span class="expect">Expect: status flips to CANCELLED, card updates to "Ready for your next visit?"</span></label></li>
+      <li><input type="checkbox" id="s8-4"><label for="s8-4">Book a second stay from the portal (or the public site again) so you have something to check in later as staff.</label></li>
+    </ul>
+  </section>
+
+  <section class="phase" id="p9">
+    <div class="phase-head"><span class="phase-num">9</span><h2>Front Desk</h2></div>
+    <div class="role-badges"><span class="badge">Front Desk</span></div>
+    <p class="phase-note">Log in at <span class="path">/staff</span> with the Front Desk account from Phase 4.</p>
+    <ul class="steps">
+      <li><input type="checkbox" id="s9-1"><label for="s9-1">Land on <span class="path">/admin/frontdesk</span> automatically after login.</label></li>
+      <li><input type="checkbox" id="s9-2"><label for="s9-2">Use the guest search bar at the top to find the guest by name/phone.</label></li>
+      <li><input type="checkbox" id="s9-3"><label for="s9-3">In Arrivals, start check-in on today's reservation (if dates line up) or create a new walk-in reservation via "New reservation" for today.</label></li>
+      <li><input type="checkbox" id="s9-4"><label for="s9-4">Complete check-in — fill ID details if not already registered, assign a key label.</label></li>
+      <li><input type="checkbox" id="s9-5"><label for="s9-5">Confirm the guest now shows in "In-house."</label></li>
+      <li><input type="checkbox" id="s9-6"><label for="s9-6">Check them out — open the folio, confirm real charges (room nights + anything from Kitchen/Laundry once you've tested those in later phases) and the outstanding balance math.</label></li>
+      <li><input type="checkbox" id="s9-7"><label for="s9-7"><span class="path">/admin/reservations</span> — click through the tabs (All/Arrivals/In-house/Departures/Cancelled), try the dropdown actions on a couple of rows.</label></li>
+      <li><input type="checkbox" id="s9-8"><label for="s9-8"><span class="path">/admin/guests</span> — confirm the guest directory lists everyone who's ever booked.</label></li>
+    </ul>
+  </section>
+
+  <section class="phase" id="p10">
+    <div class="phase-head"><span class="phase-num">10</span><h2>Housekeeping</h2></div>
+    <div class="role-badges"><span class="badge">Housekeeping</span></div>
+    <ul class="steps">
+      <li><input type="checkbox" id="s10-1"><label for="s10-1">Log in as the Housekeeping account, land on <span class="path">/admin/housekeeping</span>.</label></li>
+      <li><input type="checkbox" id="s10-2"><label for="s10-2">Confirm the room checked out in Phase 9 now appears in "To clean."</label></li>
+      <li><input type="checkbox" id="s10-3"><label for="s10-3">Move it: Start cleaning → Submit for inspection → Pass (or Fail, to see that path too).</label></li>
+      <li><input type="checkbox" id="s10-4"><label for="s10-4">Try flagging a different room "Out of service," then "Back in service."</label></li>
+      <li><input type="checkbox" id="s10-5"><label for="s10-5">Log back in as Owner/GM and confirm "Recent activity" at the bottom of this page shows a real audit trail (who cleaned what, when).</label></li>
+    </ul>
+  </section>
+
+  <section class="phase" id="p11">
+    <div class="phase-head"><span class="phase-num">11</span><h2>Kitchen</h2></div>
+    <div class="role-badges"><span class="badge">Kitchen</span></div>
+    <ul class="steps">
+      <li><input type="checkbox" id="s11-1"><label for="s11-1">Log in as Kitchen, land on <span class="path">/admin/kitchen</span>.</label></li>
+      <li><input type="checkbox" id="s11-2"><label for="s11-2">Add a menu item first (needed before an order can reference it).</label></li>
+      <li><input type="checkbox" id="s11-3"><label for="s11-3">Create a new order for the in-house guest's room, walk it through New → Preparing → Ready → Delivered.</label></li>
+      <li><input type="checkbox" id="s11-4"><label for="s11-4">Toggle a menu item to "Unavailable" and confirm it disappears from the order-creation dropdown.</label></li>
+    </ul>
+  </section>
+
+  <section class="phase" id="p12">
+    <div class="phase-head"><span class="phase-num">12</span><h2>Laundry</h2></div>
+    <div class="role-badges"><span class="badge">Laundry</span></div>
+    <ul class="steps">
+      <li><input type="checkbox" id="s12-1"><label for="s12-1">Log in as Laundry, land on <span class="path">/admin/laundry</span>.</label></li>
+      <li><input type="checkbox" id="s12-2"><label for="s12-2">Create a request for the in-house guest's room, walk it Requested → In progress → Ready → Delivered.</label></li>
+    </ul>
+  </section>
+
+  <section class="phase" id="p13">
+    <div class="phase-head"><span class="phase-num">13</span><h2>Security</h2></div>
+    <div class="role-badges"><span class="badge">Security</span></div>
+    <ul class="steps">
+      <li><input type="checkbox" id="s13-1"><label for="s13-1">Log in as Security, land on <span class="path">/admin/security</span>.</label></li>
+      <li><input type="checkbox" id="s13-2"><label for="s13-2">Log one entry of each type: Visitor, Incident, Patrol.</label></li>
+      <li><input type="checkbox" id="s13-3"><label for="s13-3">Resolve the Incident entry, confirm its badge flips from "Open" to "Resolved."</label></li>
+    </ul>
+  </section>
+
+  <section class="phase" id="p14">
+    <div class="phase-head"><span class="phase-num">14</span><h2>Finance</h2></div>
+    <div class="role-badges"><span class="badge">Accounting</span><span class="badge">GM</span><span class="badge">Owner</span></div>
+    <ul class="steps">
+      <li><input type="checkbox" id="s14-1"><label for="s14-1">Log in as Accounting (or GM/Owner). <span class="path">/admin/payments</span> — record a manual cash payment against any reservation.</label></li>
+      <li><input type="checkbox" id="s14-2"><label for="s14-2"><span class="path">/admin/invoices</span> — find the reservation from Phase 9, confirm estimated total / paid / balance are all correct and consistent with what the front desk folio showed.</label></li>
+      <li><input type="checkbox" id="s14-3"><label for="s14-3"><span class="path">/admin/accounting</span> — record an expense, confirm "Revenue billed by department" shows real numbers for Room/Kitchen/Laundry/Facilities matching what you actually did in Phases 9–12.</label></li>
+      <li><input type="checkbox" id="s14-4"><label for="s14-4"><span class="path">/admin/suppliers</span> — add a supplier, create a purchase order, walk it Requested → Ordered → Received → Paid.</label></li>
+      <li><input type="checkbox" id="s14-5"><label for="s14-5"><span class="path">/admin/reports</span> — export the Reservations CSV, confirm it actually opens with real rows.</label></li>
+    </ul>
+  </section>
+
+  <section class="phase" id="p15">
+    <div class="phase-head"><span class="phase-num">15</span><h2>Admin dashboard &amp; Analytics</h2></div>
+    <div class="role-badges"><span class="badge">GM</span><span class="badge">Owner</span></div>
+    <ul class="steps">
+      <li><input type="checkbox" id="s15-1"><label for="s15-1"><span class="path">/admin</span> — confirm Occupancy/ADR/RevPAR/Today's revenue reflect everything you've done so far, not zeros.</label></li>
+      <li><input type="checkbox" id="s15-2"><label for="s15-2"><span class="path">/admin/analytics</span> — confirm the booking-source pie chart and staff-productivity table show real activity (your own check-ins/cleaning from earlier phases).</label></li>
+    </ul>
+  </section>
+
+  <section class="phase" id="p16">
+    <div class="phase-head"><span class="phase-num">16</span><h2>Owner portfolio view</h2></div>
+    <div class="role-badges"><span class="badge">Owner</span></div>
+    <p class="phase-note">Log in as Owner specifically — this zone is Owner-only, on purpose.</p>
+    <ul class="steps">
+      <li><input type="checkbox" id="s16-1"><label for="s16-1"><span class="path">/owner</span> — property performance table shows your one property with real occupancy/revenue.</label></li>
+      <li><input type="checkbox" id="s16-2"><label for="s16-2"><span class="path">/owner/properties</span> — read-only inventory view, room types and rates.</label></li>
+      <li><input type="checkbox" id="s16-3"><label for="s16-3"><span class="path">/owner/revenue</span> — portfolio revenue trend chart and by-property table.</label></li>
+      <li><input type="checkbox" id="s16-4"><label for="s16-4"><span class="path">/owner/forecast</span><span class="expect flag gap">Known gap</span><span class="expect">Expect an honest "not built yet" placeholder — this is correct, not broken.</span></label></li>
+      <li><input type="checkbox" id="s16-5"><label for="s16-5"><span class="path">/owner/analytics</span> — portfolio-wide channel mix and staff productivity.</label></li>
+      <li><input type="checkbox" id="s16-6"><label for="s16-6"><span class="path">/owner/staff</span> — same staff list/creation as Admin Settings, from the Owner's side.</label></li>
+    </ul>
+  </section>
+
+  <section class="phase" id="p17">
+    <div class="phase-head"><span class="phase-num">17</span><h2>Super Admin, ongoing</h2></div>
+    <div class="role-badges"><span class="badge">Super Admin</span></div>
+    <ul class="steps">
+      <li><input type="checkbox" id="s17-1"><label for="s17-1">Back on <span class="path">/super</span> — confirm this tenant's real property/reservation counts and revenue show up correctly in the platform-wide table.</label></li>
+      <li><input type="checkbox" id="s17-2"><label for="s17-2">Try Suspend on this tenant, then confirm staff/guest login both correctly refuse to work while suspended, then Reactivate and confirm they work again.</label></li>
+    </ul>
+  </section>
+
+  <div class="callout">
+    Known, already-flagged gaps you'll hit along the way (not new — just listed here so you don't mistake them for new bugs): Owner Forecast is an honest placeholder; uploaded photos won't survive a Render redeploy yet (local disk, not object storage); the AI Front Desk / WhatsApp channel from the original spec hasn't been built.
+  </div>
+
+  <footer class="end">Built for a real end-to-end pass, start to finish, across every role. Re-open this any time — nothing here is saved between visits.</footer>
+</div>

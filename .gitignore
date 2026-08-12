@@ -1,39 +1,33 @@
-# Logs
-logs
+# Monorepo root — covers backend/, web/, and anything at this level.
+# backend/ and web/ each also keep their own more specific .gitignore
+# (nested rules are additive in git, not a conflict) — this file exists
+# so a single, obvious place documents the shared, cross-cutting rules:
+# never commit dependencies, build output, or real credentials.
+
+node_modules/
+dist/
+build/
+coverage/
+logs/
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-.output
-.vinxi
-.tanstack/**
-.nitro
-*.local
-
-# Wrangler / Cloudflare
-.wrangler/
-.dev.vars
-
-# Vercel build output (generated locally by `vite build` with the vercel
-# nitro preset, or by Vercel's own build — never something to commit)
-.vercel/
-
-# Local environment — never commit real credentials/config
+# Real credentials/config — never committed. .env.example files are
+# templates and stay tracked; the negation must come after the blanket
+# .env* rule or git ignores it too.
 .env
+.env.*
+!.env.example
 
-# Editor directories and files
+# Backend's local-disk upload stopgap (see
+# backend/src/modules/media/uploadStorage.ts) — never committed.
+backend/uploads/
+
+# Editor/OS noise
+.DS_Store
+.idea
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
+
+# Claude Code local session state (lock files, machine-local settings) —
+# not application code, not meant to be shared across machines/team members.
+.claude/

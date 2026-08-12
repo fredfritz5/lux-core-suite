@@ -76,6 +76,13 @@ async function main() {
   await connectPostgres();
 
   const app = express();
+  // Nginx sits in front of this process in production — without this,
+  // req.ip/express-rate-limit see Nginx's own loopback address for every
+  // request instead of the real client IP, collapsing per-IP rate limits
+  // (e.g. guestAuthRoutes.ts's authLimiter) into one shared global bucket.
+  // "1" trusts exactly one hop (the local Nginx reverse proxy), not an
+  // arbitrary chain of forwarders.
+  app.set("trust proxy", 1);
   app.use(
     cors({
       async origin(origin, callback) {
