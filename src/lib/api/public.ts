@@ -25,10 +25,16 @@ export function listPublicProperties() {
 }
 
 export function listPublicRoomTypes(propertyId?: string) {
-  return api.get<RoomType[]>(propertyId ? `/public/room-types?propertyId=${propertyId}` : "/public/room-types");
+  return api.get<RoomType[]>(
+    propertyId ? `/public/room-types?propertyId=${propertyId}` : "/public/room-types",
+  );
 }
 
-export function checkAvailability(input: { roomTypeId: string; checkIn: string; checkOut: string }) {
+export function checkAvailability(input: {
+  roomTypeId: string;
+  checkIn: string;
+  checkOut: string;
+}) {
   const params = new URLSearchParams(input);
   return api.get<{ available: boolean; roomsAvailable: number }>(
     `/public/availability?${params.toString()}`,
@@ -51,7 +57,10 @@ export function getPublicReservation(id: string) {
   return api.get<Reservation>(`/public/reservations/${id}`);
 }
 
-export function completePublicRegistration(id: string, input: { idType: IdType; idNumber: string }) {
+export function completePublicRegistration(
+  id: string,
+  input: { idType: IdType; idNumber: string },
+) {
   return api.patch<Reservation>(`/public/reservations/${id}/registration`, input);
 }
 
@@ -63,17 +72,25 @@ export function payPublicReservationWithMpesa(
 }
 
 export function listPublicFacilities(propertyId?: string) {
-  return api.get<Facility[]>(propertyId ? `/public/facilities?propertyId=${propertyId}` : "/public/facilities");
+  return api.get<Facility[]>(
+    propertyId ? `/public/facilities?propertyId=${propertyId}` : "/public/facilities",
+  );
 }
 
 // Read-only, showcase only — see publicRoutes.ts's own comment on this
 // endpoint. Placing a real order still requires an active reservation,
 // through the Guest Portal, never through this unauthenticated read.
 export function listPublicMenuItems(propertyId?: string) {
-  return api.get<MenuItem[]>(propertyId ? `/public/menu-items?propertyId=${propertyId}` : "/public/menu-items");
+  return api.get<MenuItem[]>(
+    propertyId ? `/public/menu-items?propertyId=${propertyId}` : "/public/menu-items",
+  );
 }
 
-export function checkFacilityAvailability(input: { facilityId: string; startsAt: string; endsAt: string }) {
+export function checkFacilityAvailability(input: {
+  facilityId: string;
+  startsAt: string;
+  endsAt: string;
+}) {
   const params = new URLSearchParams(input);
   return api.get<{ available: boolean }>(`/public/facilities/availability?${params.toString()}`);
 }

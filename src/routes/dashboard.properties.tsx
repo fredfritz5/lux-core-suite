@@ -68,15 +68,31 @@ function NewPropertyForm({ onCreated }: { onCreated: () => void }) {
         placeholder="New property name"
         className="flex-1 border-b border-foreground/60 bg-transparent px-1 py-2 outline-none font-semibold text-lg"
       />
-      <button type="submit" disabled={!name.trim() || create.isPending} className="btn-primary disabled:opacity-50">
-        {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+      <button
+        type="submit"
+        disabled={!name.trim() || create.isPending}
+        className="btn-primary disabled:opacity-50"
+      >
+        {create.isPending ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <Plus className="h-4 w-4" />
+        )}
         Add
       </button>
     </form>
   );
 }
 
-function DeletePropertyButton({ propertyId, propertyName, onDeleted }: { propertyId: string; propertyName: string; onDeleted: () => void }) {
+function DeletePropertyButton({
+  propertyId,
+  propertyName,
+  onDeleted,
+}: {
+  propertyId: string;
+  propertyName: string;
+  onDeleted: () => void;
+}) {
   const remove = useMutation({
     mutationFn: () => deleteProperty(propertyId),
     onSuccess: () => {
@@ -96,13 +112,17 @@ function DeletePropertyButton({ propertyId, propertyName, onDeleted }: { propert
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {propertyName}?</AlertDialogTitle>
           <AlertDialogDescription>
-            This can only succeed if the property has never had a reservation, order, or other real activity — if it
-            has, deletion will be blocked rather than destroying that history. This can't be undone.
+            This can only succeed if the property has never had a reservation, order, or other real
+            activity — if it has, deletion will be blocked rather than destroying that history. This
+            can't be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={() => remove.mutate()} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+          <AlertDialogAction
+            onClick={() => remove.mutate()}
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+          >
             {remove.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Delete"}
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -124,7 +144,10 @@ function PropertyCard({
   const [roomLabel, setRoomLabel] = useState("");
   const [roomTypeId, setRoomTypeId] = useState("");
 
-  const roomTypes = useQuery({ queryKey: ["room-types", propertyId], queryFn: () => listRoomTypes(propertyId) });
+  const roomTypes = useQuery({
+    queryKey: ["room-types", propertyId],
+    queryFn: () => listRoomTypes(propertyId),
+  });
   const rooms = useQuery({ queryKey: ["rooms", propertyId], queryFn: () => listRooms(propertyId) });
 
   const createRoomMut = useMutation({
@@ -138,7 +161,16 @@ function PropertyCard({
   });
 
   return (
-    <Panel title={propertyName} action={<DeletePropertyButton propertyId={propertyId} propertyName={propertyName} onDeleted={onDeleted} />}>
+    <Panel
+      title={propertyName}
+      action={
+        <DeletePropertyButton
+          propertyId={propertyId}
+          propertyName={propertyName}
+          onDeleted={onDeleted}
+        />
+      }
+    >
       <div className="p-6 grid gap-8 md:grid-cols-2">
         <div>
           <div className="flex items-center justify-between">
@@ -163,7 +195,9 @@ function PropertyCard({
                         {ROOM_CATEGORY_LABELS[rt.category]}
                       </span>
                       {!rt.visibility && (
-                        <span className="text-[10px] uppercase tracking-wide text-subtle">Hidden</span>
+                        <span className="text-[10px] uppercase tracking-wide text-subtle">
+                          Hidden
+                        </span>
                       )}
                     </div>
                     <div className="text-xs text-subtle mt-1">
@@ -176,7 +210,11 @@ function PropertyCard({
                     <RoomTypeFormDialog
                       propertyId={propertyId}
                       existing={rt}
-                      trigger={<button className="text-xs text-subtle hover:text-foreground underline">Edit</button>}
+                      trigger={
+                        <button className="text-xs text-subtle hover:text-foreground underline">
+                          Edit
+                        </button>
+                      }
                     />
                   </div>
                 </div>
@@ -245,7 +283,11 @@ function PropertyCard({
 
 function PropertiesPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
-  const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: isReady });
+  const properties = useQuery({
+    queryKey: ["properties"],
+    queryFn: listProperties,
+    enabled: isReady,
+  });
   const queryClient = useQueryClient();
 
   if (isLoading || !isReady) {
@@ -257,7 +299,12 @@ function PropertiesPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell
+      brand="Hospitality"
+      role={`Property Admin · ${user!.email}`}
+      items={[]}
+      navRole={user!.role}
+    >
       <div className="flex items-center gap-3">
         <Building2 className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Properties</h1>
@@ -266,7 +313,9 @@ function PropertiesPage() {
       <div className="mt-8">
         <Panel title="Add a property">
           <div className="p-6">
-            <NewPropertyForm onCreated={() => queryClient.invalidateQueries({ queryKey: ["properties"] })} />
+            <NewPropertyForm
+              onCreated={() => queryClient.invalidateQueries({ queryKey: ["properties"] })}
+            />
           </div>
         </Panel>
       </div>

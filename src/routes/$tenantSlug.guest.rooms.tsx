@@ -5,7 +5,12 @@ import { Loader2 } from "lucide-react";
 import { SiteShell } from "@/components/site/SiteShell";
 import { PageHero } from "@/components/site/PageHero";
 import { BookingWidget } from "@/components/site/BookingWidget";
-import { listPublicMedia, mediaUrl, listPublicProperties, listPublicRoomTypes } from "@/lib/api/public";
+import {
+  listPublicMedia,
+  mediaUrl,
+  listPublicProperties,
+  listPublicRoomTypes,
+} from "@/lib/api/public";
 import { currency } from "@/lib/format";
 import type { RoomType } from "@/lib/api/types";
 
@@ -22,7 +27,10 @@ export const Route = createFileRoute("/$tenantSlug/guest/rooms")({
   head: () => ({
     meta: [
       { title: "Rooms & Suites — Hospitality Core" },
-      { name: "description", content: "Real-time availability, booked directly with the property." },
+      {
+        name: "description",
+        content: "Real-time availability, booked directly with the property.",
+      },
     ],
   }),
   validateSearch: (search: Record<string, unknown>): RoomsSearch => ({
@@ -40,7 +48,10 @@ const PLACEHOLDER_IMAGES = [roomDeluxe, roomSuite, roomPresidential];
 
 function RoomsPage() {
   const { checkIn, checkOut } = Route.useSearch();
-  const properties = useQuery({ queryKey: ["public", "properties"], queryFn: listPublicProperties });
+  const properties = useQuery({
+    queryKey: ["public", "properties"],
+    queryFn: listPublicProperties,
+  });
   const [propertyId, setPropertyId] = useState<string | undefined>(undefined);
   const roomTypes = useQuery({
     queryKey: ["public", "room-types", propertyId],
@@ -123,7 +134,8 @@ function RoomTypeArticle({
   checkOut?: string;
 }) {
   const { tenantSlug } = Route.useParams();
-  const reserveHref: string = checkIn && checkOut ? `/${tenantSlug}/guest/checkout` : `/${tenantSlug}/guest/book`;
+  const reserveHref: string =
+    checkIn && checkOut ? `/${tenantSlug}/guest/checkout` : `/${tenantSlug}/guest/book`;
   const photos = useQuery({
     queryKey: ["public-media", "ROOM", r.id],
     queryFn: () => listPublicMedia({ category: "ROOM", linkedToId: r.id }),
@@ -131,7 +143,9 @@ function RoomTypeArticle({
   const image = photos.data?.[0] ? mediaUrl(photos.data[0]) : fallbackImage;
 
   return (
-    <article className={`grid gap-12 lg:grid-cols-2 items-center ${flip ? "lg:[&>*:first-child]:order-2" : ""}`}>
+    <article
+      className={`grid gap-12 lg:grid-cols-2 items-center ${flip ? "lg:[&>*:first-child]:order-2" : ""}`}
+    >
       <div className="relative overflow-hidden aspect-[5/4]">
         <img src={image} alt={r.name} loading="lazy" className="h-full w-full object-cover" />
       </div>
@@ -140,19 +154,27 @@ function RoomTypeArticle({
         <h2 className="display-md mt-4">{r.name}</h2>
         <div className="mt-8 flex flex-wrap items-center gap-6 border-y border-hairline py-6">
           <div>
-            <div className="text-[11px] tracking-[0.2em] uppercase text-subtle">From, per night</div>
+            <div className="text-[11px] tracking-[0.2em] uppercase text-subtle">
+              From, per night
+            </div>
             <div className="font-display text-3xl mt-1">{currency(r.basePrice)}</div>
           </div>
         </div>
         <div className="mt-8 flex flex-wrap items-center gap-6">
           <Link
             to={reserveHref}
-            search={checkIn && checkOut ? { roomTypeId: r.id, checkIn, checkOut } : { checkIn: "", checkOut: "" }}
+            search={
+              checkIn && checkOut
+                ? { roomTypeId: r.id, checkIn, checkOut }
+                : { checkIn: "", checkOut: "" }
+            }
             className="btn-primary"
           >
             Reserve
           </Link>
-          <span className="text-subtle text-sm">{checkIn && checkOut ? "" : "Pick your dates above to reserve"}</span>
+          <span className="text-subtle text-sm">
+            {checkIn && checkOut ? "" : "Pick your dates above to reserve"}
+          </span>
         </div>
       </div>
     </article>

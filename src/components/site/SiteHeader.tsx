@@ -19,7 +19,13 @@ const nav = [
   { label: "Contact", to: "/contact" },
 ] as const;
 
-export function SiteHeader({ transparent = false, portal = false }: { transparent?: boolean; portal?: boolean }) {
+export function SiteHeader({
+  transparent = false,
+  portal = false,
+}: {
+  transparent?: boolean;
+  portal?: boolean;
+}) {
   // Route params only resolve on /$tenantSlug/guest/* — on /account/* (the
   // logged-in portal) there's no tenantSlug segment in the URL at all, so
   // this falls back to the slug $tenantSlug.guest.tsx's beforeLoad already
@@ -31,7 +37,10 @@ export function SiteHeader({ transparent = false, portal = false }: { transparen
   const tenantSlug = routeTenantSlug ?? getPreviewTenantSlug() ?? undefined;
   const guestHref: string = `/${tenantSlug}/guest`;
   const bookNowHref: string = `/${tenantSlug}/guest/book`;
-  const navLinks: { label: string; href: string }[] = nav.map((n) => ({ label: n.label, href: `/${tenantSlug}/guest${n.to}` }));
+  const navLinks: { label: string; href: string }[] = nav.map((n) => ({
+    label: n.label,
+    href: `/${tenantSlug}/guest${n.to}`,
+  }));
   const propertyName = usePropertyName();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const logout = useGuestLogout();
@@ -58,7 +67,10 @@ export function SiteHeader({ transparent = false, portal = false }: { transparen
     return (
       <header className="fixed inset-x-0 top-0 z-50 bg-background/85 backdrop-blur-md border-b border-hairline">
         <div className="container-page flex h-16 items-center justify-between">
-          <Link to="/account" className="font-display text-xl tracking-tight truncate max-w-[220px] text-foreground">
+          <Link
+            to="/account"
+            className="font-display text-xl tracking-tight truncate max-w-[220px] text-foreground"
+          >
             {propertyName}
           </Link>
           {!isPortalHome && (
@@ -83,9 +95,7 @@ export function SiteHeader({ transparent = false, portal = false }: { transparen
   return (
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-colors duration-500 ${
-        solid
-          ? "bg-background/85 backdrop-blur-md border-b border-hairline"
-          : "bg-transparent"
+        solid ? "bg-background/85 backdrop-blur-md border-b border-hairline" : "bg-transparent"
       }`}
     >
       <div className="container-page flex h-20 items-center justify-between">
@@ -105,7 +115,9 @@ export function SiteHeader({ transparent = false, portal = false }: { transparen
               key={n.href}
               to={n.href}
               className={`link-underline text-[13px] tracking-[0.12em] uppercase font-medium ${
-                solid ? "text-foreground/80 hover:text-foreground" : "text-white/90 hover:text-white"
+                solid
+                  ? "text-foreground/80 hover:text-foreground"
+                  : "text-white/90 hover:text-white"
               }`}
               activeProps={{ className: "text-primary" }}
             >
@@ -151,8 +163,20 @@ export function SiteHeader({ transparent = false, portal = false }: { transparen
               </Link>
             ))}
             <div className="hairline my-2" />
-            <Link to="/account" onClick={() => setOpen(false)} className="text-foreground text-sm tracking-[0.12em] uppercase">Guest Portal</Link>
-            <Link to={bookNowHref} onClick={() => setOpen(false)} className="btn-primary self-start">Book Now</Link>
+            <Link
+              to="/account"
+              onClick={() => setOpen(false)}
+              className="text-foreground text-sm tracking-[0.12em] uppercase"
+            >
+              Guest Portal
+            </Link>
+            <Link
+              to={bookNowHref}
+              onClick={() => setOpen(false)}
+              className="btn-primary self-start"
+            >
+              Book Now
+            </Link>
           </div>
         </div>
       )}

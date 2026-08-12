@@ -52,7 +52,8 @@ function ActivatePage() {
       { token, password },
       {
         onSuccess: () => navigate({ to: "/account" }),
-        onError: (err) => setError(err instanceof ApiError ? err.message : "Could not set your password."),
+        onError: (err) =>
+          setError(err instanceof ApiError ? err.message : "Could not set your password."),
       },
     );
   };
@@ -63,18 +64,24 @@ function ActivatePage() {
         <img src={roomSuite} alt="" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-br from-black/60 to-black/30" />
         <div className="absolute inset-0 p-16 flex flex-col justify-between text-white">
-          <Link to="/" className="font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</Link>
+          <Link to="/" className="font-display text-2xl">
+            Hospitality<span className="text-primary">.</span>Core
+          </Link>
           <div className="max-w-md">
             <div className="eyebrow !text-white/70">Guest Portal</div>
             <h1 className="display-lg mt-4">One step from your stay.</h1>
-            <p className="mt-4 text-white/70 leading-relaxed">Set a password and you're in — manage your reservation, message reception, and more.</p>
+            <p className="mt-4 text-white/70 leading-relaxed">
+              Set a password and you're in — manage your reservation, message reception, and more.
+            </p>
           </div>
         </div>
       </div>
 
       <div className="bg-background flex items-center justify-center p-8">
         <div className="w-full max-w-md">
-          <div className="lg:hidden mb-8 font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</div>
+          <div className="lg:hidden mb-8 font-display text-2xl">
+            Hospitality<span className="text-primary">.</span>Core
+          </div>
           <div className="eyebrow">Activate your portal</div>
           <h2 className="display-md mt-3">Set your password.</h2>
           <p className="mt-3 text-subtle">You'll be signed in right after.</p>
@@ -93,7 +100,9 @@ function ActivatePage() {
               />
             </label>
             <label className="block border-b border-foreground/60 pb-2">
-              <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">Confirm password</span>
+              <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">
+                Confirm password
+              </span>
               <input
                 type="password"
                 required
@@ -105,14 +114,24 @@ function ActivatePage() {
               />
             </label>
             {error && <p className="text-sm text-destructive">{error}</p>}
-            <button type="submit" disabled={setPassword.isPending} className="btn-primary mt-4 disabled:opacity-50">
-              {setPassword.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
+            <button
+              type="submit"
+              disabled={setPassword.isPending}
+              className="btn-primary mt-4 disabled:opacity-50"
+            >
+              {setPassword.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <KeyRound className="h-4 w-4" />
+              )}
               Set password &amp; sign in
             </button>
           </form>
 
           <div className="mt-10 pt-6 border-t border-hairline text-sm text-subtle flex flex-wrap gap-4">
-            <Link to="/account/login" className="link-underline">Already set your password? Sign in</Link>
+            <Link to="/account/login" className="link-underline">
+              Already set your password? Sign in
+            </Link>
           </div>
         </div>
       </div>

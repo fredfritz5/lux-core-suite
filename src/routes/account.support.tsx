@@ -6,13 +6,19 @@ import { useRequireGuestAuth } from "@/hooks/use-guest-auth";
 import { getPublicFooter } from "@/lib/api/public";
 
 export const Route = createFileRoute("/account/support")({
-  head: () => ({ meta: [{ title: "Support — Guest Portal" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Support — Guest Portal" }, { name: "robots", content: "noindex" }],
+  }),
   component: SupportPage,
 });
 
 function SupportPage() {
   const { isLoading, isReady } = useRequireGuestAuth();
-  const footer = useQuery({ queryKey: ["public-cms", "footer"], queryFn: getPublicFooter, enabled: isReady });
+  const footer = useQuery({
+    queryKey: ["public-cms", "footer"],
+    queryFn: getPublicFooter,
+    enabled: isReady,
+  });
 
   if (isLoading || !isReady) {
     return (
@@ -34,16 +40,24 @@ function SupportPage() {
         <h1 className="display-lg mt-3">We're here, any hour.</h1>
 
         <div className="mt-12 grid gap-4">
-          <a href="tel:reception" className="flex items-center gap-4 bg-card border border-hairline p-6 hover:border-primary/40 transition">
+          <a
+            href="tel:reception"
+            className="flex items-center gap-4 bg-card border border-hairline p-6 hover:border-primary/40 transition"
+          >
             <Phone className="h-5 w-5 text-primary" />
             <div>
               <div className="font-medium">Reception</div>
-              <div className="text-sm text-subtle">{phone ?? "Contact the front desk directly"}</div>
+              <div className="text-sm text-subtle">
+                {phone ?? "Contact the front desk directly"}
+              </div>
             </div>
           </a>
 
           {phone && (
-            <a href={`tel:${phone}`} className="flex items-center gap-4 bg-card border border-destructive/30 p-6 hover:border-destructive transition">
+            <a
+              href={`tel:${phone}`}
+              className="flex items-center gap-4 bg-card border border-destructive/30 p-6 hover:border-destructive transition"
+            >
               <ShieldAlert className="h-5 w-5 text-destructive" />
               <div>
                 <div className="font-medium">Emergency</div>
@@ -68,7 +82,10 @@ function SupportPage() {
           )}
 
           {email && (
-            <a href={`mailto:${email}`} className="flex items-center gap-4 bg-card border border-hairline p-6 hover:border-primary/40 transition">
+            <a
+              href={`mailto:${email}`}
+              className="flex items-center gap-4 bg-card border border-hairline p-6 hover:border-primary/40 transition"
+            >
               <Mail className="h-5 w-5 text-primary" />
               <div>
                 <div className="font-medium">Email</div>
@@ -78,7 +95,9 @@ function SupportPage() {
           )}
 
           {!phone && !email && (
-            <p className="text-sm text-subtle">The property hasn't added contact details yet — ask at the front desk.</p>
+            <p className="text-sm text-subtle">
+              The property hasn't added contact details yet — ask at the front desk.
+            </p>
           )}
         </div>
       </div>

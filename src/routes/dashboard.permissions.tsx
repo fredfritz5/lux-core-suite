@@ -16,7 +16,9 @@ import {
 } from "@/lib/api/permissions";
 
 export const Route = createFileRoute("/dashboard/permissions")({
-  head: () => ({ meta: [{ title: "Staff Permissions — Owner" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Staff Permissions — Owner" }, { name: "robots", content: "noindex" }],
+  }),
   component: PermissionsPage,
 });
 
@@ -38,10 +40,15 @@ function PermissionsPage() {
   // reads far more like a real settings page.
   const [openRole, setOpenRole] = useState<PermissionRole | null>(null);
 
-  const grid = useQuery({ queryKey: ["role-permissions"], queryFn: getPermissionGrid, enabled: isReady });
+  const grid = useQuery({
+    queryKey: ["role-permissions"],
+    queryFn: getPermissionGrid,
+    enabled: isReady,
+  });
 
   const update = useMutation({
-    mutationFn: ({ role, resources }: { role: PermissionRole; resources: Resource[] }) => setRoleResources(role, resources),
+    mutationFn: ({ role, resources }: { role: PermissionRole; resources: Resource[] }) =>
+      setRoleResources(role, resources),
     onSuccess: (data) => {
       queryClient.setQueryData(["role-permissions"], data);
       // Every other signed-in staff member's nav is cached under this key
@@ -72,14 +79,19 @@ function PermissionsPage() {
   };
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell
+      brand="Hospitality"
+      role={`Property Admin · ${user!.email}`}
+      items={[]}
+      navRole={user!.role}
+    >
       <div className="flex items-center gap-3">
         <ShieldCheck className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Staff Permissions</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Control exactly what each staff role can see and do. Owner always has full access — nothing here can lock you
-        out of your own account.
+        Control exactly what each staff role can see and do. Owner always has full access — nothing
+        here can lock you out of your own account.
       </p>
 
       <div className="mt-8 space-y-3">

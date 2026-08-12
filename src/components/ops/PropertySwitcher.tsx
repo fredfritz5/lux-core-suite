@@ -1,5 +1,11 @@
 import { Building2 } from "lucide-react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ALL_PROPERTIES, usePropertyContext } from "@/hooks/use-property-context";
 
 // The one place a staff member actually changes which property's data

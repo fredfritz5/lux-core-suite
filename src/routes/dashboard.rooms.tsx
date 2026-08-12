@@ -29,7 +29,12 @@ const TILE: Record<RoomStatus, string> = {
 };
 
 function RoomsPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING"]);
+  const { user, isLoading, isReady } = useRequireAuth([
+    "OWNER",
+    "GM",
+    "FRONT_DESK",
+    "HOUSEKEEPING",
+  ]);
   const { filterPropertyId } = usePropertyContext();
   const rooms = useQuery({
     queryKey: ["rooms", filterPropertyId],
@@ -52,7 +57,12 @@ function RoomsPage() {
   const oos = all.filter((r) => ["OUT_OF_SERVICE", "OUT_OF_ORDER"].includes(r.status)).length;
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell
+      brand="Hospitality"
+      role={`Property Admin · ${user!.email}`}
+      items={[]}
+      navRole={user!.role}
+    >
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <BedDouble className="h-5 w-5 text-primary" />
@@ -75,7 +85,9 @@ function RoomsPage() {
               <Loader2 className="h-6 w-6 animate-spin text-subtle" />
             </div>
           ) : all.length === 0 ? (
-            <p className="p-6 text-sm text-subtle">No rooms set up yet — add them from Properties.</p>
+            <p className="p-6 text-sm text-subtle">
+              No rooms set up yet — add them from Properties.
+            </p>
           ) : (
             <div className="p-6 grid grid-cols-6 md:grid-cols-10 gap-2">
               {all.map((r) => (

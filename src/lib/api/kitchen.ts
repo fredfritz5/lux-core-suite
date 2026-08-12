@@ -1,5 +1,11 @@
 import { api } from "./client";
-import type { KitchenOrder, MenuItem, MenuItemCategory, MenuItemOptionGroup, MenuItemOption } from "./types";
+import type {
+  KitchenOrder,
+  MenuItem,
+  MenuItemCategory,
+  MenuItemOptionGroup,
+  MenuItemOption,
+} from "./types";
 
 export function listMenuItems(propertyId?: string) {
   return api.get<MenuItem[]>(propertyId ? `/menu-items?propertyId=${propertyId}` : "/menu-items");
@@ -31,7 +37,12 @@ export function setMenuItemAvailability(menuItemId: string, available: boolean) 
   return api.patch<MenuItem>(`/menu-items/${menuItemId}/availability`, { available });
 }
 
-export function createMenuItemOptionGroup(input: { menuItemId: string; name: string; minSelect: number; maxSelect: number }) {
+export function createMenuItemOptionGroup(input: {
+  menuItemId: string;
+  name: string;
+  minSelect: number;
+  maxSelect: number;
+}) {
   return api.post<MenuItemOptionGroup>("/menu-items/option-groups", input);
 }
 
@@ -48,7 +59,9 @@ export function deleteMenuItemOption(optionId: string) {
 }
 
 export function listKitchenOrders(propertyId?: string) {
-  return api.get<KitchenOrder[]>(propertyId ? `/kitchen-orders?propertyId=${propertyId}` : "/kitchen-orders");
+  return api.get<KitchenOrder[]>(
+    propertyId ? `/kitchen-orders?propertyId=${propertyId}` : "/kitchen-orders",
+  );
 }
 
 export interface CreateKitchenOrderInput {
@@ -63,7 +76,8 @@ export function createKitchenOrder(input: CreateKitchenOrderInput) {
   return api.post<KitchenOrder>("/kitchen-orders", input);
 }
 
-const transition = (id: string, action: string) => api.patch<KitchenOrder>(`/kitchen-orders/${id}/${action}`);
+const transition = (id: string, action: string) =>
+  api.patch<KitchenOrder>(`/kitchen-orders/${id}/${action}`);
 
 export const startPreparing = (id: string) => transition(id, "start-preparing");
 export const markReady = (id: string) => transition(id, "mark-ready");

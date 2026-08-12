@@ -8,8 +8,20 @@ import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { GuestServiceRequestsPanel } from "@/components/ops/GuestServiceRequestsPanel";
 import { useAuth, useRequireAuth } from "@/hooks/use-auth";
 import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { listRooms, listStaff } from "@/lib/api/tenants";
 import { listStaffActivity } from "@/lib/api/staff-activity";
 import { listReservations } from "@/lib/api/reservations";
@@ -28,7 +40,9 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { Reservation, Room, RoomStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/housekeeping")({
-  head: () => ({ meta: [{ title: "Housekeeping — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Housekeeping — Hospitality Core" }, { name: "robots", content: "noindex" }],
+  }),
   component: () => (
     <PropertyProvider>
       <HousekeepingPage />
@@ -92,7 +106,11 @@ function HousekeepingPage() {
     queryFn: () => listReservations(filterPropertyId),
     enabled: isReady,
   });
-  const staff = useQuery({ queryKey: ["staff"], queryFn: listStaff, enabled: isReady && canAssign });
+  const staff = useQuery({
+    queryKey: ["staff"],
+    queryFn: listStaff,
+    enabled: isReady && canAssign,
+  });
   const housekeepers = (staff.data ?? []).filter((s) => s.role === "HOUSEKEEPING");
   const activity = useQuery({
     queryKey: ["staff-activity", filterPropertyId],
@@ -101,17 +119,47 @@ function HousekeepingPage() {
   });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["rooms"] });
-  const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
+  const onError = (error: unknown) =>
+    toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
 
-  const doStartCleaning = useMutation({ mutationFn: startCleaning, onSuccess: invalidate, onError });
-  const doSubmitForInspection = useMutation({ mutationFn: submitForInspection, onSuccess: invalidate, onError });
-  const doPassInspection = useMutation({ mutationFn: passInspection, onSuccess: invalidate, onError });
-  const doFailInspection = useMutation({ mutationFn: failInspection, onSuccess: invalidate, onError });
-  const doFlagOutOfService = useMutation({ mutationFn: flagOutOfService, onSuccess: invalidate, onError });
-  const doFlagOutOfOrder = useMutation({ mutationFn: flagOutOfOrder, onSuccess: invalidate, onError });
-  const doMarkBackInService = useMutation({ mutationFn: markBackInService, onSuccess: invalidate, onError });
+  const doStartCleaning = useMutation({
+    mutationFn: startCleaning,
+    onSuccess: invalidate,
+    onError,
+  });
+  const doSubmitForInspection = useMutation({
+    mutationFn: submitForInspection,
+    onSuccess: invalidate,
+    onError,
+  });
+  const doPassInspection = useMutation({
+    mutationFn: passInspection,
+    onSuccess: invalidate,
+    onError,
+  });
+  const doFailInspection = useMutation({
+    mutationFn: failInspection,
+    onSuccess: invalidate,
+    onError,
+  });
+  const doFlagOutOfService = useMutation({
+    mutationFn: flagOutOfService,
+    onSuccess: invalidate,
+    onError,
+  });
+  const doFlagOutOfOrder = useMutation({
+    mutationFn: flagOutOfOrder,
+    onSuccess: invalidate,
+    onError,
+  });
+  const doMarkBackInService = useMutation({
+    mutationFn: markBackInService,
+    onSuccess: invalidate,
+    onError,
+  });
   const doAssign = useMutation({
-    mutationFn: ({ roomId, userId }: { roomId: string; userId: string | null }) => assignRoom(roomId, userId),
+    mutationFn: ({ roomId, userId }: { roomId: string; userId: string | null }) =>
+      assignRoom(roomId, userId),
     onSuccess: invalidate,
     onError,
   });
@@ -127,7 +175,12 @@ function HousekeepingPage() {
   const all = rooms.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Housekeeping · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell
+      brand="Hospitality"
+      role={`Housekeeping · ${user!.email}`}
+      items={[]}
+      navRole={user!.role}
+    >
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <ClipboardList className="h-5 w-5 text-primary" />
@@ -139,7 +192,8 @@ function HousekeepingPage() {
         </div>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Every room's real servicing status. Move a room forward as work happens — nothing here is simulated.
+        Every room's real servicing status. Move a room forward as work happens — nothing here is
+        simulated.
       </p>
 
       {rooms.isLoading ? (
@@ -149,25 +203,34 @@ function HousekeepingPage() {
       ) : (
         <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
           {COLUMNS.map((col) => {
-            const inPipeline = col.key === "DIRTY" || col.key === "CLEANING" || col.key === "INSPECTION";
+            const inPipeline =
+              col.key === "DIRTY" || col.key === "CLEANING" || col.key === "INSPECTION";
             const items = all
               .filter((r) => r.status === col.key)
               .sort((a, b) =>
                 inPipeline
-                  ? URGENCY_ORDER[roomUrgency(a.id, reservations.data ?? [])] - URGENCY_ORDER[roomUrgency(b.id, reservations.data ?? [])]
+                  ? URGENCY_ORDER[roomUrgency(a.id, reservations.data ?? [])] -
+                    URGENCY_ORDER[roomUrgency(b.id, reservations.data ?? [])]
                   : 0,
               );
             return (
               <div key={col.key} className="border border-hairline bg-card p-4">
                 <div className="mb-4 flex items-center justify-between border-b border-hairline pb-3">
-                  <span className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${col.tone}`}>{col.label}</span>
+                  <span
+                    className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${col.tone}`}
+                  >
+                    {col.label}
+                  </span>
                   <span className="text-xs text-subtle">{items.length}</span>
                 </div>
                 <div className="grid gap-3">
                   {items.map((r: Room) => {
                     const urgency = roomUrgency(r.id, reservations.data ?? []);
                     return (
-                      <div key={r.id} className="border border-hairline p-3 hover:bg-stone/60 transition">
+                      <div
+                        key={r.id}
+                        className="border border-hairline p-3 hover:bg-stone/60 transition"
+                      >
                         <div className="flex items-center justify-between gap-2">
                           <div className="font-mono text-xs font-semibold">Room {r.label}</div>
                           {inPipeline && urgency === "high" && (
@@ -178,78 +241,110 @@ function HousekeepingPage() {
                         </div>
                         <div className="mt-1 text-[11px] text-subtle">{r.roomType?.name}</div>
 
-                        {col.key !== "READY" && col.key !== "OUT_OF_SERVICE" && col.key !== "OUT_OF_ORDER" && (
-                          <div className="mt-2">
-                            {canAssign ? (
-                              <Select
-                                value={r.assignedToUserId ?? UNASSIGNED}
-                                onValueChange={(value) => doAssign.mutate({ roomId: r.id, userId: value === UNASSIGNED ? null : value })}
-                              >
-                                <SelectTrigger className="h-7 text-[11px]">
-                                  <SelectValue placeholder="Unassigned" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
-                                  {housekeepers.map((h) => (
-                                    <SelectItem key={h.id} value={h.id}>
-                                      {h.email}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            ) : r.assignedTo ? (
-                              <div className="flex items-center gap-1.5 text-[11px] text-subtle">
-                                <UserCircle2 className="h-3.5 w-3.5" />
-                                {r.assignedTo.email}
-                              </div>
-                            ) : (
-                              <div className="text-[11px] text-subtle">Unassigned</div>
-                            )}
-                          </div>
-                        )}
+                        {col.key !== "READY" &&
+                          col.key !== "OUT_OF_SERVICE" &&
+                          col.key !== "OUT_OF_ORDER" && (
+                            <div className="mt-2">
+                              {canAssign ? (
+                                <Select
+                                  value={r.assignedToUserId ?? UNASSIGNED}
+                                  onValueChange={(value) =>
+                                    doAssign.mutate({
+                                      roomId: r.id,
+                                      userId: value === UNASSIGNED ? null : value,
+                                    })
+                                  }
+                                >
+                                  <SelectTrigger className="h-7 text-[11px]">
+                                    <SelectValue placeholder="Unassigned" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+                                    {housekeepers.map((h) => (
+                                      <SelectItem key={h.id} value={h.id}>
+                                        {h.email}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              ) : r.assignedTo ? (
+                                <div className="flex items-center gap-1.5 text-[11px] text-subtle">
+                                  <UserCircle2 className="h-3.5 w-3.5" />
+                                  {r.assignedTo.email}
+                                </div>
+                              ) : (
+                                <div className="text-[11px] text-subtle">Unassigned</div>
+                              )}
+                            </div>
+                          )}
 
                         <div className="mt-3 flex flex-wrap gap-1.5">
                           {col.key === "DIRTY" && (
-                            <button onClick={() => doStartCleaning.mutate(r.id)} className="btn-ghost text-[11px] px-2 py-1">
+                            <button
+                              onClick={() => doStartCleaning.mutate(r.id)}
+                              className="btn-ghost text-[11px] px-2 py-1"
+                            >
                               Start cleaning
                             </button>
                           )}
                           {col.key === "CLEANING" && (
-                            <button onClick={() => doSubmitForInspection.mutate(r.id)} className="btn-ghost text-[11px] px-2 py-1">
+                            <button
+                              onClick={() => doSubmitForInspection.mutate(r.id)}
+                              className="btn-ghost text-[11px] px-2 py-1"
+                            >
                               Submit for inspection
                             </button>
                           )}
                           {col.key === "INSPECTION" && (
                             <>
-                              <button onClick={() => doPassInspection.mutate(r.id)} className="btn-primary text-[11px] px-2 py-1">
+                              <button
+                                onClick={() => doPassInspection.mutate(r.id)}
+                                className="btn-primary text-[11px] px-2 py-1"
+                              >
                                 Pass
                               </button>
-                              <button onClick={() => doFailInspection.mutate(r.id)} className="btn-ghost text-[11px] px-2 py-1">
+                              <button
+                                onClick={() => doFailInspection.mutate(r.id)}
+                                className="btn-ghost text-[11px] px-2 py-1"
+                              >
                                 Fail
                               </button>
                             </>
                           )}
                           {(col.key === "OUT_OF_SERVICE" || col.key === "OUT_OF_ORDER") && (
-                            <button onClick={() => doMarkBackInService.mutate(r.id)} className="btn-primary text-[11px] px-2 py-1">
+                            <button
+                              onClick={() => doMarkBackInService.mutate(r.id)}
+                              className="btn-primary text-[11px] px-2 py-1"
+                            >
                               Back in service
                             </button>
                           )}
-                          {col.key !== "OUT_OF_SERVICE" && col.key !== "OUT_OF_ORDER" && col.key !== "READY" && (
-                            <>
-                              <button onClick={() => doFlagOutOfService.mutate(r.id)} className="btn-ghost text-[11px] px-2 py-1">
-                                Flag OOS
-                              </button>
-                              <button onClick={() => doFlagOutOfOrder.mutate(r.id)} className="btn-ghost text-[11px] px-2 py-1">
-                                Flag OOO
-                              </button>
-                            </>
-                          )}
+                          {col.key !== "OUT_OF_SERVICE" &&
+                            col.key !== "OUT_OF_ORDER" &&
+                            col.key !== "READY" && (
+                              <>
+                                <button
+                                  onClick={() => doFlagOutOfService.mutate(r.id)}
+                                  className="btn-ghost text-[11px] px-2 py-1"
+                                >
+                                  Flag OOS
+                                </button>
+                                <button
+                                  onClick={() => doFlagOutOfOrder.mutate(r.id)}
+                                  className="btn-ghost text-[11px] px-2 py-1"
+                                >
+                                  Flag OOO
+                                </button>
+                              </>
+                            )}
                         </div>
                       </div>
                     );
                   })}
                   {items.length === 0 && (
-                    <div className="border border-dashed border-hairline p-6 text-center text-xs text-subtle">Nothing here</div>
+                    <div className="border border-dashed border-hairline p-6 text-center text-xs text-subtle">
+                      Nothing here
+                    </div>
                   )}
                 </div>
               </div>
@@ -266,7 +361,8 @@ function HousekeepingPage() {
         <div className="mt-8">
           <Panel title="Recent activity">
             <p className="px-6 pt-4 text-xs text-subtle">
-              A real record of completed work — who cleaned a room, who checked a guest in, and when.
+              A real record of completed work — who cleaned a room, who checked a guest in, and
+              when.
             </p>
             {activity.isLoading ? (
               <div className="grid h-24 place-items-center">
@@ -286,7 +382,12 @@ function HousekeepingPage() {
                       <div className="mt-0.5 text-[11px] text-subtle">{entry.user?.email}</div>
                     </div>
                     <div className="shrink-0 text-[11px] text-subtle">
-                      {new Date(entry.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                      {new Date(entry.createdAt).toLocaleString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
                     </div>
                   </div>
                 ))}
@@ -309,7 +410,8 @@ function PrioritySuggestionDialog({ propertyId }: { propertyId?: string }) {
   const generate = useMutation({
     mutationFn: () => generateHousekeepingPriority(propertyId),
     onSuccess: (data) => setSuggestion(data.suggestion),
-    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not generate a suggestion."),
+    onError: (error: unknown) =>
+      toast.error(error instanceof Error ? error.message : "Could not generate a suggestion."),
   });
 
   return (
@@ -334,7 +436,11 @@ function PrioritySuggestionDialog({ propertyId }: { propertyId?: string }) {
         ) : (
           <p className="whitespace-pre-line text-sm leading-relaxed">{suggestion}</p>
         )}
-        <button onClick={() => generate.mutate()} disabled={generate.isPending} className="btn-ghost mt-2 text-xs self-start">
+        <button
+          onClick={() => generate.mutate()}
+          disabled={generate.isPending}
+          className="btn-ghost mt-2 text-xs self-start"
+        >
           Regenerate
         </button>
       </DialogContent>

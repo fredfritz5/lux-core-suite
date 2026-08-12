@@ -27,7 +27,8 @@ export function useGuestAuth() {
 export function useGuestLogin() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ email, password }: { email: string; password: string }) => loginGuest(email, password),
+    mutationFn: ({ email, password }: { email: string; password: string }) =>
+      loginGuest(email, password),
     onSuccess: (data) => queryClient.setQueryData(GUEST_AUTH_QUERY_KEY, data),
   });
 }

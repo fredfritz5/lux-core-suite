@@ -3,7 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Clock, ImageOff, Loader2 } from "lucide-react";
 import { SiteShell } from "@/components/site/SiteShell";
 import { PageHero } from "@/components/site/PageHero";
-import { listPublicFacilities, listPublicMedia, listPublicMenuItems, mediaUrl } from "@/lib/api/public";
+import {
+  listPublicFacilities,
+  listPublicMedia,
+  listPublicMenuItems,
+  mediaUrl,
+} from "@/lib/api/public";
 import { currency } from "@/lib/format";
 import { useScrollReveal } from "@/hooks/use-scroll-reveal";
 import dining from "@/assets/dining.jpg";
@@ -20,20 +25,35 @@ export const Route = createFileRoute("/$tenantSlug/guest/dining")({
   component: DiningPage,
 });
 
-const CATEGORY_LABEL: Record<MenuItemCategory, string> = { FOOD: "Food", BEVERAGE: "Beverages", OTHER: "More" };
+const CATEGORY_LABEL: Record<MenuItemCategory, string> = {
+  FOOD: "Food",
+  BEVERAGE: "Beverages",
+  OTHER: "More",
+};
 
 function DiningPage() {
   const { tenantSlug } = useParams({ strict: false }) as { tenantSlug?: string };
   const bookHref: string = `/${tenantSlug}/guest/book`;
 
-  const facilities = useQuery({ queryKey: ["public", "facilities"], queryFn: () => listPublicFacilities() });
+  const facilities = useQuery({
+    queryKey: ["public", "facilities"],
+    queryFn: () => listPublicFacilities(),
+  });
   const facility = (facilities.data ?? []).find((f) => f.type === "RESTAURANT_TABLE");
-  const menu = useQuery({ queryKey: ["public", "menu-items"], queryFn: () => listPublicMenuItems() });
+  const menu = useQuery({
+    queryKey: ["public", "menu-items"],
+    queryFn: () => listPublicMenuItems(),
+  });
   const items = menu.data ?? [];
 
   return (
     <SiteShell>
-      <PageHero eyebrow="Restaurant" title="Dining." intro="A table set aside, whenever you'd like one." image={dining} />
+      <PageHero
+        eyebrow="Restaurant"
+        title="Dining."
+        intro="A table set aside, whenever you'd like one."
+        image={dining}
+      />
 
       {facility && (
         <section className="container-page pt-32 pb-16 border-b border-hairline">
@@ -41,9 +61,13 @@ function DiningPage() {
             <div>
               <div className="eyebrow">Reservation</div>
               <h2 className="display-md mt-3">{facility.name}</h2>
-              {facility.description && <p className="mt-2 max-w-xl text-subtle">{facility.description}</p>}
+              {facility.description && (
+                <p className="mt-2 max-w-xl text-subtle">{facility.description}</p>
+              )}
             </div>
-            <Link to={bookHref} className="btn-primary shrink-0">Reserve a table</Link>
+            <Link to={bookHref} className="btn-primary shrink-0">
+              Reserve a table
+            </Link>
           </div>
         </section>
       )}
@@ -52,7 +76,8 @@ function DiningPage() {
         <div className="eyebrow">On the menu</div>
         <h2 className="display-md mt-3">A taste of what's ahead.</h2>
         <p className="mt-3 max-w-xl text-subtle">
-          Everything below is ready to order from your room once you're checked in — browse now, order later.
+          Everything below is ready to order from your room once you're checked in — browse now,
+          order later.
         </p>
 
         {menu.isLoading ? (
@@ -120,9 +145,13 @@ function MenuShowcaseCard({ item }: { item: MenuItem }) {
       </div>
       <div className="mt-4 flex items-start justify-between gap-3">
         <h4 className="font-display text-lg leading-tight">{item.name}</h4>
-        <span className="shrink-0 text-sm font-medium tabular-nums text-subtle">{currency(item.price)}</span>
+        <span className="shrink-0 text-sm font-medium tabular-nums text-subtle">
+          {currency(item.price)}
+        </span>
       </div>
-      {item.shortDescription && <p className="mt-1.5 text-sm text-subtle">{item.shortDescription}</p>}
+      {item.shortDescription && (
+        <p className="mt-1.5 text-sm text-subtle">{item.shortDescription}</p>
+      )}
       {item.prepTimeMinutes && (
         <div className="mt-2 flex items-center gap-1 text-[11px] text-subtle">
           <Clock className="h-3 w-3" /> {item.prepTimeMinutes} min

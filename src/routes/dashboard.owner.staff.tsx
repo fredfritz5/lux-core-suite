@@ -12,7 +12,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api/client";
@@ -26,7 +32,15 @@ export const Route = createFileRoute("/dashboard/owner/staff")({
   component: OwnerStaffPage,
 });
 
-const ASSIGNABLE_ROLES: UserRole[] = ["GM", "FRONT_DESK", "HOUSEKEEPING", "KITCHEN", "LAUNDRY", "SECURITY", "ACCOUNTING"];
+const ASSIGNABLE_ROLES: UserRole[] = [
+  "GM",
+  "FRONT_DESK",
+  "HOUSEKEEPING",
+  "KITCHEN",
+  "LAUNDRY",
+  "SECURITY",
+  "ACCOUNTING",
+];
 
 function OwnerStaffPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER"]);
@@ -42,7 +56,7 @@ function OwnerStaffPage() {
   }
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={[]} navRole={user!.role}>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Users className="h-5 w-5 text-primary" />
@@ -83,7 +97,9 @@ function OwnerStaffPage() {
                           {roleLabel(s.role)}
                         </span>
                       </td>
-                      <td className="px-6 py-3 text-subtle">{new Date(s.createdAt).toLocaleDateString()}</td>
+                      <td className="px-6 py-3 text-subtle">
+                        {new Date(s.createdAt).toLocaleDateString()}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -141,15 +157,27 @@ function NewStaffDialog({ onCreated }: { onCreated: () => void }) {
         <DialogHeader>
           <DialogTitle className="font-sans">New staff account</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-subtle -mt-2">They'll sign in with this email and password at the same login page you use.</p>
+        <p className="text-sm text-subtle -mt-2">
+          They'll sign in with this email and password at the same login page you use.
+        </p>
         <div className="grid gap-4">
           <div>
             <Label>Email</Label>
-            <Input type="email" className="mt-1.5" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Input
+              type="email"
+              className="mt-1.5"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
           </div>
           <div>
             <Label>Temporary password</Label>
-            <Input type="password" className="mt-1.5" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <Input
+              type="password"
+              className="mt-1.5"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
           </div>
           <div>
             <Label>Role</Label>
@@ -166,7 +194,11 @@ function NewStaffDialog({ onCreated }: { onCreated: () => void }) {
               </SelectContent>
             </Select>
           </div>
-          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
+          <button
+            onClick={submit}
+            disabled={create.isPending}
+            className="btn-primary mt-2 justify-center"
+          >
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create account"}
           </button>
         </div>

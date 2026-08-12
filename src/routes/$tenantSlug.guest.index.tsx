@@ -32,9 +32,15 @@ export const Route = createFileRoute("/$tenantSlug/guest/")({
   head: () => ({
     meta: [
       { title: "Hospitality Core — Book Direct" },
-      { name: "description", content: "Real-time availability, direct booking, and considered service." },
+      {
+        name: "description",
+        content: "Real-time availability, direct booking, and considered service.",
+      },
       { property: "og:title", content: "Hospitality Core — Book Direct" },
-      { property: "og:description", content: "One platform for reservations, dining, spa, and experiences." },
+      {
+        property: "og:description",
+        content: "One platform for reservations, dining, spa, and experiences.",
+      },
     ],
   }),
   component: HomePage,
@@ -59,10 +65,16 @@ function Hero() {
   const { tenantSlug } = Route.useParams();
   const bookHref: string = `/${tenantSlug}/guest/book`;
   const roomsHref: string = `/${tenantSlug}/guest/rooms`;
-  const properties = useQuery({ queryKey: ["public", "properties"], queryFn: listPublicProperties });
+  const properties = useQuery({
+    queryKey: ["public", "properties"],
+    queryFn: listPublicProperties,
+  });
   const propertyName = properties.data?.[0]?.name ?? "Hospitality Core";
   const hero = useQuery({ queryKey: ["public-cms", "hero"], queryFn: getPublicHero });
-  const heroPhotos = useQuery({ queryKey: ["public-media", "HERO"], queryFn: () => listPublicMedia({ category: "HERO" }) });
+  const heroPhotos = useQuery({
+    queryKey: ["public-media", "HERO"],
+    queryFn: () => listPublicMedia({ category: "HERO" }),
+  });
   const heroImage = heroPhotos.data?.[0] ? mediaUrl(heroPhotos.data[0]) : heroLobby;
 
   return (
@@ -77,7 +89,12 @@ function Hero() {
           className="absolute inset-0 h-full w-full object-cover"
         />
       ) : (
-        <img src={heroImage} alt="" className="absolute inset-0 h-full w-full object-cover ken-burns" fetchPriority="high" />
+        <img
+          src={heroImage}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover ken-burns"
+          fetchPriority="high"
+        />
       )}
       <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/25 to-black/70" />
       <div className="relative z-10 h-full container-page flex flex-col justify-end pb-40">
@@ -85,7 +102,10 @@ function Hero() {
           <div className="eyebrow !text-white/80">{propertyName}</div>
           <h1 className="mt-6 display-xl text-white">
             {hero.data?.headline ?? (
-              <>Where every stay <em className="italic font-light">unfolds</em> like a private ritual.</>
+              <>
+                Where every stay <em className="italic font-light">unfolds</em> like a private
+                ritual.
+              </>
             )}
           </h1>
           <p className="mt-8 max-w-xl text-white/85 text-lg leading-relaxed">
@@ -93,8 +113,12 @@ function Hero() {
               "Reserve directly with the property — real-time availability, instant confirmation, and settlement via M-Pesa, with no third-party booking fees."}
           </p>
           <div className="mt-10 flex flex-wrap gap-4">
-            <Link to={bookHref} className="btn-primary">Reserve a stay</Link>
-            <Link to={roomsHref} className="btn-inverse">Explore rooms <ArrowRight className="h-4 w-4" /></Link>
+            <Link to={bookHref} className="btn-primary">
+              Reserve a stay
+            </Link>
+            <Link to={roomsHref} className="btn-inverse">
+              Explore rooms <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
         </div>
       </div>
@@ -125,16 +149,17 @@ function Intro() {
       <div className="grid gap-16 lg:grid-cols-[1fr_1.4fr] items-end">
         <div>
           <div className="eyebrow">The House</div>
-          <h2 className="display-lg mt-4">
-            A quiet address for those who notice the details.
-          </h2>
+          <h2 className="display-lg mt-4">A quiet address for those who notice the details.</h2>
         </div>
         <div className="text-subtle text-lg leading-relaxed">
           <p>
             Hospitality Core is a direct-booking platform — real-time availability, no third-party
             commission, and a team that actually runs the property, not a marketplace listing.
           </p>
-          <Link to={experiencesHref} className="mt-8 inline-flex items-center gap-3 text-primary text-sm tracking-[0.14em] uppercase link-underline">
+          <Link
+            to={experiencesHref}
+            className="mt-8 inline-flex items-center gap-3 text-primary text-sm tracking-[0.14em] uppercase link-underline"
+          >
             What's on the property <ArrowUpRight />
           </Link>
         </div>
@@ -157,7 +182,10 @@ const ROOM_IMAGES = [roomDeluxe, roomSuite, roomPresidential];
 function FeaturedRooms() {
   const { tenantSlug } = Route.useParams();
   const roomsHref: string = `/${tenantSlug}/guest/rooms`;
-  const roomTypes = useQuery({ queryKey: ["public", "room-types"], queryFn: () => listPublicRoomTypes() });
+  const roomTypes = useQuery({
+    queryKey: ["public", "room-types"],
+    queryFn: () => listPublicRoomTypes(),
+  });
   const rooms = (roomTypes.data ?? []).slice(0, 3);
 
   return (
@@ -165,7 +193,10 @@ function FeaturedRooms() {
       <div className="container-page py-32">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <SectionHeading eyebrow="Rooms & Suites" title="Rest, unhurried." />
-          <Link to={roomsHref} className="text-primary text-sm tracking-[0.14em] uppercase link-underline inline-flex items-center gap-2">
+          <Link
+            to={roomsHref}
+            className="text-primary text-sm tracking-[0.14em] uppercase link-underline inline-flex items-center gap-2"
+          >
             All accommodations <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
@@ -197,7 +228,10 @@ function FeaturedRooms() {
                     <span className="text-foreground font-medium">{currency(r.basePrice)}</span>
                   </div>
                 </div>
-                <Link to={roomsHref} className="mt-5 inline-flex items-center gap-2 text-sm tracking-[0.14em] uppercase text-foreground link-underline">
+                <Link
+                  to={roomsHref}
+                  className="mt-5 inline-flex items-center gap-2 text-sm tracking-[0.14em] uppercase text-foreground link-underline"
+                >
                   View room <ArrowRight className="h-4 w-4" />
                 </Link>
               </article>
@@ -234,7 +268,10 @@ const FACILITY_LABELS: Record<FacilityType, string> = {
 function Facilities() {
   const { tenantSlug } = Route.useParams();
   const facilitiesHref: string = `/${tenantSlug}/guest/facilities`;
-  const facilities = useQuery({ queryKey: ["public", "facilities"], queryFn: () => listPublicFacilities() });
+  const facilities = useQuery({
+    queryKey: ["public", "facilities"],
+    queryFn: () => listPublicFacilities(),
+  });
   const items = facilities.data ?? [];
 
   if (!facilities.isLoading && items.length === 0) return null;
@@ -243,7 +280,10 @@ function Facilities() {
     <section className="container-page py-32">
       <div className="flex flex-wrap items-end justify-between gap-6">
         <SectionHeading eyebrow="Facilities" title="Every amenity, quietly considered." />
-        <Link to={facilitiesHref} className="text-primary text-sm tracking-[0.14em] uppercase link-underline inline-flex items-center gap-2">
+        <Link
+          to={facilitiesHref}
+          className="text-primary text-sm tracking-[0.14em] uppercase link-underline inline-flex items-center gap-2"
+        >
           All facilities <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
@@ -254,9 +294,17 @@ function Facilities() {
       ) : (
         <div className="mt-16 grid gap-8 md:grid-cols-3">
           {items.slice(0, 3).map((f: Facility) => (
-            <div key={f.id} className="bg-card border border-hairline hover:shadow-[var(--shadow-lift)] transition-shadow duration-500">
+            <div
+              key={f.id}
+              className="bg-card border border-hairline hover:shadow-[var(--shadow-lift)] transition-shadow duration-500"
+            >
               <div className="relative aspect-[4/3] overflow-hidden">
-                <img src={FACILITY_IMAGES[f.type]} alt={f.name} loading="lazy" className="h-full w-full object-cover" />
+                <img
+                  src={FACILITY_IMAGES[f.type]}
+                  alt={f.name}
+                  loading="lazy"
+                  className="h-full w-full object-cover"
+                />
               </div>
               <div className="p-8">
                 <div className="eyebrow">{FACILITY_LABELS[f.type]}</div>
@@ -278,7 +326,12 @@ function Newsletter() {
   const [sent, setSent] = useState(false);
 
   const subscribe = useMutation({
-    mutationFn: () => sendContactMessage({ name: "Newsletter signup", email, message: "Newsletter signup request." }),
+    mutationFn: () =>
+      sendContactMessage({
+        name: "Newsletter signup",
+        email,
+        message: "Newsletter signup request.",
+      }),
     onSuccess: () => {
       setSent(true);
       toast.success("You're on the list.");
@@ -292,7 +345,9 @@ function Newsletter() {
         <div>
           <div className="eyebrow">The Journal</div>
           <h2 className="display-lg mt-4">Letters from the house.</h2>
-          <p className="mt-5 text-subtle text-lg max-w-lg">Occasional dispatches on new seasons and offers, sent directly by the property.</p>
+          <p className="mt-5 text-subtle text-lg max-w-lg">
+            Occasional dispatches on new seasons and offers, sent directly by the property.
+          </p>
         </div>
         {sent ? (
           <p className="text-primary font-display text-xl">Thank you — you're subscribed.</p>
@@ -312,7 +367,11 @@ function Newsletter() {
               placeholder="your@address.com"
               className="flex-1 bg-transparent outline-none font-display text-2xl placeholder:text-subtle py-2"
             />
-            <button type="submit" disabled={subscribe.isPending} className="btn-primary disabled:opacity-50">
+            <button
+              type="submit"
+              disabled={subscribe.isPending}
+              className="btn-primary disabled:opacity-50"
+            >
               {subscribe.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
               Subscribe
             </button>

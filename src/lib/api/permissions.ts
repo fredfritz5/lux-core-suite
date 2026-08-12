@@ -78,7 +78,8 @@ export const RESOURCE_LABELS: Record<Resource, string> = {
   suppliers: "Suppliers",
 };
 
-export type PermissionRole = "GM" | "FRONT_DESK" | "HOUSEKEEPING" | "KITCHEN" | "LAUNDRY" | "SECURITY" | "ACCOUNTING";
+export type PermissionRole =
+  "GM" | "FRONT_DESK" | "HOUSEKEEPING" | "KITCHEN" | "LAUNDRY" | "SECURITY" | "ACCOUNTING";
 
 export interface RolePermissionGridEntry {
   role: PermissionRole;

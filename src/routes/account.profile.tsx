@@ -3,15 +3,16 @@ import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { KeyRound, Loader2, User } from "lucide-react";
 import { SiteShell } from "@/components/site/SiteShell";
-import { useGuestChangePassword, useGuestUpdateProfile, useRequireGuestAuth } from "@/hooks/use-guest-auth";
+import {
+  useGuestChangePassword,
+  useGuestUpdateProfile,
+  useRequireGuestAuth,
+} from "@/hooks/use-guest-auth";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/account/profile")({
   head: () => ({
-    meta: [
-      { title: "Profile — Guest Portal" },
-      { name: "robots", content: "noindex" },
-    ],
+    meta: [{ title: "Profile — Guest Portal" }, { name: "robots", content: "noindex" }],
   }),
   component: ProfilePage,
 });
@@ -47,7 +48,8 @@ function ProfilePage() {
           <h2 className="display-md mt-3">Change your password.</h2>
           {guest!.passwordIsTemporary && (
             <p className="mt-3 text-sm text-primary">
-              You're still using the temporary password we emailed you — choose one of your own below.
+              You're still using the temporary password we emailed you — choose one of your own
+              below.
             </p>
           )}
           <div className="mt-8">
@@ -76,7 +78,8 @@ function DetailsForm({ name, email, phone }: { name: string; email: string; phon
     }
     update.mutate(form, {
       onSuccess: () => toast.success("Details updated"),
-      onError: (err) => toast.error(err instanceof ApiError ? err.message : "Could not update your details."),
+      onError: (err) =>
+        toast.error(err instanceof ApiError ? err.message : "Could not update your details."),
     });
   };
 
@@ -110,7 +113,11 @@ function DetailsForm({ name, email, phone }: { name: string; email: string; phon
           className="mt-2 w-full bg-transparent outline-none font-display text-xl"
         />
       </label>
-      <button type="submit" disabled={update.isPending} className="btn-primary mt-2 disabled:opacity-50 justify-self-start">
+      <button
+        type="submit"
+        disabled={update.isPending}
+        className="btn-primary mt-2 disabled:opacity-50 justify-self-start"
+      >
         {update.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save details"}
       </button>
     </form>
@@ -144,7 +151,8 @@ function ChangePasswordForm() {
           setNewPassword("");
           setConfirmPassword("");
         },
-        onError: (err) => setError(err instanceof ApiError ? err.message : "Could not change your password."),
+        onError: (err) =>
+          setError(err instanceof ApiError ? err.message : "Could not change your password."),
       },
     );
   };
@@ -177,7 +185,9 @@ function ChangePasswordForm() {
         />
       </label>
       <label className="block border-b border-foreground/60 pb-2">
-        <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">Confirm new password</span>
+        <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">
+          Confirm new password
+        </span>
         <input
           type="password"
           required
@@ -189,8 +199,16 @@ function ChangePasswordForm() {
         />
       </label>
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <button type="submit" disabled={changePassword.isPending} className="btn-primary mt-2 disabled:opacity-50 justify-self-start">
-        {changePassword.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
+      <button
+        type="submit"
+        disabled={changePassword.isPending}
+        className="btn-primary mt-2 disabled:opacity-50 justify-self-start"
+      >
+        {changePassword.isPending ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <KeyRound className="h-4 w-4" />
+        )}
         Change password
       </button>
     </form>

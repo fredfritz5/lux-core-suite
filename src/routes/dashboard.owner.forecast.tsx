@@ -17,7 +17,7 @@ function ForecastPage() {
   }
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={[]} navRole={user!.role}>
       <div className="flex items-center gap-3">
         <PiggyBank className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Forecast</h1>
@@ -28,9 +28,9 @@ function ForecastPage() {
         <PiggyBank className="h-8 w-8 text-subtle" />
         <h2 className="font-sans font-semibold text-lg">Not built yet</h2>
         <p className="max-w-md text-sm text-subtle">
-          Forecasting needs enough historical occupancy and revenue data to project against — the Analytics and
-          Revenue pages already surface everything real that exists today. This view will come later, once the AI
-          Operations Intelligence agent is built.
+          Forecasting needs enough historical occupancy and revenue data to project against — the
+          Analytics and Revenue pages already surface everything real that exists today. This view
+          will come later, once the AI Operations Intelligence agent is built.
         </p>
       </div>
     </OpsShell>

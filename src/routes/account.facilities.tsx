@@ -24,14 +24,24 @@ const TYPE_LABEL: Record<FacilityType, string> = {
 };
 
 export const Route = createFileRoute("/account/facilities")({
-  head: () => ({ meta: [{ title: "Facilities — Guest Portal" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Facilities — Guest Portal" }, { name: "robots", content: "noindex" }],
+  }),
   component: FacilitiesPage,
 });
 
 function FacilitiesPage() {
   const { isLoading, isReady } = useRequireGuestAuth();
-  const facilities = useQuery({ queryKey: ["public", "facilities"], queryFn: () => listPublicFacilities(), enabled: isReady });
-  const bookings = useQuery({ queryKey: ["guest", "facility-bookings"], queryFn: listMyFacilityBookings, enabled: isReady });
+  const facilities = useQuery({
+    queryKey: ["public", "facilities"],
+    queryFn: () => listPublicFacilities(),
+    enabled: isReady,
+  });
+  const bookings = useQuery({
+    queryKey: ["guest", "facility-bookings"],
+    queryFn: listMyFacilityBookings,
+    enabled: isReady,
+  });
   const [bookingFor, setBookingFor] = useState<Facility | null>(null);
 
   if (isLoading || !isReady) {
@@ -63,13 +73,18 @@ function FacilitiesPage() {
           ) : (
             (facilities.data ?? []).map((f) => (
               <div key={f.id} className="bg-card border border-hairline p-6">
-                <div className="text-[10px] uppercase tracking-widest text-subtle">{TYPE_LABEL[f.type]}</div>
+                <div className="text-[10px] uppercase tracking-widest text-subtle">
+                  {TYPE_LABEL[f.type]}
+                </div>
                 <h3 className="font-display text-xl mt-1">{f.name}</h3>
                 {f.description && <p className="mt-2 text-sm text-subtle">{f.description}</p>}
                 <div className="mt-4 flex items-center justify-between">
                   <span className="font-semibold text-sm">
                     {currency(f.basePrice)}
-                    <span className="text-subtle text-xs"> {f.pricingMode === "HOURLY" ? "/ hour" : "flat"}</span>
+                    <span className="text-subtle text-xs">
+                      {" "}
+                      {f.pricingMode === "HOURLY" ? "/ hour" : "flat"}
+                    </span>
                   </span>
                   <button onClick={() => setBookingFor(f)} className="btn-ghost text-xs">
                     Book
@@ -96,10 +111,13 @@ function FacilitiesPage() {
                     <div>
                       <div className="font-medium text-sm">{b.facility?.name}</div>
                       <div className="mt-0.5 text-[11px] text-subtle">
-                        {formatDate(b.startsAt, "MMM d, yyyy · h:mm a")} – {formatDate(b.endsAt, "h:mm a")}
+                        {formatDate(b.startsAt, "MMM d, yyyy · h:mm a")} –{" "}
+                        {formatDate(b.endsAt, "h:mm a")}
                       </div>
                     </div>
-                    <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${b.status === "CONFIRMED" ? "bg-primary text-primary-foreground" : "bg-destructive/15 text-destructive"}`}>
+                    <span
+                      className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${b.status === "CONFIRMED" ? "bg-primary text-primary-foreground" : "bg-destructive/15 text-destructive"}`}
+                    >
                       {b.status}
                     </span>
                   </li>
@@ -110,7 +128,9 @@ function FacilitiesPage() {
         </div>
       </div>
 
-      {bookingFor && <BookFacilityDialog facility={bookingFor} onClose={() => setBookingFor(null)} />}
+      {bookingFor && (
+        <BookFacilityDialog facility={bookingFor} onClose={() => setBookingFor(null)} />
+      )}
     </SiteShell>
   );
 }
@@ -128,21 +148,38 @@ function BookFacilityDialog({ facility, onClose }: { facility: Facility; onClose
       onClose();
     },
     onError: (error: unknown) =>
-      toast.error(error instanceof ApiError ? error.message : "Could not book this facility — it may already be taken for that time."),
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : "Could not book this facility — it may already be taken for that time.",
+      ),
   });
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onClick={onClose}>
-      <div className="w-full max-w-sm bg-background border border-hairline p-6" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="w-full max-w-sm bg-background border border-hairline p-6"
+        onClick={(e) => e.stopPropagation()}
+      >
         <h2 className="font-display text-xl">{facility.name}</h2>
         <div className="mt-6 grid gap-4">
           <div>
             <Label>Starts</Label>
-            <Input type="datetime-local" className="mt-1.5" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+            <Input
+              type="datetime-local"
+              className="mt-1.5"
+              value={startsAt}
+              onChange={(e) => setStartsAt(e.target.value)}
+            />
           </div>
           <div>
             <Label>Ends</Label>
-            <Input type="datetime-local" className="mt-1.5" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
+            <Input
+              type="datetime-local"
+              className="mt-1.5"
+              value={endsAt}
+              onChange={(e) => setEndsAt(e.target.value)}
+            />
           </div>
           <button
             onClick={() => {

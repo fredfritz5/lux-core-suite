@@ -5,6 +5,9 @@ import { listPublicProperties } from "@/lib/api/public";
 // footer/copy — shares the same query key as every other page that fetches
 // it, so React Query serves it from cache rather than refetching per page.
 export function usePropertyName(): string {
-  const properties = useQuery({ queryKey: ["public", "properties"], queryFn: listPublicProperties });
+  const properties = useQuery({
+    queryKey: ["public", "properties"],
+    queryFn: listPublicProperties,
+  });
   return properties.data?.[0]?.name ?? "This property";
 }

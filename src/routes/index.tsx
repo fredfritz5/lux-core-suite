@@ -30,10 +30,14 @@ export const Route = createFileRoute("/")({
         content:
           "One platform for reservations, front desk, housekeeping, dining, spa, payments, and ownership — built for hotels, resorts, and lodges.",
       },
-      { property: "og:title", content: "Hospitality Core — The Operating System for Modern Hotels" },
+      {
+        property: "og:title",
+        content: "Hospitality Core — The Operating System for Modern Hotels",
+      },
       {
         property: "og:description",
-        content: "Bookings, operations, and guest experience unified in one quiet, powerful platform.",
+        content:
+          "Bookings, operations, and guest experience unified in one quiet, powerful platform.",
       },
     ],
   }),
@@ -67,13 +71,22 @@ function MarketingHeader() {
           Hospitality<span className="text-primary">.</span>Core
         </Link>
         <div className="hidden items-center gap-8 sm:flex">
-          <a href="#modules" className="link-underline text-[13px] tracking-[0.12em] uppercase font-medium text-white/90 hover:text-white">
+          <a
+            href="#modules"
+            className="link-underline text-[13px] tracking-[0.12em] uppercase font-medium text-white/90 hover:text-white"
+          >
             Modules
           </a>
-          <a href="#plans" className="link-underline text-[13px] tracking-[0.12em] uppercase font-medium text-white/90 hover:text-white">
+          <a
+            href="#plans"
+            className="link-underline text-[13px] tracking-[0.12em] uppercase font-medium text-white/90 hover:text-white"
+          >
             Plans
           </a>
-          <Link to="/dashboard-login" className="link-underline text-[13px] tracking-[0.12em] uppercase font-medium text-white/90 hover:text-white">
+          <Link
+            to="/dashboard-login"
+            className="link-underline text-[13px] tracking-[0.12em] uppercase font-medium text-white/90 hover:text-white"
+          >
             Sign in
           </Link>
           <Link to="/portal" className="btn-inverse">
@@ -93,7 +106,12 @@ function MarketingHeader() {
 function Hero() {
   return (
     <section className="relative h-[100svh] min-h-[640px] w-full overflow-hidden">
-      <img src={heroAerial} alt="" className="absolute inset-0 h-full w-full object-cover ken-burns" fetchPriority="high" />
+      <img
+        src={heroAerial}
+        alt=""
+        className="absolute inset-0 h-full w-full object-cover ken-burns"
+        fetchPriority="high"
+      />
       <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/35 to-black/75" />
       <div className="relative z-10 h-full container-page flex flex-col justify-end pb-32">
         <div className="max-w-3xl reveal">
@@ -217,14 +235,30 @@ function WhyHospitalityCore() {
 
 function HowItWorks() {
   const steps = [
-    { n: "01", title: "Create your account", desc: "Tell us your property name and you're the owner — no sales call required to start." },
-    { n: "02", title: "Set up your property", desc: "Add room types, rooms, staff accounts, and pricing from your own dashboard." },
-    { n: "03", title: "Go live", desc: "Your guest booking site is ready to share the moment you've set up your first room type." },
+    {
+      n: "01",
+      title: "Create your account",
+      desc: "Tell us your property name and you're the owner — no sales call required to start.",
+    },
+    {
+      n: "02",
+      title: "Set up your property",
+      desc: "Add room types, rooms, staff accounts, and pricing from your own dashboard.",
+    },
+    {
+      n: "03",
+      title: "Go live",
+      desc: "Your guest booking site is ready to share the moment you've set up your first room type.",
+    },
   ];
   return (
     <section className="py-24 md:py-32">
       <div className="container-page">
-        <SectionHeading eyebrow="How it works" title="Live in minutes, not months." align="center" />
+        <SectionHeading
+          eyebrow="How it works"
+          title="Live in minutes, not months."
+          align="center"
+        />
         <div className="mt-14 grid gap-8 md:grid-cols-3">
           {steps.map((s) => (
             <div key={s.n}>
@@ -246,18 +280,32 @@ function Plans() {
     {
       name: "Starter",
       desc: "For a single property getting started with modern operations software.",
-      features: ["Front desk & reservations", "Housekeeping", "Guest booking site", "Email support"],
+      features: [
+        "Front desk & reservations",
+        "Housekeeping",
+        "Guest booking site",
+        "Email support",
+      ],
     },
     {
       name: "Professional",
       desc: "The full operating system, for a hotel running every department on one platform.",
-      features: ["Everything in Starter", "Kitchen, laundry & security", "Suppliers & accounting", "OTA sync & M-Pesa payments"],
+      features: [
+        "Everything in Starter",
+        "Kitchen, laundry & security",
+        "Suppliers & accounting",
+        "OTA sync & M-Pesa payments",
+      ],
       popular: true,
     },
     {
       name: "Enterprise",
       desc: "For groups managing a portfolio of properties.",
-      features: ["Everything in Professional", "Multi-property & central reporting", "Dedicated onboarding"],
+      features: [
+        "Everything in Professional",
+        "Multi-property & central reporting",
+        "Dedicated onboarding",
+      ],
     },
   ];
   return (
@@ -339,10 +387,16 @@ function MarketingFooter() {
           Hospitality<span className="text-primary">.</span>Core
         </div>
         <div className="flex flex-wrap items-center justify-center gap-6 text-[13px] uppercase tracking-[0.14em] text-white/70">
-          <Link to="/portal" className="link-underline hover:text-white">Get started</Link>
-          <Link to="/dashboard-login" className="link-underline hover:text-white">Staff sign in</Link>
+          <Link to="/portal" className="link-underline hover:text-white">
+            Get started
+          </Link>
+          <Link to="/dashboard-login" className="link-underline hover:text-white">
+            Staff sign in
+          </Link>
         </div>
-        <div className="text-[13px] text-white/50">© {new Date().getFullYear()} Hospitality Core</div>
+        <div className="text-[13px] text-white/50">
+          © {new Date().getFullYear()} Hospitality Core
+        </div>
       </div>
     </footer>
   );

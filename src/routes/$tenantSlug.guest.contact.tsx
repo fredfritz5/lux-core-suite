@@ -32,8 +32,10 @@ function ContactPage() {
   const [error, setError] = useState<string | null>(null);
 
   const send = useMutation({
-    mutationFn: () => sendContactMessage({ name, email: email || undefined, phone: phone || undefined, message }),
-    onError: (err) => setError(err instanceof ApiError ? err.message : "Could not send your message."),
+    mutationFn: () =>
+      sendContactMessage({ name, email: email || undefined, phone: phone || undefined, message }),
+    onError: (err) =>
+      setError(err instanceof ApiError ? err.message : "Could not send your message."),
   });
 
   return (

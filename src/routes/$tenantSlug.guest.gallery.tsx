@@ -41,8 +41,8 @@ function GalleryPage() {
               <Camera className="h-6 w-6 text-subtle" />
             </div>
             <p className="mt-6 text-subtle">
-              The property hasn't uploaded any photos yet. Check back soon, or ask directly for a look
-              around.
+              The property hasn't uploaded any photos yet. Check back soon, or ask directly for a
+              look around.
             </p>
           </div>
         ) : (

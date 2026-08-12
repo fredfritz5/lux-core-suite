@@ -3,6 +3,8 @@ import { useEffect, useRef, type ReactNode, type UIEvent } from "react";
 import { LogOut } from "lucide-react";
 import { NotificationBell } from "./NotificationBell";
 import { HeaderSearch } from "./HeaderSearch";
+import { useNavForRole } from "@/lib/role-nav";
+import type { UserRole } from "@/lib/api/types";
 
 type Item = { label: string; to: string; icon: ReactNode; section?: string };
 
@@ -34,6 +36,7 @@ export function OpsShell({
   brand,
   role,
   items,
+  navRole,
   children,
   accent = "primary",
   onSignOut,
@@ -43,6 +46,7 @@ export function OpsShell({
   brand: string;
   role: string;
   items: Item[];
+  navRole?: UserRole;
   children: ReactNode;
   accent?: "primary" | "ink";
   onSignOut?: () => void;
@@ -53,11 +57,15 @@ export function OpsShell({
   notifications?: boolean;
 }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const permissionAwareItems = useNavForRole(navRole);
+  const visibleItems = navRole ? permissionAwareItems : items;
   const isDark = accent === "ink";
   const navScroll = useRestoredNavScroll();
 
   return (
-    <div className={`min-h-screen ${isDark ? "bg-ink text-white" : "bg-background text-foreground"}`}>
+    <div
+      className={`min-h-screen ${isDark ? "bg-ink text-white" : "bg-background text-foreground"}`}
+    >
       <div className="grid lg:grid-cols-[260px_1fr] min-h-screen">
         <aside
           className={`hidden lg:flex flex-col border-r ${
@@ -66,14 +74,23 @@ export function OpsShell({
         >
           <div className="p-8">
             <Link to="/" className="font-sans text-lg font-semibold tracking-tight">
-              {brand}<span className="text-primary">.</span>Core
+              {brand}
+              <span className="text-primary">.</span>Core
             </Link>
-            <div className={`mt-1 text-[11px] tracking-[0.2em] uppercase ${isDark ? "text-white/50" : "text-subtle"}`}>{role}</div>
+            <div
+              className={`mt-1 text-[11px] tracking-[0.2em] uppercase ${isDark ? "text-white/50" : "text-subtle"}`}
+            >
+              {role}
+            </div>
           </div>
-          <nav ref={navScroll.ref} onScroll={navScroll.onScroll} className="px-4 flex-1 space-y-1 overflow-y-auto">
-            {items.map((it, i) => {
+          <nav
+            ref={navScroll.ref}
+            onScroll={navScroll.onScroll}
+            className="px-4 flex-1 space-y-1 overflow-y-auto"
+          >
+            {visibleItems.map((it, i) => {
               const active = path === it.to;
-              const newSection = it.section && it.section !== items[i - 1]?.section;
+              const newSection = it.section && it.section !== visibleItems[i - 1]?.section;
               return (
                 <div key={it.label}>
                   {newSection && (
@@ -106,11 +123,17 @@ export function OpsShell({
           </nav>
           <div className={`p-6 border-t ${isDark ? "border-white/10" : "border-hairline"}`}>
             {onSignOut ? (
-              <button onClick={onSignOut} className="flex items-center gap-2 text-sm text-subtle hover:text-foreground">
+              <button
+                onClick={onSignOut}
+                className="flex items-center gap-2 text-sm text-subtle hover:text-foreground"
+              >
                 <LogOut className="h-4 w-4" /> Sign out
               </button>
             ) : (
-              <Link to="/dashboard-login" className="flex items-center gap-2 text-sm text-subtle hover:text-foreground">
+              <Link
+                to="/dashboard-login"
+                className="flex items-center gap-2 text-sm text-subtle hover:text-foreground"
+              >
                 <LogOut className="h-4 w-4" /> Sign out
               </Link>
             )}
@@ -118,11 +141,15 @@ export function OpsShell({
         </aside>
 
         <div className="flex flex-col min-w-0">
-          <header className={`h-16 flex items-center gap-4 px-6 lg:px-10 border-b ${isDark ? "border-white/10" : "border-hairline"}`}>
+          <header
+            className={`h-16 flex items-center gap-4 px-6 lg:px-10 border-b ${isDark ? "border-white/10" : "border-hairline"}`}
+          >
             {search && <HeaderSearch dark={isDark} />}
             {!search && <div className="flex-1" />}
             {notifications && <NotificationBell dark={isDark} />}
-            <div className={`h-10 w-10 grid place-items-center rounded-full ${isDark ? "bg-white/10" : "bg-stone"} font-sans font-semibold`}>
+            <div
+              className={`h-10 w-10 grid place-items-center rounded-full ${isDark ? "bg-white/10" : "bg-stone"} font-sans font-semibold`}
+            >
               {role.trim().charAt(0).toUpperCase() || "A"}
             </div>
           </header>
@@ -133,23 +160,49 @@ export function OpsShell({
   );
 }
 
-export function StatCard({ label, value, sub, tone = "default" }: { label: string; value: string; sub?: string; tone?: "default" | "primary" | "dark" }) {
+export function StatCard({
+  label,
+  value,
+  sub,
+  tone = "default",
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  tone?: "default" | "primary" | "dark";
+}) {
   // A restrained neutral card for every tone — the metric earns attention
   // through a thin accent border and colored value, not a solid block of
   // fill color. A whole card painted primary/ink reads far "bigger" than
   // the same footprint with a quiet border, even at identical padding.
-  const accentBorder = tone === "primary" ? "border-l-2 border-l-primary" : tone === "dark" ? "border-l-2 border-l-ink" : "";
-  const valueColor = tone === "primary" ? "text-primary" : tone === "dark" ? "text-ink" : "text-foreground";
+  const accentBorder =
+    tone === "primary"
+      ? "border-l-2 border-l-primary"
+      : tone === "dark"
+        ? "border-l-2 border-l-ink"
+        : "";
+  const valueColor =
+    tone === "primary" ? "text-primary" : tone === "dark" ? "text-ink" : "text-foreground";
   return (
     <div className={`bg-card border border-hairline p-4 ${accentBorder}`}>
       <div className="text-[11px] tracking-[0.2em] uppercase text-subtle">{label}</div>
-      <div className={`mt-1.5 font-sans text-2xl font-semibold tabular-nums ${valueColor}`}>{value}</div>
+      <div className={`mt-1.5 font-sans text-2xl font-semibold tabular-nums ${valueColor}`}>
+        {value}
+      </div>
       {sub && <div className="mt-1 text-xs text-subtle">{sub}</div>}
     </div>
   );
 }
 
-export function Panel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+export function Panel({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section className="bg-card border border-hairline">
       <header className="flex items-center justify-between p-6 border-b border-hairline">

@@ -13,14 +13,42 @@ export interface AutomationEventDef {
 }
 
 export const AUTOMATION_EVENTS: AutomationEventDef[] = [
-  { type: "reservation.created", label: "Reservation created", fields: ["guestName", "roomLabel", "checkIn", "checkOut"] },
-  { type: "reservation.checked_in", label: "Guest checked in", fields: ["reservationId", "roomId"] },
-  { type: "reservation.checked_out", label: "Guest checked out", fields: ["reservationId", "roomId"] },
-  { type: "reservation.cancelled", label: "Reservation cancelled", fields: ["guestName", "roomLabel"] },
+  {
+    type: "reservation.created",
+    label: "Reservation created",
+    fields: ["guestName", "roomLabel", "checkIn", "checkOut"],
+  },
+  {
+    type: "reservation.checked_in",
+    label: "Guest checked in",
+    fields: ["reservationId", "roomId"],
+  },
+  {
+    type: "reservation.checked_out",
+    label: "Guest checked out",
+    fields: ["reservationId", "roomId"],
+  },
+  {
+    type: "reservation.cancelled",
+    label: "Reservation cancelled",
+    fields: ["guestName", "roomLabel"],
+  },
   { type: "reservation.no_show", label: "Guest no-show", fields: ["guestName", "roomLabel"] },
-  { type: "payment.completed", label: "Payment received", fields: ["guestName", "amount", "method"] },
+  {
+    type: "payment.completed",
+    label: "Payment received",
+    fields: ["guestName", "amount", "method"],
+  },
   { type: "room.ready", label: "Room passed inspection", fields: ["roomLabel"] },
   { type: "kitchen_order.ready", label: "Kitchen order ready", fields: ["guestName", "roomLabel"] },
-  { type: "inventory.low_stock", label: "Inventory item below par level", fields: ["itemName", "currentQuantity", "parLevel", "unit"] },
-  { type: "staff.shift_absent", label: "Staff marked absent", fields: ["userEmail", "date", "period"] },
+  {
+    type: "inventory.low_stock",
+    label: "Inventory item below par level",
+    fields: ["itemName", "currentQuantity", "parLevel", "unit"],
+  },
+  {
+    type: "staff.shift_absent",
+    label: "Staff marked absent",
+    fields: ["userEmail", "date", "period"],
+  },
 ];

@@ -2,7 +2,16 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Clock, ImageOff, Loader2, Minus, Plus, Settings2, Trash2, UtensilsCrossed } from "lucide-react";
+import {
+  Clock,
+  ImageOff,
+  Loader2,
+  Minus,
+  Plus,
+  Settings2,
+  Trash2,
+  UtensilsCrossed,
+} from "lucide-react";
 import { SiteShell } from "@/components/site/SiteShell";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -37,10 +46,16 @@ const STATUS_TONE: Record<KitchenOrderStatus, string> = {
   DELIVERED: "bg-stone text-subtle",
   CANCELLED: "bg-destructive/15 text-destructive",
 };
-const CATEGORY_LABEL: Record<MenuItemCategory, string> = { FOOD: "Food", BEVERAGE: "Beverages", OTHER: "Other" };
+const CATEGORY_LABEL: Record<MenuItemCategory, string> = {
+  FOOD: "Food",
+  BEVERAGE: "Beverages",
+  OTHER: "Other",
+};
 
 export const Route = createFileRoute("/account/room-service")({
-  head: () => ({ meta: [{ title: "Room Service — Guest Portal" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Room Service — Guest Portal" }, { name: "robots", content: "noindex" }],
+  }),
   component: RoomServicePage,
 });
 
@@ -82,7 +97,11 @@ function RoomServicePage() {
   const [notes, setNotes] = useState("");
 
   const menu = useQuery({ queryKey: ["guest", "menu"], queryFn: getMyHotelMenu, enabled: isReady });
-  const orders = useQuery({ queryKey: ["guest", "kitchen-orders"], queryFn: listMyKitchenOrders, enabled: isReady });
+  const orders = useQuery({
+    queryKey: ["guest", "kitchen-orders"],
+    queryFn: listMyKitchenOrders,
+    enabled: isReady,
+  });
 
   const available = (menu.data ?? []).filter((m) => m.available);
   const byId = useMemo(() => new Map(available.map((m) => [m.id, m])), [available]);
@@ -103,7 +122,8 @@ function RoomServicePage() {
       setNotes("");
       queryClient.invalidateQueries({ queryKey: ["guest", "kitchen-orders"] });
     },
-    onError: (error: unknown) => toast.error(error instanceof ApiError ? error.message : "Could not place your order."),
+    onError: (error: unknown) =>
+      toast.error(error instanceof ApiError ? error.message : "Could not place your order."),
   });
 
   function adjustSimpleQty(menuItemId: string, delta: number) {
@@ -121,7 +141,8 @@ function RoomServicePage() {
     const key = lineKey(menuItemId, optionIds);
     setCart((lines) => {
       const existing = lines.find((l) => l.key === key);
-      if (existing) return lines.map((l) => (l.key === key ? { ...l, quantity: l.quantity + quantity } : l));
+      if (existing)
+        return lines.map((l) => (l.key === key ? { ...l, quantity: l.quantity + quantity } : l));
       return [...lines, { key, menuItemId, optionIds, quantity }];
     });
   }
@@ -150,7 +171,8 @@ function RoomServicePage() {
     const mi = byId.get(l.menuItemId);
     return sum + (mi ? lineUnitPrice(mi, l.optionIds) * l.quantity : 0);
   }, 0);
-  const simpleQtyFor = (menuItemId: string) => cart.find((l) => l.key === lineKey(menuItemId, []))?.quantity ?? 0;
+  const simpleQtyFor = (menuItemId: string) =>
+    cart.find((l) => l.key === lineKey(menuItemId, []))?.quantity ?? 0;
 
   return (
     <SiteShell portal>
@@ -207,9 +229,13 @@ function RoomServicePage() {
                             })
                             .join(", ")}
                         </div>
-                        <div className="mt-1 text-[11px] text-subtle">{formatDate(o.createdAt)}</div>
+                        <div className="mt-1 text-[11px] text-subtle">
+                          {formatDate(o.createdAt)}
+                        </div>
                       </div>
-                      <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[o.status]}`}>
+                      <span
+                        className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[o.status]}`}
+                      >
                         {STATUS_LABEL[o.status]}
                       </span>
                     </li>
@@ -233,7 +259,9 @@ function RoomServicePage() {
                     <div key={line.key} className="flex items-start justify-between gap-3 text-sm">
                       <div className="min-w-0">
                         <div className="font-medium">{mi.name}</div>
-                        {opts.length > 0 && <div className="text-xs text-subtle">{opts.join(", ")}</div>}
+                        {opts.length > 0 && (
+                          <div className="text-xs text-subtle">{opts.join(", ")}</div>
+                        )}
                         <div className="mt-1 flex items-center gap-2">
                           <button
                             type="button"
@@ -242,7 +270,9 @@ function RoomServicePage() {
                           >
                             <Minus className="h-3 w-3" />
                           </button>
-                          <span className="w-4 text-center tabular-nums text-xs">{line.quantity}</span>
+                          <span className="w-4 text-center tabular-nums text-xs">
+                            {line.quantity}
+                          </span>
                           <button
                             type="button"
                             onClick={() => adjustLineQty(line.key, 1)}
@@ -252,7 +282,9 @@ function RoomServicePage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => setCart((lines) => lines.filter((l) => l.key !== line.key))}
+                            onClick={() =>
+                              setCart((lines) => lines.filter((l) => l.key !== line.key))
+                            }
                             className="ml-1 p-1 text-subtle hover:text-destructive"
                           >
                             <Trash2 className="h-3 w-3" />
@@ -266,14 +298,21 @@ function RoomServicePage() {
                   );
                 })}
                 <div className="flex items-center justify-between text-sm border-t border-hairline pt-3">
-                  <span className="text-subtle">{cartCount} item{cartCount === 1 ? "" : "s"}</span>
+                  <span className="text-subtle">
+                    {cartCount} item{cartCount === 1 ? "" : "s"}
+                  </span>
                   <span className="font-semibold">{currency(cartTotal)}</span>
                 </div>
               </div>
             )}
             <div className="mt-4">
               <Label>Notes for the kitchen (optional)</Label>
-              <Textarea className="mt-1.5" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+              <Textarea
+                className="mt-1.5"
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
             </div>
             <button
               onClick={() => place.mutate()}
@@ -368,9 +407,13 @@ function MenuItemCard({
       <div className="p-5">
         <div className="flex items-start justify-between gap-3">
           <h3 className="font-display text-lg leading-tight">{menuItem.name}</h3>
-          <span className="shrink-0 text-sm font-semibold tabular-nums">{currency(menuItem.price)}</span>
+          <span className="shrink-0 text-sm font-semibold tabular-nums">
+            {currency(menuItem.price)}
+          </span>
         </div>
-        {menuItem.shortDescription && <p className="mt-1.5 text-sm text-subtle">{menuItem.shortDescription}</p>}
+        {menuItem.shortDescription && (
+          <p className="mt-1.5 text-sm text-subtle">{menuItem.shortDescription}</p>
+        )}
         {menuItem.prepTimeMinutes && (
           <div className="mt-2 flex items-center gap-1 text-[11px] text-subtle">
             <Clock className="h-3 w-3" /> {menuItem.prepTimeMinutes} min
@@ -468,7 +511,10 @@ function CustomizeDialog({
                     onValueChange={(v) => setSelections((s) => ({ ...s, [g.id]: [v] }))}
                   >
                     {g.options.map((o) => (
-                      <label key={o.id} className="flex items-center justify-between gap-3 py-1 text-sm">
+                      <label
+                        key={o.id}
+                        className="flex items-center justify-between gap-3 py-1 text-sm"
+                      >
                         <span className="flex items-center gap-2">
                           <RadioGroupItem value={o.id} />
                           {o.name}
@@ -488,7 +534,10 @@ function CustomizeDialog({
                       const checked = picked.includes(o.id);
                       const atMax = picked.length >= g.maxSelect && !checked;
                       return (
-                        <label key={o.id} className="flex items-center justify-between gap-3 py-1 text-sm">
+                        <label
+                          key={o.id}
+                          className="flex items-center justify-between gap-3 py-1 text-sm"
+                        >
                           <span className="flex items-center gap-2">
                             <Checkbox
                               checked={checked}
@@ -496,7 +545,9 @@ function CustomizeDialog({
                               onCheckedChange={(v) =>
                                 setSelections((s) => ({
                                   ...s,
-                                  [g.id]: v ? [...picked, o.id] : picked.filter((id) => id !== o.id),
+                                  [g.id]: v
+                                    ? [...picked, o.id]
+                                    : picked.filter((id) => id !== o.id),
                                 }))
                               }
                             />

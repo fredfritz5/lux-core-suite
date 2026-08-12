@@ -33,7 +33,10 @@ export function FacilityTypePage({
   const { tenantSlug } = useParams({ strict: false }) as { tenantSlug?: string };
   const bookHref: string = `/${tenantSlug}/guest/book`;
   const contactHref: string = `/${tenantSlug}/guest/contact`;
-  const facilities = useQuery({ queryKey: ["public", "facilities"], queryFn: () => listPublicFacilities() });
+  const facilities = useQuery({
+    queryKey: ["public", "facilities"],
+    queryFn: () => listPublicFacilities(),
+  });
   const facility = (facilities.data ?? []).find((f) => f.type === facilityType);
   const photos = useQuery({
     queryKey: ["public-media", "FACILITY", facility?.id],
@@ -54,7 +57,9 @@ export function FacilityTypePage({
             <div>
               <div className="eyebrow">Reservation</div>
               <h2 className="display-lg mt-4">{facility.name}</h2>
-              {facility.capacity && <p className="mt-4 text-subtle">Up to {facility.capacity} guests</p>}
+              {facility.capacity && (
+                <p className="mt-4 text-subtle">Up to {facility.capacity} guests</p>
+              )}
               <dl className="mt-8 grid gap-4 border-t border-hairline pt-6 max-w-sm">
                 {readHours(facility) && (
                   <div className="flex justify-between">
@@ -70,15 +75,24 @@ export function FacilityTypePage({
                   </dd>
                 </div>
               </dl>
-              <Link to={bookHref} className="btn-primary mt-10">Reserve</Link>
+              <Link to={bookHref} className="btn-primary mt-10">
+                Reserve
+              </Link>
             </div>
             <div>
-              <p className="text-subtle text-lg leading-relaxed">{facility.description || fallbackDescription}</p>
+              <p className="text-subtle text-lg leading-relaxed">
+                {facility.description || fallbackDescription}
+              </p>
               {(photos.data ?? []).length > 0 && (
                 <div className="mt-8 grid grid-cols-2 gap-3">
                   {(photos.data ?? []).map((asset) => (
                     <div key={asset.id} className="aspect-[4/3] overflow-hidden">
-                      <img src={mediaUrl(asset)} alt={asset.altText ?? facility.name} loading="lazy" className="h-full w-full object-cover" />
+                      <img
+                        src={mediaUrl(asset)}
+                        alt={asset.altText ?? facility.name}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
                     </div>
                   ))}
                 </div>
@@ -92,7 +106,9 @@ export function FacilityTypePage({
             <p className="mt-4 text-subtle text-lg leading-relaxed">
               Reach out directly and the team can let you know if that changes.
             </p>
-            <Link to={contactHref} className="btn-primary mt-8">Contact the property</Link>
+            <Link to={contactHref} className="btn-primary mt-8">
+              Contact the property
+            </Link>
           </div>
         )}
       </section>

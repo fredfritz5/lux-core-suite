@@ -1,4 +1,13 @@
-import { Bell, BedDouble, CalendarPlus, CalendarX, CreditCard, Info, MessageCircle, UtensilsCrossed } from "lucide-react";
+import {
+  Bell,
+  BedDouble,
+  CalendarPlus,
+  CalendarX,
+  CreditCard,
+  Info,
+  MessageCircle,
+  UtensilsCrossed,
+} from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   DropdownMenu,
@@ -40,7 +49,9 @@ export function NotificationBell({ dark }: { dark?: boolean }) {
       <DropdownMenuTrigger asChild>
         <button
           className={`relative h-10 w-10 grid place-items-center border ${
-            dark ? "border-white/10 text-white/80 hover:bg-white/5" : "border-hairline text-subtle hover:bg-stone/60"
+            dark
+              ? "border-white/10 text-white/80 hover:bg-white/5"
+              : "border-hairline text-subtle hover:bg-stone/60"
           }`}
         >
           <Bell className="h-4 w-4" />
@@ -68,11 +79,18 @@ export function NotificationBell({ dark }: { dark?: boolean }) {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 text-xs font-medium">
                       {n.title}
-                      {!n.readAt && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />}
+                      {!n.readAt && (
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+                      )}
                     </div>
                     <p className="mt-0.5 text-[11px] text-subtle">{n.body}</p>
                     <div className="mt-1 text-[10px] text-subtle/70">
-                      {new Date(n.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                      {new Date(n.createdAt).toLocaleString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
                     </div>
                   </div>
                 </DropdownMenuItem>

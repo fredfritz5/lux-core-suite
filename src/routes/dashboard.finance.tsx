@@ -12,7 +12,9 @@ import { useNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
 
 export const Route = createFileRoute("/dashboard/finance")({
-  head: () => ({ meta: [{ title: "Finance — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Finance — Hospitality Core" }, { name: "robots", content: "noindex" }],
+  }),
   component: () => (
     <PropertyProvider>
       <FinancePage />
@@ -58,7 +60,7 @@ function FinancePage() {
   const outstandingTotal = outstandingOrders.reduce((sum, po) => sum + Number(po.amount), 0);
 
   return (
-    <OpsShell brand="Hospitality" role={`Finance · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Finance · ${user!.email}`} items={[]} navRole={user!.role}>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <PiggyBank className="h-5 w-5 text-primary" />
@@ -88,7 +90,11 @@ function FinancePage() {
         </div>
       ) : (
         <div className="mt-6 grid gap-4 grid-cols-2 md:grid-cols-4">
-          <StatCard label="Revenue collected" value={currency(summary.data?.totalRevenue ?? 0)} tone="primary" />
+          <StatCard
+            label="Revenue collected"
+            value={currency(summary.data?.totalRevenue ?? 0)}
+            tone="primary"
+          />
           <StatCard label="Expenses" value={currency(summary.data?.totalExpenses ?? 0)} />
           <StatCard label="Net income" value={currency(summary.data?.netIncome ?? 0)} tone="dark" />
           <StatCard
@@ -112,12 +118,16 @@ function FinancePage() {
               {recentPayments.map((p) => (
                 <div key={p.id} className="flex items-center justify-between gap-3 p-4">
                   <div className="min-w-0">
-                    <div className="text-sm font-medium">{p.reservation?.guest?.name ?? "Reservation"}</div>
+                    <div className="text-sm font-medium">
+                      {p.reservation?.guest?.name ?? "Reservation"}
+                    </div>
                     <div className="mt-0.5 text-[11px] text-subtle">
                       {p.method} · {new Date(p.createdAt).toLocaleDateString()}
                     </div>
                   </div>
-                  <div className="shrink-0 text-sm font-medium tabular-nums">{currency(Number(p.amount))}</div>
+                  <div className="shrink-0 text-sm font-medium tabular-nums">
+                    {currency(Number(p.amount))}
+                  </div>
                 </div>
               ))}
             </div>
@@ -136,10 +146,16 @@ function FinancePage() {
               {outstandingOrders.slice(0, 6).map((po) => (
                 <div key={po.id} className="flex items-center justify-between gap-3 p-4">
                   <div className="min-w-0">
-                    <div className="text-sm font-medium truncate">{po.supplier?.name ?? "Supplier"}</div>
-                    <div className="mt-0.5 text-[11px] text-subtle">{po.description} · {po.status}</div>
+                    <div className="text-sm font-medium truncate">
+                      {po.supplier?.name ?? "Supplier"}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-subtle">
+                      {po.description} · {po.status}
+                    </div>
                   </div>
-                  <div className="shrink-0 text-sm font-medium tabular-nums">{currency(Number(po.amount))}</div>
+                  <div className="shrink-0 text-sm font-medium tabular-nums">
+                    {currency(Number(po.amount))}
+                  </div>
                 </div>
               ))}
             </div>

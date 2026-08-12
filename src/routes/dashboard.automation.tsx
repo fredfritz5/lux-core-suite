@@ -12,7 +12,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -27,26 +33,40 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { AutomationRule } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/automation")({
-  head: () => ({ meta: [{ title: "Automation — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Automation — Hospitality Core" }, { name: "robots", content: "noindex" }],
+  }),
   component: AutomationPage,
 });
 
-const EVENT_LABELS: Record<string, string> = Object.fromEntries(AUTOMATION_EVENTS.map((e) => [e.type, e.label]));
+const EVENT_LABELS: Record<string, string> = Object.fromEntries(
+  AUTOMATION_EVENTS.map((e) => [e.type, e.label]),
+);
 
 function AutomationPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
   const queryClient = useQueryClient();
 
-  const rules = useQuery({ queryKey: ["automation-rules"], queryFn: listAutomationRules, enabled: isReady });
+  const rules = useQuery({
+    queryKey: ["automation-rules"],
+    queryFn: listAutomationRules,
+    enabled: isReady,
+  });
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["automation-rules"] });
-  const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
+  const onError = (error: unknown) =>
+    toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
 
   const doToggle = useMutation({
-    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => setAutomationRuleEnabled(id, enabled),
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
+      setAutomationRuleEnabled(id, enabled),
     onSuccess: invalidate,
     onError,
   });
-  const doDelete = useMutation({ mutationFn: deleteAutomationRule, onSuccess: invalidate, onError });
+  const doDelete = useMutation({
+    mutationFn: deleteAutomationRule,
+    onSuccess: invalidate,
+    onError,
+  });
 
   if (isLoading || !isReady) {
     return (
@@ -59,7 +79,12 @@ function AutomationPage() {
   const all = rules.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Automation · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell
+      brand="Hospitality"
+      role={`Automation · ${user!.email}`}
+      items={[]}
+      navRole={user!.role}
+    >
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Zap className="h-5 w-5 text-primary" />
@@ -68,7 +93,8 @@ function AutomationPage() {
         <NewRuleDialog onCreated={invalidate} />
       </div>
       <p className="mt-2 text-sm text-subtle">
-        When something happens in the property, notify staff automatically — no code, no waiting for someone to notice.
+        When something happens in the property, notify staff automatically — no code, no waiting for
+        someone to notice.
       </p>
 
       <div className="mt-8">
@@ -78,7 +104,9 @@ function AutomationPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : all.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No rules yet — add one to get started.</p>
+            <p className="p-8 text-center text-sm text-subtle">
+              No rules yet — add one to get started.
+            </p>
           ) : (
             <div className="divide-y divide-hairline">
               {all.map((rule) => (
@@ -116,7 +144,11 @@ function RuleRow({
       </div>
       <div className="flex shrink-0 items-center gap-3">
         <Switch checked={rule.enabled} onCheckedChange={onToggle} />
-        <button onClick={onDelete} className="text-subtle hover:text-destructive" aria-label="Delete rule">
+        <button
+          onClick={onDelete}
+          className="text-subtle hover:text-destructive"
+          aria-label="Delete rule"
+        >
           <Trash2 className="h-4 w-4" />
         </button>
       </div>
@@ -134,7 +166,8 @@ function NewRuleDialog({ onCreated }: { onCreated: () => void }) {
   const availableFields = AUTOMATION_EVENTS.find((e) => e.type === triggerEvent)?.fields ?? [];
 
   const create = useMutation({
-    mutationFn: () => createAutomationRule({ name, triggerEvent, notificationTitle, notificationBody }),
+    mutationFn: () =>
+      createAutomationRule({ name, triggerEvent, notificationTitle, notificationBody }),
     onSuccess: () => {
       toast.success("Rule created");
       onCreated();
@@ -167,7 +200,12 @@ function NewRuleDialog({ onCreated }: { onCreated: () => void }) {
         <div className="grid gap-4">
           <div>
             <Label>Rule name</Label>
-            <Input className="mt-1.5" value={name} onChange={(e) => setName(e.target.value)} placeholder="Alert GM on low stock" />
+            <Input
+              className="mt-1.5"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Alert GM on low stock"
+            />
           </div>
           <div>
             <Label>When this happens</Label>
@@ -191,7 +229,12 @@ function NewRuleDialog({ onCreated }: { onCreated: () => void }) {
           </div>
           <div>
             <Label>Notification title</Label>
-            <Input className="mt-1.5" value={notificationTitle} onChange={(e) => setNotificationTitle(e.target.value)} placeholder="Stock running low" />
+            <Input
+              className="mt-1.5"
+              value={notificationTitle}
+              onChange={(e) => setNotificationTitle(e.target.value)}
+              placeholder="Stock running low"
+            />
           </div>
           <div>
             <Label>Notification message</Label>
@@ -202,7 +245,11 @@ function NewRuleDialog({ onCreated }: { onCreated: () => void }) {
               placeholder="{itemName} is down to {currentQuantity} {unit}"
             />
           </div>
-          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
+          <button
+            onClick={submit}
+            disabled={create.isPending}
+            className="btn-primary mt-2 justify-center"
+          >
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create rule"}
           </button>
         </div>

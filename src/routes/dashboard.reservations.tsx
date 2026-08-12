@@ -21,7 +21,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -42,7 +48,9 @@ import { currency } from "@/lib/format";
 import type { Reservation, ReservationStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/reservations")({
-  head: () => ({ meta: [{ title: "Reservations — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Reservations — Admin" }, { name: "robots", content: "noindex" }],
+  }),
   component: () => (
     <PropertyProvider>
       <ReservationsPage />
@@ -70,7 +78,10 @@ function nights(checkIn: string, checkOut: string) {
 function matchesTab(r: Reservation, tab: Tab, today: string) {
   switch (tab) {
     case "Arrivals":
-      return (r.status === "CONFIRMED" || r.status === "CHECKING_IN") && new Date(r.checkIn).toDateString() === today;
+      return (
+        (r.status === "CONFIRMED" || r.status === "CHECKING_IN") &&
+        new Date(r.checkIn).toDateString() === today
+      );
     case "In-house":
       return r.status === "CHECKED_IN";
     case "Departures":
@@ -106,7 +117,11 @@ function ReservationsPage() {
     toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
 
   const startCheckIn = useMutation({ mutationFn: beginCheckIn, onSuccess: invalidate, onError });
-  const checkIn = useMutation({ mutationFn: (id: string) => checkInReservation(id), onSuccess: invalidate, onError });
+  const checkIn = useMutation({
+    mutationFn: (id: string) => checkInReservation(id),
+    onSuccess: invalidate,
+    onError,
+  });
   const checkOut = useMutation({ mutationFn: checkOutReservation, onSuccess: invalidate, onError });
   const cancel = useMutation({ mutationFn: cancelReservation, onSuccess: invalidate, onError });
   const noShow = useMutation({ mutationFn: markNoShow, onSuccess: invalidate, onError });
@@ -147,7 +162,12 @@ function ReservationsPage() {
   };
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell
+      brand="Hospitality"
+      role={`Property Admin · ${user!.email}`}
+      items={[]}
+      navRole={user!.role}
+    >
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <CalendarCheck className="h-5 w-5 text-primary" />
@@ -216,25 +236,39 @@ function ReservationsPage() {
                         <td className="px-6 py-3">
                           <div className="flex items-center gap-3">
                             <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-stone text-[10px] font-medium">
-                              {(r.guest?.name ?? "?").split(" ").map((s) => s[0]).slice(0, 2).join("")}
+                              {(r.guest?.name ?? "?")
+                                .split(" ")
+                                .map((s) => s[0])
+                                .slice(0, 2)
+                                .join("")}
                             </div>
                             <div>
                               <div className="font-medium">{r.guest?.name}</div>
-                              <div className="text-[11px] text-subtle">{r.room?.roomType?.name}</div>
+                              <div className="text-[11px] text-subtle">
+                                {r.room?.roomType?.name}
+                              </div>
                             </div>
                           </div>
                         </td>
                         <td className="px-6 py-3 font-medium">{r.room?.label}</td>
-                        <td className="px-6 py-3 text-subtle">{new Date(r.checkIn).toLocaleDateString()}</td>
-                        <td className="px-6 py-3 text-subtle">{new Date(r.checkOut).toLocaleDateString()}</td>
+                        <td className="px-6 py-3 text-subtle">
+                          {new Date(r.checkIn).toLocaleDateString()}
+                        </td>
+                        <td className="px-6 py-3 text-subtle">
+                          {new Date(r.checkOut).toLocaleDateString()}
+                        </td>
                         <td className="px-6 py-3 tabular-nums">{n}</td>
                         <td className="px-6 py-3 text-subtle">{r.source.replace(/_/g, " ")}</td>
                         <td className="px-6 py-3">
-                          <span className={`inline-block px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[r.status]}`}>
+                          <span
+                            className={`inline-block px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[r.status]}`}
+                          >
                             {r.status.replace(/_/g, " ")}
                           </span>
                         </td>
-                        <td className="px-6 py-3 text-right font-semibold tabular-nums">{currency(basePrice * n)}</td>
+                        <td className="px-6 py-3 text-right font-semibold tabular-nums">
+                          {currency(basePrice * n)}
+                        </td>
                         <td className="px-6 py-3">
                           <DropdownMenu>
                             <DropdownMenuTrigger className="p-1.5 text-subtle hover:bg-stone hover:text-foreground">
@@ -243,28 +277,46 @@ function ReservationsPage() {
                             <DropdownMenuContent align="end">
                               {r.status === "CONFIRMED" && (
                                 <>
-                                  <DropdownMenuItem onClick={() => startCheckIn.mutate(r.id)}>Start check-in</DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => checkIn.mutate(r.id)}>Check in</DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => noShow.mutate(r.id)}>Mark no-show</DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => cancel.mutate(r.id)}>Cancel</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => startCheckIn.mutate(r.id)}>
+                                    Start check-in
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => checkIn.mutate(r.id)}>
+                                    Check in
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => noShow.mutate(r.id)}>
+                                    Mark no-show
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => cancel.mutate(r.id)}>
+                                    Cancel
+                                  </DropdownMenuItem>
                                 </>
                               )}
                               {r.status === "CHECKING_IN" && (
                                 <>
-                                  <DropdownMenuItem onClick={() => checkIn.mutate(r.id)}>Complete check-in</DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => cancel.mutate(r.id)}>Cancel</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => checkIn.mutate(r.id)}>
+                                    Complete check-in
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => cancel.mutate(r.id)}>
+                                    Cancel
+                                  </DropdownMenuItem>
                                 </>
                               )}
                               {r.status === "CHECKED_IN" && (
                                 <>
                                   {r.guest?.portalActive ? (
-                                    <DropdownMenuItem onClick={() => deactivatePortal.mutate(r.id)}>Deactivate guest portal</DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => deactivatePortal.mutate(r.id)}>
+                                      Deactivate guest portal
+                                    </DropdownMenuItem>
                                   ) : (
                                     <DropdownMenuItem onClick={() => activatePortal.mutate(r.id)}>
-                                      {r.guest?.portalActivatedAt ? "Reactivate guest portal" : "Activate guest portal"}
+                                      {r.guest?.portalActivatedAt
+                                        ? "Reactivate guest portal"
+                                        : "Activate guest portal"}
                                     </DropdownMenuItem>
                                   )}
-                                  <DropdownMenuItem onClick={() => checkOut.mutate(r.id)}>Check out</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => checkOut.mutate(r.id)}>
+                                    Check out
+                                  </DropdownMenuItem>
                                 </>
                               )}
                             </DropdownMenuContent>
@@ -280,7 +332,9 @@ function ReservationsPage() {
         </Panel>
       </div>
 
-      {credentials && <GuestCredentialsDialog result={credentials} onClose={() => setCredentials(null)} />}
+      {credentials && (
+        <GuestCredentialsDialog result={credentials} onClose={() => setCredentials(null)} />
+      )}
     </OpsShell>
   );
 }
@@ -331,7 +385,8 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
       setCheckIn("");
       setCheckOut("");
     },
-    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not create reservation."),
+    onError: (error: unknown) =>
+      toast.error(error instanceof Error ? error.message : "Could not create reservation."),
   });
 
   const submit = () => {
@@ -362,7 +417,13 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
           {(properties.data?.length ?? 0) > 1 && (
             <div>
               <Label>Property</Label>
-              <Select value={propertyId} onValueChange={(v) => { setPropertyId(v); setRoomId(""); }}>
+              <Select
+                value={propertyId}
+                onValueChange={(v) => {
+                  setPropertyId(v);
+                  setRoomId("");
+                }}
+              >
                 <SelectTrigger className="mt-1.5">
                   <SelectValue placeholder="Select property" />
                 </SelectTrigger>
@@ -380,7 +441,15 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
             <Label>Room</Label>
             <Select value={roomId} onValueChange={setRoomId}>
               <SelectTrigger className="mt-1.5">
-                <SelectValue placeholder={!propertyId ? "Select a property first" : rooms.isLoading ? "Loading rooms…" : "Select a room"} />
+                <SelectValue
+                  placeholder={
+                    !propertyId
+                      ? "Select a property first"
+                      : rooms.isLoading
+                        ? "Loading rooms…"
+                        : "Select a room"
+                  }
+                />
               </SelectTrigger>
               <SelectContent>
                 {availableRooms.map((r) => (
@@ -394,16 +463,31 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label>Check-in</Label>
-              <Input type="date" className="mt-1.5" value={checkIn} onChange={(e) => setCheckIn(e.target.value)} />
+              <Input
+                type="date"
+                className="mt-1.5"
+                value={checkIn}
+                onChange={(e) => setCheckIn(e.target.value)}
+              />
             </div>
             <div>
               <Label>Check-out</Label>
-              <Input type="date" className="mt-1.5" value={checkOut} onChange={(e) => setCheckOut(e.target.value)} />
+              <Input
+                type="date"
+                className="mt-1.5"
+                value={checkOut}
+                onChange={(e) => setCheckOut(e.target.value)}
+              />
             </div>
           </div>
           <div>
             <Label>Guest name</Label>
-            <Input className="mt-1.5" value={name} onChange={(e) => setName(e.target.value)} placeholder="Jane Doe" />
+            <Input
+              className="mt-1.5"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Jane Doe"
+            />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -412,10 +496,21 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
             </div>
             <div>
               <Label>Email</Label>
-              <Input required type="email" className="mt-1.5" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Needed for guest portal access" />
+              <Input
+                required
+                type="email"
+                className="mt-1.5"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Needed for guest portal access"
+              />
             </div>
           </div>
-          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
+          <button
+            onClick={submit}
+            disabled={create.isPending}
+            className="btn-primary mt-2 justify-center"
+          >
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create reservation"}
           </button>
         </div>

@@ -1,7 +1,14 @@
 import { api } from "./client";
-import type { InventoryCategory, InventoryDepartment, InventoryItem, InventoryMovement } from "./types";
+import type {
+  InventoryCategory,
+  InventoryDepartment,
+  InventoryItem,
+  InventoryMovement,
+} from "./types";
 
-export function listInventoryItems(filters: { propertyId?: string; category?: InventoryCategory } = {}) {
+export function listInventoryItems(
+  filters: { propertyId?: string; category?: InventoryCategory } = {},
+) {
   const params = new URLSearchParams();
   if (filters.propertyId) params.set("propertyId", filters.propertyId);
   if (filters.category) params.set("category", filters.category);
@@ -29,7 +36,10 @@ export function receiveStock(itemId: string, input: { quantity: number; note?: s
   return api.post<InventoryItem>(`/inventory-items/${itemId}/receive`, input);
 }
 
-export function recordConsumption(itemId: string, input: { quantity: number; department?: InventoryDepartment; note?: string }) {
+export function recordConsumption(
+  itemId: string,
+  input: { quantity: number; department?: InventoryDepartment; note?: string },
+) {
   return api.post<InventoryItem>(`/inventory-items/${itemId}/consume`, input);
 }
 

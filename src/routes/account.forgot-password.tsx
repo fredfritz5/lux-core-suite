@@ -34,25 +34,32 @@ function ForgotPasswordPage() {
         <img src={roomSuite} alt="" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-br from-black/60 to-black/30" />
         <div className="absolute inset-0 p-16 flex flex-col justify-between text-white">
-          <Link to="/" className="font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</Link>
+          <Link to="/" className="font-display text-2xl">
+            Hospitality<span className="text-primary">.</span>Core
+          </Link>
           <div className="max-w-md">
             <div className="eyebrow !text-white/70">Guest Portal</div>
             <h1 className="display-lg mt-4">Locked out? Not for long.</h1>
-            <p className="mt-4 text-white/70 leading-relaxed">Tell us the email on your account and we'll send a reset link.</p>
+            <p className="mt-4 text-white/70 leading-relaxed">
+              Tell us the email on your account and we'll send a reset link.
+            </p>
           </div>
         </div>
       </div>
 
       <div className="bg-background flex items-center justify-center p-8">
         <div className="w-full max-w-md">
-          <div className="lg:hidden mb-8 font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</div>
+          <div className="lg:hidden mb-8 font-display text-2xl">
+            Hospitality<span className="text-primary">.</span>Core
+          </div>
           <div className="eyebrow">Guest Access</div>
           <h2 className="display-md mt-3">Reset your password.</h2>
 
           {sent ? (
             <p className="mt-6 text-subtle leading-relaxed">
-              If an account exists for <span className="text-foreground font-medium">{email}</span>, we've sent a
-              password reset link — it expires in 24 hours. Check your inbox (and spam folder).
+              If an account exists for <span className="text-foreground font-medium">{email}</span>,
+              we've sent a password reset link — it expires in 24 hours. Check your inbox (and spam
+              folder).
             </p>
           ) : (
             <>
@@ -69,8 +76,16 @@ function ForgotPasswordPage() {
                     placeholder="you@example.com"
                   />
                 </label>
-                <button type="submit" disabled={requestReset.isPending} className="btn-primary mt-4 disabled:opacity-50">
-                  {requestReset.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
+                <button
+                  type="submit"
+                  disabled={requestReset.isPending}
+                  className="btn-primary mt-4 disabled:opacity-50"
+                >
+                  {requestReset.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Mail className="h-4 w-4" />
+                  )}
                   Send reset link
                 </button>
               </form>
@@ -78,7 +93,9 @@ function ForgotPasswordPage() {
           )}
 
           <div className="mt-10 pt-6 border-t border-hairline text-sm text-subtle flex flex-wrap gap-4">
-            <Link to="/account/login" className="link-underline">← Back to sign in</Link>
+            <Link to="/account/login" className="link-underline">
+              ← Back to sign in
+            </Link>
           </div>
         </div>
       </div>

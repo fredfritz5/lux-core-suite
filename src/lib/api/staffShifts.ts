@@ -7,7 +7,13 @@ export function listStaffShifts(input: { propertyId?: string; date: string }) {
   return api.get<StaffShift[]>(`/staff-shifts?${params.toString()}`);
 }
 
-export function createStaffShift(input: { propertyId: string; userId: string; date: string; period: ShiftPeriod; note?: string }) {
+export function createStaffShift(input: {
+  propertyId: string;
+  userId: string;
+  date: string;
+  period: ShiftPeriod;
+  note?: string;
+}) {
   return api.post<StaffShift>("/staff-shifts", input);
 }
 

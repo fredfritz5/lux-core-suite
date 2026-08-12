@@ -5,7 +5,10 @@ export function listPayments(propertyId?: string) {
   return api.get<Payment[]>(propertyId ? `/payments?propertyId=${propertyId}` : "/payments");
 }
 
-export function payWithMpesa(reservationId: string, input: { phoneNumber: string; amount: number }) {
+export function payWithMpesa(
+  reservationId: string,
+  input: { phoneNumber: string; amount: number },
+) {
   return api.post<Payment>(`/reservations/${reservationId}/pay/mpesa`, input);
 }
 

@@ -6,7 +6,11 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { Loader2, ShieldCheck } from "lucide-react";
 import { SiteShell } from "@/components/site/SiteShell";
-import { listPublicProperties, listPublicRoomTypes, createPublicReservation } from "@/lib/api/public";
+import {
+  listPublicProperties,
+  listPublicRoomTypes,
+  createPublicReservation,
+} from "@/lib/api/public";
 import { ApiError } from "@/lib/api/client";
 import { currency } from "@/lib/format";
 
@@ -17,7 +21,9 @@ interface CheckoutSearch {
 }
 
 export const Route = createFileRoute("/$tenantSlug/guest/checkout")({
-  head: () => ({ meta: [{ title: "Complete Your Reservation" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Complete Your Reservation" }, { name: "robots", content: "noindex" }],
+  }),
   validateSearch: (search: Record<string, unknown>): CheckoutSearch => ({
     roomTypeId: typeof search.roomTypeId === "string" ? search.roomTypeId : "",
     checkIn: typeof search.checkIn === "string" ? search.checkIn : "",
@@ -45,8 +51,14 @@ function Checkout() {
   const { roomTypeId, checkIn, checkOut } = Route.useSearch();
   const navigate = useNavigate();
 
-  const properties = useQuery({ queryKey: ["public", "properties"], queryFn: listPublicProperties });
-  const roomTypes = useQuery({ queryKey: ["public", "room-types"], queryFn: () => listPublicRoomTypes() });
+  const properties = useQuery({
+    queryKey: ["public", "properties"],
+    queryFn: listPublicProperties,
+  });
+  const roomTypes = useQuery({
+    queryKey: ["public", "room-types"],
+    queryFn: () => listPublicRoomTypes(),
+  });
   const room = roomTypes.data?.find((r) => r.id === roomTypeId);
   // Derived from the room the guest actually picked, never just "whichever
   // property loaded first" — a tenant with more than one property would
@@ -70,7 +82,10 @@ function Checkout() {
         checkOut,
       }),
     onSuccess: (reservation) => {
-      navigate({ to: `/${tenantSlug}/guest/confirmation`, search: { reservationId: reservation.id } });
+      navigate({
+        to: `/${tenantSlug}/guest/confirmation`,
+        search: { reservationId: reservation.id },
+      });
     },
     onError: (error) => {
       toast.error(
@@ -118,24 +133,43 @@ function Checkout() {
               <div className="mb-4 font-display text-xl">Guest details</div>
               <div className="grid gap-4">
                 <label className="block border-b border-foreground/60 pb-2">
-                  <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">Full name</span>
-                  <input {...register("name")} className="mt-2 w-full bg-transparent outline-none font-display text-xl" />
+                  <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">
+                    Full name
+                  </span>
+                  <input
+                    {...register("name")}
+                    className="mt-2 w-full bg-transparent outline-none font-display text-xl"
+                  />
                 </label>
                 {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
                 <label className="block border-b border-foreground/60 pb-2">
-                  <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">Phone (for M-Pesa)</span>
-                  <input {...register("phone")} placeholder="2547XXXXXXXX" className="mt-2 w-full bg-transparent outline-none font-display text-xl" />
+                  <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">
+                    Phone (for M-Pesa)
+                  </span>
+                  <input
+                    {...register("phone")}
+                    placeholder="2547XXXXXXXX"
+                    className="mt-2 w-full bg-transparent outline-none font-display text-xl"
+                  />
                 </label>
                 {errors.phone && <p className="text-xs text-destructive">{errors.phone.message}</p>}
                 <label className="block border-b border-foreground/60 pb-2">
                   <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">Email</span>
-                  <input type="email" {...register("email")} className="mt-2 w-full bg-transparent outline-none font-display text-xl" />
+                  <input
+                    type="email"
+                    {...register("email")}
+                    className="mt-2 w-full bg-transparent outline-none font-display text-xl"
+                  />
                 </label>
                 {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
               </div>
             </div>
 
-            <button type="submit" disabled={reserve.isPending} className="btn-primary w-full disabled:opacity-50">
+            <button
+              type="submit"
+              disabled={reserve.isPending}
+              className="btn-primary w-full disabled:opacity-50"
+            >
               {reserve.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
               Confirm reservation
             </button>
@@ -158,7 +192,9 @@ function Checkout() {
                 <div className="my-3 h-px bg-hairline" />
                 <Row
                   label={<span className="font-medium">Total</span>}
-                  value={<span className="font-display text-xl text-foreground">{currency(total)}</span>}
+                  value={
+                    <span className="font-display text-xl text-foreground">{currency(total)}</span>
+                  }
                 />
               </div>
             </div>

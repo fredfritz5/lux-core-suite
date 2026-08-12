@@ -76,7 +76,10 @@ function facilityDeepLink(tenantSlug: string, type: FacilityType): string {
 
 function FacilitiesPage() {
   const { tenantSlug } = Route.useParams();
-  const properties = useQuery({ queryKey: ["public", "properties"], queryFn: listPublicProperties });
+  const properties = useQuery({
+    queryKey: ["public", "properties"],
+    queryFn: listPublicProperties,
+  });
   const [propertyId, setPropertyId] = useState<string | undefined>(undefined);
   const facilities = useQuery({
     queryKey: ["public", "facilities", propertyId],

@@ -14,7 +14,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { listPayments, payWithCash, payWithMpesa } from "@/lib/api/payments";
@@ -58,12 +64,19 @@ function PaymentsPage() {
   }
 
   const all = payments.data ?? [];
-  const completed = all.filter((p) => p.status === "COMPLETED").reduce((sum, p) => sum + Number(p.amount), 0);
+  const completed = all
+    .filter((p) => p.status === "COMPLETED")
+    .reduce((sum, p) => sum + Number(p.amount), 0);
   const pending = all.filter((p) => p.status === "PENDING").length;
   const failed = all.filter((p) => p.status === "FAILED").length;
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell
+      brand="Hospitality"
+      role={`Property Admin · ${user!.email}`}
+      items={[]}
+      navRole={user!.role}
+    >
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <CreditCard className="h-5 w-5 text-primary" />
@@ -71,7 +84,9 @@ function PaymentsPage() {
         </div>
         <div className="flex items-center gap-3">
           <PropertySwitcher />
-          <RecordPaymentDialog onRecorded={() => queryClient.invalidateQueries({ queryKey: ["payments"] })} />
+          <RecordPaymentDialog
+            onRecorded={() => queryClient.invalidateQueries({ queryKey: ["payments"] })}
+          />
         </div>
       </div>
 
@@ -109,14 +124,22 @@ function PaymentsPage() {
                       <td className="px-6 py-3 font-medium">{p.reservation?.guest?.name ?? "—"}</td>
                       <td className="px-6 py-3 text-subtle">{p.reservation?.room?.label ?? "—"}</td>
                       <td className="px-6 py-3 text-subtle">{p.method}</td>
-                      <td className="px-6 py-3 font-mono text-[11px] text-subtle">{p.mpesaReceiptNumber ?? "—"}</td>
-                      <td className="px-6 py-3 text-subtle">{new Date(p.createdAt).toLocaleDateString()}</td>
+                      <td className="px-6 py-3 font-mono text-[11px] text-subtle">
+                        {p.mpesaReceiptNumber ?? "—"}
+                      </td>
+                      <td className="px-6 py-3 text-subtle">
+                        {new Date(p.createdAt).toLocaleDateString()}
+                      </td>
                       <td className="px-6 py-3">
-                        <span className={`inline-block px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[p.status]}`}>
+                        <span
+                          className={`inline-block px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[p.status]}`}
+                        >
                           {p.status}
                         </span>
                       </td>
-                      <td className="px-6 py-3 text-right font-semibold tabular-nums">{currency(Number(p.amount))}</td>
+                      <td className="px-6 py-3 text-right font-semibold tabular-nums">
+                        {currency(Number(p.amount))}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -142,7 +165,10 @@ function RecordPaymentDialog({ onRecorded }: { onRecorded: () => void }) {
     enabled: open,
   });
   const active = useMemo(
-    () => (reservations.data ?? []).filter((r) => r.status === "CONFIRMED" || r.status === "CHECKED_IN"),
+    () =>
+      (reservations.data ?? []).filter(
+        (r) => r.status === "CONFIRMED" || r.status === "CHECKED_IN",
+      ),
     [reservations.data],
   );
 
@@ -152,7 +178,9 @@ function RecordPaymentDialog({ onRecorded }: { onRecorded: () => void }) {
         ? payWithCash(reservationId, { amount: Number(amount) })
         : payWithMpesa(reservationId, { amount: Number(amount), phoneNumber: phone }),
     onSuccess: () => {
-      toast.success(method === "CASH" ? "Cash payment recorded" : "M-Pesa prompt sent to the guest's phone");
+      toast.success(
+        method === "CASH" ? "Cash payment recorded" : "M-Pesa prompt sent to the guest's phone",
+      );
       onRecorded();
       setOpen(false);
       setReservationId("");
@@ -160,7 +188,8 @@ function RecordPaymentDialog({ onRecorded }: { onRecorded: () => void }) {
       setPhone("");
       setMethod("CASH");
     },
-    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not record the payment."),
+    onError: (error: unknown) =>
+      toast.error(error instanceof Error ? error.message : "Could not record the payment."),
   });
 
   const submit = () => {
@@ -185,15 +214,17 @@ function RecordPaymentDialog({ onRecorded }: { onRecorded: () => void }) {
           <DialogTitle className="font-sans">Record payment</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-subtle -mt-2">
-          Cash is recorded immediately. M-Pesa sends a real STK push to the guest's phone — the payment stays pending
-          until they enter their PIN.
+          Cash is recorded immediately. M-Pesa sends a real STK push to the guest's phone — the
+          payment stays pending until they enter their PIN.
         </p>
         <div className="grid gap-4">
           <div>
             <Label>Reservation</Label>
             <Select value={reservationId} onValueChange={setReservationId}>
               <SelectTrigger className="mt-1.5">
-                <SelectValue placeholder={reservations.isLoading ? "Loading…" : "Select reservation"} />
+                <SelectValue
+                  placeholder={reservations.isLoading ? "Loading…" : "Select reservation"}
+                />
               </SelectTrigger>
               <SelectContent>
                 {active.map((r) => (
@@ -218,16 +249,37 @@ function RecordPaymentDialog({ onRecorded }: { onRecorded: () => void }) {
           </div>
           <div>
             <Label>Amount (KSh)</Label>
-            <Input type="number" step="0.01" className="mt-1.5" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <Input
+              type="number"
+              step="0.01"
+              className="mt-1.5"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
           </div>
           {method === "MPESA" && (
             <div>
               <Label>Guest phone</Label>
-              <Input className="mt-1.5" placeholder="2547XXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <Input
+                className="mt-1.5"
+                placeholder="2547XXXXXXXX"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+              />
             </div>
           )}
-          <button onClick={submit} disabled={record.isPending} className="btn-primary mt-2 justify-center">
-            {record.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : method === "MPESA" ? "Send STK push" : "Record cash payment"}
+          <button
+            onClick={submit}
+            disabled={record.isPending}
+            className="btn-primary mt-2 justify-center"
+          >
+            {record.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : method === "MPESA" ? (
+              "Send STK push"
+            ) : (
+              "Record cash payment"
+            )}
           </button>
         </div>
       </DialogContent>

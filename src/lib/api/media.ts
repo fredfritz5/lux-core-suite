@@ -9,7 +9,12 @@ export function listMedia(params: { category?: MediaCategory; linkedToId?: strin
   return api.get<MediaAsset[]>(`/media${qs ? `?${qs}` : ""}`);
 }
 
-export function uploadMedia(input: { file: File; category: MediaCategory; linkedToId?: string; altText?: string }) {
+export function uploadMedia(input: {
+  file: File;
+  category: MediaCategory;
+  linkedToId?: string;
+  altText?: string;
+}) {
   const formData = new FormData();
   formData.set("file", input.file);
   formData.set("category", input.category);

@@ -21,9 +21,20 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { createRoomType, updateRoomType } from "@/lib/api/tenants";
-import { ROOM_AMENITY_GROUPS, ROOM_AMENITY_LABELS, ROOM_CATEGORY_LABELS, BED_TYPE_LABELS } from "@/lib/room-taxonomy";
+import {
+  ROOM_AMENITY_GROUPS,
+  ROOM_AMENITY_LABELS,
+  ROOM_CATEGORY_LABELS,
+  BED_TYPE_LABELS,
+} from "@/lib/room-taxonomy";
 import type { BedType, RoomAmenity, RoomCategory, RoomType } from "@/lib/api/types";
 
 interface FormState {
@@ -182,7 +193,9 @@ export function RoomTypeFormDialog({
   trigger: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState<FormState>(() => (existing ? formFromExisting(existing) : blankForm()));
+  const [form, setForm] = useState<FormState>(() =>
+    existing ? formFromExisting(existing) : blankForm(),
+  );
   const queryClient = useQueryClient();
   const isEdit = Boolean(existing);
 
@@ -194,14 +207,17 @@ export function RoomTypeFormDialog({
 
   const save = useMutation({
     mutationFn: () =>
-      isEdit ? updateRoomType(existing!.id, toPayload(form)) : createRoomType({ propertyId, ...toPayload(form) }),
+      isEdit
+        ? updateRoomType(existing!.id, toPayload(form))
+        : createRoomType({ propertyId, ...toPayload(form) }),
     onSuccess: () => {
       toast.success(isEdit ? "Room type updated" : "Room type added");
       queryClient.invalidateQueries({ queryKey: ["room-types", propertyId] });
       setOpen(false);
       if (!isEdit) setForm(blankForm());
     },
-    onError: () => toast.error(isEdit ? "Could not update the room type." : "Could not add the room type."),
+    onError: () =>
+      toast.error(isEdit ? "Could not update the room type." : "Could not add the room type."),
   });
 
   return (
@@ -209,7 +225,9 @@ export function RoomTypeFormDialog({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="font-sans">{isEdit ? `Edit ${existing!.name}` : "New room type"}</DialogTitle>
+          <DialogTitle className="font-sans">
+            {isEdit ? `Edit ${existing!.name}` : "New room type"}
+          </DialogTitle>
         </DialogHeader>
 
         <Tabs defaultValue="basics">
@@ -224,11 +242,19 @@ export function RoomTypeFormDialog({
           <TabsContent value="basics" className="space-y-4">
             <div>
               <Label>Name</Label>
-              <Input className="mt-1.5" value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Club Superior King" />
+              <Input
+                className="mt-1.5"
+                value={form.name}
+                onChange={(e) => set("name", e.target.value)}
+                placeholder="e.g. Club Superior King"
+              />
             </div>
             <div>
               <Label>Category</Label>
-              <Select value={form.category} onValueChange={(v) => set("category", v as RoomCategory)}>
+              <Select
+                value={form.category}
+                onValueChange={(v) => set("category", v as RoomCategory)}
+              >
                 <SelectTrigger className="mt-1.5">
                   <SelectValue />
                 </SelectTrigger>
@@ -243,7 +269,12 @@ export function RoomTypeFormDialog({
             </div>
             <div>
               <Label>Description</Label>
-              <Textarea className="mt-1.5" value={form.description} onChange={(e) => set("description", e.target.value)} rows={3} />
+              <Textarea
+                className="mt-1.5"
+                value={form.description}
+                onChange={(e) => set("description", e.target.value)}
+                rows={3}
+              />
             </div>
             <label className="flex items-center gap-2 text-sm">
               <Switch checked={form.visibility} onCheckedChange={(v) => set("visibility", v)} />
@@ -255,27 +286,63 @@ export function RoomTypeFormDialog({
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label>Max adults</Label>
-                <Input className="mt-1.5" type="number" min={1} value={form.maxAdults} onChange={(e) => set("maxAdults", e.target.value)} />
+                <Input
+                  className="mt-1.5"
+                  type="number"
+                  min={1}
+                  value={form.maxAdults}
+                  onChange={(e) => set("maxAdults", e.target.value)}
+                />
               </div>
               <div>
                 <Label>Max children</Label>
-                <Input className="mt-1.5" type="number" min={0} value={form.maxChildren} onChange={(e) => set("maxChildren", e.target.value)} />
+                <Input
+                  className="mt-1.5"
+                  type="number"
+                  min={0}
+                  value={form.maxChildren}
+                  onChange={(e) => set("maxChildren", e.target.value)}
+                />
               </div>
               <div>
                 <Label>Max occupancy</Label>
-                <Input className="mt-1.5" type="number" min={1} value={form.maxOccupancy} onChange={(e) => set("maxOccupancy", e.target.value)} />
+                <Input
+                  className="mt-1.5"
+                  type="number"
+                  min={1}
+                  value={form.maxOccupancy}
+                  onChange={(e) => set("maxOccupancy", e.target.value)}
+                />
               </div>
               <div>
                 <Label>Number of beds</Label>
-                <Input className="mt-1.5" type="number" min={1} value={form.numberOfBeds} onChange={(e) => set("numberOfBeds", e.target.value)} />
+                <Input
+                  className="mt-1.5"
+                  type="number"
+                  min={1}
+                  value={form.numberOfBeds}
+                  onChange={(e) => set("numberOfBeds", e.target.value)}
+                />
               </div>
               <div>
                 <Label>Size (sqm)</Label>
-                <Input className="mt-1.5" type="number" min={0} value={form.sizeSqm} onChange={(e) => set("sizeSqm", e.target.value)} />
+                <Input
+                  className="mt-1.5"
+                  type="number"
+                  min={0}
+                  value={form.sizeSqm}
+                  onChange={(e) => set("sizeSqm", e.target.value)}
+                />
               </div>
               <div>
                 <Label>Size (sqft)</Label>
-                <Input className="mt-1.5" type="number" min={0} value={form.sizeSqft} onChange={(e) => set("sizeSqft", e.target.value)} />
+                <Input
+                  className="mt-1.5"
+                  type="number"
+                  min={0}
+                  value={form.sizeSqft}
+                  onChange={(e) => set("sizeSqft", e.target.value)}
+                />
               </div>
             </div>
             <div>
@@ -285,7 +352,9 @@ export function RoomTypeFormDialog({
                   <label key={bt} className="flex items-center gap-2 text-sm">
                     <Checkbox
                       checked={form.bedConfiguration.includes(bt)}
-                      onCheckedChange={() => set("bedConfiguration", toggleInArray(form.bedConfiguration, bt))}
+                      onCheckedChange={() =>
+                        set("bedConfiguration", toggleInArray(form.bedConfiguration, bt))
+                      }
                     />
                     {BED_TYPE_LABELS[bt]}
                   </label>
@@ -298,23 +367,54 @@ export function RoomTypeFormDialog({
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label>Base price / night (KSh)</Label>
-                <Input className="mt-1.5" type="number" min={0} value={form.basePrice} onChange={(e) => set("basePrice", e.target.value)} required />
+                <Input
+                  className="mt-1.5"
+                  type="number"
+                  min={0}
+                  value={form.basePrice}
+                  onChange={(e) => set("basePrice", e.target.value)}
+                  required
+                />
               </div>
               <div>
                 <Label>Weekend price</Label>
-                <Input className="mt-1.5" type="number" min={0} value={form.weekendPrice} onChange={(e) => set("weekendPrice", e.target.value)} />
+                <Input
+                  className="mt-1.5"
+                  type="number"
+                  min={0}
+                  value={form.weekendPrice}
+                  onChange={(e) => set("weekendPrice", e.target.value)}
+                />
               </div>
               <div>
                 <Label>Holiday price</Label>
-                <Input className="mt-1.5" type="number" min={0} value={form.holidayPrice} onChange={(e) => set("holidayPrice", e.target.value)} />
+                <Input
+                  className="mt-1.5"
+                  type="number"
+                  min={0}
+                  value={form.holidayPrice}
+                  onChange={(e) => set("holidayPrice", e.target.value)}
+                />
               </div>
               <div>
                 <Label>Extra adult charge</Label>
-                <Input className="mt-1.5" type="number" min={0} value={form.extraAdultCharge} onChange={(e) => set("extraAdultCharge", e.target.value)} />
+                <Input
+                  className="mt-1.5"
+                  type="number"
+                  min={0}
+                  value={form.extraAdultCharge}
+                  onChange={(e) => set("extraAdultCharge", e.target.value)}
+                />
               </div>
               <div>
                 <Label>Extra child charge</Label>
-                <Input className="mt-1.5" type="number" min={0} value={form.extraChildCharge} onChange={(e) => set("extraChildCharge", e.target.value)} />
+                <Input
+                  className="mt-1.5"
+                  type="number"
+                  min={0}
+                  value={form.extraChildCharge}
+                  onChange={(e) => set("extraChildCharge", e.target.value)}
+                />
               </div>
             </div>
           </TabsContent>
@@ -331,7 +431,9 @@ export function RoomTypeFormDialog({
                         <label key={a} className="flex items-center gap-2 text-sm">
                           <Checkbox
                             checked={form.amenities.includes(a)}
-                            onCheckedChange={() => set("amenities", toggleInArray(form.amenities, a))}
+                            onCheckedChange={() =>
+                              set("amenities", toggleInArray(form.amenities, a))
+                            }
                           />
                           {ROOM_AMENITY_LABELS[a]}
                         </label>
@@ -346,54 +448,111 @@ export function RoomTypeFormDialog({
           <TabsContent value="policies" className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <label className="flex items-center gap-2 text-sm">
-                <Switch checked={form.smokingAllowed} onCheckedChange={(v) => set("smokingAllowed", v)} /> Smoking allowed
+                <Switch
+                  checked={form.smokingAllowed}
+                  onCheckedChange={(v) => set("smokingAllowed", v)}
+                />{" "}
+                Smoking allowed
               </label>
               <label className="flex items-center gap-2 text-sm">
-                <Switch checked={form.petsAllowed} onCheckedChange={(v) => set("petsAllowed", v)} /> Pets allowed
+                <Switch checked={form.petsAllowed} onCheckedChange={(v) => set("petsAllowed", v)} />{" "}
+                Pets allowed
               </label>
               <label className="flex items-center gap-2 text-sm">
-                <Switch checked={form.partiesAllowed} onCheckedChange={(v) => set("partiesAllowed", v)} /> Parties allowed
+                <Switch
+                  checked={form.partiesAllowed}
+                  onCheckedChange={(v) => set("partiesAllowed", v)}
+                />{" "}
+                Parties allowed
               </label>
               <label className="flex items-center gap-2 text-sm">
-                <Switch checked={form.extraBedAllowed} onCheckedChange={(v) => set("extraBedAllowed", v)} /> Extra bed allowed
+                <Switch
+                  checked={form.extraBedAllowed}
+                  onCheckedChange={(v) => set("extraBedAllowed", v)}
+                />{" "}
+                Extra bed allowed
               </label>
               <label className="flex items-center gap-2 text-sm">
-                <Switch checked={form.childrenAllowed} onCheckedChange={(v) => set("childrenAllowed", v)} /> Children allowed
+                <Switch
+                  checked={form.childrenAllowed}
+                  onCheckedChange={(v) => set("childrenAllowed", v)}
+                />{" "}
+                Children allowed
               </label>
               <label className="flex items-center gap-2 text-sm">
-                <Switch checked={form.instantBooking} onCheckedChange={(v) => set("instantBooking", v)} /> Instant booking
+                <Switch
+                  checked={form.instantBooking}
+                  onCheckedChange={(v) => set("instantBooking", v)}
+                />{" "}
+                Instant booking
               </label>
             </div>
             <div className="grid grid-cols-3 gap-4">
               <div>
                 <Label>Min stay (nights)</Label>
-                <Input className="mt-1.5" type="number" min={1} value={form.minStay} onChange={(e) => set("minStay", e.target.value)} />
+                <Input
+                  className="mt-1.5"
+                  type="number"
+                  min={1}
+                  value={form.minStay}
+                  onChange={(e) => set("minStay", e.target.value)}
+                />
               </div>
               <div>
                 <Label>Max stay (nights)</Label>
-                <Input className="mt-1.5" type="number" min={1} value={form.maxStay} onChange={(e) => set("maxStay", e.target.value)} />
+                <Input
+                  className="mt-1.5"
+                  type="number"
+                  min={1}
+                  value={form.maxStay}
+                  onChange={(e) => set("maxStay", e.target.value)}
+                />
               </div>
               <div>
                 <Label>Advance booking (days)</Label>
-                <Input className="mt-1.5" type="number" min={0} value={form.advanceBookingWindowDays} onChange={(e) => set("advanceBookingWindowDays", e.target.value)} />
+                <Input
+                  className="mt-1.5"
+                  type="number"
+                  min={0}
+                  value={form.advanceBookingWindowDays}
+                  onChange={(e) => set("advanceBookingWindowDays", e.target.value)}
+                />
               </div>
             </div>
             <div>
               <Label>Cancellation policy</Label>
-              <Textarea className="mt-1.5" rows={2} value={form.cancellationPolicy} onChange={(e) => set("cancellationPolicy", e.target.value)} />
+              <Textarea
+                className="mt-1.5"
+                rows={2}
+                value={form.cancellationPolicy}
+                onChange={(e) => set("cancellationPolicy", e.target.value)}
+              />
             </div>
             <div>
               <Label>Refund policy</Label>
-              <Textarea className="mt-1.5" rows={2} value={form.refundPolicy} onChange={(e) => set("refundPolicy", e.target.value)} />
+              <Textarea
+                className="mt-1.5"
+                rows={2}
+                value={form.refundPolicy}
+                onChange={(e) => set("refundPolicy", e.target.value)}
+              />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label>Video tour URL</Label>
-                <Input className="mt-1.5" value={form.videoTourUrl} onChange={(e) => set("videoTourUrl", e.target.value)} />
+                <Input
+                  className="mt-1.5"
+                  value={form.videoTourUrl}
+                  onChange={(e) => set("videoTourUrl", e.target.value)}
+                />
               </div>
               <div>
                 <Label>360° tour URL</Label>
-                <Input className="mt-1.5" value={form.tour360Url} onChange={(e) => set("tour360Url", e.target.value)} />
+                <Input
+                  className="mt-1.5"
+                  value={form.tour360Url}
+                  onChange={(e) => set("tour360Url", e.target.value)}
+                />
               </div>
             </div>
           </TabsContent>
@@ -410,7 +569,13 @@ export function RoomTypeFormDialog({
           disabled={save.isPending}
           className="btn-primary mt-2 justify-center"
         >
-          {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : isEdit ? "Save changes" : "Create room type"}
+          {save.isPending ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : isEdit ? (
+            "Save changes"
+          ) : (
+            "Create room type"
+          )}
         </button>
       </DialogContent>
     </Dialog>

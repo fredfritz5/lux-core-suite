@@ -1,7 +1,14 @@
 import { api } from "./client";
-import type { MaintenanceCategory, MaintenancePriority, MaintenanceStatus, MaintenanceTask } from "./types";
+import type {
+  MaintenanceCategory,
+  MaintenancePriority,
+  MaintenanceStatus,
+  MaintenanceTask,
+} from "./types";
 
-export function listMaintenanceTasks(filters: { propertyId?: string; status?: MaintenanceStatus } = {}) {
+export function listMaintenanceTasks(
+  filters: { propertyId?: string; status?: MaintenanceStatus } = {},
+) {
   const params = new URLSearchParams();
   if (filters.propertyId) params.set("propertyId", filters.propertyId);
   if (filters.status) params.set("status", filters.status);
@@ -29,7 +36,10 @@ export function startMaintenanceTask(id: string) {
   return api.patch<MaintenanceTask>(`/maintenance-tasks/${id}/start`, {});
 }
 
-export function completeMaintenanceTask(id: string, input: { resolutionNotes?: string; cost?: number } = {}) {
+export function completeMaintenanceTask(
+  id: string,
+  input: { resolutionNotes?: string; cost?: number } = {},
+) {
   return api.patch<MaintenanceTask>(`/maintenance-tasks/${id}/complete`, input);
 }
 

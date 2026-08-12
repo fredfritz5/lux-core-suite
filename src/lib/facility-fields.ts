@@ -25,7 +25,16 @@ export const FACILITY_TYPE_FIELDS: Partial<Record<FacilityType, FieldDef[]>> = {
       key: "seatingStyle",
       label: "Seating style",
       kind: "select",
-      options: ["Theatre", "Banquet", "Classroom", "Boardroom", "U-Shape", "Cabaret", "Cocktail", "Hollow Square"],
+      options: [
+        "Theatre",
+        "Banquet",
+        "Classroom",
+        "Boardroom",
+        "U-Shape",
+        "Cabaret",
+        "Cocktail",
+        "Hollow Square",
+      ],
     },
     {
       key: "avEquipment",
@@ -116,13 +125,22 @@ export const FACILITY_TYPE_FIELDS: Partial<Record<FacilityType, FieldDef[]>> = {
       key: "equipment",
       label: "Equipment",
       kind: "textarea",
-      placeholder: "Treadmills, Cross Trainers, Exercise Bikes, Bench Press, Squat Rack, Free Weights...",
+      placeholder:
+        "Treadmills, Cross Trainers, Exercise Bikes, Bench Press, Squat Rack, Free Weights...",
     },
     {
       key: "facilities",
       label: "Facilities",
       kind: "checkboxes",
-      options: ["Personal Trainer", "Changing Rooms", "Lockers", "Sauna", "Steam Room", "Towels", "Water Station"],
+      options: [
+        "Personal Trainer",
+        "Changing Rooms",
+        "Lockers",
+        "Sauna",
+        "Steam Room",
+        "Towels",
+        "Water Station",
+      ],
     },
   ],
   SPA: [
@@ -161,7 +179,14 @@ export const FACILITY_TYPE_FIELDS: Partial<Record<FacilityType, FieldDef[]>> = {
       key: "view",
       label: "View",
       kind: "select",
-      options: ["Ocean View", "Garden View", "Pool View", "City View", "Mountain View", "No Special View"],
+      options: [
+        "Ocean View",
+        "Garden View",
+        "Pool View",
+        "City View",
+        "Mountain View",
+        "No Special View",
+      ],
     },
   ],
 };

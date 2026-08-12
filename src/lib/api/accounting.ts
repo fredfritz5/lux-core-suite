@@ -15,11 +15,15 @@ export function createExpense(input: {
 }
 
 export function getAccountingSummary(propertyId?: string) {
-  return api.get<AccountingSummary>(propertyId ? `/accounting/summary?propertyId=${propertyId}` : "/accounting/summary");
+  return api.get<AccountingSummary>(
+    propertyId ? `/accounting/summary?propertyId=${propertyId}` : "/accounting/summary",
+  );
 }
 
 export function getRevenueByDepartment(propertyId?: string) {
   return api.get<RevenueByDepartment>(
-    propertyId ? `/accounting/revenue-by-department?propertyId=${propertyId}` : "/accounting/revenue-by-department",
+    propertyId
+      ? `/accounting/revenue-by-department?propertyId=${propertyId}`
+      : "/accounting/revenue-by-department",
   );
 }

@@ -42,25 +42,34 @@ function StaffLogin() {
         <img src={heroLobby} alt="" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-br from-black/60 to-black/30" />
         <div className="absolute inset-0 p-16 flex flex-col justify-between text-white">
-          <Link to="/" className="font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</Link>
+          <Link to="/" className="font-display text-2xl">
+            Hospitality<span className="text-primary">.</span>Core
+          </Link>
           <div className="max-w-md">
             <div className="eyebrow !text-white/70">Operations Platform</div>
             <h1 className="display-lg mt-4">Sign in to your station.</h1>
-            <p className="mt-4 text-white/70 leading-relaxed">Front Desk, Housekeeping, Kitchen, Laundry, Security, Admin, Owner. The interface adapts to your role.</p>
+            <p className="mt-4 text-white/70 leading-relaxed">
+              Front Desk, Housekeeping, Kitchen, Laundry, Security, Admin, Owner. The interface
+              adapts to your role.
+            </p>
           </div>
         </div>
       </div>
 
       <div className="bg-background flex items-center justify-center p-8">
         <div className="w-full max-w-md">
-          <div className="lg:hidden mb-8 font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</div>
+          <div className="lg:hidden mb-8 font-display text-2xl">
+            Hospitality<span className="text-primary">.</span>Core
+          </div>
           <div className="eyebrow">Staff Access</div>
           <h2 className="display-md mt-3">Welcome back.</h2>
           <p className="mt-3 text-subtle">Please sign in with your operational credentials.</p>
 
           <form onSubmit={submit} className="mt-10 grid gap-6">
             <label className="block border-b border-foreground/60 pb-2">
-              <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">Employee email</span>
+              <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">
+                Employee email
+              </span>
               <input
                 type="email"
                 required
@@ -82,15 +91,27 @@ function StaffLogin() {
               />
             </label>
             {error && <p className="text-sm text-destructive">{error}</p>}
-            <button type="submit" disabled={login.isPending} className="btn-primary mt-4 disabled:opacity-50">
-              {login.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
+            <button
+              type="submit"
+              disabled={login.isPending}
+              className="btn-primary mt-4 disabled:opacity-50"
+            >
+              {login.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <KeyRound className="h-4 w-4" />
+              )}
               Sign in
             </button>
           </form>
 
           <div className="mt-10 pt-6 border-t border-hairline text-sm text-subtle flex flex-wrap gap-4">
-            <Link to="/portal" className="link-underline">New property? Create an account</Link>
-            <Link to="/" className="link-underline ml-auto">← Public site</Link>
+            <Link to="/portal" className="link-underline">
+              New property? Create an account
+            </Link>
+            <Link to="/" className="link-underline ml-auto">
+              ← Public site
+            </Link>
           </div>
         </div>
       </div>

@@ -18,7 +18,13 @@ import type { TenantSettings } from "@/lib/api/types";
 //
 // Shared between /dashboard/settings and the Website Builder's Domain
 // module — same real backend endpoint, one implementation.
-export function DomainModule({ tenant, canEditDomain }: { tenant: TenantSettings; canEditDomain: boolean }) {
+export function DomainModule({
+  tenant,
+  canEditDomain,
+}: {
+  tenant: TenantSettings;
+  canEditDomain: boolean;
+}) {
   const queryClient = useQueryClient();
   const [copied, setCopied] = useState(false);
   const [domainInput, setDomainInput] = useState(tenant.domain ?? "");
@@ -41,7 +47,9 @@ export function DomainModule({ tenant, canEditDomain }: { tenant: TenantSettings
     },
     onError: (error: unknown) =>
       toast.error(
-        error instanceof ApiError ? error.message : "Could not connect that domain. Please try again.",
+        error instanceof ApiError
+          ? error.message
+          : "Could not connect that domain. Please try again.",
       ),
   });
 
@@ -64,7 +72,12 @@ export function DomainModule({ tenant, canEditDomain }: { tenant: TenantSettings
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             {copied ? "Copied" : "Copy"}
           </button>
-          <a href={liveLink ?? previewLink} target="_blank" rel="noreferrer" className="btn-ghost text-xs">
+          <a
+            href={liveLink ?? previewLink}
+            target="_blank"
+            rel="noreferrer"
+            className="btn-ghost text-xs"
+          >
             <ExternalLink className="h-3.5 w-3.5" /> Open
           </a>
         </div>
@@ -73,8 +86,8 @@ export function DomainModule({ tenant, canEditDomain }: { tenant: TenantSettings
       <div className="border-t border-hairline pt-6">
         <Label>Your own domain (optional)</Label>
         <p className="mt-1 text-sm text-subtle">
-          Point your domain's DNS at this platform, then enter it here to serve your guest site there instead
-          of the preview link.
+          Point your domain's DNS at this platform, then enter it here to serve your guest site
+          there instead of the preview link.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Input
@@ -95,7 +108,9 @@ export function DomainModule({ tenant, canEditDomain }: { tenant: TenantSettings
             </button>
           )}
         </div>
-        {!canEditDomain && <p className="mt-2 text-xs text-subtle">Only an Owner can change the connected domain.</p>}
+        {!canEditDomain && (
+          <p className="mt-2 text-xs text-subtle">Only an Owner can change the connected domain.</p>
+        )}
       </div>
     </div>
   );

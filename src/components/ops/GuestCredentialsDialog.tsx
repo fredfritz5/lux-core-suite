@@ -18,7 +18,9 @@ export function GuestCredentialsDialog({
   onClose: () => void;
 }) {
   const copyBoth = () => {
-    navigator.clipboard.writeText(`Username: ${result.username}\nTemporary password: ${result.temporaryPassword}`);
+    navigator.clipboard.writeText(
+      `Username: ${result.username}\nTemporary password: ${result.temporaryPassword}`,
+    );
     toast.success("Copied");
   };
 
@@ -35,12 +37,18 @@ export function GuestCredentialsDialog({
         </p>
         <div className="border border-hairline p-4 space-y-4">
           <div>
-            <div className="text-[10px] uppercase tracking-widest text-subtle">Username (email)</div>
+            <div className="text-[10px] uppercase tracking-widest text-subtle">
+              Username (email)
+            </div>
             <div className="mt-1 font-mono text-sm">{result.username}</div>
           </div>
           <div>
-            <div className="text-[10px] uppercase tracking-widest text-subtle">Temporary password</div>
-            <div className="mt-1 font-mono text-xl font-semibold tracking-wide">{result.temporaryPassword}</div>
+            <div className="text-[10px] uppercase tracking-widest text-subtle">
+              Temporary password
+            </div>
+            <div className="mt-1 font-mono text-xl font-semibold tracking-wide">
+              {result.temporaryPassword}
+            </div>
           </div>
         </div>
         {!result.emailSent && result.emailError && (

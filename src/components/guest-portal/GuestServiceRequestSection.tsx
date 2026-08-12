@@ -2,7 +2,13 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api/client";
@@ -76,9 +82,18 @@ export function GuestServiceRequestSection({
           </div>
           <div>
             <Label>Details (optional)</Label>
-            <Textarea className="mt-1.5" rows={3} value={details} onChange={(e) => setDetails(e.target.value)} />
+            <Textarea
+              className="mt-1.5"
+              rows={3}
+              value={details}
+              onChange={(e) => setDetails(e.target.value)}
+            />
           </div>
-          <button onClick={() => submit.mutate()} disabled={submit.isPending} className="btn-primary mt-2 justify-center">
+          <button
+            onClick={() => submit.mutate()}
+            disabled={submit.isPending}
+            className="btn-primary mt-2 justify-center"
+          >
             {submit.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Send request"}
           </button>
         </div>
@@ -104,7 +119,9 @@ export function GuestServiceRequestSection({
                       {r.details && <p className="mt-0.5 text-xs text-subtle">{r.details}</p>}
                       <div className="mt-1 text-[11px] text-subtle">{formatDate(r.createdAt)}</div>
                     </div>
-                    <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[r.status]}`}>
+                    <span
+                      className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[r.status]}`}
+                    >
                       {STATUS_LABEL[r.status]}
                     </span>
                   </li>

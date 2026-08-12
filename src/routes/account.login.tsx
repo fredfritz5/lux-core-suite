@@ -40,18 +40,24 @@ function GuestLoginPage() {
         <img src={roomSuite} alt="" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-br from-black/60 to-black/30" />
         <div className="absolute inset-0 p-16 flex flex-col justify-between text-white">
-          <Link to="/" className="font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</Link>
+          <Link to="/" className="font-display text-2xl">
+            Hospitality<span className="text-primary">.</span>Core
+          </Link>
           <div className="max-w-md">
             <div className="eyebrow !text-white/70">Guest Portal</div>
             <h1 className="display-lg mt-4">Your stay, at a glance.</h1>
-            <p className="mt-4 text-white/70 leading-relaxed">Upcoming reservations, invoices, and facility bookings — all in one place.</p>
+            <p className="mt-4 text-white/70 leading-relaxed">
+              Upcoming reservations, invoices, and facility bookings — all in one place.
+            </p>
           </div>
         </div>
       </div>
 
       <div className="bg-background flex items-center justify-center p-8">
         <div className="w-full max-w-md">
-          <div className="lg:hidden mb-8 font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</div>
+          <div className="lg:hidden mb-8 font-display text-2xl">
+            Hospitality<span className="text-primary">.</span>Core
+          </div>
           <div className="eyebrow">Guest Access</div>
           <h2 className="display-md mt-3">Welcome back.</h2>
           <p className="mt-3 text-subtle">Sign in to manage your reservations.</p>
@@ -81,17 +87,35 @@ function GuestLoginPage() {
             </label>
             {error && <p className="text-sm text-destructive">{error}</p>}
             <div className="flex items-center justify-between -mt-2">
-              <Link to="/account/forgot-password" className="link-underline text-xs text-subtle">Forgot password?</Link>
+              <Link to="/account/forgot-password" className="link-underline text-xs text-subtle">
+                Forgot password?
+              </Link>
             </div>
-            <button type="submit" disabled={login.isPending} className="btn-primary mt-4 disabled:opacity-50">
-              {login.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
+            <button
+              type="submit"
+              disabled={login.isPending}
+              className="btn-primary mt-4 disabled:opacity-50"
+            >
+              {login.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <KeyRound className="h-4 w-4" />
+              )}
               Sign in
             </button>
           </form>
 
           <div className="mt-10 pt-6 border-t border-hairline text-sm text-subtle flex flex-wrap gap-4">
-            <Link to="/account/register" search={{ phone: "", email: "" }} className="link-underline">Booked before? Activate your account</Link>
-            <Link to="/" className="link-underline ml-auto">← Public site</Link>
+            <Link
+              to="/account/register"
+              search={{ phone: "", email: "" }}
+              className="link-underline"
+            >
+              Booked before? Activate your account
+            </Link>
+            <Link to="/" className="link-underline ml-auto">
+              ← Public site
+            </Link>
           </div>
         </div>
       </div>

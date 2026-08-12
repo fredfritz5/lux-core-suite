@@ -14,7 +14,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -33,7 +39,9 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { InventoryCategory, InventoryDepartment, InventoryItem } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/inventory")({
-  head: () => ({ meta: [{ title: "Inventory — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Inventory — Hospitality Core" }, { name: "robots", content: "noindex" }],
+  }),
   component: () => (
     <PropertyProvider>
       <InventoryPage />
@@ -63,12 +71,24 @@ function isLowStock(item: InventoryItem) {
 }
 
 function InventoryPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "HOUSEKEEPING", "KITCHEN", "LAUNDRY", "ACCOUNTING"]);
+  const { user, isLoading, isReady } = useRequireAuth([
+    "OWNER",
+    "GM",
+    "HOUSEKEEPING",
+    "KITCHEN",
+    "LAUNDRY",
+    "ACCOUNTING",
+  ]);
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 
-  const permissions = useQuery({ queryKey: ["my-permissions"], queryFn: getMyPermissions, enabled: isReady });
-  const canManage = (permissions.data?.resources ?? []).includes("inventory_manage") || user?.role === "OWNER";
+  const permissions = useQuery({
+    queryKey: ["my-permissions"],
+    queryFn: getMyPermissions,
+    enabled: isReady,
+  });
+  const canManage =
+    (permissions.data?.resources ?? []).includes("inventory_manage") || user?.role === "OWNER";
 
   const items = useQuery({
     queryKey: ["inventory-items", filterPropertyId],
@@ -77,12 +97,40 @@ function InventoryPage() {
   });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["inventory-items"] });
-  const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
+  const onError = (error: unknown) =>
+    toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
 
-  const doReceive = useMutation({ mutationFn: ({ id, ...rest }: { id: string; quantity: number; note?: string }) => receiveStock(id, rest), onSuccess: invalidate, onError });
-  const doConsume = useMutation({ mutationFn: ({ id, ...rest }: { id: string; quantity: number; department?: InventoryDepartment; note?: string }) => recordConsumption(id, rest), onSuccess: invalidate, onError });
-  const doWaste = useMutation({ mutationFn: ({ id, ...rest }: { id: string; quantity: number; note?: string }) => recordWastage(id, rest), onSuccess: invalidate, onError });
-  const doAdjust = useMutation({ mutationFn: ({ id, ...rest }: { id: string; delta: number; note?: string }) => adjustStock(id, rest), onSuccess: invalidate, onError });
+  const doReceive = useMutation({
+    mutationFn: ({ id, ...rest }: { id: string; quantity: number; note?: string }) =>
+      receiveStock(id, rest),
+    onSuccess: invalidate,
+    onError,
+  });
+  const doConsume = useMutation({
+    mutationFn: ({
+      id,
+      ...rest
+    }: {
+      id: string;
+      quantity: number;
+      department?: InventoryDepartment;
+      note?: string;
+    }) => recordConsumption(id, rest),
+    onSuccess: invalidate,
+    onError,
+  });
+  const doWaste = useMutation({
+    mutationFn: ({ id, ...rest }: { id: string; quantity: number; note?: string }) =>
+      recordWastage(id, rest),
+    onSuccess: invalidate,
+    onError,
+  });
+  const doAdjust = useMutation({
+    mutationFn: ({ id, ...rest }: { id: string; delta: number; note?: string }) =>
+      adjustStock(id, rest),
+    onSuccess: invalidate,
+    onError,
+  });
 
   if (isLoading || !isReady) {
     return (
@@ -96,7 +144,12 @@ function InventoryPage() {
   const lowStock = all.filter(isLowStock);
 
   return (
-    <OpsShell brand="Hospitality" role={`Inventory · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell
+      brand="Hospitality"
+      role={`Inventory · ${user!.email}`}
+      items={[]}
+      navRole={user!.role}
+    >
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Boxes className="h-5 w-5 text-primary" />
@@ -107,11 +160,17 @@ function InventoryPage() {
           {canManage && <NewItemDialog onCreated={invalidate} />}
         </div>
       </div>
-      <p className="mt-2 text-sm text-subtle">Stock on hand, logged usage by department, and what needs reordering.</p>
+      <p className="mt-2 text-sm text-subtle">
+        Stock on hand, logged usage by department, and what needs reordering.
+      </p>
 
       <div className="mt-6 grid gap-4 grid-cols-2 md:grid-cols-4">
         <StatCard label="Items tracked" value={String(all.length)} />
-        <StatCard label="Below par level" value={String(lowStock.length)} tone={lowStock.length > 0 ? "primary" : "default"} />
+        <StatCard
+          label="Below par level"
+          value={String(lowStock.length)}
+          tone={lowStock.length > 0 ? "primary" : "default"}
+        />
       </div>
 
       <div className="mt-8">
@@ -165,7 +224,11 @@ function ItemRow({
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <div className="text-sm font-medium">{item.name}</div>
-          {low && <span className="px-1.5 py-0.5 text-[9px] uppercase tracking-wide font-medium bg-destructive/15 text-destructive">Below par</span>}
+          {low && (
+            <span className="px-1.5 py-0.5 text-[9px] uppercase tracking-wide font-medium bg-destructive/15 text-destructive">
+              Below par
+            </span>
+          )}
         </div>
         <div className="mt-0.5 text-[11px] text-subtle">
           {CATEGORY_LABELS[item.category]} · {item.supplier?.name ?? "No supplier set"}
@@ -177,7 +240,9 @@ function ItemRow({
           <div className="text-sm font-semibold tabular-nums">
             {Number(item.currentQuantity).toLocaleString()} {item.unit}
           </div>
-          <div className="text-[10px] text-subtle">par {Number(item.parLevel).toLocaleString()}</div>
+          <div className="text-[10px] text-subtle">
+            par {Number(item.parLevel).toLocaleString()}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -185,7 +250,11 @@ function ItemRow({
           <QuantityDialog label="Log wastage" triggerClass="btn-ghost" onSubmit={onWaste} />
           {canManage && (
             <>
-              <QuantityDialog label="Receive stock" triggerClass="btn-primary" onSubmit={onReceive} />
+              <QuantityDialog
+                label="Receive stock"
+                triggerClass="btn-primary"
+                onSubmit={onReceive}
+              />
               <AdjustDialog onAdjust={onAdjust} />
               {low && <CreatePurchaseOrderDialog item={item} />}
             </>
@@ -196,7 +265,11 @@ function ItemRow({
   );
 }
 
-function ConsumeDialog({ onConsume }: { onConsume: (input: { quantity: number; department?: InventoryDepartment; note?: string }) => void }) {
+function ConsumeDialog({
+  onConsume,
+}: {
+  onConsume: (input: { quantity: number; department?: InventoryDepartment; note?: string }) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [quantity, setQuantity] = useState("");
   const [department, setDepartment] = useState<InventoryDepartment | "">("");
@@ -225,11 +298,20 @@ function ConsumeDialog({ onConsume }: { onConsume: (input: { quantity: number; d
         <div className="grid gap-4">
           <div>
             <Label>Quantity used</Label>
-            <Input className="mt-1.5" type="number" min={0} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+            <Input
+              className="mt-1.5"
+              type="number"
+              min={0}
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value)}
+            />
           </div>
           <div>
             <Label>Department (optional)</Label>
-            <Select value={department} onValueChange={(v) => setDepartment(v as InventoryDepartment)}>
+            <Select
+              value={department}
+              onValueChange={(v) => setDepartment(v as InventoryDepartment)}
+            >
               <SelectTrigger className="mt-1.5">
                 <SelectValue placeholder="Which department used it" />
               </SelectTrigger>
@@ -244,7 +326,12 @@ function ConsumeDialog({ onConsume }: { onConsume: (input: { quantity: number; d
           </div>
           <div>
             <Label>Note (optional)</Label>
-            <Textarea className="mt-1.5" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+            <Textarea
+              className="mt-1.5"
+              rows={2}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
           </div>
           <button onClick={submit} className="btn-primary mt-2 justify-center">
             Log usage
@@ -290,11 +377,22 @@ function QuantityDialog({
         <div className="grid gap-4">
           <div>
             <Label>Quantity</Label>
-            <Input className="mt-1.5" type="number" min={0} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+            <Input
+              className="mt-1.5"
+              type="number"
+              min={0}
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value)}
+            />
           </div>
           <div>
             <Label>Note (optional)</Label>
-            <Textarea className="mt-1.5" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+            <Textarea
+              className="mt-1.5"
+              rows={2}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
           </div>
           <button onClick={submit} className="btn-primary mt-2 justify-center">
             {label}
@@ -305,7 +403,11 @@ function QuantityDialog({
   );
 }
 
-function AdjustDialog({ onAdjust }: { onAdjust: (input: { delta: number; note?: string }) => void }) {
+function AdjustDialog({
+  onAdjust,
+}: {
+  onAdjust: (input: { delta: number; note?: string }) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [direction, setDirection] = useState<"increase" | "decrease">("increase");
   const [magnitude, setMagnitude] = useState("");
@@ -338,7 +440,10 @@ function AdjustDialog({ onAdjust }: { onAdjust: (input: { delta: number; note?: 
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label>Direction</Label>
-              <Select value={direction} onValueChange={(v) => setDirection(v as "increase" | "decrease")}>
+              <Select
+                value={direction}
+                onValueChange={(v) => setDirection(v as "increase" | "decrease")}
+              >
                 <SelectTrigger className="mt-1.5">
                   <SelectValue />
                 </SelectTrigger>
@@ -350,12 +455,24 @@ function AdjustDialog({ onAdjust }: { onAdjust: (input: { delta: number; note?: 
             </div>
             <div>
               <Label>By how much</Label>
-              <Input className="mt-1.5" type="number" min={0} value={magnitude} onChange={(e) => setMagnitude(e.target.value)} />
+              <Input
+                className="mt-1.5"
+                type="number"
+                min={0}
+                value={magnitude}
+                onChange={(e) => setMagnitude(e.target.value)}
+              />
             </div>
           </div>
           <div>
             <Label>Reason</Label>
-            <Textarea className="mt-1.5" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Physical count didn't match the system" />
+            <Textarea
+              className="mt-1.5"
+              rows={2}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Physical count didn't match the system"
+            />
           </div>
           <button onClick={submit} className="btn-primary mt-2 justify-center">
             Save correction
@@ -400,11 +517,20 @@ function CreatePurchaseOrderDialog({ item }: { item: InventoryItem }) {
         <div className="grid gap-4">
           <p className="text-xs text-subtle">
             Creates a purchase order with {item.supplier?.name} for{" "}
-            {item.reorderQuantity ? `${Number(item.reorderQuantity).toLocaleString()} ${item.unit}` : "restocking"}. Manage it further from Suppliers.
+            {item.reorderQuantity
+              ? `${Number(item.reorderQuantity).toLocaleString()} ${item.unit}`
+              : "restocking"}
+            . Manage it further from Suppliers.
           </p>
           <div>
             <Label>Order amount (KSh)</Label>
-            <Input className="mt-1.5" type="number" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <Input
+              className="mt-1.5"
+              type="number"
+              min={0}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
           </div>
           <button
             onClick={() => {
@@ -417,7 +543,11 @@ function CreatePurchaseOrderDialog({ item }: { item: InventoryItem }) {
             disabled={create.isPending}
             className="btn-primary mt-2 justify-center"
           >
-            {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create purchase order"}
+            {create.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              "Create purchase order"
+            )}
           </button>
         </div>
       </DialogContent>
@@ -505,7 +635,12 @@ function NewItemDialog({ onCreated }: { onCreated: () => void }) {
           </div>
           <div>
             <Label>Name</Label>
-            <Input className="mt-1.5" value={name} onChange={(e) => setName(e.target.value)} placeholder="Bath towels" />
+            <Input
+              className="mt-1.5"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Bath towels"
+            />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -525,17 +660,34 @@ function NewItemDialog({ onCreated }: { onCreated: () => void }) {
             </div>
             <div>
               <Label>Unit</Label>
-              <Input className="mt-1.5" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="pieces, kg, liters..." />
+              <Input
+                className="mt-1.5"
+                value={unit}
+                onChange={(e) => setUnit(e.target.value)}
+                placeholder="pieces, kg, liters..."
+              />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label>Par level</Label>
-              <Input className="mt-1.5" type="number" min={0} value={parLevel} onChange={(e) => setParLevel(e.target.value)} />
+              <Input
+                className="mt-1.5"
+                type="number"
+                min={0}
+                value={parLevel}
+                onChange={(e) => setParLevel(e.target.value)}
+              />
             </div>
             <div>
               <Label>Reorder quantity (optional)</Label>
-              <Input className="mt-1.5" type="number" min={0} value={reorderQuantity} onChange={(e) => setReorderQuantity(e.target.value)} />
+              <Input
+                className="mt-1.5"
+                type="number"
+                min={0}
+                value={reorderQuantity}
+                onChange={(e) => setReorderQuantity(e.target.value)}
+              />
             </div>
           </div>
           <div>
@@ -553,7 +705,11 @@ function NewItemDialog({ onCreated }: { onCreated: () => void }) {
               </SelectContent>
             </Select>
           </div>
-          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
+          <button
+            onClick={submit}
+            disabled={create.isPending}
+            className="btn-primary mt-2 justify-center"
+          >
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add item"}
           </button>
         </div>

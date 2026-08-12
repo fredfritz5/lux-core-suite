@@ -1,7 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, Loader2 } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
 import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
@@ -51,7 +62,12 @@ function AnalyticsPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell
+      brand="Hospitality"
+      role={`Property Admin · ${user!.email}`}
+      items={[]}
+      navRole={user!.role}
+    >
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <BarChart3 className="h-5 w-5 text-primary" />
@@ -75,7 +91,16 @@ function AnalyticsPage() {
 }
 
 function AnalyticsBody({ data }: { data: DashboardReport }) {
-  const { occupancy, adr, revpar, revenueToday, revenueByDay, bookingSources, cancellationAnalysis, staffProductivity } = data;
+  const {
+    occupancy,
+    adr,
+    revpar,
+    revenueToday,
+    revenueByDay,
+    bookingSources,
+    cancellationAnalysis,
+    staffProductivity,
+  } = data;
   const totalBookings = bookingSources.reduce((sum, s) => sum + s.count, 0);
   const sortedStaff = [...staffProductivity].sort(
     (a, b) => b.roomsCleaned + b.checkInsHandled - (a.roomsCleaned + a.checkInsHandled),
@@ -87,7 +112,11 @@ function AnalyticsBody({ data }: { data: DashboardReport }) {
         <StatCard label="Occupancy" value={`${occupancy}%`} tone="primary" />
         <StatCard label="Avg daily rate" value={currency(adr)} />
         <StatCard label="RevPAR" value={currency(revpar)} />
-        <StatCard label="Today's revenue" value={currency(revenueToday, { compact: true })} tone="dark" />
+        <StatCard
+          label="Today's revenue"
+          value={currency(revenueToday, { compact: true })}
+          tone="dark"
+        />
       </div>
 
       <div className="mt-8 grid gap-6 xl:grid-cols-3">
@@ -104,18 +133,28 @@ function AnalyticsBody({ data }: { data: DashboardReport }) {
                       fontSize={10}
                       tickLine={false}
                       axisLine={false}
-                      tickFormatter={(v) => new Date(v).toLocaleDateString(undefined, { weekday: "short" })}
+                      tickFormatter={(v) =>
+                        new Date(v).toLocaleDateString(undefined, { weekday: "short" })
+                      }
                     />
                     <YAxis stroke="var(--subtle)" fontSize={10} tickLine={false} axisLine={false} />
                     <Tooltip
-                      contentStyle={{ background: "var(--card)", border: "1px solid var(--hairline)", fontSize: 12 }}
-                      formatter={(v: unknown) => [currency(Number(v)), "Revenue"] as [string, string]}
+                      contentStyle={{
+                        background: "var(--card)",
+                        border: "1px solid var(--hairline)",
+                        fontSize: 12,
+                      }}
+                      formatter={(v: unknown) =>
+                        [currency(Number(v)), "Revenue"] as [string, string]
+                      }
                     />
                     <Bar dataKey="revenue" fill="var(--primary)" />
                   </BarChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="grid h-full place-items-center text-sm text-subtle">No completed payments in the last 7 days yet.</div>
+                <div className="grid h-full place-items-center text-sm text-subtle">
+                  No completed payments in the last 7 days yet.
+                </div>
               )}
             </div>
           </Panel>
@@ -129,12 +168,25 @@ function AnalyticsBody({ data }: { data: DashboardReport }) {
               <div className="h-48">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
-                    <Pie data={bookingSources} dataKey="count" nameKey="source" innerRadius={45} outerRadius={70} paddingAngle={2}>
+                    <Pie
+                      data={bookingSources}
+                      dataKey="count"
+                      nameKey="source"
+                      innerRadius={45}
+                      outerRadius={70}
+                      paddingAngle={2}
+                    >
                       {bookingSources.map((s) => (
                         <Cell key={s.source} fill={SOURCE_COLORS[s.source] ?? "var(--subtle)"} />
                       ))}
                     </Pie>
-                    <Tooltip contentStyle={{ background: "var(--card)", border: "1px solid var(--hairline)", fontSize: 12 }} />
+                    <Tooltip
+                      contentStyle={{
+                        background: "var(--card)",
+                        border: "1px solid var(--hairline)",
+                        fontSize: 12,
+                      }}
+                    />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
@@ -142,7 +194,10 @@ function AnalyticsBody({ data }: { data: DashboardReport }) {
                 {bookingSources.map((s) => (
                   <li key={s.source} className="flex items-center justify-between text-xs">
                     <span className="flex items-center gap-2">
-                      <span className="h-2 w-2 rounded-full" style={{ background: SOURCE_COLORS[s.source] ?? "var(--subtle)" }} />
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ background: SOURCE_COLORS[s.source] ?? "var(--subtle)" }}
+                      />
                       {SOURCE_LABELS[s.source] ?? s.source}
                     </span>
                     <span className="tabular-nums text-subtle">
@@ -163,15 +218,23 @@ function AnalyticsBody({ data }: { data: DashboardReport }) {
           ) : (
             <div className="grid grid-cols-2 gap-4 p-6">
               <div>
-                <div className="text-[10px] uppercase tracking-widest text-subtle">Cancellation rate</div>
-                <div className="mt-1 font-semibold text-2xl tabular-nums">{cancellationAnalysis.cancellationRate}%</div>
+                <div className="text-[10px] uppercase tracking-widest text-subtle">
+                  Cancellation rate
+                </div>
+                <div className="mt-1 font-semibold text-2xl tabular-nums">
+                  {cancellationAnalysis.cancellationRate}%
+                </div>
                 <div className="mt-0.5 text-[11px] text-subtle">
                   {cancellationAnalysis.cancelled} of {cancellationAnalysis.totalReservations}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] uppercase tracking-widest text-subtle">No-show rate</div>
-                <div className="mt-1 font-semibold text-2xl tabular-nums">{cancellationAnalysis.noShowRate}%</div>
+                <div className="text-[10px] uppercase tracking-widest text-subtle">
+                  No-show rate
+                </div>
+                <div className="mt-1 font-semibold text-2xl tabular-nums">
+                  {cancellationAnalysis.noShowRate}%
+                </div>
                 <div className="mt-0.5 text-[11px] text-subtle">
                   {cancellationAnalysis.noShow} of {cancellationAnalysis.totalReservations}
                 </div>
@@ -183,7 +246,10 @@ function AnalyticsBody({ data }: { data: DashboardReport }) {
         <div className="xl:col-span-2">
           <Panel title="Staff productivity · last 30 days">
             {sortedStaff.length === 0 ? (
-              <p className="p-6 text-sm text-subtle">No completed staff work (rooms cleaned, check-ins processed) in the last 30 days yet.</p>
+              <p className="p-6 text-sm text-subtle">
+                No completed staff work (rooms cleaned, check-ins processed) in the last 30 days
+                yet.
+              </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">

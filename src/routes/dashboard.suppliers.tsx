@@ -14,7 +14,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -59,10 +65,15 @@ function SuppliersPage() {
   });
 
   const invalidatePOs = () => queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
-  const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
+  const onError = (error: unknown) =>
+    toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
 
   const doMarkOrdered = useMutation({ mutationFn: markOrdered, onSuccess: invalidatePOs, onError });
-  const doMarkReceived = useMutation({ mutationFn: markReceived, onSuccess: invalidatePOs, onError });
+  const doMarkReceived = useMutation({
+    mutationFn: markReceived,
+    onSuccess: invalidatePOs,
+    onError,
+  });
   const doMarkPaid = useMutation({ mutationFn: markPaid, onSuccess: invalidatePOs, onError });
 
   if (isLoading || !isReady) {
@@ -74,7 +85,12 @@ function SuppliersPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell
+      brand="Hospitality"
+      role={`Property Admin · ${user!.email}`}
+      items={[]}
+      navRole={user!.role}
+    >
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Truck className="h-5 w-5 text-primary" />
@@ -82,7 +98,9 @@ function SuppliersPage() {
         </div>
         <div className="flex items-center gap-3">
           <PropertySwitcher />
-          <NewSupplierDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["suppliers"] })} />
+          <NewSupplierDialog
+            onCreated={() => queryClient.invalidateQueries({ queryKey: ["suppliers"] })}
+          />
           {filterPropertyId && (
             <NewPurchaseOrderDialog
               supplierIds={(suppliers.data ?? []).map((s) => s.id)}
@@ -92,7 +110,9 @@ function SuppliersPage() {
           )}
         </div>
       </div>
-      <p className="mt-2 text-sm text-subtle">Vendors and every purchase order, from request through payment.</p>
+      <p className="mt-2 text-sm text-subtle">
+        Vendors and every purchase order, from request through payment.
+      </p>
 
       <div className="mt-8 grid gap-6 xl:grid-cols-3">
         <div className="xl:col-span-1">
@@ -137,22 +157,35 @@ function SuppliersPage() {
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-3">
-                      <span className="font-semibold tabular-nums">{currency(Number(po.amount))}</span>
-                      <span className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${PO_TONE[po.status]}`}>
+                      <span className="font-semibold tabular-nums">
+                        {currency(Number(po.amount))}
+                      </span>
+                      <span
+                        className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${PO_TONE[po.status]}`}
+                      >
                         {po.status}
                       </span>
                       {po.status === "REQUESTED" && (
-                        <button onClick={() => doMarkOrdered.mutate(po.id)} className="btn-ghost text-xs">
+                        <button
+                          onClick={() => doMarkOrdered.mutate(po.id)}
+                          className="btn-ghost text-xs"
+                        >
                           Mark ordered
                         </button>
                       )}
                       {po.status === "ORDERED" && (
-                        <button onClick={() => doMarkReceived.mutate(po.id)} className="btn-ghost text-xs">
+                        <button
+                          onClick={() => doMarkReceived.mutate(po.id)}
+                          className="btn-ghost text-xs"
+                        >
                           Mark received
                         </button>
                       )}
                       {po.status === "RECEIVED" && (
-                        <button onClick={() => doMarkPaid.mutate(po.id)} className="btn-primary text-xs">
+                        <button
+                          onClick={() => doMarkPaid.mutate(po.id)}
+                          className="btn-primary text-xs"
+                        >
                           Mark paid
                         </button>
                       )}
@@ -176,7 +209,8 @@ function NewSupplierDialog({ onCreated }: { onCreated: () => void }) {
   const [category, setCategory] = useState<SupplierCategory>("OTHER");
 
   const create = useMutation({
-    mutationFn: () => createSupplier({ name, phone: phone || undefined, email: email || undefined, category }),
+    mutationFn: () =>
+      createSupplier({ name, phone: phone || undefined, email: email || undefined, category }),
     onSuccess: () => {
       toast.success("Supplier added");
       onCreated();
@@ -206,7 +240,9 @@ function NewSupplierDialog({ onCreated }: { onCreated: () => void }) {
         <DialogHeader>
           <DialogTitle className="font-sans">New supplier</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-subtle -mt-2">Vendors you order supplies, linen, or maintenance from.</p>
+        <p className="text-sm text-subtle -mt-2">
+          Vendors you order supplies, linen, or maintenance from.
+        </p>
         <div className="grid gap-4">
           <div>
             <Label>Name</Label>
@@ -215,11 +251,21 @@ function NewSupplierDialog({ onCreated }: { onCreated: () => void }) {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label>Phone</Label>
-              <Input className="mt-1.5" placeholder="2547XXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <Input
+                className="mt-1.5"
+                placeholder="2547XXXXXXXX"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+              />
             </div>
             <div>
               <Label>Email</Label>
-              <Input type="email" className="mt-1.5" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <Input
+                type="email"
+                className="mt-1.5"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </div>
           </div>
           <div>
@@ -236,7 +282,11 @@ function NewSupplierDialog({ onCreated }: { onCreated: () => void }) {
               </SelectContent>
             </Select>
           </div>
-          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
+          <button
+            onClick={submit}
+            disabled={create.isPending}
+            className="btn-primary mt-2 justify-center"
+          >
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add supplier"}
           </button>
         </div>
@@ -263,7 +313,8 @@ function NewPurchaseOrderDialog({
   const options = (suppliers.data ?? []).filter((s) => supplierIds.includes(s.id));
 
   const create = useMutation({
-    mutationFn: () => createPurchaseOrder({ propertyId, supplierId, description, amount: Number(amount) }),
+    mutationFn: () =>
+      createPurchaseOrder({ propertyId, supplierId, description, amount: Number(amount) }),
     onSuccess: () => {
       toast.success("Purchase order created");
       onCreated();
@@ -292,13 +343,17 @@ function NewPurchaseOrderDialog({
         <DialogHeader>
           <DialogTitle className="font-sans">New purchase order</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-subtle -mt-2">Tracks a restock or order from request through payment.</p>
+        <p className="text-sm text-subtle -mt-2">
+          Tracks a restock or order from request through payment.
+        </p>
         <div className="grid gap-4">
           <div>
             <Label>Supplier</Label>
             <Select value={supplierId} onValueChange={setSupplierId}>
               <SelectTrigger className="mt-1.5">
-                <SelectValue placeholder={options.length ? "Select supplier" : "Add a supplier first"} />
+                <SelectValue
+                  placeholder={options.length ? "Select supplier" : "Add a supplier first"}
+                />
               </SelectTrigger>
               <SelectContent>
                 {options.map((s) => (
@@ -311,13 +366,28 @@ function NewPurchaseOrderDialog({
           </div>
           <div>
             <Label>Description</Label>
-            <Input className="mt-1.5" placeholder="Weekly vegetable restock" value={description} onChange={(e) => setDescription(e.target.value)} />
+            <Input
+              className="mt-1.5"
+              placeholder="Weekly vegetable restock"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
           </div>
           <div>
             <Label>Amount (KSh)</Label>
-            <Input type="number" step="0.01" className="mt-1.5" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <Input
+              type="number"
+              step="0.01"
+              className="mt-1.5"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
           </div>
-          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
+          <button
+            onClick={submit}
+            disabled={create.isPending}
+            className="btn-primary mt-2 justify-center"
+          >
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create order"}
           </button>
         </div>

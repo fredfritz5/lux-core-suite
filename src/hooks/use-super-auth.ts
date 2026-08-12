@@ -21,7 +21,8 @@ export function useSuperAuth() {
 export function useSuperLogin() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ email, password }: { email: string; password: string }) => superAdminLogin(email, password),
+    mutationFn: ({ email, password }: { email: string; password: string }) =>
+      superAdminLogin(email, password),
     onSuccess: (data) => {
       queryClient.setQueryData(SUPER_AUTH_QUERY_KEY, data);
     },

@@ -4,7 +4,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CheckCircle2, IdCard, Loader2 } from "lucide-react";
 import { SiteShell } from "@/components/site/SiteShell";
-import { completePublicRegistration, getPublicReservation, payPublicReservationWithMpesa } from "@/lib/api/public";
+import {
+  completePublicRegistration,
+  getPublicReservation,
+  payPublicReservationWithMpesa,
+} from "@/lib/api/public";
 import { ApiError } from "@/lib/api/client";
 import { currency, formatDate } from "@/lib/format";
 import type { IdType } from "@/lib/api/types";
@@ -21,7 +25,9 @@ interface ConfirmationSearch {
 }
 
 export const Route = createFileRoute("/$tenantSlug/guest/confirmation")({
-  head: () => ({ meta: [{ title: "Reservation Confirmed" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Reservation Confirmed" }, { name: "robots", content: "noindex" }],
+  }),
   validateSearch: (search: Record<string, unknown>): ConfirmationSearch => ({
     reservationId: typeof search.reservationId === "string" ? search.reservationId : "",
   }),
@@ -33,7 +39,13 @@ function nights(checkIn: string, checkOut: string) {
   return Math.max(1, Math.round(ms / (1000 * 60 * 60 * 24)));
 }
 
-function RegistrationPanel({ reservationId, completed }: { reservationId: string; completed: boolean }) {
+function RegistrationPanel({
+  reservationId,
+  completed,
+}: {
+  reservationId: string;
+  completed: boolean;
+}) {
   const queryClient = useQueryClient();
   const [idType, setIdType] = useState<IdType>("NATIONAL_ID");
   const [idNumber, setIdNumber] = useState("");
@@ -51,7 +63,8 @@ function RegistrationPanel({ reservationId, completed }: { reservationId: string
     return (
       <div className="mx-auto mt-6 max-w-xl bg-card border border-hairline p-6 text-left">
         <div className="flex items-center gap-2 text-sm text-primary">
-          <CheckCircle2 className="h-4 w-4" /> Registration complete — check-in will be quick when you arrive.
+          <CheckCircle2 className="h-4 w-4" /> Registration complete — check-in will be quick when
+          you arrive.
         </div>
       </div>
     );
@@ -62,7 +75,9 @@ function RegistrationPanel({ reservationId, completed }: { reservationId: string
       <div className="mb-1 flex items-center gap-2 font-display text-lg">
         <IdCard className="h-4 w-4 text-subtle" /> Complete your registration
       </div>
-      <p className="mb-4 text-xs text-subtle">Fill this in now so check-in takes seconds when you arrive.</p>
+      <p className="mb-4 text-xs text-subtle">
+        Fill this in now so check-in takes seconds when you arrive.
+      </p>
       <div className="grid grid-cols-2 gap-3">
         <label className="block border-b border-foreground/60 pb-2">
           <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">ID type</span>
@@ -118,7 +133,9 @@ function Confirmation() {
       toast.success("Check your phone for the M-Pesa prompt");
     },
     onError: (error) => {
-      toast.error(error instanceof ApiError ? error.message : "Could not start the M-Pesa payment.");
+      toast.error(
+        error instanceof ApiError ? error.message : "Could not start the M-Pesa payment.",
+      );
     },
   });
 
@@ -155,7 +172,10 @@ function Confirmation() {
         <div className="mx-auto mt-12 max-w-xl bg-card border border-hairline p-6 text-left">
           <div className="grid grid-cols-2 gap-6 text-sm">
             <Field label="Guest" value={r.guest?.name ?? ""} />
-            <Field label="Room" value={`${r.room?.roomType?.name ?? ""} · ${r.room?.label ?? ""}`} />
+            <Field
+              label="Room"
+              value={`${r.room?.roomType?.name ?? ""} · ${r.room?.label ?? ""}`}
+            />
             <Field label="Check-in" value={formatDate(r.checkIn)} />
             <Field label="Check-out" value={formatDate(r.checkOut)} />
             <Field label="Status" value={r.status.replace(/_/g, " ")} />
@@ -167,7 +187,9 @@ function Confirmation() {
           <div className="mx-auto mt-6 max-w-xl bg-card border border-hairline p-6 text-left">
             <div className="mb-4 font-display text-lg">Pay with M-Pesa</div>
             <label className="block border-b border-foreground/60 pb-2">
-              <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">Phone number</span>
+              <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">
+                Phone number
+              </span>
               <input
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
@@ -186,7 +208,9 @@ function Confirmation() {
           </div>
         ) : (
           <div className="mx-auto mt-6 max-w-xl bg-card border border-hairline p-6 text-left">
-            <p className="text-sm">An M-Pesa prompt was sent to {phone}. Enter your PIN to complete payment.</p>
+            <p className="text-sm">
+              An M-Pesa prompt was sent to {phone}. Enter your PIN to complete payment.
+            </p>
           </div>
         )}
 

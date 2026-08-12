@@ -14,17 +14,30 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { createStaffShift, deleteStaffShift, listStaffShifts, markShiftAttendance } from "@/lib/api/staffShifts";
+import {
+  createStaffShift,
+  deleteStaffShift,
+  listStaffShifts,
+  markShiftAttendance,
+} from "@/lib/api/staffShifts";
 import { listProperties, listStaff } from "@/lib/api/tenants";
 import { useNavForRole } from "@/lib/role-nav";
 import { roleLabel } from "@/lib/format";
 import type { ShiftAttendanceStatus, ShiftPeriod, StaffShift } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/staff")({
-  head: () => ({ meta: [{ title: "Staff — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Staff — Hospitality Core" }, { name: "robots", content: "noindex" }],
+  }),
   component: () => (
     <PropertyProvider>
       <StaffPage />
@@ -68,10 +81,12 @@ function StaffPage() {
   });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["staff-shifts"] });
-  const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
+  const onError = (error: unknown) =>
+    toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
 
   const doMarkAttendance = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: ShiftAttendanceStatus }) => markShiftAttendance(id, status),
+    mutationFn: ({ id, status }: { id: string; status: ShiftAttendanceStatus }) =>
+      markShiftAttendance(id, status),
     onSuccess: invalidate,
     onError,
   });
@@ -88,7 +103,7 @@ function StaffPage() {
   const all = shifts.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Staff · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Staff · ${user!.email}`} items={[]} navRole={user!.role}>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <CalendarClock className="h-5 w-5 text-primary" />
@@ -99,16 +114,31 @@ function StaffPage() {
           <NewShiftDialog date={date} onCreated={invalidate} />
         </div>
       </div>
-      <p className="mt-2 text-sm text-subtle">Who's scheduled to work, and who actually showed up.</p>
+      <p className="mt-2 text-sm text-subtle">
+        Who's scheduled to work, and who actually showed up.
+      </p>
 
       <div className="mt-6 flex items-center justify-center gap-3">
-        <button onClick={() => setDate((d) => addDays(d, -1))} className="btn-ghost p-2" aria-label="Previous day">
+        <button
+          onClick={() => setDate((d) => addDays(d, -1))}
+          className="btn-ghost p-2"
+          aria-label="Previous day"
+        >
           <ChevronLeft className="h-4 w-4" />
         </button>
         <div className="text-sm font-medium tabular-nums w-40 text-center">
-          {new Date(date + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
+          {new Date(date + "T00:00:00").toLocaleDateString(undefined, {
+            weekday: "short",
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          })}
         </div>
-        <button onClick={() => setDate((d) => addDays(d, 1))} className="btn-ghost p-2" aria-label="Next day">
+        <button
+          onClick={() => setDate((d) => addDays(d, 1))}
+          className="btn-ghost p-2"
+          aria-label="Next day"
+        >
           <ChevronRight className="h-4 w-4" />
         </button>
         {date !== todayIso() && (
@@ -129,7 +159,9 @@ function StaffPage() {
             return (
               <div key={period.key} className="border border-hairline bg-card p-4">
                 <div className="mb-4 flex items-center justify-between border-b border-hairline pb-3">
-                  <span className="text-[10px] uppercase tracking-wide font-medium text-subtle">{period.label}</span>
+                  <span className="text-[10px] uppercase tracking-wide font-medium text-subtle">
+                    {period.label}
+                  </span>
                   <span className="text-xs text-subtle">{items.length}</span>
                 </div>
                 <div className="grid gap-3">
@@ -142,7 +174,9 @@ function StaffPage() {
                     />
                   ))}
                   {items.length === 0 && (
-                    <div className="border border-dashed border-hairline p-6 text-center text-xs text-subtle">Nobody scheduled</div>
+                    <div className="border border-dashed border-hairline p-6 text-center text-xs text-subtle">
+                      Nobody scheduled
+                    </div>
                   )}
                 </div>
               </div>
@@ -168,9 +202,15 @@ function ShiftCard({
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="text-sm font-semibold">{shift.user?.email}</div>
-          <div className="mt-0.5 text-[10px] uppercase tracking-wide text-subtle">{shift.user && roleLabel(shift.user.role)}</div>
+          <div className="mt-0.5 text-[10px] uppercase tracking-wide text-subtle">
+            {shift.user && roleLabel(shift.user.role)}
+          </div>
         </div>
-        <button onClick={onRemove} className="text-subtle hover:text-destructive" aria-label="Remove shift">
+        <button
+          onClick={onRemove}
+          className="text-subtle hover:text-destructive"
+          aria-label="Remove shift"
+        >
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
@@ -181,7 +221,9 @@ function ShiftCard({
             key={status}
             onClick={() => onMark(status)}
             className={`px-1.5 py-0.5 text-[9px] uppercase tracking-wide font-medium ${
-              shift.status === status ? ATTENDANCE_TONE[status] : "bg-hairline text-subtle hover:text-foreground"
+              shift.status === status
+                ? ATTENDANCE_TONE[status]
+                : "bg-hairline text-subtle hover:text-foreground"
             }`}
           >
             {status}
@@ -204,7 +246,8 @@ function NewShiftDialog({ date, onCreated }: { date: string; onCreated: () => vo
   const staff = useQuery({ queryKey: ["staff"], queryFn: listStaff, enabled: open });
 
   const create = useMutation({
-    mutationFn: () => createStaffShift({ propertyId, userId, date, period, note: note.trim() || undefined }),
+    mutationFn: () =>
+      createStaffShift({ propertyId, userId, date, period, note: note.trim() || undefined }),
     onSuccess: () => {
       toast.success("Shift scheduled");
       onCreated();
@@ -214,7 +257,8 @@ function NewShiftDialog({ date, onCreated }: { date: string; onCreated: () => vo
       setPeriod("MORNING");
       setNote("");
     },
-    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not schedule this shift."),
+    onError: (error: unknown) =>
+      toast.error(error instanceof Error ? error.message : "Could not schedule this shift."),
   });
 
   const submit = () => {
@@ -292,9 +336,18 @@ function NewShiftDialog({ date, onCreated }: { date: string; onCreated: () => vo
           </div>
           <div>
             <Label>Note (optional)</Label>
-            <Textarea className="mt-1.5" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+            <Textarea
+              className="mt-1.5"
+              rows={2}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
           </div>
-          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
+          <button
+            onClick={submit}
+            disabled={create.isPending}
+            className="btn-primary mt-2 justify-center"
+          >
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Schedule shift"}
           </button>
         </div>

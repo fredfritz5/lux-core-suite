@@ -14,10 +14,21 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createExpense, getAccountingSummary, getRevenueByDepartment, listExpenses } from "@/lib/api/accounting";
+import {
+  createExpense,
+  getAccountingSummary,
+  getRevenueByDepartment,
+  listExpenses,
+} from "@/lib/api/accounting";
 import { useNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
 import type { ExpenseCategory } from "@/lib/api/types";
@@ -61,7 +72,12 @@ function AccountingPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell
+      brand="Hospitality"
+      role={`Property Admin · ${user!.email}`}
+      items={[]}
+      navRole={user!.role}
+    >
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Wallet className="h-5 w-5 text-primary" />
@@ -80,7 +96,9 @@ function AccountingPage() {
           )}
         </div>
       </div>
-      <p className="mt-2 text-sm text-subtle">Revenue collected, money spent, and the difference.</p>
+      <p className="mt-2 text-sm text-subtle">
+        Revenue collected, money spent, and the difference.
+      </p>
 
       {summary.isLoading || !summary.data ? (
         <div className="mt-8 grid h-32 place-items-center">
@@ -88,9 +106,20 @@ function AccountingPage() {
         </div>
       ) : (
         <div className="mt-8 grid gap-4 md:grid-cols-3">
-          <StatCard label="Total revenue" value={currency(summary.data.totalRevenue, { compact: true })} tone="primary" />
-          <StatCard label="Total expenses" value={currency(summary.data.totalExpenses, { compact: true })} tone="dark" />
-          <StatCard label="Net income" value={currency(summary.data.netIncome, { compact: true })} />
+          <StatCard
+            label="Total revenue"
+            value={currency(summary.data.totalRevenue, { compact: true })}
+            tone="primary"
+          />
+          <StatCard
+            label="Total expenses"
+            value={currency(summary.data.totalExpenses, { compact: true })}
+            tone="dark"
+          />
+          <StatCard
+            label="Net income"
+            value={currency(summary.data.netIncome, { compact: true })}
+          />
         </div>
       )}
 
@@ -103,8 +132,8 @@ function AccountingPage() {
           ) : (
             <>
               <p className="px-6 pt-4 text-xs text-subtle">
-                What each department has charged for real stays and orders — not the same as revenue collected
-                above, since a guest can be billed before they've paid.
+                What each department has charged for real stays and orders — not the same as revenue
+                collected above, since a guest can be billed before they've paid.
               </p>
               <div className="mt-2 grid grid-cols-2 gap-px bg-hairline md:grid-cols-4">
                 {(
@@ -150,7 +179,9 @@ function AccountingPage() {
                     <tr key={e.id} className="hover:bg-stone/60 transition">
                       <td className="px-6 py-3 font-medium">{e.description}</td>
                       <td className="px-6 py-3 text-subtle">{e.category}</td>
-                      <td className="px-6 py-3 text-subtle">{new Date(e.createdAt).toLocaleDateString()}</td>
+                      <td className="px-6 py-3 text-subtle">
+                        {new Date(e.createdAt).toLocaleDateString()}
+                      </td>
                       <td className="px-6 py-3 text-right font-semibold tabular-nums text-destructive">
                         {currency(Number(e.amount))}
                       </td>
@@ -166,7 +197,13 @@ function AccountingPage() {
   );
 }
 
-function NewExpenseDialog({ propertyId, onCreated }: { propertyId: string; onCreated: () => void }) {
+function NewExpenseDialog({
+  propertyId,
+  onCreated,
+}: {
+  propertyId: string;
+  onCreated: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<ExpenseCategory>("SUPPLIES");
   const [description, setDescription] = useState("");
@@ -202,7 +239,9 @@ function NewExpenseDialog({ propertyId, onCreated }: { propertyId: string; onCre
         <DialogHeader>
           <DialogTitle className="font-sans">Record expense</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-subtle -mt-2">Money going out — supplies, utilities, payroll, maintenance.</p>
+        <p className="text-sm text-subtle -mt-2">
+          Money going out — supplies, utilities, payroll, maintenance.
+        </p>
         <div className="grid gap-4">
           <div>
             <Label>Category</Label>
@@ -221,13 +260,27 @@ function NewExpenseDialog({ propertyId, onCreated }: { propertyId: string; onCre
           </div>
           <div>
             <Label>Description</Label>
-            <Input className="mt-1.5" value={description} onChange={(e) => setDescription(e.target.value)} />
+            <Input
+              className="mt-1.5"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
           </div>
           <div>
             <Label>Amount (KSh)</Label>
-            <Input type="number" step="0.01" className="mt-1.5" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <Input
+              type="number"
+              step="0.01"
+              className="mt-1.5"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
           </div>
-          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
+          <button
+            onClick={submit}
+            disabled={create.isPending}
+            className="btn-primary mt-2 justify-center"
+          >
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Record expense"}
           </button>
         </div>

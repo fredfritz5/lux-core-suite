@@ -8,7 +8,9 @@ import { formatDate } from "@/lib/format";
 import { BED_TYPE_LABELS, ROOM_AMENITY_GROUPS } from "@/lib/room-taxonomy";
 
 export const Route = createFileRoute("/account/room")({
-  head: () => ({ meta: [{ title: "Your Room — Guest Portal" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Your Room — Guest Portal" }, { name: "robots", content: "noindex" }],
+  }),
   component: RoomInfoPage,
 });
 
@@ -50,7 +52,8 @@ function RoomInfoPage() {
           <div className="mt-8 max-w-lg">
             <h1 className="display-lg">Room info becomes available once you're checked in.</h1>
             <p className="mt-4 text-subtle">
-              Once front desk checks you in, everything about your room — layout, amenities, and your checkout time — shows up here.
+              Once front desk checks you in, everything about your room — layout, amenities, and
+              your checkout time — shows up here.
             </p>
             <Link to="/account" className="btn-ghost mt-6 inline-flex">
               Back to portal
@@ -59,20 +62,45 @@ function RoomInfoPage() {
         ) : (
           <>
             <h1 className="display-lg mt-3">{roomType.name}</h1>
-            <p className="mt-2 text-subtle">Room {current.room?.label}{current.keyLabel ? ` · ${current.keyLabel}` : ""}</p>
-            {roomType.description && <p className="mt-6 max-w-2xl leading-relaxed">{roomType.description}</p>}
+            <p className="mt-2 text-subtle">
+              Room {current.room?.label}
+              {current.keyLabel ? ` · ${current.keyLabel}` : ""}
+            </p>
+            {roomType.description && (
+              <p className="mt-6 max-w-2xl leading-relaxed">{roomType.description}</p>
+            )}
 
             <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <InfoTile icon={<KeyRound className="h-4 w-4" />} label="Checkout" value={formatDate(current.checkOut)} />
+              <InfoTile
+                icon={<KeyRound className="h-4 w-4" />}
+                label="Checkout"
+                value={formatDate(current.checkOut)}
+              />
               {roomType.numberOfBeds && (
                 <InfoTile
                   icon={<BedDouble className="h-4 w-4" />}
                   label="Beds"
-                  value={roomType.bedConfiguration.length > 0 ? roomType.bedConfiguration.map((b) => BED_TYPE_LABELS[b]).join(", ") : `${roomType.numberOfBeds}`}
+                  value={
+                    roomType.bedConfiguration.length > 0
+                      ? roomType.bedConfiguration.map((b) => BED_TYPE_LABELS[b]).join(", ")
+                      : `${roomType.numberOfBeds}`
+                  }
                 />
               )}
-              {roomType.maxOccupancy && <InfoTile icon={<Users className="h-4 w-4" />} label="Max occupancy" value={`${roomType.maxOccupancy} guests`} />}
-              {roomType.sizeSqm && <InfoTile icon={<Maximize2 className="h-4 w-4" />} label="Room size" value={`${roomType.sizeSqm} m²`} />}
+              {roomType.maxOccupancy && (
+                <InfoTile
+                  icon={<Users className="h-4 w-4" />}
+                  label="Max occupancy"
+                  value={`${roomType.maxOccupancy} guests`}
+                />
+              )}
+              {roomType.sizeSqm && (
+                <InfoTile
+                  icon={<Maximize2 className="h-4 w-4" />}
+                  label="Room size"
+                  value={`${roomType.sizeSqm} m²`}
+                />
+              )}
             </div>
 
             {roomType.amenities.length > 0 && (
@@ -84,10 +112,17 @@ function RoomInfoPage() {
                     if (present.length === 0) return null;
                     return (
                       <div key={group.label}>
-                        <div className="text-[11px] tracking-[0.2em] uppercase text-subtle">{group.label}</div>
+                        <div className="text-[11px] tracking-[0.2em] uppercase text-subtle">
+                          {group.label}
+                        </div>
                         <ul className="mt-2 grid gap-1 text-sm text-foreground">
                           {present.map((a) => (
-                            <li key={a}>{a.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase())}</li>
+                            <li key={a}>
+                              {a
+                                .replace(/_/g, " ")
+                                .toLowerCase()
+                                .replace(/^./, (c) => c.toUpperCase())}
+                            </li>
                           ))}
                         </ul>
                       </div>
@@ -97,13 +132,22 @@ function RoomInfoPage() {
               </div>
             )}
 
-            {(roomType.smokingAllowed || roomType.petsAllowed || roomType.partiesAllowed || roomType.cancellationPolicy) && (
+            {(roomType.smokingAllowed ||
+              roomType.petsAllowed ||
+              roomType.partiesAllowed ||
+              roomType.cancellationPolicy) && (
               <div className="mt-12 border-t border-hairline pt-8">
                 <h2 className="font-display text-xl">Good to know</h2>
                 <ul className="mt-4 grid gap-1.5 text-sm text-subtle">
-                  <li>{roomType.smokingAllowed ? "Smoking permitted in this room" : "Non-smoking room"}</li>
+                  <li>
+                    {roomType.smokingAllowed
+                      ? "Smoking permitted in this room"
+                      : "Non-smoking room"}
+                  </li>
                   <li>{roomType.petsAllowed ? "Pets welcome" : "Pets not permitted"}</li>
-                  <li>{roomType.partiesAllowed ? "Parties/events permitted" : "No parties or events"}</li>
+                  <li>
+                    {roomType.partiesAllowed ? "Parties/events permitted" : "No parties or events"}
+                  </li>
                   {roomType.cancellationPolicy && <li>{roomType.cancellationPolicy}</li>}
                 </ul>
               </div>

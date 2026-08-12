@@ -12,10 +12,22 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createChannel, deleteChannel, getOtaChannelReport, listChannels, updateChannelCommissionRate } from "@/lib/api/channels";
+import {
+  createChannel,
+  deleteChannel,
+  getOtaChannelReport,
+  listChannels,
+  updateChannelCommissionRate,
+} from "@/lib/api/channels";
 import { API_URL } from "@/lib/api/client";
 import { listRooms } from "@/lib/api/tenants";
 import { currency } from "@/lib/format";
@@ -23,7 +35,9 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { ChannelPlatform, OtaChannelReportRow } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/channels")({
-  head: () => ({ meta: [{ title: "OTA Channels — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "OTA Channels — Admin" }, { name: "robots", content: "noindex" }],
+  }),
   component: ChannelsPage,
 });
 
@@ -57,7 +71,8 @@ function ChannelsPage() {
       toast.success("Channel disconnected");
       queryClient.invalidateQueries({ queryKey: ["channels"] });
     },
-    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not disconnect the channel."),
+    onError: (error: unknown) =>
+      toast.error(error instanceof Error ? error.message : "Could not disconnect the channel."),
   });
 
   if (isLoading || !isReady) {
@@ -71,7 +86,12 @@ function ChannelsPage() {
   const roomOptions = (rooms.data ?? []).map((r) => ({ id: r.id, label: r.label }));
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell
+      brand="Hospitality"
+      role={`Property Admin · ${user!.email}`}
+      items={[]}
+      navRole={user!.role}
+    >
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Radio className="h-5 w-5 text-primary" />
@@ -83,8 +103,8 @@ function ChannelsPage() {
         />
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Two-way calendar sync with Booking.com, Airbnb, and any other iCal-based channel — no double-booking, no
-        manual blocking.
+        Two-way calendar sync with Booking.com, Airbnb, and any other iCal-based channel — no
+        double-booking, no manual blocking.
       </p>
 
       <div className="mt-8 grid gap-6 xl:grid-cols-2">
@@ -95,8 +115,8 @@ function ChannelsPage() {
             </div>
           ) : (channels.data ?? []).length === 0 ? (
             <p className="p-6 text-sm text-subtle">
-              No channels connected yet. Connect a room's Booking.com or Airbnb calendar to start blocking those
-              dates here automatically.
+              No channels connected yet. Connect a room's Booking.com or Airbnb calendar to start
+              blocking those dates here automatically.
             </p>
           ) : (
             <div className="divide-y divide-hairline">
@@ -105,19 +125,30 @@ function ChannelsPage() {
                   <div className="min-w-0">
                     <div className="text-sm font-medium">{c.room?.label ?? "Room"}</div>
                     <div className="mt-0.5 text-[11px] text-subtle">
-                      {PLATFORM_LABELS[c.platform]} · {c.lastSyncAt ? `synced ${new Date(c.lastSyncAt).toLocaleString()}` : "not yet synced"}
+                      {PLATFORM_LABELS[c.platform]} ·{" "}
+                      {c.lastSyncAt
+                        ? `synced ${new Date(c.lastSyncAt).toLocaleString()}`
+                        : "not yet synced"}
                     </div>
-                    {c.lastSyncError && <div className="mt-0.5 text-[11px] text-destructive">{c.lastSyncError}</div>}
+                    {c.lastSyncError && (
+                      <div className="mt-0.5 text-[11px] text-destructive">{c.lastSyncError}</div>
+                    )}
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
                     <span
                       className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${
-                        c.lastSyncError ? "bg-primary/15 text-primary" : "bg-primary text-primary-foreground"
+                        c.lastSyncError
+                          ? "bg-primary/15 text-primary"
+                          : "bg-primary text-primary-foreground"
                       }`}
                     >
                       {c.lastSyncError ? "Sync error" : "Active"}
                     </span>
-                    <button onClick={() => remove.mutate(c.id)} disabled={remove.isPending} className="p-1.5 text-subtle hover:text-destructive">
+                    <button
+                      onClick={() => remove.mutate(c.id)}
+                      disabled={remove.isPending}
+                      className="p-1.5 text-subtle hover:text-destructive"
+                    >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
@@ -137,17 +168,22 @@ function ChannelsPage() {
           ) : (
             <>
               <p className="px-6 pt-4 text-xs text-subtle">
-                Paste a room's link into Booking.com/Airbnb's "import calendar" field so they block dates you've
-                already booked direct.
+                Paste a room's link into Booking.com/Airbnb's "import calendar" field so they block
+                dates you've already booked direct.
               </p>
               <div className="mt-2 divide-y divide-hairline">
                 {roomOptions.map((r) => (
                   <div key={r.id} className="flex items-center justify-between gap-3 p-4">
                     <div className="min-w-0">
                       <div className="text-sm font-medium">{r.label}</div>
-                      <div className="mt-0.5 truncate text-[11px] text-subtle">{exportUrl(tenantId, r.id)}</div>
+                      <div className="mt-0.5 truncate text-[11px] text-subtle">
+                        {exportUrl(tenantId, r.id)}
+                      </div>
                     </div>
-                    <button onClick={() => copy(exportUrl(tenantId, r.id), "Calendar link")} className="btn-ghost text-xs shrink-0">
+                    <button
+                      onClick={() => copy(exportUrl(tenantId, r.id), "Calendar link")}
+                      className="btn-ghost text-xs shrink-0"
+                    >
                       <Copy className="h-3.5 w-3.5" /> Copy
                     </button>
                   </div>
@@ -176,7 +212,8 @@ function OtaRevenuePanel() {
         </div>
       ) : (report.data ?? []).length === 0 ? (
         <p className="p-6 text-sm text-subtle">
-          Connect a channel above to start seeing its revenue, commission, and cancellation rate here.
+          Connect a channel above to start seeing its revenue, commission, and cancellation rate
+          here.
         </p>
       ) : (
         <div className="overflow-x-auto">
@@ -272,7 +309,8 @@ function ConnectChannelDialog({
       setPlatform("BOOKING_COM");
       setImportUrl("");
     },
-    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not connect the channel."),
+    onError: (error: unknown) =>
+      toast.error(error instanceof Error ? error.message : "Could not connect the channel."),
   });
 
   const submit = () => {
@@ -293,15 +331,17 @@ function ConnectChannelDialog({
           <DialogTitle className="font-sans">Connect an OTA calendar</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-subtle -mt-2">
-          Paste the iCal export link Booking.com or Airbnb gives you for a specific room/listing. We'll poll it every
-          15 minutes and block those dates here automatically.
+          Paste the iCal export link Booking.com or Airbnb gives you for a specific room/listing.
+          We'll poll it every 15 minutes and block those dates here automatically.
         </p>
         <div className="grid gap-4">
           <div>
             <Label>Room</Label>
             <Select value={roomId} onValueChange={setRoomId}>
               <SelectTrigger className="mt-1.5">
-                <SelectValue placeholder={roomOptions.length ? "Select room" : "Add a room first"} />
+                <SelectValue
+                  placeholder={roomOptions.length ? "Select room" : "Add a room first"}
+                />
               </SelectTrigger>
               <SelectContent>
                 {roomOptions.map((r) => (
@@ -334,7 +374,11 @@ function ConnectChannelDialog({
               onChange={(e) => setImportUrl(e.target.value)}
             />
           </div>
-          <button onClick={submit} disabled={connect.isPending} className="btn-primary mt-2 justify-center">
+          <button
+            onClick={submit}
+            disabled={connect.isPending}
+            className="btn-primary mt-2 justify-center"
+          >
             {connect.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Connect"}
           </button>
         </div>

@@ -17,7 +17,9 @@ export function HeaderSearch({ dark }: { dark?: boolean }) {
 
   return (
     <div className="relative flex-1 max-w-md">
-      <div className={`flex items-center gap-3 px-4 h-10 border ${dark ? "border-white/10" : "border-hairline"}`}>
+      <div
+        className={`flex items-center gap-3 px-4 h-10 border ${dark ? "border-white/10" : "border-hairline"}`}
+      >
         <Search className="h-4 w-4 text-subtle shrink-0" />
         <input
           value={query}
@@ -54,7 +56,9 @@ export function HeaderSearch({ dark }: { dark?: boolean }) {
                         {r.room?.roomType?.name} · Room {r.room?.label} · {r.guest?.phone}
                       </div>
                     </div>
-                    <span className="shrink-0 text-[10px] uppercase tracking-wide text-subtle">{r.status.replace(/_/g, " ")}</span>
+                    <span className="shrink-0 text-[10px] uppercase tracking-wide text-subtle">
+                      {r.status.replace(/_/g, " ")}
+                    </span>
                   </Link>
                 </li>
               ))}

@@ -26,7 +26,11 @@ const SOURCE_LABELS: Record<string, string> = {
 
 function OwnerAnalyticsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER"]);
-  const report = useQuery({ queryKey: ["reports", "dashboard"], queryFn: () => getDashboardReport(), enabled: isReady });
+  const report = useQuery({
+    queryKey: ["reports", "dashboard"],
+    queryFn: () => getDashboardReport(),
+    enabled: isReady,
+  });
 
   if (isLoading || !isReady) {
     return (
@@ -38,7 +42,12 @@ function OwnerAnalyticsPage() {
 
   if (report.isLoading || !report.data) {
     return (
-      <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={useNavForRole(user!.role)}>
+      <OpsShell
+        brand="Portfolio"
+        role={`Ownership · ${user!.email}`}
+        items={[]}
+        navRole={user!.role}
+      >
         <div className="grid h-64 place-items-center">
           <Loader2 className="h-6 w-6 animate-spin text-subtle" />
         </div>
@@ -53,12 +62,14 @@ function OwnerAnalyticsPage() {
   );
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={[]} navRole={user!.role}>
       <div className="flex items-center gap-3">
         <LineChartIcon className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Analytics</h1>
       </div>
-      <p className="mt-2 text-sm text-subtle">Channel mix, cancellations and staff output — across the whole portfolio.</p>
+      <p className="mt-2 text-sm text-subtle">
+        Channel mix, cancellations and staff output — across the whole portfolio.
+      </p>
 
       <div className="mt-8 grid gap-6 xl:grid-cols-3">
         <Panel title="Booking sources">
@@ -69,12 +80,25 @@ function OwnerAnalyticsPage() {
               <div className="h-48">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
-                    <Pie data={bookingSources} dataKey="count" nameKey="source" innerRadius={45} outerRadius={70} paddingAngle={2}>
+                    <Pie
+                      data={bookingSources}
+                      dataKey="count"
+                      nameKey="source"
+                      innerRadius={45}
+                      outerRadius={70}
+                      paddingAngle={2}
+                    >
                       {bookingSources.map((s) => (
                         <Cell key={s.source} fill={SOURCE_COLORS[s.source] ?? "var(--subtle)"} />
                       ))}
                     </Pie>
-                    <Tooltip contentStyle={{ background: "var(--card)", border: "1px solid var(--hairline)", fontSize: 12 }} />
+                    <Tooltip
+                      contentStyle={{
+                        background: "var(--card)",
+                        border: "1px solid var(--hairline)",
+                        fontSize: 12,
+                      }}
+                    />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
@@ -82,7 +106,10 @@ function OwnerAnalyticsPage() {
                 {bookingSources.map((s) => (
                   <li key={s.source} className="flex items-center justify-between text-xs">
                     <span className="flex items-center gap-2">
-                      <span className="h-2 w-2 rounded-full" style={{ background: SOURCE_COLORS[s.source] ?? "var(--subtle)" }} />
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ background: SOURCE_COLORS[s.source] ?? "var(--subtle)" }}
+                      />
                       {SOURCE_LABELS[s.source] ?? s.source}
                     </span>
                     <span className="tabular-nums text-subtle">
@@ -101,15 +128,23 @@ function OwnerAnalyticsPage() {
           ) : (
             <div className="grid grid-cols-2 gap-4 p-6">
               <div>
-                <div className="text-[10px] uppercase tracking-widest text-subtle">Cancellation rate</div>
-                <div className="mt-1 font-semibold text-2xl tabular-nums">{cancellationAnalysis.cancellationRate}%</div>
+                <div className="text-[10px] uppercase tracking-widest text-subtle">
+                  Cancellation rate
+                </div>
+                <div className="mt-1 font-semibold text-2xl tabular-nums">
+                  {cancellationAnalysis.cancellationRate}%
+                </div>
                 <div className="mt-0.5 text-[11px] text-subtle">
                   {cancellationAnalysis.cancelled} of {cancellationAnalysis.totalReservations}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] uppercase tracking-widest text-subtle">No-show rate</div>
-                <div className="mt-1 font-semibold text-2xl tabular-nums">{cancellationAnalysis.noShowRate}%</div>
+                <div className="text-[10px] uppercase tracking-widest text-subtle">
+                  No-show rate
+                </div>
+                <div className="mt-1 font-semibold text-2xl tabular-nums">
+                  {cancellationAnalysis.noShowRate}%
+                </div>
                 <div className="mt-0.5 text-[11px] text-subtle">
                   {cancellationAnalysis.noShow} of {cancellationAnalysis.totalReservations}
                 </div>
@@ -120,7 +155,9 @@ function OwnerAnalyticsPage() {
 
         <Panel title="Staff productivity · last 30 days">
           {sortedStaff.length === 0 ? (
-            <p className="p-6 text-sm text-subtle">No completed staff work in the last 30 days yet.</p>
+            <p className="p-6 text-sm text-subtle">
+              No completed staff work in the last 30 days yet.
+            </p>
           ) : (
             <ul className="divide-y divide-hairline">
               {sortedStaff.slice(0, 6).map((s) => (

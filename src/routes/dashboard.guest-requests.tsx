@@ -11,7 +11,9 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { GuestRequestQueueItem, GuestRequestSource } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/guest-requests")({
-  head: () => ({ meta: [{ title: "Guest Requests — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Guest Requests — Hospitality Core" }, { name: "robots", content: "noindex" }],
+  }),
   component: () => (
     <PropertyProvider>
       <GuestRequestsPage />
@@ -62,11 +64,19 @@ function GuestRequestsPage() {
   }
 
   const all = queue.data ?? [];
-  const visible = all.filter((item) => (sourceFilter === "ALL" || item.source === sourceFilter) && (!openOnly || item.isOpen));
+  const visible = all.filter(
+    (item) =>
+      (sourceFilter === "ALL" || item.source === sourceFilter) && (!openOnly || item.isOpen),
+  );
   const openCount = all.filter((item) => item.isOpen).length;
 
   return (
-    <OpsShell brand="Hospitality" role={`Guest Requests · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell
+      brand="Hospitality"
+      role={`Guest Requests · ${user!.email}`}
+      items={[]}
+      navRole={user!.role}
+    >
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Inbox className="h-5 w-5 text-primary" />
@@ -75,13 +85,19 @@ function GuestRequestsPage() {
         <PropertySwitcher />
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Every guest-initiated ask across departments, in one queue — housekeeping, concierge, room service and laundry.
+        Every guest-initiated ask across departments, in one queue — housekeeping, concierge, room
+        service and laundry.
       </p>
 
       <div className="mt-6 grid gap-4 grid-cols-2 md:grid-cols-4">
         <StatCard label="Open now" value={String(openCount)} tone="primary" />
         {SOURCES.map((source) => (
-          <StatCard key={source} label={SOURCE_LABELS[source]} value={String(all.filter((i) => i.source === source && i.isOpen).length)} sub="open" />
+          <StatCard
+            key={source}
+            label={SOURCE_LABELS[source]}
+            value={String(all.filter((i) => i.source === source && i.isOpen).length)}
+            sub="open"
+          />
         ))}
       </div>
 
@@ -90,7 +106,11 @@ function GuestRequestsPage() {
         action={
           <div className="flex items-center gap-3">
             <label className="flex items-center gap-1.5 text-xs text-subtle">
-              <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={openOnly}
+                onChange={(e) => setOpenOnly(e.target.checked)}
+              />
               Open only
             </label>
             <select
@@ -131,17 +151,22 @@ function RequestRow({ item }: { item: GuestRequestQueueItem }) {
     <div className="flex items-center justify-between gap-4 p-4">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <span className={`px-1.5 py-0.5 text-[9px] uppercase tracking-wide font-medium ${SOURCE_TONE[item.source]}`}>
+          <span
+            className={`px-1.5 py-0.5 text-[9px] uppercase tracking-wide font-medium ${SOURCE_TONE[item.source]}`}
+          >
             {SOURCE_LABELS[item.source]}
           </span>
           <span className="text-sm font-medium truncate">{item.summary}</span>
         </div>
         <div className="mt-0.5 text-xs text-subtle">
           {item.guestLabel}
-          {item.roomLabel ? ` · Room ${item.roomLabel}` : ""} · {new Date(item.createdAt).toLocaleString()}
+          {item.roomLabel ? ` · Room ${item.roomLabel}` : ""} ·{" "}
+          {new Date(item.createdAt).toLocaleString()}
         </div>
       </div>
-      <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${item.isOpen ? "bg-primary/15 text-primary" : "bg-hairline text-subtle"}`}>
+      <span
+        className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${item.isOpen ? "bg-primary/15 text-primary" : "bg-hairline text-subtle"}`}
+      >
         {item.status.replace(/_/g, " ")}
       </span>
     </div>

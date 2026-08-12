@@ -45,5 +45,7 @@ export function reactivateTenant(id: string) {
 }
 
 export function setTenantFacilityTypes(id: string, enabledFacilityTypes: FacilityType[]) {
-  return api.patch<TenantHealth>(`/super-admin/tenants/${id}/facility-types`, { enabledFacilityTypes });
+  return api.patch<TenantHealth>(`/super-admin/tenants/${id}/facility-types`, {
+    enabledFacilityTypes,
+  });
 }

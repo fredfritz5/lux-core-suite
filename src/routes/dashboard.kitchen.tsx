@@ -15,7 +15,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -47,7 +53,9 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { KitchenOrderStatus, MenuItem, MenuItemCategory } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/kitchen")({
-  head: () => ({ meta: [{ title: "Kitchen — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Kitchen — Hospitality Core" }, { name: "robots", content: "noindex" }],
+  }),
   component: () => (
     <PropertyProvider>
       <KitchenPage />
@@ -79,15 +87,25 @@ function KitchenPage() {
   });
 
   const invalidateOrders = () => queryClient.invalidateQueries({ queryKey: ["kitchen-orders"] });
-  const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
+  const onError = (error: unknown) =>
+    toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
 
-  const doStartPreparing = useMutation({ mutationFn: startPreparing, onSuccess: invalidateOrders, onError });
+  const doStartPreparing = useMutation({
+    mutationFn: startPreparing,
+    onSuccess: invalidateOrders,
+    onError,
+  });
   const doMarkReady = useMutation({ mutationFn: markReady, onSuccess: invalidateOrders, onError });
-  const doMarkDelivered = useMutation({ mutationFn: markDelivered, onSuccess: invalidateOrders, onError });
+  const doMarkDelivered = useMutation({
+    mutationFn: markDelivered,
+    onSuccess: invalidateOrders,
+    onError,
+  });
   const doCancel = useMutation({ mutationFn: cancelOrder, onSuccess: invalidateOrders, onError });
 
   const toggleAvailability = useMutation({
-    mutationFn: ({ id, available }: { id: string; available: boolean }) => setMenuItemAvailability(id, available),
+    mutationFn: ({ id, available }: { id: string; available: boolean }) =>
+      setMenuItemAvailability(id, available),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["menu-items"] }),
     onError,
   });
@@ -103,7 +121,7 @@ function KitchenPage() {
   const all = orders.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Kitchen · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Kitchen · ${user!.email}`} items={[]} navRole={user!.role}>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <ChefHat className="h-5 w-5 text-primary" />
@@ -111,7 +129,9 @@ function KitchenPage() {
         </div>
         <div className="flex items-center gap-3">
           <PropertySwitcher />
-          <NewMenuItemDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["menu-items"] })} />
+          <NewMenuItemDialog
+            onCreated={() => queryClient.invalidateQueries({ queryKey: ["menu-items"] })}
+          />
           <NewOrderDialog propertyId={filterPropertyId} onCreated={invalidateOrders} />
         </div>
       </div>
@@ -128,7 +148,11 @@ function KitchenPage() {
             return (
               <div key={col.key} className="border border-hairline bg-card p-4">
                 <div className="mb-4 flex items-center justify-between border-b border-hairline pb-3">
-                  <span className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${col.tone}`}>{col.label}</span>
+                  <span
+                    className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${col.tone}`}
+                  >
+                    {col.label}
+                  </span>
                   <span className="text-xs text-subtle">{items.length}</span>
                 </div>
                 <div className="grid gap-3">
@@ -149,22 +173,34 @@ function KitchenPage() {
                       </ul>
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         {col.key === "PENDING" && (
-                          <button onClick={() => doStartPreparing.mutate(o.id)} className="btn-ghost text-[11px] px-2 py-1">
+                          <button
+                            onClick={() => doStartPreparing.mutate(o.id)}
+                            className="btn-ghost text-[11px] px-2 py-1"
+                          >
                             Start preparing
                           </button>
                         )}
                         {col.key === "PREPARING" && (
-                          <button onClick={() => doMarkReady.mutate(o.id)} className="btn-primary text-[11px] px-2 py-1">
+                          <button
+                            onClick={() => doMarkReady.mutate(o.id)}
+                            className="btn-primary text-[11px] px-2 py-1"
+                          >
                             Mark ready
                           </button>
                         )}
                         {col.key === "READY" && (
-                          <button onClick={() => doMarkDelivered.mutate(o.id)} className="btn-primary text-[11px] px-2 py-1">
+                          <button
+                            onClick={() => doMarkDelivered.mutate(o.id)}
+                            className="btn-primary text-[11px] px-2 py-1"
+                          >
                             Mark delivered
                           </button>
                         )}
                         {(col.key === "PENDING" || col.key === "PREPARING") && (
-                          <button onClick={() => doCancel.mutate(o.id)} className="btn-ghost text-[11px] px-2 py-1">
+                          <button
+                            onClick={() => doCancel.mutate(o.id)}
+                            className="btn-ghost text-[11px] px-2 py-1"
+                          >
                             Cancel
                           </button>
                         )}
@@ -172,7 +208,9 @@ function KitchenPage() {
                     </div>
                   ))}
                   {items.length === 0 && (
-                    <div className="border border-dashed border-hairline p-6 text-center text-xs text-subtle">Nothing here</div>
+                    <div className="border border-dashed border-hairline p-6 text-center text-xs text-subtle">
+                      Nothing here
+                    </div>
                   )}
                 </div>
               </div>
@@ -199,9 +237,14 @@ function KitchenPage() {
                       <div className="text-sm font-medium">{m.name}</div>
                       <div className="text-[11px] text-subtle">
                         {m.category} · {currency(Number(m.price))}
-                        {(m.optionGroups ?? []).length > 0 && ` · ${m.optionGroups!.length} option group${m.optionGroups!.length === 1 ? "" : "s"}`}
+                        {(m.optionGroups ?? []).length > 0 &&
+                          ` · ${m.optionGroups!.length} option group${m.optionGroups!.length === 1 ? "" : "s"}`}
                       </div>
-                      {m.shortDescription && <p className="mt-0.5 text-[11px] text-subtle truncate max-w-md">{m.shortDescription}</p>}
+                      {m.shortDescription && (
+                        <p className="mt-0.5 text-[11px] text-subtle truncate max-w-md">
+                          {m.shortDescription}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
@@ -214,7 +257,9 @@ function KitchenPage() {
                       onChanged={() => queryClient.invalidateQueries({ queryKey: ["menu-items"] })}
                     />
                     <button
-                      onClick={() => toggleAvailability.mutate({ id: m.id, available: !m.available })}
+                      onClick={() =>
+                        toggleAvailability.mutate({ id: m.id, available: !m.available })
+                      }
                       className={m.available ? "btn-primary text-xs" : "btn-ghost text-xs"}
                     >
                       {m.available ? "Available" : "Unavailable"}
@@ -235,7 +280,10 @@ function KitchenPage() {
 // enough that this costs nothing, and it's the only way to know whether a
 // given item actually has a photo without loading every image up front.
 function MenuItemThumbnail({ menuItemId }: { menuItemId: string }) {
-  const media = useQuery({ queryKey: ["media", "MENU_ITEM", menuItemId], queryFn: () => listMedia({ category: "MENU_ITEM", linkedToId: menuItemId }) });
+  const media = useQuery({
+    queryKey: ["media", "MENU_ITEM", menuItemId],
+    queryFn: () => listMedia({ category: "MENU_ITEM", linkedToId: menuItemId }),
+  });
   const photo = media.data?.[0];
 
   return (
@@ -304,7 +352,9 @@ function NewMenuItemDialog({ onCreated }: { onCreated: () => void }) {
         <DialogHeader>
           <DialogTitle className="font-sans">New menu item</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-subtle -mt-2">Added to the menu guests and staff can order from.</p>
+        <p className="text-sm text-subtle -mt-2">
+          Added to the menu guests and staff can order from.
+        </p>
         <div className="grid gap-4">
           <div>
             <Label>Property</Label>
@@ -323,11 +373,22 @@ function NewMenuItemDialog({ onCreated }: { onCreated: () => void }) {
           </div>
           <div>
             <Label>Name</Label>
-            <Input className="mt-1.5" placeholder="Chicken Pilau" value={name} onChange={(e) => setName(e.target.value)} />
+            <Input
+              className="mt-1.5"
+              placeholder="Chicken Pilau"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
           </div>
           <div>
             <Label>Price (KSh)</Label>
-            <Input type="number" step="0.01" className="mt-1.5" value={price} onChange={(e) => setPrice(e.target.value)} />
+            <Input
+              type="number"
+              step="0.01"
+              className="mt-1.5"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+            />
           </div>
           <div>
             <Label>Category</Label>
@@ -344,17 +405,38 @@ function NewMenuItemDialog({ onCreated }: { onCreated: () => void }) {
           </div>
           <div>
             <Label>Short description (shown on menu cards)</Label>
-            <Input className="mt-1.5" maxLength={200} value={shortDescription} onChange={(e) => setShortDescription(e.target.value)} placeholder="Fresh tilapia, grilled with lemon and herbs" />
+            <Input
+              className="mt-1.5"
+              maxLength={200}
+              value={shortDescription}
+              onChange={(e) => setShortDescription(e.target.value)}
+              placeholder="Fresh tilapia, grilled with lemon and herbs"
+            />
           </div>
           <div>
             <Label>Full description (optional)</Label>
-            <Textarea className="mt-1.5" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+            <Textarea
+              className="mt-1.5"
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
           </div>
           <div>
             <Label>Prep time, minutes (optional)</Label>
-            <Input type="number" min={1} className="mt-1.5 w-32" value={prepTimeMinutes} onChange={(e) => setPrepTimeMinutes(e.target.value)} />
+            <Input
+              type="number"
+              min={1}
+              className="mt-1.5 w-32"
+              value={prepTimeMinutes}
+              onChange={(e) => setPrepTimeMinutes(e.target.value)}
+            />
           </div>
-          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
+          <button
+            onClick={submit}
+            disabled={create.isPending}
+            className="btn-primary mt-2 justify-center"
+          >
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add item"}
           </button>
         </div>
@@ -366,14 +448,22 @@ function NewMenuItemDialog({ onCreated }: { onCreated: () => void }) {
 // Edit an existing item's own fields, plus its photos — the availability
 // toggle and customization options stay their own separate, focused
 // controls in the list row rather than folding into this one dialog.
-function EditMenuItemDialog({ menuItem, onChanged }: { menuItem: MenuItem; onChanged: () => void }) {
+function EditMenuItemDialog({
+  menuItem,
+  onChanged,
+}: {
+  menuItem: MenuItem;
+  onChanged: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(menuItem.name);
   const [price, setPrice] = useState(menuItem.price);
   const [category, setCategory] = useState<MenuItemCategory>(menuItem.category);
   const [shortDescription, setShortDescription] = useState(menuItem.shortDescription ?? "");
   const [description, setDescription] = useState(menuItem.description ?? "");
-  const [prepTimeMinutes, setPrepTimeMinutes] = useState(menuItem.prepTimeMinutes?.toString() ?? "");
+  const [prepTimeMinutes, setPrepTimeMinutes] = useState(
+    menuItem.prepTimeMinutes?.toString() ?? "",
+  );
 
   const save = useMutation({
     mutationFn: () => {
@@ -423,11 +513,23 @@ function EditMenuItemDialog({ menuItem, onChanged }: { menuItem: MenuItem; onCha
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label>Price (KSh)</Label>
-              <Input type="number" step="0.01" className="mt-1.5" value={price} onChange={(e) => setPrice(e.target.value)} />
+              <Input
+                type="number"
+                step="0.01"
+                className="mt-1.5"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+              />
             </div>
             <div>
               <Label>Prep time, minutes</Label>
-              <Input type="number" min={1} className="mt-1.5" value={prepTimeMinutes} onChange={(e) => setPrepTimeMinutes(e.target.value)} />
+              <Input
+                type="number"
+                min={1}
+                className="mt-1.5"
+                value={prepTimeMinutes}
+                onChange={(e) => setPrepTimeMinutes(e.target.value)}
+              />
             </div>
           </div>
           <div>
@@ -445,11 +547,21 @@ function EditMenuItemDialog({ menuItem, onChanged }: { menuItem: MenuItem; onCha
           </div>
           <div>
             <Label>Short description</Label>
-            <Input className="mt-1.5" maxLength={200} value={shortDescription} onChange={(e) => setShortDescription(e.target.value)} />
+            <Input
+              className="mt-1.5"
+              maxLength={200}
+              value={shortDescription}
+              onChange={(e) => setShortDescription(e.target.value)}
+            />
           </div>
           <div>
             <Label>Full description</Label>
-            <Textarea className="mt-1.5" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+            <Textarea
+              className="mt-1.5"
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-hairline pt-4">
             <button
@@ -459,10 +571,18 @@ function EditMenuItemDialog({ menuItem, onChanged }: { menuItem: MenuItem; onCha
               disabled={remove.isPending}
               className="btn-ghost text-xs text-destructive hover:text-destructive"
             >
-              {remove.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+              {remove.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="h-3.5 w-3.5" />
+              )}
               Delete item
             </button>
-            <button onClick={() => save.mutate()} disabled={save.isPending} className="btn-primary justify-center">
+            <button
+              onClick={() => save.mutate()}
+              disabled={save.isPending}
+              className="btn-primary justify-center"
+            >
               {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save changes"}
             </button>
           </div>
@@ -491,11 +611,19 @@ function groupTypeLabel(minSelect: number, maxSelect: number): string {
   return maxSelect === 1 ? "Pick one" : "Pick any";
 }
 
-function ManageOptionsDialog({ menuItem, onChanged }: { menuItem: MenuItem; onChanged: () => void }) {
+function ManageOptionsDialog({
+  menuItem,
+  onChanged,
+}: {
+  menuItem: MenuItem;
+  onChanged: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [groupName, setGroupName] = useState("");
   const [groupType, setGroupType] = useState<GroupType>("VARIANT");
-  const [optionDrafts, setOptionDrafts] = useState<Record<string, { name: string; priceDelta: string }>>({});
+  const [optionDrafts, setOptionDrafts] = useState<
+    Record<string, { name: string; priceDelta: string }>
+  >({});
 
   const addGroup = useMutation({
     mutationFn: () =>
@@ -549,17 +677,23 @@ function ManageOptionsDialog({ menuItem, onChanged }: { menuItem: MenuItem; onCh
           <DialogTitle className="font-sans">{menuItem.name} — customization options</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-subtle -mt-2">
-          Add what this item comes with — a group like "Size" (guest picks one) or "Toppings" (guest can pick any
-          number), then list its choices underneath it.
+          Add what this item comes with — a group like "Size" (guest picks one) or "Toppings" (guest
+          can pick any number), then list its choices underneath it.
         </p>
         <div className="space-y-4 max-h-[50vh] overflow-y-auto">
           {(menuItem.optionGroups ?? []).map((g) => (
             <div key={g.id} className="border border-hairline p-3">
               <div className="flex items-center justify-between">
                 <div className="text-sm font-medium">
-                  {g.name} <span className="text-[11px] text-subtle">({groupTypeLabel(g.minSelect, g.maxSelect)})</span>
+                  {g.name}{" "}
+                  <span className="text-[11px] text-subtle">
+                    ({groupTypeLabel(g.minSelect, g.maxSelect)})
+                  </span>
                 </div>
-                <button onClick={() => removeGroup.mutate(g.id)} className="text-subtle hover:text-destructive">
+                <button
+                  onClick={() => removeGroup.mutate(g.id)}
+                  className="text-subtle hover:text-destructive"
+                >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -567,9 +701,15 @@ function ManageOptionsDialog({ menuItem, onChanged }: { menuItem: MenuItem; onCh
                 {g.options.map((o) => (
                   <li key={o.id} className="flex items-center justify-between text-xs">
                     <span>
-                      {o.name} {Number(o.priceDelta) !== 0 && <span className="text-subtle">({currency(o.priceDelta)})</span>}
+                      {o.name}{" "}
+                      {Number(o.priceDelta) !== 0 && (
+                        <span className="text-subtle">({currency(o.priceDelta)})</span>
+                      )}
                     </span>
-                    <button onClick={() => removeOption.mutate(o.id)} className="text-subtle hover:text-destructive">
+                    <button
+                      onClick={() => removeOption.mutate(o.id)}
+                      className="text-subtle hover:text-destructive"
+                    >
                       <Trash2 className="h-3 w-3" />
                     </button>
                   </li>
@@ -580,14 +720,28 @@ function ManageOptionsDialog({ menuItem, onChanged }: { menuItem: MenuItem; onCh
                   placeholder="Option name"
                   className="text-xs h-8"
                   value={optionDrafts[g.id]?.name ?? ""}
-                  onChange={(e) => setOptionDrafts((d) => ({ ...d, [g.id]: { ...d[g.id], name: e.target.value, priceDelta: d[g.id]?.priceDelta ?? "" } }))}
+                  onChange={(e) =>
+                    setOptionDrafts((d) => ({
+                      ...d,
+                      [g.id]: {
+                        ...d[g.id],
+                        name: e.target.value,
+                        priceDelta: d[g.id]?.priceDelta ?? "",
+                      },
+                    }))
+                  }
                 />
                 <Input
                   type="number"
                   placeholder="+price"
                   className="text-xs h-8 w-24"
                   value={optionDrafts[g.id]?.priceDelta ?? ""}
-                  onChange={(e) => setOptionDrafts((d) => ({ ...d, [g.id]: { ...d[g.id], name: d[g.id]?.name ?? "", priceDelta: e.target.value } }))}
+                  onChange={(e) =>
+                    setOptionDrafts((d) => ({
+                      ...d,
+                      [g.id]: { ...d[g.id], name: d[g.id]?.name ?? "", priceDelta: e.target.value },
+                    }))
+                  }
                 />
                 <button
                   onClick={() => addOption.mutate(g.id)}
@@ -606,7 +760,12 @@ function ManageOptionsDialog({ menuItem, onChanged }: { menuItem: MenuItem; onCh
         <div className="border-t border-hairline pt-4">
           <Label>New group</Label>
           <div className="mt-1.5 flex gap-2">
-            <Input placeholder="e.g. Size, Toppings" className="text-sm" value={groupName} onChange={(e) => setGroupName(e.target.value)} />
+            <Input
+              placeholder="e.g. Size, Toppings"
+              className="text-sm"
+              value={groupName}
+              onChange={(e) => setGroupName(e.target.value)}
+            />
             <Select value={groupType} onValueChange={(v) => setGroupType(v as GroupType)}>
               <SelectTrigger className="text-sm w-48 shrink-0">
                 <SelectValue />
@@ -644,7 +803,11 @@ function NewOrderDialog({ propertyId, onCreated }: { propertyId?: string; onCrea
 
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: open });
   const rooms = useQuery({ queryKey: ["rooms"], queryFn: () => listRooms(), enabled: open });
-  const menuItems = useQuery({ queryKey: ["menu-items"], queryFn: () => listMenuItems(), enabled: open });
+  const menuItems = useQuery({
+    queryKey: ["menu-items"],
+    queryFn: () => listMenuItems(),
+    enabled: open,
+  });
   const availableItems = (menuItems.data ?? []).filter((m) => m.available);
   const selectedItem = availableItems.find((m) => m.id === menuItemId);
   const groups = selectedItem?.optionGroups ?? [];
@@ -659,7 +822,9 @@ function NewOrderDialog({ propertyId, onCreated }: { propertyId?: string; onCrea
         propertyId: selectedPropertyId,
         roomId: roomId || undefined,
         guestName,
-        items: [{ menuItemId, quantity: Number(quantity), optionIds: Object.values(selections).flat() }],
+        items: [
+          { menuItemId, quantity: Number(quantity), optionIds: Object.values(selections).flat() },
+        ],
       }),
     onSuccess: () => {
       toast.success("Order sent to kitchen");
@@ -695,7 +860,9 @@ function NewOrderDialog({ propertyId, onCreated }: { propertyId?: string; onCrea
         <DialogHeader>
           <DialogTitle className="font-sans">New kitchen order</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-subtle -mt-2">Room service or restaurant order — sent straight to the kitchen board.</p>
+        <p className="text-sm text-subtle -mt-2">
+          Room service or restaurant order — sent straight to the kitchen board.
+        </p>
         <div className="grid gap-4">
           <div>
             <Label>Property</Label>
@@ -715,7 +882,11 @@ function NewOrderDialog({ propertyId, onCreated }: { propertyId?: string; onCrea
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label>Guest name</Label>
-              <Input className="mt-1.5" value={guestName} onChange={(e) => setGuestName(e.target.value)} />
+              <Input
+                className="mt-1.5"
+                value={guestName}
+                onChange={(e) => setGuestName(e.target.value)}
+              />
             </div>
             <div>
               <Label>Room (optional)</Label>
@@ -757,7 +928,12 @@ function NewOrderDialog({ propertyId, onCreated }: { propertyId?: string; onCrea
             </div>
             <div className="w-20">
               <Label>Qty</Label>
-              <Input type="number" className="mt-1.5" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+              <Input
+                type="number"
+                className="mt-1.5"
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+              />
             </div>
           </div>
 
@@ -782,7 +958,9 @@ function NewOrderDialog({ propertyId, onCreated }: { propertyId?: string; onCrea
                           <label key={o.id} className="flex items-center gap-2 py-0.5 text-xs">
                             <RadioGroupItem value={o.id} />
                             {o.name}
-                            {Number(o.priceDelta) !== 0 && <span className="text-subtle">({currency(o.priceDelta)})</span>}
+                            {Number(o.priceDelta) !== 0 && (
+                              <span className="text-subtle">({currency(o.priceDelta)})</span>
+                            )}
                           </label>
                         ))}
                       </RadioGroup>
@@ -799,12 +977,16 @@ function NewOrderDialog({ propertyId, onCreated }: { propertyId?: string; onCrea
                                 onCheckedChange={(v) =>
                                   setSelections((s) => ({
                                     ...s,
-                                    [g.id]: v ? [...picked, o.id] : picked.filter((id) => id !== o.id),
+                                    [g.id]: v
+                                      ? [...picked, o.id]
+                                      : picked.filter((id) => id !== o.id),
                                   }))
                                 }
                               />
                               {o.name}
-                              {Number(o.priceDelta) !== 0 && <span className="text-subtle">({currency(o.priceDelta)})</span>}
+                              {Number(o.priceDelta) !== 0 && (
+                                <span className="text-subtle">({currency(o.priceDelta)})</span>
+                              )}
                             </label>
                           );
                         })}
@@ -816,7 +998,11 @@ function NewOrderDialog({ propertyId, onCreated }: { propertyId?: string; onCrea
             </div>
           )}
 
-          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
+          <button
+            onClick={submit}
+            disabled={create.isPending}
+            className="btn-primary mt-2 justify-center"
+          >
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Send to kitchen"}
           </button>
         </div>

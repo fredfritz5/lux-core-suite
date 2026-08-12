@@ -2,7 +2,9 @@ import { api } from "./client";
 import type { IdType, Reservation, ReservationFolio, ReservationSource } from "./types";
 
 export function listReservations(propertyId?: string) {
-  return api.get<Reservation[]>(propertyId ? `/reservations?propertyId=${propertyId}` : "/reservations");
+  return api.get<Reservation[]>(
+    propertyId ? `/reservations?propertyId=${propertyId}` : "/reservations",
+  );
 }
 
 export function getReservation(id: string) {
@@ -51,7 +53,10 @@ export function beginCheckIn(id: string) {
 }
 
 export function checkInReservation(id: string, keyLabel?: string) {
-  return api.patch<Reservation>(`/reservations/${id}/check-in`, keyLabel ? { keyLabel } : undefined);
+  return api.patch<Reservation>(
+    `/reservations/${id}/check-in`,
+    keyLabel ? { keyLabel } : undefined,
+  );
 }
 
 export function completeRegistration(id: string, input: { idType: IdType; idNumber: string }) {

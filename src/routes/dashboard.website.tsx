@@ -31,7 +31,9 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { FaqEntry, PolicyEntry } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/website")({
-  head: () => ({ meta: [{ title: "Website Content — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Website Content — Admin" }, { name: "robots", content: "noindex" }],
+  }),
   component: WebsiteContentPage,
 });
 
@@ -47,13 +49,14 @@ function WebsiteContentPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Website · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Website · ${user!.email}`} items={[]} navRole={user!.role}>
       <div className="flex items-center gap-3">
         <Globe className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Website Content</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        What appears on your public guest site's homepage, policies, FAQ and footer — and, from here on, in the Guest Portal too.
+        What appears on your public guest site's homepage, policies, FAQ and footer — and, from here
+        on, in the Guest Portal too.
       </p>
 
       <div className="mt-8 grid gap-8">
@@ -96,17 +99,36 @@ function HeroPanel() {
         <div className="p-6 grid gap-4 max-w-xl">
           <div>
             <Label>Headline</Label>
-            <Input className="mt-1.5" value={headline} onChange={(e) => setHeadline(e.target.value)} placeholder="A quiet corner of the coast." />
+            <Input
+              className="mt-1.5"
+              value={headline}
+              onChange={(e) => setHeadline(e.target.value)}
+              placeholder="A quiet corner of the coast."
+            />
           </div>
           <div>
             <Label>Subheadline</Label>
-            <Textarea className="mt-1.5" rows={2} value={subheadline} onChange={(e) => setSubheadline(e.target.value)} />
+            <Textarea
+              className="mt-1.5"
+              rows={2}
+              value={subheadline}
+              onChange={(e) => setSubheadline(e.target.value)}
+            />
           </div>
           <div>
             <Label>Background video URL (optional)</Label>
-            <Input className="mt-1.5" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="https://..." />
+            <Input
+              className="mt-1.5"
+              value={videoUrl}
+              onChange={(e) => setVideoUrl(e.target.value)}
+              placeholder="https://..."
+            />
           </div>
-          <button onClick={() => save.mutate()} disabled={save.isPending} className="btn-primary mt-2 justify-center self-start">
+          <button
+            onClick={() => save.mutate()}
+            disabled={save.isPending}
+            className="btn-primary mt-2 justify-center self-start"
+          >
             {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save homepage"}
           </button>
         </div>
@@ -126,13 +148,18 @@ function PoliciesPanel() {
   });
 
   return (
-    <Panel title={`Policies · ${(policies.data ?? []).length}`} action={<NewPolicyDialog onCreated={invalidate} />}>
+    <Panel
+      title={`Policies · ${(policies.data ?? []).length}`}
+      action={<NewPolicyDialog onCreated={invalidate} />}
+    >
       {policies.isLoading ? (
         <div className="grid h-32 place-items-center">
           <Loader2 className="h-5 w-5 animate-spin text-subtle" />
         </div>
       ) : (policies.data ?? []).length === 0 ? (
-        <p className="p-6 text-sm text-subtle">No policies published yet — cancellation terms, house rules, check-in/out times.</p>
+        <p className="p-6 text-sm text-subtle">
+          No policies published yet — cancellation terms, house rules, check-in/out times.
+        </p>
       ) : (
         <div className="divide-y divide-hairline">
           {(policies.data ?? []).map((p: PolicyEntry) => (
@@ -141,7 +168,11 @@ function PoliciesPanel() {
                 <div className="text-sm font-medium">{p.title}</div>
                 <p className="mt-1 text-xs text-subtle line-clamp-2">{p.body}</p>
               </div>
-              <button onClick={() => doDelete.mutate(p.id)} className="shrink-0 text-subtle hover:text-destructive" aria-label="Delete policy">
+              <button
+                onClick={() => doDelete.mutate(p.id)}
+                className="shrink-0 text-subtle hover:text-destructive"
+                aria-label="Delete policy"
+              >
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>
@@ -181,11 +212,21 @@ function NewPolicyDialog({ onCreated }: { onCreated: () => void }) {
         <div className="grid gap-4">
           <div>
             <Label>Title</Label>
-            <Input className="mt-1.5" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Cancellation policy" />
+            <Input
+              className="mt-1.5"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Cancellation policy"
+            />
           </div>
           <div>
             <Label>Details</Label>
-            <Textarea className="mt-1.5" rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
+            <Textarea
+              className="mt-1.5"
+              rows={4}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
           </div>
           <button
             onClick={() => {
@@ -217,7 +258,10 @@ function FaqPanel() {
   });
 
   return (
-    <Panel title={`FAQ · ${(faqs.data ?? []).length}`} action={<NewFaqDialog onCreated={invalidate} />}>
+    <Panel
+      title={`FAQ · ${(faqs.data ?? []).length}`}
+      action={<NewFaqDialog onCreated={invalidate} />}
+    >
       {faqs.isLoading ? (
         <div className="grid h-32 place-items-center">
           <Loader2 className="h-5 w-5 animate-spin text-subtle" />
@@ -232,7 +276,11 @@ function FaqPanel() {
                 <div className="text-sm font-medium">{f.question}</div>
                 <p className="mt-1 text-xs text-subtle line-clamp-2">{f.answer}</p>
               </div>
-              <button onClick={() => doDelete.mutate(f.id)} className="shrink-0 text-subtle hover:text-destructive" aria-label="Delete question">
+              <button
+                onClick={() => doDelete.mutate(f.id)}
+                className="shrink-0 text-subtle hover:text-destructive"
+                aria-label="Delete question"
+              >
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>
@@ -272,11 +320,21 @@ function NewFaqDialog({ onCreated }: { onCreated: () => void }) {
         <div className="grid gap-4">
           <div>
             <Label>Question</Label>
-            <Input className="mt-1.5" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="What time is check-in?" />
+            <Input
+              className="mt-1.5"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder="What time is check-in?"
+            />
           </div>
           <div>
             <Label>Answer</Label>
-            <Textarea className="mt-1.5" rows={3} value={answer} onChange={(e) => setAnswer(e.target.value)} />
+            <Textarea
+              className="mt-1.5"
+              rows={3}
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+            />
           </div>
           <button
             onClick={() => {
@@ -327,19 +385,37 @@ function FooterPanel() {
         <div className="p-6 grid gap-4 max-w-xl">
           <div>
             <Label>Tagline</Label>
-            <Textarea className="mt-1.5" rows={2} value={tagline} onChange={(e) => setTagline(e.target.value)} />
+            <Textarea
+              className="mt-1.5"
+              rows={2}
+              value={tagline}
+              onChange={(e) => setTagline(e.target.value)}
+            />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label>Contact email</Label>
-              <Input className="mt-1.5" type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
+              <Input
+                className="mt-1.5"
+                type="email"
+                value={contactEmail}
+                onChange={(e) => setContactEmail(e.target.value)}
+              />
             </div>
             <div>
               <Label>Contact phone</Label>
-              <Input className="mt-1.5" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} />
+              <Input
+                className="mt-1.5"
+                value={contactPhone}
+                onChange={(e) => setContactPhone(e.target.value)}
+              />
             </div>
           </div>
-          <button onClick={() => save.mutate()} disabled={save.isPending} className="btn-primary mt-2 justify-center self-start">
+          <button
+            onClick={() => save.mutate()}
+            disabled={save.isPending}
+            className="btn-primary mt-2 justify-center self-start"
+          >
             {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save footer"}
           </button>
         </div>

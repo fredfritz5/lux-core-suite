@@ -5,7 +5,11 @@ export function listChannels() {
   return api.get<Channel[]>("/channels");
 }
 
-export function createChannel(input: { roomId: string; platform: ChannelPlatform; importUrl: string }) {
+export function createChannel(input: {
+  roomId: string;
+  platform: ChannelPlatform;
+  importUrl: string;
+}) {
   return api.post<Channel>("/channels", input);
 }
 

@@ -11,7 +11,9 @@ import { useNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
 
 export const Route = createFileRoute("/dashboard/owner/")({
-  head: () => ({ meta: [{ title: "Owner Portfolio — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Owner Portfolio — Hospitality Core" }, { name: "robots", content: "noindex" }],
+  }),
   component: OwnerPage,
 });
 
@@ -20,10 +22,22 @@ function OwnerPage() {
 
   // Deliberately unscoped by property — this is the cross-portfolio view,
   // broken out per-property in the table below.
-  const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: isReady });
+  const properties = useQuery({
+    queryKey: ["properties"],
+    queryFn: listProperties,
+    enabled: isReady,
+  });
   const rooms = useQuery({ queryKey: ["rooms"], queryFn: () => listRooms(), enabled: isReady });
-  const payments = useQuery({ queryKey: ["payments"], queryFn: () => listPayments(), enabled: isReady });
-  const report = useQuery({ queryKey: ["reports", "dashboard"], queryFn: () => getDashboardReport(), enabled: isReady });
+  const payments = useQuery({
+    queryKey: ["payments"],
+    queryFn: () => listPayments(),
+    enabled: isReady,
+  });
+  const report = useQuery({
+    queryKey: ["reports", "dashboard"],
+    queryFn: () => getDashboardReport(),
+    enabled: isReady,
+  });
 
   const rows = useMemo(() => {
     return (properties.data ?? []).map((p) => {
@@ -55,7 +69,7 @@ function OwnerPage() {
   const avgOccupancy = report.data?.occupancy ?? 0;
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={[]} navRole={user!.role}>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div>
           <div className="eyebrow !text-primary">Portfolio</div>
@@ -74,10 +88,18 @@ function OwnerPage() {
       ) : (
         <>
           <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Properties" value={String(properties.data?.length ?? 0)} tone="primary" />
+            <StatCard
+              label="Properties"
+              value={String(properties.data?.length ?? 0)}
+              tone="primary"
+            />
             <StatCard label="Rooms in inventory" value={String(totalRooms)} tone="dark" />
             <StatCard label="Blended occupancy" value={`${avgOccupancy}%`} tone="dark" />
-            <StatCard label="Portfolio revenue" value={currency(totalRevenue, { compact: true })} tone="dark" />
+            <StatCard
+              label="Portfolio revenue"
+              value={currency(totalRevenue, { compact: true })}
+              tone="dark"
+            />
           </div>
 
           <div className="mt-8">
@@ -103,9 +125,14 @@ function OwnerPage() {
                           <td className="px-6 py-4">
                             <div className="flex items-center gap-3">
                               <div className="h-1 w-24 overflow-hidden rounded-full bg-hairline">
-                                <div className="h-full bg-primary" style={{ width: `${occupancy}%` }} />
+                                <div
+                                  className="h-full bg-primary"
+                                  style={{ width: `${occupancy}%` }}
+                                />
                               </div>
-                              <span className="w-12 tabular-nums text-subtle">{occupancy.toFixed(1)}%</span>
+                              <span className="w-12 tabular-nums text-subtle">
+                                {occupancy.toFixed(1)}%
+                              </span>
                             </div>
                           </td>
                           <td className="px-6 py-4 text-right font-semibold tabular-nums">

@@ -22,14 +22,21 @@ function FaqPage() {
 
   return (
     <SiteShell>
-      <PageHero eyebrow="Good to know" title="Frequently asked" intro="Answers to what guests ask most." image={heroLobby} />
+      <PageHero
+        eyebrow="Good to know"
+        title="Frequently asked"
+        intro="Answers to what guests ask most."
+        image={heroLobby}
+      />
       <section className="container-page py-32">
         {faqs.isLoading ? (
           <div className="grid h-40 place-items-center">
             <Loader2 className="h-6 w-6 animate-spin text-subtle" />
           </div>
         ) : (faqs.data ?? []).length === 0 ? (
-          <p className="text-subtle max-w-xl">No FAQ has been published yet — reach out directly with any questions.</p>
+          <p className="text-subtle max-w-xl">
+            No FAQ has been published yet — reach out directly with any questions.
+          </p>
         ) : (
           <div className="max-w-2xl divide-y divide-hairline">
             {(faqs.data ?? []).map((f) => (

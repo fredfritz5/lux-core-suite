@@ -8,7 +8,15 @@ import type { MediaCategory } from "@/lib/api/types";
 // Reused across every "attach photos to X" surface (room types, facilities,
 // the general gallery) — same category/linkedToId shape the backend and
 // the public site's listPublicMedia already key off of.
-export function MediaUploader({ category, linkedToId, label = "Photos" }: { category: MediaCategory; linkedToId?: string; label?: string }) {
+export function MediaUploader({
+  category,
+  linkedToId,
+  label = "Photos",
+}: {
+  category: MediaCategory;
+  linkedToId?: string;
+  label?: string;
+}) {
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -23,7 +31,8 @@ export function MediaUploader({ category, linkedToId, label = "Photos" }: { cate
       queryClient.invalidateQueries({ queryKey });
       queryClient.invalidateQueries({ queryKey: ["public-media"] });
     },
-    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not upload the photo."),
+    onError: (error: unknown) =>
+      toast.error(error instanceof Error ? error.message : "Could not upload the photo."),
   });
 
   const remove = useMutation({
@@ -45,8 +54,16 @@ export function MediaUploader({ category, linkedToId, label = "Photos" }: { cate
     <div>
       <div className="flex items-center justify-between">
         <div className="text-[10px] uppercase tracking-widest text-subtle">{label}</div>
-        <button onClick={() => fileInputRef.current?.click()} disabled={upload.isPending} className="btn-ghost text-xs">
-          {upload.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+        <button
+          onClick={() => fileInputRef.current?.click()}
+          disabled={upload.isPending}
+          className="btn-ghost text-xs"
+        >
+          {upload.isPending ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Upload className="h-3.5 w-3.5" />
+          )}
           Upload
         </button>
         <input
@@ -79,11 +96,17 @@ export function MediaUploader({ category, linkedToId, label = "Photos" }: { cate
             <Loader2 className="h-4 w-4 animate-spin text-subtle" />
           </div>
         ) : (media.data ?? []).length === 0 ? (
-          <div className="col-span-3 grid h-16 place-items-center text-[11px] text-subtle">Drop an image here, or click Upload</div>
+          <div className="col-span-3 grid h-16 place-items-center text-[11px] text-subtle">
+            Drop an image here, or click Upload
+          </div>
         ) : (
           (media.data ?? []).map((asset) => (
             <div key={asset.id} className="group relative aspect-square overflow-hidden bg-stone">
-              <img src={mediaUrl(asset)} alt={asset.altText ?? ""} className="h-full w-full object-cover" />
+              <img
+                src={mediaUrl(asset)}
+                alt={asset.altText ?? ""}
+                className="h-full w-full object-cover"
+              />
               <button
                 onClick={() => remove.mutate(asset.id)}
                 className="absolute right-1 top-1 hidden rounded-full bg-black/60 p-1 text-white group-hover:block"

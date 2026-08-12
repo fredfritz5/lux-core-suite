@@ -87,11 +87,18 @@ function AdminPage() {
   };
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell
+      brand="Hospitality"
+      role={`Property Admin · ${user!.email}`}
+      items={[]}
+      navRole={user!.role}
+    >
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div>
           <div className="eyebrow">Today</div>
-          <h1 className="font-sans text-2xl font-semibold tracking-tight mt-2">Operations dashboard</h1>
+          <h1 className="font-sans text-2xl font-semibold tracking-tight mt-2">
+            Operations dashboard
+          </h1>
         </div>
         <div className="flex items-center gap-3">
           <PropertySwitcher />
@@ -111,7 +118,11 @@ function AdminPage() {
             <StatCard label="Occupancy" value={`${report.data?.occupancy ?? 0}%`} tone="primary" />
             <StatCard label="ADR" value={currency(report.data?.adr ?? 0)} />
             <StatCard label="RevPAR" value={currency(report.data?.revpar ?? 0)} />
-            <StatCard label="Today's revenue" value={currency(report.data?.revenueToday ?? 0, { compact: true })} tone="dark" />
+            <StatCard
+              label="Today's revenue"
+              value={currency(report.data?.revenueToday ?? 0, { compact: true })}
+              tone="dark"
+            />
           </div>
 
           <div className="mt-8">
@@ -123,7 +134,10 @@ function AdminPage() {
               <div className="h-72 p-6">
                 {report.data && report.data.revenueByDay.length > 0 ? (
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={report.data.revenueByDay} margin={{ left: -20, right: 8, top: 8, bottom: 0 }}>
+                    <AreaChart
+                      data={report.data.revenueByDay}
+                      margin={{ left: -20, right: 8, top: 8, bottom: 0 }}
+                    >
                       <defs>
                         <linearGradient id="grad" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.4} />
@@ -137,19 +151,41 @@ function AdminPage() {
                         fontSize={10}
                         tickLine={false}
                         axisLine={false}
-                        tickFormatter={(v) => new Date(v).toLocaleDateString(undefined, { weekday: "short" })}
+                        tickFormatter={(v) =>
+                          new Date(v).toLocaleDateString(undefined, { weekday: "short" })
+                        }
                       />
-                      <YAxis stroke="var(--subtle)" fontSize={10} tickLine={false} axisLine={false} tickFormatter={(v) => `${v / 1000}k`} />
+                      <YAxis
+                        stroke="var(--subtle)"
+                        fontSize={10}
+                        tickLine={false}
+                        axisLine={false}
+                        tickFormatter={(v) => `${v / 1000}k`}
+                      />
                       <Tooltip
-                        contentStyle={{ background: "var(--card)", border: "1px solid var(--hairline)", fontSize: 12 }}
+                        contentStyle={{
+                          background: "var(--card)",
+                          border: "1px solid var(--hairline)",
+                          fontSize: 12,
+                        }}
                         labelStyle={{ color: "var(--subtle)" }}
-                        formatter={(v: unknown) => [currency(Number(v)), "Revenue"] as [string, string]}
+                        formatter={(v: unknown) =>
+                          [currency(Number(v)), "Revenue"] as [string, string]
+                        }
                       />
-                      <Area type="monotone" dataKey="revenue" stroke="var(--primary)" strokeWidth={2} fill="url(#grad)" />
+                      <Area
+                        type="monotone"
+                        dataKey="revenue"
+                        stroke="var(--primary)"
+                        strokeWidth={2}
+                        fill="url(#grad)"
+                      />
                     </AreaChart>
                   </ResponsiveContainer>
                 ) : (
-                  <div className="grid h-full place-items-center text-sm text-subtle">No completed payments in the last 7 days yet.</div>
+                  <div className="grid h-full place-items-center text-sm text-subtle">
+                    No completed payments in the last 7 days yet.
+                  </div>
                 )}
               </div>
             </Panel>
@@ -160,9 +196,16 @@ function AdminPage() {
               ) : (
                 <ul className="divide-y divide-hairline">
                   {arrivals.map((r) => (
-                    <li key={r.id} className="flex items-center gap-3 p-4 hover:bg-stone/60 transition">
+                    <li
+                      key={r.id}
+                      className="flex items-center gap-3 p-4 hover:bg-stone/60 transition"
+                    >
                       <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-stone text-xs font-medium">
-                        {(r.guest?.name ?? "?").split(" ").map((s) => s[0]).slice(0, 2).join("")}
+                        {(r.guest?.name ?? "?")
+                          .split(" ")
+                          .map((s) => s[0])
+                          .slice(0, 2)
+                          .join("")}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-medium">{r.guest?.name}</div>
@@ -230,15 +273,24 @@ function DailySummaryPanel({ propertyId }: { propertyId?: string }) {
   const generate = useMutation({
     mutationFn: () => generateDailySummary(propertyId),
     onSuccess: (data) => setSummary(data.summary),
-    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not generate the summary."),
+    onError: (error: unknown) =>
+      toast.error(error instanceof Error ? error.message : "Could not generate the summary."),
   });
 
   return (
     <Panel
       title="Today, in brief"
       action={
-        <button onClick={() => generate.mutate()} disabled={generate.isPending} className="btn-ghost text-xs">
-          {generate.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+        <button
+          onClick={() => generate.mutate()}
+          disabled={generate.isPending}
+          className="btn-ghost text-xs"
+        >
+          {generate.isPending ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Sparkles className="h-3.5 w-3.5" />
+          )}
           {summary ? "Regenerate" : "Generate summary"}
         </button>
       }
@@ -252,7 +304,8 @@ function DailySummaryPanel({ propertyId }: { propertyId?: string }) {
           <p className="text-sm leading-relaxed">{summary}</p>
         ) : (
           <p className="text-sm text-subtle">
-            A plain-English briefing pulled from today's real arrivals, revenue, guest requests, inventory and staffing — generated on request.
+            A plain-English briefing pulled from today's real arrivals, revenue, guest requests,
+            inventory and staffing — generated on request.
           </p>
         )}
       </div>

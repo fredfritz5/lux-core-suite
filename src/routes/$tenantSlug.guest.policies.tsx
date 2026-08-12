@@ -22,20 +22,29 @@ function PoliciesPage() {
 
   return (
     <SiteShell>
-      <PageHero eyebrow="Good to know" title="Policies" intro="Check-in, cancellation, and house policies." image={heroLobby} />
+      <PageHero
+        eyebrow="Good to know"
+        title="Policies"
+        intro="Check-in, cancellation, and house policies."
+        image={heroLobby}
+      />
       <section className="container-page py-32">
         {policies.isLoading ? (
           <div className="grid h-40 place-items-center">
             <Loader2 className="h-6 w-6 animate-spin text-subtle" />
           </div>
         ) : (policies.data ?? []).length === 0 ? (
-          <p className="text-subtle max-w-xl">This property hasn't published its policies yet — reach out directly with any questions.</p>
+          <p className="text-subtle max-w-xl">
+            This property hasn't published its policies yet — reach out directly with any questions.
+          </p>
         ) : (
           <div className="max-w-2xl space-y-16">
             {(policies.data ?? []).map((p) => (
               <article key={p.id}>
                 <h2 className="display-md">{p.title}</h2>
-                <p className="mt-4 text-subtle text-lg leading-relaxed whitespace-pre-line">{p.body}</p>
+                <p className="mt-4 text-subtle text-lg leading-relaxed whitespace-pre-line">
+                  {p.body}
+                </p>
               </article>
             ))}
           </div>

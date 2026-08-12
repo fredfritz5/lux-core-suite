@@ -20,7 +20,9 @@ export const Route = createFileRoute("/dashboard/reports")({
 });
 
 function downloadCsv(filename: string, rows: (string | number)[][]) {
-  const csv = rows.map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const csv = rows
+    .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+    .join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -95,13 +97,33 @@ function ReportsPage() {
     ]);
 
   const reports = [
-    { title: "Reservations", description: "Every booking with its guest, room and status.", count: reservations.data?.length ?? 0, onExport: exportReservations },
-    { title: "Payments", description: "Every cash and M-Pesa transaction recorded.", count: payments.data?.length ?? 0, onExport: exportPayments },
-    { title: "Guests", description: "Every guest profile on file.", count: guests.data?.length ?? 0, onExport: exportGuests },
+    {
+      title: "Reservations",
+      description: "Every booking with its guest, room and status.",
+      count: reservations.data?.length ?? 0,
+      onExport: exportReservations,
+    },
+    {
+      title: "Payments",
+      description: "Every cash and M-Pesa transaction recorded.",
+      count: payments.data?.length ?? 0,
+      onExport: exportPayments,
+    },
+    {
+      title: "Guests",
+      description: "Every guest profile on file.",
+      count: guests.data?.length ?? 0,
+      onExport: exportGuests,
+    },
   ];
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell
+      brand="Hospitality"
+      role={`Property Admin · ${user!.email}`}
+      items={[]}
+      navRole={user!.role}
+    >
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <ListChecks className="h-5 w-5 text-primary" />
@@ -109,7 +131,9 @@ function ReportsPage() {
         </div>
         <PropertySwitcher />
       </div>
-      <p className="mt-2 text-sm text-subtle">Export your live data as CSV for accounting, audits, or further analysis.</p>
+      <p className="mt-2 text-sm text-subtle">
+        Export your live data as CSV for accounting, audits, or further analysis.
+      </p>
 
       {busy ? (
         <div className="mt-16 grid h-48 place-items-center">
@@ -119,7 +143,9 @@ function ReportsPage() {
         <div className="mt-8 grid gap-4 md:grid-cols-3">
           {reports.map((r) => (
             <div key={r.title} className="flex flex-col border border-hairline bg-card p-6">
-              <div className="text-[11px] uppercase tracking-[0.2em] text-subtle">{r.count} records</div>
+              <div className="text-[11px] uppercase tracking-[0.2em] text-subtle">
+                {r.count} records
+              </div>
               <h2 className="mt-2 font-sans font-semibold text-xl">{r.title}</h2>
               <p className="mt-2 flex-1 text-sm text-subtle">{r.description}</p>
               <button onClick={r.onExport} className="btn-ghost mt-4 w-fit text-sm">

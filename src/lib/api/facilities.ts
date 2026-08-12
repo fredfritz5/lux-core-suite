@@ -23,7 +23,9 @@ export function deleteFacility(id: string) {
 }
 
 export function listFacilityBookings(facilityId?: string) {
-  return api.get<FacilityBooking[]>(facilityId ? `/facility-bookings?facilityId=${facilityId}` : "/facility-bookings");
+  return api.get<FacilityBooking[]>(
+    facilityId ? `/facility-bookings?facilityId=${facilityId}` : "/facility-bookings",
+  );
 }
 
 export function createFacilityBooking(input: {

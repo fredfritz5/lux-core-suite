@@ -47,18 +47,24 @@ function SuperAdminLogin() {
         <img src={heroAerial} alt="" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-br from-black/70 to-black/40" />
         <div className="absolute inset-0 p-16 flex flex-col justify-between text-white">
-          <span className="font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</span>
+          <span className="font-display text-2xl">
+            Hospitality<span className="text-primary">.</span>Core
+          </span>
           <div className="max-w-md">
             <div className="eyebrow !text-white/70">Platform Console</div>
             <h1 className="display-lg mt-4">Every property, one view.</h1>
-            <p className="mt-4 text-white/70 leading-relaxed">Internal only — tenant oversight, plans, and facility permissions.</p>
+            <p className="mt-4 text-white/70 leading-relaxed">
+              Internal only — tenant oversight, plans, and facility permissions.
+            </p>
           </div>
         </div>
       </div>
 
       <div className="bg-background flex items-center justify-center p-8">
         <div className="w-full max-w-md">
-          <div className="lg:hidden mb-8 font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</div>
+          <div className="lg:hidden mb-8 font-display text-2xl">
+            Hospitality<span className="text-primary">.</span>Core
+          </div>
           <div className="eyebrow">Platform Access</div>
           <h2 className="display-md mt-3">Super Admin.</h2>
           <p className="mt-3 text-subtle">Separate from staff and guest sign-in.</p>
@@ -87,8 +93,16 @@ function SuperAdminLogin() {
               />
             </label>
             {error && <p className="text-sm text-destructive">{error}</p>}
-            <button type="submit" disabled={login.isPending} className="btn-primary mt-4 disabled:opacity-50">
-              {login.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
+            <button
+              type="submit"
+              disabled={login.isPending}
+              className="btn-primary mt-4 disabled:opacity-50"
+            >
+              {login.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <KeyRound className="h-4 w-4" />
+              )}
               Sign in
             </button>
           </form>

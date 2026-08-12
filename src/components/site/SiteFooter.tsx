@@ -27,26 +27,37 @@ export function SiteFooter() {
             )}
           </div>
 
-          <FooterCol title="Stay" links={[
-            ["Rooms & Suites", guest("/rooms")],
-            ["Book Now", guest("/book")],
-            ["Experiences", guest("/experiences")],
-            ["Group Bookings", guest("/contact")],
-          ]}/>
-          <FooterCol title="Experience" links={[
-            ["Dining", guest("/dining")],
-            ["Spa", guest("/spa")],
-            ["Facilities", guest("/facilities")],
-          ]}/>
-          <FooterCol title="Info" links={[
-            ["Policies", guest("/policies")],
-            ["FAQ", guest("/faq")],
-            ["Guest Portal", "/account"],
-          ]}/>
+          <FooterCol
+            title="Stay"
+            links={[
+              ["Rooms & Suites", guest("/rooms")],
+              ["Book Now", guest("/book")],
+              ["Experiences", guest("/experiences")],
+              ["Group Bookings", guest("/contact")],
+            ]}
+          />
+          <FooterCol
+            title="Experience"
+            links={[
+              ["Dining", guest("/dining")],
+              ["Spa", guest("/spa")],
+              ["Facilities", guest("/facilities")],
+            ]}
+          />
+          <FooterCol
+            title="Info"
+            links={[
+              ["Policies", guest("/policies")],
+              ["FAQ", guest("/faq")],
+              ["Guest Portal", "/account"],
+            ]}
+          />
         </div>
 
         <div className="mt-20 pt-8 border-t border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-[13px] text-white/50">
-          <div>© {new Date().getFullYear()} {propertyName}. Powered by Hospitality Core.</div>
+          <div>
+            © {new Date().getFullYear()} {propertyName}. Powered by Hospitality Core.
+          </div>
         </div>
       </div>
     </footer>

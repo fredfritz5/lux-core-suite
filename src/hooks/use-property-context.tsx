@@ -40,12 +40,15 @@ export function PropertyProvider({ children }: { children: ReactNode }) {
     return window.localStorage.getItem(STORAGE_KEY) ?? undefined;
   });
 
-  const list = properties.data ?? [];
+  // Keep the empty fallback stable. A new [] on every render would make the
+  // effect and context value appear to change even while the query is idle.
+  const list = useMemo(() => properties.data ?? [], [properties.data]);
 
   useEffect(() => {
     if (list.length === 0) return;
     const stillValid =
-      selectedPropertyId === ALL_PROPERTIES || (selectedPropertyId && list.some((p) => p.id === selectedPropertyId));
+      selectedPropertyId === ALL_PROPERTIES ||
+      (selectedPropertyId && list.some((p) => p.id === selectedPropertyId));
     if (!stillValid) {
       // Falls back to "All properties" rather than an arbitrary property —
       // this is also what happens the very first time (no saved

@@ -2,11 +2,25 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { Panel } from "@/components/ops/OpsShell";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { listGuestServiceRequests, updateGuestServiceRequestStatus } from "@/lib/api/guest-services";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  listGuestServiceRequests,
+  updateGuestServiceRequestStatus,
+} from "@/lib/api/guest-services";
 import type { GuestServiceCategory, GuestServiceRequestStatus } from "@/lib/api/types";
 
-const STATUS_OPTIONS: GuestServiceRequestStatus[] = ["REQUESTED", "IN_PROGRESS", "COMPLETED", "CANCELLED"];
+const STATUS_OPTIONS: GuestServiceRequestStatus[] = [
+  "REQUESTED",
+  "IN_PROGRESS",
+  "COMPLETED",
+  "CANCELLED",
+];
 
 // Shared by Housekeeping (category="HOUSEKEEPING") and Front Desk
 // (category="CONCIERGE") — same underlying GuestServiceRequest table,
@@ -27,7 +41,8 @@ export function GuestServiceRequestsPanel({
   const updateStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: GuestServiceRequestStatus }) =>
       updateGuestServiceRequestStatus(id, status),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["guest-service-requests", category] }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["guest-service-requests", category] }),
     onError: () => toast.error("Could not update that request."),
   });
 
@@ -54,7 +69,9 @@ export function GuestServiceRequestsPanel({
               </div>
               <Select
                 value={r.status}
-                onValueChange={(v) => updateStatus.mutate({ id: r.id, status: v as GuestServiceRequestStatus })}
+                onValueChange={(v) =>
+                  updateStatus.mutate({ id: r.id, status: v as GuestServiceRequestStatus })
+                }
               >
                 <SelectTrigger className="w-36 shrink-0 text-xs">
                   <SelectValue />

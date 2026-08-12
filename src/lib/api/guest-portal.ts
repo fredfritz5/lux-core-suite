@@ -26,15 +26,25 @@ export function checkOutMyReservation(reservationId: string) {
   return api.patch<Reservation>(`/guest/reservations/${reservationId}/checkout`);
 }
 
-export function payMyReservationWithMpesa(reservationId: string, input: { phoneNumber: string; amount: number }) {
-  return api.post<{ id: string; status: string }>(`/guest/reservations/${reservationId}/pay/mpesa`, input);
+export function payMyReservationWithMpesa(
+  reservationId: string,
+  input: { phoneNumber: string; amount: number },
+) {
+  return api.post<{ id: string; status: string }>(
+    `/guest/reservations/${reservationId}/pay/mpesa`,
+    input,
+  );
 }
 
 export function listMyFacilityBookings() {
   return api.get<FacilityBooking[]>("/guest/facility-bookings");
 }
 
-export function createMyFacilityBooking(input: { facilityId: string; startsAt: string; endsAt: string }) {
+export function createMyFacilityBooking(input: {
+  facilityId: string;
+  startsAt: string;
+  endsAt: string;
+}) {
   return api.post<FacilityBooking>("/guest/facility-bookings", input);
 }
 
@@ -67,7 +77,11 @@ export function listMyLaundryRequests() {
 
 // --- Housekeeping + Concierge requests ---
 
-export function createMyServiceRequest(input: { category: GuestServiceCategory; type: string; details?: string }) {
+export function createMyServiceRequest(input: {
+  category: GuestServiceCategory;
+  type: string;
+  details?: string;
+}) {
   return api.post<GuestServiceRequest>("/guest/service-requests", input);
 }
 

@@ -29,7 +29,8 @@ function SignupPage() {
   const [error, setError] = useState<string | null>(null);
 
   const signup = useMutation({
-    mutationFn: () => registerTenant({ name: propertyName, ownerEmail: email, ownerPassword: password }),
+    mutationFn: () =>
+      registerTenant({ name: propertyName, ownerEmail: email, ownerPassword: password }),
     onSuccess: () => {
       // Sign them straight in rather than making them retype what they just
       // typed on a separate login screen.
@@ -47,7 +48,10 @@ function SignupPage() {
         },
       );
     },
-    onError: (err: unknown) => setError(err instanceof ApiError ? err.message : "Could not create your account. Please try again."),
+    onError: (err: unknown) =>
+      setError(
+        err instanceof ApiError ? err.message : "Could not create your account. Please try again.",
+      ),
   });
 
   const submit = (e: React.FormEvent) => {
@@ -76,25 +80,36 @@ function SignupPage() {
         <img src={heroLobby} alt="" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-br from-black/60 to-black/30" />
         <div className="absolute inset-0 p-16 flex flex-col justify-between text-white">
-          <Link to="/" className="font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</Link>
+          <Link to="/" className="font-display text-2xl">
+            Hospitality<span className="text-primary">.</span>Core
+          </Link>
           <div className="max-w-md">
             <div className="eyebrow !text-white/70">Get started</div>
             <h1 className="display-lg mt-4">Your property, running on one platform.</h1>
-            <p className="mt-4 text-white/70 leading-relaxed">Reservations, front desk, housekeeping, kitchen, laundry, security, and a guest site — set up in minutes, ready for staff and guests alike.</p>
+            <p className="mt-4 text-white/70 leading-relaxed">
+              Reservations, front desk, housekeeping, kitchen, laundry, security, and a guest site —
+              set up in minutes, ready for staff and guests alike.
+            </p>
           </div>
         </div>
       </div>
 
       <div className="bg-background flex items-center justify-center p-8">
         <div className="w-full max-w-md">
-          <div className="lg:hidden mb-8 font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</div>
+          <div className="lg:hidden mb-8 font-display text-2xl">
+            Hospitality<span className="text-primary">.</span>Core
+          </div>
           <div className="eyebrow">Create your account</div>
           <h2 className="display-md mt-3">Set up your property.</h2>
-          <p className="mt-3 text-subtle">You'll be the owner account — add staff and rooms once you're in.</p>
+          <p className="mt-3 text-subtle">
+            You'll be the owner account — add staff and rooms once you're in.
+          </p>
 
           <form onSubmit={submit} className="mt-10 grid gap-6">
             <label className="block border-b border-foreground/60 pb-2">
-              <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">Property / hotel name</span>
+              <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">
+                Property / hotel name
+              </span>
               <input
                 required
                 value={propertyName}
@@ -143,14 +158,22 @@ function SignupPage() {
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
             <button type="submit" disabled={busy} className="btn-primary mt-4 disabled:opacity-50">
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
+              {busy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <UserPlus className="h-4 w-4" />
+              )}
               Create account
             </button>
           </form>
 
           <div className="mt-10 pt-6 border-t border-hairline text-sm text-subtle flex flex-wrap gap-4">
-            <Link to="/dashboard-login" className="link-underline">Already have an account? Sign in</Link>
-            <Link to="/" className="link-underline ml-auto">← Public site</Link>
+            <Link to="/dashboard-login" className="link-underline">
+              Already have an account? Sign in
+            </Link>
+            <Link to="/" className="link-underline ml-auto">
+              ← Public site
+            </Link>
           </div>
         </div>
       </div>

@@ -14,10 +14,7 @@ const TYPES = [
 
 export const Route = createFileRoute("/account/concierge")({
   head: () => ({
-    meta: [
-      { title: "Concierge — Guest Portal" },
-      { name: "robots", content: "noindex" },
-    ],
+    meta: [{ title: "Concierge — Guest Portal" }, { name: "robots", content: "noindex" }],
   }),
   component: ConciergePage,
 });

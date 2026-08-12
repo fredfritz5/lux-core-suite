@@ -37,7 +37,10 @@ function BookPage() {
   const search = Route.useSearch();
   const [checkIn] = useState(search.checkIn);
   const [checkOut] = useState(search.checkOut);
-  const roomTypes = useQuery({ queryKey: ["public", "room-types"], queryFn: () => listPublicRoomTypes() });
+  const roomTypes = useQuery({
+    queryKey: ["public", "room-types"],
+    queryFn: () => listPublicRoomTypes(),
+  });
   const dateSearch = useMemo(() => ({ checkIn, checkOut }), [checkIn, checkOut]);
 
   return (
@@ -48,7 +51,10 @@ function BookPage() {
 
         <ol className="mt-10 flex flex-wrap gap-x-6 gap-y-3 text-[13px] tracking-[0.14em] uppercase">
           {steps.map((s, i) => (
-            <li key={s} className={`flex items-center gap-2 ${i === 1 ? "text-primary" : "text-subtle"}`}>
+            <li
+              key={s}
+              className={`flex items-center gap-2 ${i === 1 ? "text-primary" : "text-subtle"}`}
+            >
               {i <= 1 ? <CheckCircle2 className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
               {s}
             </li>
@@ -66,7 +72,9 @@ function BookPage() {
         ) : (roomTypes.data ?? []).length === 0 ? (
           <p className="mt-16 text-center text-subtle">No room types published yet.</p>
         ) : !checkIn || !checkOut ? (
-          <p className="mt-16 text-center text-subtle">Pick your dates above to see availability.</p>
+          <p className="mt-16 text-center text-subtle">
+            Pick your dates above to see availability.
+          </p>
         ) : (
           <div className="mt-16 grid gap-6 lg:grid-cols-3">
             {(roomTypes.data ?? []).map((rt) => (
@@ -96,7 +104,11 @@ function BookPage() {
         )}
 
         <div className="mt-16 text-center">
-          <Link to={roomsHref} search={dateSearch} className="text-primary text-sm tracking-[0.14em] uppercase link-underline">
+          <Link
+            to={roomsHref}
+            search={dateSearch}
+            className="text-primary text-sm tracking-[0.14em] uppercase link-underline"
+          >
             View all rooms
           </Link>
         </div>

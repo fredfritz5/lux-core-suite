@@ -6,6 +6,9 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 // somewhere real instead of a 404.
 export const Route = createFileRoute("/$tenantSlug/guest/spa")({
   beforeLoad: ({ params }) => {
-    throw redirect({ to: "/$tenantSlug/guest/facilities", params: { tenantSlug: params.tenantSlug } });
+    throw redirect({
+      to: "/$tenantSlug/guest/facilities",
+      params: { tenantSlug: params.tenantSlug },
+    });
   },
 });

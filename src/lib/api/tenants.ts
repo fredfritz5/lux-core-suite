@@ -1,5 +1,15 @@
 import { api } from "./client";
-import type { BedType, Property, Room, RoomAmenity, RoomCategory, RoomType, StaffUser, TenantSettings, UserRole } from "./types";
+import type {
+  BedType,
+  Property,
+  Room,
+  RoomAmenity,
+  RoomCategory,
+  RoomType,
+  StaffUser,
+  TenantSettings,
+  UserRole,
+} from "./types";
 
 export function registerTenant(input: { name: string; ownerEmail: string; ownerPassword: string }) {
   return api.post<TenantSettings>("/tenants", input);
@@ -64,11 +74,16 @@ export function listRoomTypes(propertyId?: string) {
   return api.get<RoomType[]>(propertyId ? `/room-types?propertyId=${propertyId}` : "/room-types");
 }
 
-export function createRoomType(input: { propertyId: string; name: string; basePrice: number } & RoomTypeDetails) {
+export function createRoomType(
+  input: { propertyId: string; name: string; basePrice: number } & RoomTypeDetails,
+) {
   return api.post<RoomType>("/room-types", input);
 }
 
-export function updateRoomType(roomTypeId: string, input: { name?: string; basePrice?: number } & RoomTypeDetails) {
+export function updateRoomType(
+  roomTypeId: string,
+  input: { name?: string; basePrice?: number } & RoomTypeDetails,
+) {
   return api.patch<RoomType>(`/room-types/${roomTypeId}`, input);
 }
 
@@ -76,7 +91,14 @@ export function listRooms(propertyId?: string) {
   return api.get<Room[]>(propertyId ? `/rooms?propertyId=${propertyId}` : "/rooms");
 }
 
-export function createRoom(input: { propertyId: string; roomTypeId: string; label: string; name?: string; floor?: string; wing?: string }) {
+export function createRoom(input: {
+  propertyId: string;
+  roomTypeId: string;
+  label: string;
+  name?: string;
+  floor?: string;
+  wing?: string;
+}) {
   return api.post<Room>("/rooms", input);
 }
 

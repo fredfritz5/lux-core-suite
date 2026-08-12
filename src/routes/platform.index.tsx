@@ -26,7 +26,12 @@ import { currency } from "@/lib/format";
 import type { FacilityType } from "@/lib/api/types";
 
 export const Route = createFileRoute("/platform/")({
-  head: () => ({ meta: [{ title: "Platform Console — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [
+      { title: "Platform Console — Hospitality Core" },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
   component: SuperPage,
 });
 
@@ -45,10 +50,15 @@ function SuperPage() {
   const logout = useSuperLogout();
   const queryClient = useQueryClient();
 
-  const tenants = useQuery({ queryKey: ["super-admin", "tenants"], queryFn: listTenantsWithHealth, enabled: isReady });
+  const tenants = useQuery({
+    queryKey: ["super-admin", "tenants"],
+    queryFn: listTenantsWithHealth,
+    enabled: isReady,
+  });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["super-admin", "tenants"] });
-  const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
+  const onError = (error: unknown) =>
+    toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
   const suspend = useMutation({ mutationFn: suspendTenant, onSuccess: invalidate, onError });
   const reactivate = useMutation({ mutationFn: reactivateTenant, onSuccess: invalidate, onError });
 
@@ -66,14 +76,29 @@ function SuperPage() {
   const activeCount = rows.filter((t) => !t.suspendedAt).length;
 
   return (
-    <OpsShell brand="Platform" role={`Super Admin · ${superAdmin!.email}`} items={SUPER_NAV} accent="ink" onSignOut={() => logout.mutate()} search={false} notifications={false}>
+    <OpsShell
+      brand="Platform"
+      role={`Super Admin · ${superAdmin!.email}`}
+      items={SUPER_NAV}
+      accent="ink"
+      onSignOut={() => logout.mutate()}
+      search={false}
+      notifications={false}
+    >
       <div className="flex items-center gap-3">
         <h1 className="font-sans text-2xl font-semibold tracking-tight text-white">Tenants</h1>
       </div>
-      <p className="mt-2 text-sm text-white/60">Every tenant on the platform, real activity, and account status.</p>
+      <p className="mt-2 text-sm text-white/60">
+        Every tenant on the platform, real activity, and account status.
+      </p>
 
       <div className="mt-8 grid gap-4 md:grid-cols-3">
-        <StatCard label="Tenants" value={String(rows.length)} sub={`${activeCount} active`} tone="primary" />
+        <StatCard
+          label="Tenants"
+          value={String(rows.length)}
+          sub={`${activeCount} active`}
+          tone="primary"
+        />
         <StatCard label="Properties" value={totalProperties.toLocaleString()} tone="dark" />
         <StatCard label="Reservations" value={totalReservations.toLocaleString()} tone="dark" />
       </div>
@@ -107,14 +132,20 @@ function SuperPage() {
                         <div className="font-medium">{t.name}</div>
                         <div className="text-[11px] text-subtle">{t.domain ?? "Not connected"}</div>
                       </td>
-                      <td className="px-6 py-3 text-subtle">{new Date(t.createdAt).toLocaleDateString()}</td>
+                      <td className="px-6 py-3 text-subtle">
+                        {new Date(t.createdAt).toLocaleDateString()}
+                      </td>
                       <td className="px-6 py-3 tabular-nums">{t.propertyCount}</td>
                       <td className="px-6 py-3 tabular-nums">{t.reservationCount}</td>
-                      <td className="px-6 py-3 font-semibold tabular-nums">{currency(Number(t.revenue))}</td>
+                      <td className="px-6 py-3 font-semibold tabular-nums">
+                        {currency(Number(t.revenue))}
+                      </td>
                       <td className="px-6 py-3">
                         <span
                           className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${
-                            t.suspendedAt ? "bg-destructive/15 text-destructive" : "bg-primary text-primary-foreground"
+                            t.suspendedAt
+                              ? "bg-destructive/15 text-destructive"
+                              : "bg-primary text-primary-foreground"
                           }`}
                         >
                           {t.suspendedAt ? "Suspended" : "Active"}
@@ -124,11 +155,19 @@ function SuperPage() {
                         <div className="flex items-center justify-end gap-2">
                           <FacilityTypesDialog tenant={t} />
                           {t.suspendedAt ? (
-                            <button onClick={() => reactivate.mutate(t.id)} disabled={reactivate.isPending} className="btn-primary text-xs">
+                            <button
+                              onClick={() => reactivate.mutate(t.id)}
+                              disabled={reactivate.isPending}
+                              className="btn-primary text-xs"
+                            >
                               Reactivate
                             </button>
                           ) : (
-                            <button onClick={() => suspend.mutate(t.id)} disabled={suspend.isPending} className="btn-ghost text-xs">
+                            <button
+                              onClick={() => suspend.mutate(t.id)}
+                              disabled={suspend.isPending}
+                              className="btn-ghost text-xs"
+                            >
                               Suspend
                             </button>
                           )}
@@ -181,17 +220,25 @@ function FacilityTypesDialog({ tenant }: { tenant: TenantHealth }) {
           <DialogTitle className="font-sans">Facility types for {tenant.name}</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-subtle -mt-2">
-          Which amenity types this tenant can create and offer to guests — event space, pool, gym, and so on.
+          Which amenity types this tenant can create and offer to guests — event space, pool, gym,
+          and so on.
         </p>
         <div className="grid gap-3">
           {ALL_FACILITY_TYPES.map((t) => (
             <label key={t.value} className="flex items-center gap-2 text-sm">
-              <Checkbox checked={selected.includes(t.value)} onCheckedChange={() => toggle(t.value)} />
+              <Checkbox
+                checked={selected.includes(t.value)}
+                onCheckedChange={() => toggle(t.value)}
+              />
               {t.label}
             </label>
           ))}
         </div>
-        <button onClick={() => save.mutate()} disabled={save.isPending} className="btn-primary mt-2 justify-center">
+        <button
+          onClick={() => save.mutate()}
+          disabled={save.isPending}
+          className="btn-primary mt-2 justify-center"
+        >
           {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
         </button>
       </DialogContent>

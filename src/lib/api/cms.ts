@@ -17,7 +17,10 @@ export function createPolicy(input: { title: string; body: string; sortOrder?: n
   return api.post<PolicyEntry>("/cms/policies", input);
 }
 
-export function updatePolicy(id: string, input: { title?: string; body?: string; sortOrder?: number }) {
+export function updatePolicy(
+  id: string,
+  input: { title?: string; body?: string; sortOrder?: number },
+) {
   return api.patch<PolicyEntry>(`/cms/policies/${id}`, input);
 }
 
@@ -33,7 +36,10 @@ export function createFaq(input: { question: string; answer: string; sortOrder?:
   return api.post<FaqEntry>("/cms/faq", input);
 }
 
-export function updateFaq(id: string, input: { question?: string; answer?: string; sortOrder?: number }) {
+export function updateFaq(
+  id: string,
+  input: { question?: string; answer?: string; sortOrder?: number },
+) {
   return api.patch<FaqEntry>(`/cms/faq/${id}`, input);
 }
 
@@ -45,6 +51,10 @@ export function getFooter() {
   return api.get<FooterContent | null>("/cms/footer");
 }
 
-export function updateFooter(input: { tagline?: string; contactEmail?: string; contactPhone?: string }) {
+export function updateFooter(input: {
+  tagline?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+}) {
   return api.put<FooterContent>("/cms/footer", input);
 }

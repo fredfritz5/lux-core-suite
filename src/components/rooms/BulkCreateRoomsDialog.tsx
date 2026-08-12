@@ -11,7 +11,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { createRoomsBulk } from "@/lib/api/tenants";
 import type { RoomType } from "@/lib/api/types";
 
@@ -109,15 +115,32 @@ export function BulkCreateRoomsDialog({
             <div className="mt-3 grid grid-cols-3 gap-3">
               <div>
                 <Label>Prefix</Label>
-                <Input className="mt-1.5" value={prefix} onChange={(e) => setPrefix(e.target.value)} placeholder="e.g. K" />
+                <Input
+                  className="mt-1.5"
+                  value={prefix}
+                  onChange={(e) => setPrefix(e.target.value)}
+                  placeholder="e.g. K"
+                />
               </div>
               <div>
                 <Label>Start #</Label>
-                <Input className="mt-1.5" type="number" value={startNumber} onChange={(e) => setStartNumber(e.target.value)} />
+                <Input
+                  className="mt-1.5"
+                  type="number"
+                  value={startNumber}
+                  onChange={(e) => setStartNumber(e.target.value)}
+                />
               </div>
               <div>
                 <Label>Count</Label>
-                <Input className="mt-1.5" type="number" min={1} max={200} value={count} onChange={(e) => setCount(e.target.value)} />
+                <Input
+                  className="mt-1.5"
+                  type="number"
+                  min={1}
+                  max={200}
+                  value={count}
+                  onChange={(e) => setCount(e.target.value)}
+                />
               </div>
             </div>
             <button type="button" onClick={quickFill} className="btn-ghost text-xs mt-3">
@@ -133,10 +156,15 @@ export function BulkCreateRoomsDialog({
                   <div key={i} className="flex items-center gap-1 border border-hairline px-2 py-1">
                     <input
                       value={label}
-                      onChange={(e) => setLabels((ls) => ls.map((l, j) => (j === i ? e.target.value : l)))}
+                      onChange={(e) =>
+                        setLabels((ls) => ls.map((l, j) => (j === i ? e.target.value : l)))
+                      }
                       className="w-20 bg-transparent text-sm outline-none"
                     />
-                    <button type="button" onClick={() => setLabels((ls) => ls.filter((_, j) => j !== i))}>
+                    <button
+                      type="button"
+                      onClick={() => setLabels((ls) => ls.filter((_, j) => j !== i))}
+                    >
                       <X className="h-3 w-3 text-subtle" />
                     </button>
                   </div>
@@ -160,7 +188,11 @@ export function BulkCreateRoomsDialog({
             disabled={create.isPending}
             className="btn-primary w-full justify-center"
           >
-            {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : `Create ${labels.length || ""} rooms`}
+            {create.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              `Create ${labels.length || ""} rooms`
+            )}
           </button>
         </div>
       </DialogContent>

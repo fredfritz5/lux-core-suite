@@ -179,13 +179,7 @@ export interface RoomType {
 }
 
 export type RoomStatus =
-  | "DIRTY"
-  | "CLEANING"
-  | "INSPECTION"
-  | "READY"
-  | "OCCUPIED"
-  | "OUT_OF_SERVICE"
-  | "OUT_OF_ORDER";
+  "DIRTY" | "CLEANING" | "INSPECTION" | "READY" | "OCCUPIED" | "OUT_OF_SERVICE" | "OUT_OF_ORDER";
 
 export interface Room {
   id: string;
@@ -226,12 +220,7 @@ export interface Guest {
 }
 
 export type ReservationStatus =
-  | "CONFIRMED"
-  | "CHECKING_IN"
-  | "CHECKED_IN"
-  | "CHECKED_OUT"
-  | "CANCELLED"
-  | "NO_SHOW";
+  "CONFIRMED" | "CHECKING_IN" | "CHECKED_IN" | "CHECKED_OUT" | "CANCELLED" | "NO_SHOW";
 
 export type ReservationSource = "DIRECT" | "WALK_IN" | "EXTERNAL_CHANNEL";
 
@@ -538,13 +527,7 @@ export interface OtaChannelReportRow {
 // --- Facilities ---
 
 export type FacilityType =
-  | "EVENT_SPACE"
-  | "CONFERENCE_ROOM"
-  | "POOL"
-  | "GYM"
-  | "SPA"
-  | "RESTAURANT_TABLE"
-  | "OTHER";
+  "EVENT_SPACE" | "CONFERENCE_ROOM" | "POOL" | "GYM" | "SPA" | "RESTAURANT_TABLE" | "OTHER";
 
 export type FacilityPricingMode = "HOURLY" | "FLAT";
 
@@ -651,7 +634,8 @@ export interface GuestRequestQueueItem {
   createdAt: string;
 }
 
-export type LostFoundCategory = "ELECTRONICS" | "CLOTHING" | "JEWELRY" | "DOCUMENTS" | "BAGS" | "TOYS" | "OTHER";
+export type LostFoundCategory =
+  "ELECTRONICS" | "CLOTHING" | "JEWELRY" | "DOCUMENTS" | "BAGS" | "TOYS" | "OTHER";
 export type LostFoundStatus = "FOUND" | "CLAIMED" | "DISPOSED";
 
 export interface LostFoundItem {
@@ -675,7 +659,8 @@ export interface LostFoundItem {
   resolvedBy?: { id: string; email: string } | null;
 }
 
-export type InventoryCategory = "LINENS" | "TOILETRIES" | "CLEANING_SUPPLIES" | "FOOD_BEVERAGE" | "OFFICE_SUPPLIES" | "OTHER";
+export type InventoryCategory =
+  "LINENS" | "TOILETRIES" | "CLEANING_SUPPLIES" | "FOOD_BEVERAGE" | "OFFICE_SUPPLIES" | "OTHER";
 export type InventoryMovementType = "RECEIVED" | "CONSUMED" | "ADJUSTED" | "WASTAGE";
 export type InventoryDepartment = "HOUSEKEEPING" | "KITCHEN" | "LAUNDRY" | "FRONT_DESK" | "OTHER";
 
@@ -736,7 +721,8 @@ export interface AutomationRule {
 
 // --- Media ---
 
-export type MediaCategory = "ROOM" | "FACILITY" | "GALLERY" | "PROFILE" | "HERO" | "MENU_ITEM" | "OTHER";
+export type MediaCategory =
+  "ROOM" | "FACILITY" | "GALLERY" | "PROFILE" | "HERO" | "MENU_ITEM" | "OTHER";
 
 export interface MediaAsset {
   id: string;

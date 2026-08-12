@@ -62,7 +62,12 @@ function GuestsPage() {
   });
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell
+      brand="Hospitality"
+      role={`Property Admin · ${user!.email}`}
+      items={[]}
+      navRole={user!.role}
+    >
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Users className="h-5 w-5 text-primary" />
@@ -70,7 +75,9 @@ function GuestsPage() {
         </div>
         <div className="flex items-center gap-3">
           <PropertySwitcher />
-          <NewGuestDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["guests"] })} />
+          <NewGuestDialog
+            onCreated={() => queryClient.invalidateQueries({ queryKey: ["guests"] })}
+          />
         </div>
       </div>
 
@@ -119,15 +126,23 @@ function GuestsPage() {
                       <td className="px-6 py-3">
                         <div className="flex items-center gap-3">
                           <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-stone text-[10px] font-medium">
-                            {g.name.split(" ").map((s) => s[0]).slice(0, 2).join("")}
+                            {g.name
+                              .split(" ")
+                              .map((s) => s[0])
+                              .slice(0, 2)
+                              .join("")}
                           </div>
                           <div className="font-medium">{g.name}</div>
                         </div>
                       </td>
                       <td className="px-6 py-3 text-subtle">{g.phone ?? "—"}</td>
                       <td className="px-6 py-3 text-subtle">{g.email ?? "—"}</td>
-                      <td className="px-6 py-3 text-subtle">{new Date(g.createdAt).toLocaleDateString()}</td>
-                      <td className="px-6 py-3 text-right tabular-nums">{g.reservations?.length ?? 0}</td>
+                      <td className="px-6 py-3 text-subtle">
+                        {new Date(g.createdAt).toLocaleDateString()}
+                      </td>
+                      <td className="px-6 py-3 text-right tabular-nums">
+                        {g.reservations?.length ?? 0}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -156,7 +171,8 @@ function NewGuestDialog({ onCreated }: { onCreated: () => void }) {
       setPhone("");
       setEmail("");
     },
-    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not add guest."),
+    onError: (error: unknown) =>
+      toast.error(error instanceof Error ? error.message : "Could not add guest."),
   });
 
   const submit = () => {
@@ -179,7 +195,12 @@ function NewGuestDialog({ onCreated }: { onCreated: () => void }) {
         <div className="grid gap-4">
           <div>
             <Label>Name</Label>
-            <Input className="mt-1.5" value={name} onChange={(e) => setName(e.target.value)} placeholder="Jane Doe" />
+            <Input
+              className="mt-1.5"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Jane Doe"
+            />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -188,10 +209,19 @@ function NewGuestDialog({ onCreated }: { onCreated: () => void }) {
             </div>
             <div>
               <Label>Email (optional)</Label>
-              <Input type="email" className="mt-1.5" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <Input
+                type="email"
+                className="mt-1.5"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </div>
           </div>
-          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
+          <button
+            onClick={submit}
+            disabled={create.isPending}
+            className="btn-primary mt-2 justify-center"
+          >
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add guest"}
           </button>
         </div>

@@ -15,8 +15,16 @@ export const Route = createFileRoute("/dashboard/owner/properties")({
 
 function OwnerPropertiesPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER"]);
-  const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: isReady });
-  const roomTypes = useQuery({ queryKey: ["room-types"], queryFn: () => listRoomTypes(), enabled: isReady });
+  const properties = useQuery({
+    queryKey: ["properties"],
+    queryFn: listProperties,
+    enabled: isReady,
+  });
+  const roomTypes = useQuery({
+    queryKey: ["room-types"],
+    queryFn: () => listRoomTypes(),
+    enabled: isReady,
+  });
   const rooms = useQuery({ queryKey: ["rooms"], queryFn: () => listRooms(), enabled: isReady });
 
   const byProperty = useMemo(
@@ -40,14 +48,14 @@ function OwnerPropertiesPage() {
   const busy = properties.isLoading || roomTypes.isLoading || rooms.isLoading;
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={[]} navRole={user!.role}>
       <div className="flex items-center gap-3">
         <Building2 className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Properties</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Every property in your portfolio, its room types and current inventory. Add or edit inventory from
-        Operations → Properties.
+        Every property in your portfolio, its room types and current inventory. Add or edit
+        inventory from Operations → Properties.
       </p>
 
       {busy ? (
@@ -59,7 +67,15 @@ function OwnerPropertiesPage() {
       ) : (
         <div className="mt-8 grid gap-6 md:grid-cols-2">
           {byProperty.map(({ property, roomTypes: types, rooms: propertyRooms }) => (
-            <Panel key={property.id} title={property.name} action={<span className="text-[10px] uppercase tracking-widest text-subtle">{propertyRooms.length} rooms</span>}>
+            <Panel
+              key={property.id}
+              title={property.name}
+              action={
+                <span className="text-[10px] uppercase tracking-widest text-subtle">
+                  {propertyRooms.length} rooms
+                </span>
+              }
+            >
               {types.length === 0 ? (
                 <p className="p-6 text-sm text-subtle">No room types set up yet.</p>
               ) : (
@@ -67,11 +83,16 @@ function OwnerPropertiesPage() {
                   {types.map((t) => {
                     const count = propertyRooms.filter((r) => r.roomTypeId === t.id).length;
                     return (
-                      <li key={t.id} className="flex items-center justify-between px-6 py-3 text-sm">
+                      <li
+                        key={t.id}
+                        className="flex items-center justify-between px-6 py-3 text-sm"
+                      >
                         <span>
                           {t.name} <span className="text-subtle">· {count} rooms</span>
                         </span>
-                        <span className="font-semibold tabular-nums text-subtle">{currency(Number(t.basePrice))}/night</span>
+                        <span className="font-semibold tabular-nums text-subtle">
+                          {currency(Number(t.basePrice))}/night
+                        </span>
                       </li>
                     );
                   })}

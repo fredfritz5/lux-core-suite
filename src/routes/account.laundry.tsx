@@ -21,7 +21,9 @@ const STATUS_LABEL: Record<LaundryStatus, string> = {
 };
 
 export const Route = createFileRoute("/account/laundry")({
-  head: () => ({ meta: [{ title: "Laundry — Guest Portal" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Laundry — Guest Portal" }, { name: "robots", content: "noindex" }],
+  }),
   component: LaundryPage,
 });
 
@@ -43,7 +45,8 @@ function LaundryPage() {
       setItems("");
       queryClient.invalidateQueries({ queryKey: ["guest", "laundry-requests"] });
     },
-    onError: (error: unknown) => toast.error(error instanceof ApiError ? error.message : "Could not send that request."),
+    onError: (error: unknown) =>
+      toast.error(error instanceof ApiError ? error.message : "Could not send that request."),
   });
 
   if (isLoading || !isReady) {
@@ -111,7 +114,9 @@ function LaundryPage() {
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <div className="font-medium text-sm">{r.itemsDescription}</div>
-                          <div className="mt-1 text-[11px] text-subtle">{formatDate(r.createdAt)}</div>
+                          <div className="mt-1 text-[11px] text-subtle">
+                            {formatDate(r.createdAt)}
+                          </div>
                         </div>
                       </div>
                       <div className="mt-3 flex gap-1.5">
@@ -121,7 +126,9 @@ function LaundryPage() {
                           return (
                             <div key={s} className="flex-1">
                               <div className={`h-1 ${reached ? "bg-primary" : "bg-hairline"}`} />
-                              <div className={`mt-1 text-[9px] uppercase tracking-wide ${reached ? "text-primary" : "text-subtle"}`}>
+                              <div
+                                className={`mt-1 text-[9px] uppercase tracking-wide ${reached ? "text-primary" : "text-subtle"}`}
+                              >
                                 {STATUS_LABEL[s]}
                               </div>
                             </div>

@@ -5,12 +5,19 @@ export function listSuppliers() {
   return api.get<Supplier[]>("/suppliers");
 }
 
-export function createSupplier(input: { name: string; phone?: string; email?: string; category: SupplierCategory }) {
+export function createSupplier(input: {
+  name: string;
+  phone?: string;
+  email?: string;
+  category: SupplierCategory;
+}) {
   return api.post<Supplier>("/suppliers", input);
 }
 
 export function listPurchaseOrders(propertyId?: string) {
-  return api.get<PurchaseOrder[]>(propertyId ? `/purchase-orders?propertyId=${propertyId}` : "/purchase-orders");
+  return api.get<PurchaseOrder[]>(
+    propertyId ? `/purchase-orders?propertyId=${propertyId}` : "/purchase-orders",
+  );
 }
 
 export function createPurchaseOrder(input: {
@@ -22,7 +29,8 @@ export function createPurchaseOrder(input: {
   return api.post<PurchaseOrder>("/purchase-orders", input);
 }
 
-const transition = (id: string, action: string) => api.patch<PurchaseOrder>(`/purchase-orders/${id}/${action}`);
+const transition = (id: string, action: string) =>
+  api.patch<PurchaseOrder>(`/purchase-orders/${id}/${action}`);
 
 export const markOrdered = (id: string) => transition(id, "mark-ordered");
 export const markReceived = (id: string) => transition(id, "mark-received");

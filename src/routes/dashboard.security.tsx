@@ -14,7 +14,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createSecurityLog, listSecurityLogs, resolveSecurityLog } from "@/lib/api/security";
@@ -23,7 +29,9 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { SecurityLogType } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/security")({
-  head: () => ({ meta: [{ title: "Security — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Security — Hospitality Core" }, { name: "robots", content: "noindex" }],
+  }),
   component: () => (
     <PropertyProvider>
       <SecurityPage />
@@ -51,7 +59,8 @@ function SecurityPage() {
   const resolve = useMutation({
     mutationFn: resolveSecurityLog,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["security-logs"] }),
-    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not resolve this entry."),
+    onError: (error: unknown) =>
+      toast.error(error instanceof Error ? error.message : "Could not resolve this entry."),
   });
 
   if (isLoading || !isReady) {
@@ -67,7 +76,12 @@ function SecurityPage() {
   const visitors = all.filter((l) => l.type === "VISITOR").length;
 
   return (
-    <OpsShell brand="Hospitality" role={`Security · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell
+      brand="Hospitality"
+      role={`Security · ${user!.email}`}
+      items={[]}
+      navRole={user!.role}
+    >
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <ShieldAlert className="h-5 w-5 text-primary" />
@@ -75,10 +89,14 @@ function SecurityPage() {
         </div>
         <div className="flex items-center gap-3">
           <PropertySwitcher />
-          <NewLogDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["security-logs"] })} />
+          <NewLogDialog
+            onCreated={() => queryClient.invalidateQueries({ queryKey: ["security-logs"] })}
+          />
         </div>
       </div>
-      <p className="mt-2 text-sm text-subtle">Visitor log, incidents and patrol notes for your property.</p>
+      <p className="mt-2 text-sm text-subtle">
+        Visitor log, incidents and patrol notes for your property.
+      </p>
 
       <div className="mt-8 grid gap-4 md:grid-cols-3">
         <StatCard label="Total entries" value={String(all.length)} tone="primary" />
@@ -99,11 +117,17 @@ function SecurityPage() {
               <div key={log.id} className="flex items-center justify-between gap-3 p-4">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className={`px-2 py-0.5 text-[10px] uppercase tracking-wide font-medium ${TYPE_TONE[log.type]}`}>{log.type}</span>
+                    <span
+                      className={`px-2 py-0.5 text-[10px] uppercase tracking-wide font-medium ${TYPE_TONE[log.type]}`}
+                    >
+                      {log.type}
+                    </span>
                     {log.type === "INCIDENT" && (
                       <span
                         className={`px-2 py-0.5 text-[10px] uppercase tracking-wide font-medium ${
-                          log.resolvedAt ? "bg-primary text-primary-foreground" : "bg-primary/15 text-primary"
+                          log.resolvedAt
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-primary/15 text-primary"
                         }`}
                       >
                         {log.resolvedAt ? "Resolved" : "Open"}
@@ -112,11 +136,19 @@ function SecurityPage() {
                   </div>
                   <p className="mt-1.5 truncate text-sm">{log.description}</p>
                   <div className="mt-0.5 text-[11px] text-subtle">
-                    {new Date(log.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                    {new Date(log.createdAt).toLocaleString(undefined, {
+                      month: "short",
+                      day: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
                   </div>
                 </div>
                 {log.type === "INCIDENT" && !log.resolvedAt && (
-                  <button onClick={() => resolve.mutate(log.id)} className="btn-ghost text-xs shrink-0">
+                  <button
+                    onClick={() => resolve.mutate(log.id)}
+                    className="btn-ghost text-xs shrink-0"
+                  >
                     Resolve
                   </button>
                 )}
@@ -167,7 +199,9 @@ function NewLogDialog({ onCreated }: { onCreated: () => void }) {
         <DialogHeader>
           <DialogTitle className="font-sans">New security log</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-subtle -mt-2">Visitor entries, incidents, and patrol notes — all in one log.</p>
+        <p className="text-sm text-subtle -mt-2">
+          Visitor entries, incidents, and patrol notes — all in one log.
+        </p>
         <div className="grid gap-4">
           <div>
             <Label>Property</Label>
@@ -199,9 +233,17 @@ function NewLogDialog({ onCreated }: { onCreated: () => void }) {
           </div>
           <div>
             <Label>Description</Label>
-            <Input className="mt-1.5" value={description} onChange={(e) => setDescription(e.target.value)} />
+            <Input
+              className="mt-1.5"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
           </div>
-          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
+          <button
+            onClick={submit}
+            disabled={create.isPending}
+            className="btn-primary mt-2 justify-center"
+          >
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add entry"}
           </button>
         </div>

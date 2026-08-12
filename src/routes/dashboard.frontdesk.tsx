@@ -15,7 +15,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -37,7 +43,9 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { IdType, Reservation, Room, RoomStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/frontdesk")({
-  head: () => ({ meta: [{ title: "Front Desk — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Front Desk — Hospitality Core" }, { name: "robots", content: "noindex" }],
+  }),
   component: () => (
     <PropertyProvider>
       <FrontDeskPage />
@@ -86,7 +94,8 @@ function FrontDeskPage() {
     queryClient.invalidateQueries({ queryKey: ["reservations"] });
     queryClient.invalidateQueries({ queryKey: ["rooms"] });
   };
-  const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
+  const onError = (error: unknown) =>
+    toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
   const startCheckIn = useMutation({ mutationFn: beginCheckIn, onSuccess: invalidate, onError });
 
   if (isLoading || !isReady) {
@@ -101,16 +110,29 @@ function FrontDeskPage() {
   const now = new Date();
   const all = reservations.data ?? [];
   const allRooms = rooms.data ?? [];
-  const arrivals = all.filter((r) => (r.status === "CONFIRMED" || r.status === "CHECKING_IN") && new Date(r.checkIn).toDateString() === today);
-  const departures = all.filter((r) => r.status === "CHECKED_IN" && new Date(r.checkOut).toDateString() === today);
+  const arrivals = all.filter(
+    (r) =>
+      (r.status === "CONFIRMED" || r.status === "CHECKING_IN") &&
+      new Date(r.checkIn).toDateString() === today,
+  );
+  const departures = all.filter(
+    (r) => r.status === "CHECKED_IN" && new Date(r.checkOut).toDateString() === today,
+  );
   const inHouse = all.filter((r) => r.status === "CHECKED_IN");
   const lateCheckouts = all.filter((r) => r.status === "CHECKED_IN" && new Date(r.checkOut) < now);
   const roomsReady = allRooms.filter((r) => r.status === "READY").length;
-  const roomsCleaning = allRooms.filter((r) => r.status === "CLEANING" || r.status === "INSPECTION").length;
+  const roomsCleaning = allRooms.filter(
+    (r) => r.status === "CLEANING" || r.status === "INSPECTION",
+  ).length;
   const busy = reservations.isLoading || rooms.isLoading;
 
   return (
-    <OpsShell brand="Hospitality" role={`Front Desk · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell
+      brand="Hospitality"
+      role={`Front Desk · ${user!.email}`}
+      items={[]}
+      navRole={user!.role}
+    >
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div>
           <div className="eyebrow">Today</div>
@@ -121,7 +143,9 @@ function FrontDeskPage() {
           <NewReservationDialog onCreated={invalidate} />
         </div>
       </div>
-      <p className="mt-2 text-sm text-subtle">Check guests in, check them out, and take walk-ins — everything the desk needs for today.</p>
+      <p className="mt-2 text-sm text-subtle">
+        Check guests in, check them out, and take walk-ins — everything the desk needs for today.
+      </p>
 
       <div className="mt-6">
         <GuestSearch />
@@ -139,7 +163,11 @@ function FrontDeskPage() {
             <StatCard label="In-house" value={String(inHouse.length)} />
             <StatCard label="Rooms ready" value={String(roomsReady)} />
             <StatCard label="Cleaning / inspection" value={String(roomsCleaning)} />
-            <StatCard label="Late check-outs" value={String(lateCheckouts.length)} tone={lateCheckouts.length > 0 ? "dark" : "default"} />
+            <StatCard
+              label="Late check-outs"
+              value={String(lateCheckouts.length)}
+              tone={lateCheckouts.length > 0 ? "dark" : "default"}
+            />
           </div>
 
           <div className="mt-6 grid gap-6 xl:grid-cols-3">
@@ -160,16 +188,30 @@ function FrontDeskPage() {
                           <div className="mt-1.5 flex flex-wrap gap-1.5">
                             {r.status === "CHECKING_IN" && <Badge tone="amber">Checking in…</Badge>}
                             {r.registrationCompletedAt ? (
-                              <Badge tone="primary"><IdCard className="mr-1 h-3 w-3 inline" />Registered</Badge>
+                              <Badge tone="primary">
+                                <IdCard className="mr-1 h-3 w-3 inline" />
+                                Registered
+                              </Badge>
                             ) : (
                               <Badge tone="amber">Not registered</Badge>
                             )}
-                            {room && (room.status === "READY" ? <Badge tone="primary">Room ready</Badge> : <Badge tone="amber">Room {room.status.toLowerCase().replace(/_/g, " ")}</Badge>)}
+                            {room &&
+                              (room.status === "READY" ? (
+                                <Badge tone="primary">Room ready</Badge>
+                              ) : (
+                                <Badge tone="amber">
+                                  Room {room.status.toLowerCase().replace(/_/g, " ")}
+                                </Badge>
+                              ))}
                           </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
                           {r.status === "CONFIRMED" && (
-                            <button onClick={() => startCheckIn.mutate(r.id)} disabled={startCheckIn.isPending} className="btn-ghost text-xs">
+                            <button
+                              onClick={() => startCheckIn.mutate(r.id)}
+                              disabled={startCheckIn.isPending}
+                              className="btn-ghost text-xs"
+                            >
                               Start check-in
                             </button>
                           )}
@@ -218,7 +260,12 @@ function FrontDeskPage() {
                             {r.keyLabel ? ` · ${r.keyLabel}` : ""}
                           </div>
                         </div>
-                        {new Date(r.checkOut) < now && <Badge tone="danger"><Receipt className="mr-1 h-3 w-3 inline" />Overdue</Badge>}
+                        {new Date(r.checkOut) < now && (
+                          <Badge tone="danger">
+                            <Receipt className="mr-1 h-3 w-3 inline" />
+                            Overdue
+                          </Badge>
+                        )}
                       </div>
                       <div className="mt-2">
                         <ActivatePortalButton reservation={r} onDone={invalidate} />
@@ -258,14 +305,26 @@ function FrontDeskPage() {
   );
 }
 
-function Badge({ tone, children }: { tone: "primary" | "amber" | "danger"; children: React.ReactNode }) {
+function Badge({
+  tone,
+  children,
+}: {
+  tone: "primary" | "amber" | "danger";
+  children: React.ReactNode;
+}) {
   const cls =
     tone === "primary"
       ? "bg-primary text-primary-foreground"
       : tone === "danger"
         ? "bg-destructive/15 text-destructive"
         : "bg-primary/15 text-primary";
-  return <span className={`inline-flex items-center px-2 py-0.5 text-[10px] uppercase tracking-wide font-medium ${cls}`}>{children}</span>;
+  return (
+    <span
+      className={`inline-flex items-center px-2 py-0.5 text-[10px] uppercase tracking-wide font-medium ${cls}`}
+    >
+      {children}
+    </span>
+  );
 }
 
 // Front desk's one action to actually turn a booking into portal access —
@@ -274,7 +333,13 @@ function Badge({ tone, children }: { tone: "primary" | "amber" | "danger"; child
 // later for the same guest (whether that's a genuine first activation or
 // a reactivation after Deactivate below), it just issues a fresh
 // temporary password and emails it either way.
-function ActivatePortalButton({ reservation, onDone }: { reservation: Reservation; onDone: () => void }) {
+function ActivatePortalButton({
+  reservation,
+  onDone,
+}: {
+  reservation: Reservation;
+  onDone: () => void;
+}) {
   const [credentials, setCredentials] = useState<ActivateGuestPortalResult | null>(null);
   const activate = useMutation({
     mutationFn: () => activateGuestPortal(reservation.id),
@@ -282,7 +347,8 @@ function ActivatePortalButton({ reservation, onDone }: { reservation: Reservatio
       onDone();
       setCredentials(result);
     },
-    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not activate the guest portal."),
+    onError: (error: unknown) =>
+      toast.error(error instanceof Error ? error.message : "Could not activate the guest portal."),
   });
   const deactivate = useMutation({
     mutationFn: () => deactivateGuestPortal(reservation.id),
@@ -290,13 +356,25 @@ function ActivatePortalButton({ reservation, onDone }: { reservation: Reservatio
       onDone();
       toast.success("Guest portal access deactivated");
     },
-    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not deactivate the guest portal."),
+    onError: (error: unknown) =>
+      toast.error(
+        error instanceof Error ? error.message : "Could not deactivate the guest portal.",
+      ),
   });
 
   if (reservation.guest?.portalActive) {
     return (
-      <button onClick={() => deactivate.mutate()} disabled={deactivate.isPending} className="btn-ghost text-xs" title="Revoke this guest's portal access">
-        {deactivate.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}
+      <button
+        onClick={() => deactivate.mutate()}
+        disabled={deactivate.isPending}
+        className="btn-ghost text-xs"
+        title="Revoke this guest's portal access"
+      >
+        {deactivate.isPending ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : (
+          <Mail className="h-3.5 w-3.5" />
+        )}
         Deactivate guest portal
       </button>
     );
@@ -310,10 +388,16 @@ function ActivatePortalButton({ reservation, onDone }: { reservation: Reservatio
         className="btn-ghost text-xs"
         title="Email this guest a temporary password for their self-service portal"
       >
-        {activate.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}
+        {activate.isPending ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : (
+          <Mail className="h-3.5 w-3.5" />
+        )}
         {reservation.guest?.portalActivatedAt ? "Reactivate guest portal" : "Activate guest portal"}
       </button>
-      {credentials && <GuestCredentialsDialog result={credentials} onClose={() => setCredentials(null)} />}
+      {credentials && (
+        <GuestCredentialsDialog result={credentials} onClose={() => setCredentials(null)} />
+      )}
     </>
   );
 }
@@ -337,7 +421,8 @@ function CheckInDialog({ reservation, onDone }: { reservation: Reservation; onDo
       onDone();
       setOpen(false);
     },
-    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not check the guest in."),
+    onError: (error: unknown) =>
+      toast.error(error instanceof Error ? error.message : "Could not check the guest in."),
   });
 
   return (
@@ -348,7 +433,9 @@ function CheckInDialog({ reservation, onDone }: { reservation: Reservation; onDo
           <DialogTitle className="font-sans">Check in {reservation.guest?.name}</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-subtle -mt-2">
-          {isRegistered ? "Already registered online — just hand over a key." : "Not registered yet — quick ID details, then hand over a key."}
+          {isRegistered
+            ? "Already registered online — just hand over a key."
+            : "Not registered yet — quick ID details, then hand over a key."}
         </p>
         <div className="grid gap-4">
           {isRegistered ? (
@@ -374,13 +461,22 @@ function CheckInDialog({ reservation, onDone }: { reservation: Reservation; onDo
               </div>
               <div>
                 <Label>ID number</Label>
-                <Input className="mt-1.5" value={idNumber} onChange={(e) => setIdNumber(e.target.value)} />
+                <Input
+                  className="mt-1.5"
+                  value={idNumber}
+                  onChange={(e) => setIdNumber(e.target.value)}
+                />
               </div>
             </div>
           )}
           <div>
             <Label>Key / card label (optional)</Label>
-            <Input className="mt-1.5" placeholder="Key #12" value={keyLabel} onChange={(e) => setKeyLabel(e.target.value)} />
+            <Input
+              className="mt-1.5"
+              placeholder="Key #12"
+              value={keyLabel}
+              onChange={(e) => setKeyLabel(e.target.value)}
+            />
           </div>
           <button
             onClick={() => confirm.mutate()}
@@ -410,11 +506,17 @@ function CheckoutDialog({ reservation, onDone }: { reservation: Reservation; onD
       onDone();
       setOpen(false);
     },
-    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not check the guest out."),
+    onError: (error: unknown) =>
+      toast.error(error instanceof Error ? error.message : "Could not check the guest out."),
   });
 
   const allCharges = folio.data
-    ? [folio.data.charges.room, ...folio.data.charges.kitchen, ...folio.data.charges.laundry, ...folio.data.charges.facilities]
+    ? [
+        folio.data.charges.room,
+        ...folio.data.charges.kitchen,
+        ...folio.data.charges.laundry,
+        ...folio.data.charges.facilities,
+      ]
     : [];
 
   return (
@@ -426,7 +528,9 @@ function CheckoutDialog({ reservation, onDone }: { reservation: Reservation; onD
         <DialogHeader>
           <DialogTitle className="font-sans">Check out {reservation.guest?.name}</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-subtle -mt-2">Room {reservation.room?.label} — full bill for this stay.</p>
+        <p className="text-sm text-subtle -mt-2">
+          Room {reservation.room?.label} — full bill for this stay.
+        </p>
         {folio.isLoading ? (
           <div className="grid h-24 place-items-center">
             <Loader2 className="h-5 w-5 animate-spin text-subtle" />
@@ -452,21 +556,28 @@ function CheckoutDialog({ reservation, onDone }: { reservation: Reservation; onD
               </div>
               <div className="mt-1 flex items-center justify-between font-semibold text-lg">
                 <span>Outstanding</span>
-                <span className={`tabular-nums ${folio.data.outstanding > 0 ? "text-destructive" : ""}`}>
+                <span
+                  className={`tabular-nums ${folio.data.outstanding > 0 ? "text-destructive" : ""}`}
+                >
                   {currency(folio.data.outstanding)}
                 </span>
               </div>
             </div>
             {folio.data.unpricedLaundryCount > 0 && (
               <p className="text-[11px] text-primary">
-                {folio.data.unpricedLaundryCount} laundry request(s) not yet priced — not included above.
+                {folio.data.unpricedLaundryCount} laundry request(s) not yet priced — not included
+                above.
               </p>
             )}
           </div>
         ) : (
           <p className="text-sm text-subtle">Could not load the bill.</p>
         )}
-        <button onClick={() => checkOut.mutate()} disabled={checkOut.isPending} className="btn-primary mt-2 justify-center">
+        <button
+          onClick={() => checkOut.mutate()}
+          disabled={checkOut.isPending}
+          className="btn-primary mt-2 justify-center"
+        >
           {checkOut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirm check-out"}
         </button>
       </DialogContent>
@@ -523,7 +634,9 @@ function GuestSearch() {
                       {r.room?.roomType?.name} · Room {r.room?.label} · {r.guest?.phone}
                     </div>
                   </div>
-                  <Badge tone={r.status === "CHECKED_IN" ? "primary" : "amber"}>{r.status.replace(/_/g, " ")}</Badge>
+                  <Badge tone={r.status === "CHECKED_IN" ? "primary" : "amber"}>
+                    {r.status.replace(/_/g, " ")}
+                  </Badge>
                 </li>
               ))}
             </ul>
@@ -561,7 +674,10 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
     queryFn: () => listRooms(propertyId || undefined),
     enabled: open && Boolean(propertyId),
   });
-  const availableRooms = useMemo(() => (rooms.data ?? []).filter((r) => r.status === "READY" || r.status === "OCCUPIED"), [rooms.data]);
+  const availableRooms = useMemo(
+    () => (rooms.data ?? []).filter((r) => r.status === "READY" || r.status === "OCCUPIED"),
+    [rooms.data],
+  );
 
   const create = useMutation({
     mutationFn: createReservation,
@@ -577,7 +693,8 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
       setCheckIn("");
       setCheckOut("");
     },
-    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not create reservation."),
+    onError: (error: unknown) =>
+      toast.error(error instanceof Error ? error.message : "Could not create reservation."),
   });
 
   const submit = () => {
@@ -608,7 +725,13 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
           {(properties.data?.length ?? 0) > 1 && (
             <div>
               <Label>Property</Label>
-              <Select value={propertyId} onValueChange={(v) => { setPropertyId(v); setRoomId(""); }}>
+              <Select
+                value={propertyId}
+                onValueChange={(v) => {
+                  setPropertyId(v);
+                  setRoomId("");
+                }}
+              >
                 <SelectTrigger className="mt-1.5">
                   <SelectValue placeholder="Select property" />
                 </SelectTrigger>
@@ -626,7 +749,15 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
             <Label>Room</Label>
             <Select value={roomId} onValueChange={setRoomId}>
               <SelectTrigger className="mt-1.5">
-                <SelectValue placeholder={!propertyId ? "Select a property first" : rooms.isLoading ? "Loading rooms…" : "Select a room"} />
+                <SelectValue
+                  placeholder={
+                    !propertyId
+                      ? "Select a property first"
+                      : rooms.isLoading
+                        ? "Loading rooms…"
+                        : "Select a room"
+                  }
+                />
               </SelectTrigger>
               <SelectContent>
                 {availableRooms.map((r) => (
@@ -640,16 +771,31 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label>Check-in</Label>
-              <Input type="date" className="mt-1.5" value={checkIn} onChange={(e) => setCheckIn(e.target.value)} />
+              <Input
+                type="date"
+                className="mt-1.5"
+                value={checkIn}
+                onChange={(e) => setCheckIn(e.target.value)}
+              />
             </div>
             <div>
               <Label>Check-out</Label>
-              <Input type="date" className="mt-1.5" value={checkOut} onChange={(e) => setCheckOut(e.target.value)} />
+              <Input
+                type="date"
+                className="mt-1.5"
+                value={checkOut}
+                onChange={(e) => setCheckOut(e.target.value)}
+              />
             </div>
           </div>
           <div>
             <Label>Guest name</Label>
-            <Input className="mt-1.5" value={name} onChange={(e) => setName(e.target.value)} placeholder="Jane Doe" />
+            <Input
+              className="mt-1.5"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Jane Doe"
+            />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -658,10 +804,21 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
             </div>
             <div>
               <Label>Email</Label>
-              <Input required type="email" className="mt-1.5" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Needed for guest portal access" />
+              <Input
+                required
+                type="email"
+                className="mt-1.5"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Needed for guest portal access"
+              />
             </div>
           </div>
-          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
+          <button
+            onClick={submit}
+            disabled={create.isPending}
+            className="btn-primary mt-2 justify-center"
+          >
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create reservation"}
           </button>
         </div>

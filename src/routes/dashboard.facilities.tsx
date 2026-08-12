@@ -15,7 +15,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -23,7 +29,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { createFacility, deleteFacility, listFacilities } from "@/lib/api/facilities";
 import { useNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
-import { FACILITY_TYPE_FIELDS, type FacilitySettings, type FacilitySettingsValue } from "@/lib/facility-fields";
+import {
+  FACILITY_TYPE_FIELDS,
+  type FacilitySettings,
+  type FacilitySettingsValue,
+} from "@/lib/facility-fields";
 import type { Facility, FacilityPricingMode, FacilityType } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/facilities")({
@@ -63,7 +73,8 @@ function FacilitiesPage() {
       toast.success("Facility removed");
       invalidate();
     },
-    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not remove facility."),
+    onError: (error: unknown) =>
+      toast.error(error instanceof Error ? error.message : "Could not remove facility."),
   });
 
   if (isLoading || !isReady) {
@@ -75,12 +86,18 @@ function FacilitiesPage() {
   }
 
   const all = facilities.data ?? [];
-  const byType = FACILITY_TYPES.map((t) => ({ type: t, count: all.filter((f) => f.type === t).length })).filter(
-    (g) => g.count > 0,
-  );
+  const byType = FACILITY_TYPES.map((t) => ({
+    type: t,
+    count: all.filter((f) => f.type === t).length,
+  })).filter((g) => g.count > 0);
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell
+      brand="Hospitality"
+      role={`Property Admin · ${user!.email}`}
+      items={[]}
+      navRole={user!.role}
+    >
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <CalendarRange className="h-5 w-5 text-primary" />
@@ -88,7 +105,9 @@ function FacilitiesPage() {
         </div>
         <div className="flex items-center gap-3">
           <PropertySwitcher />
-          {filterPropertyId && <NewFacilityDialog propertyId={filterPropertyId} onCreated={invalidate} />}
+          {filterPropertyId && (
+            <NewFacilityDialog propertyId={filterPropertyId} onCreated={invalidate} />
+          )}
         </div>
       </div>
 
@@ -131,19 +150,30 @@ function FacilityCard({ facility, onDelete }: { facility: Facility; onDelete: ()
     <div className="border border-hairline p-5">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <div className="text-[10px] uppercase tracking-widest text-subtle">{facility.type.replace(/_/g, " ")}</div>
+          <div className="text-[10px] uppercase tracking-widest text-subtle">
+            {facility.type.replace(/_/g, " ")}
+          </div>
           <div className="mt-1 font-semibold text-lg">{facility.name}</div>
         </div>
-        <button onClick={onDelete} className="p-1.5 text-subtle hover:text-destructive" title="Remove facility">
+        <button
+          onClick={onDelete}
+          className="p-1.5 text-subtle hover:text-destructive"
+          title="Remove facility"
+        >
           <Trash2 className="h-4 w-4" />
         </button>
       </div>
       {facility.description && <p className="mt-2 text-sm text-subtle">{facility.description}</p>}
       <div className="mt-4 flex items-center gap-4 text-sm">
-        {facility.capacity != null && <span className="text-subtle">Capacity {facility.capacity}</span>}
+        {facility.capacity != null && (
+          <span className="text-subtle">Capacity {facility.capacity}</span>
+        )}
         <span className="font-semibold">
           {currency(Number(facility.basePrice))}
-          <span className="text-subtle text-xs"> {facility.pricingMode === "HOURLY" ? "/ hour" : "flat"}</span>
+          <span className="text-subtle text-xs">
+            {" "}
+            {facility.pricingMode === "HOURLY" ? "/ hour" : "flat"}
+          </span>
         </span>
       </div>
       <div className="mt-4 border-t border-hairline pt-4">
@@ -153,7 +183,13 @@ function FacilityCard({ facility, onDelete }: { facility: Facility; onDelete: ()
   );
 }
 
-function NewFacilityDialog({ propertyId, onCreated }: { propertyId?: string; onCreated: () => void }) {
+function NewFacilityDialog({
+  propertyId,
+  onCreated,
+}: {
+  propertyId?: string;
+  onCreated: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [type, setType] = useState<FacilityType>("EVENT_SPACE");
   const [name, setName] = useState("");
@@ -185,10 +221,12 @@ function NewFacilityDialog({ propertyId, onCreated }: { propertyId?: string; onC
       setOpen(false);
       reset();
     },
-    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not create facility."),
+    onError: (error: unknown) =>
+      toast.error(error instanceof Error ? error.message : "Could not create facility."),
   });
 
-  const setField = (key: string, value: FacilitySettingsValue) => setSettings((s) => ({ ...s, [key]: value }));
+  const setField = (key: string, value: FacilitySettingsValue) =>
+    setSettings((s) => ({ ...s, [key]: value }));
 
   const submit = () => {
     if (!propertyId || !name.trim() || !basePrice) {
@@ -228,7 +266,13 @@ function NewFacilityDialog({ propertyId, onCreated }: { propertyId?: string; onC
         <div className="grid gap-4">
           <div>
             <Label>Type</Label>
-            <Select value={type} onValueChange={(v) => { setType(v as FacilityType); setSettings({}); }}>
+            <Select
+              value={type}
+              onValueChange={(v) => {
+                setType(v as FacilityType);
+                setSettings({});
+              }}
+            >
               <SelectTrigger className="mt-1.5">
                 <SelectValue />
               </SelectTrigger>
@@ -243,20 +287,38 @@ function NewFacilityDialog({ propertyId, onCreated }: { propertyId?: string; onC
           </div>
           <div>
             <Label>Name</Label>
-            <Input className="mt-1.5" value={name} onChange={(e) => setName(e.target.value)} placeholder="Garden Pavilion" />
+            <Input
+              className="mt-1.5"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Garden Pavilion"
+            />
           </div>
           <div>
             <Label>Description (optional)</Label>
-            <Textarea className="mt-1.5" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
+            <Textarea
+              className="mt-1.5"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={2}
+            />
           </div>
           <div className="grid grid-cols-3 gap-4">
             <div>
               <Label>Capacity (optional)</Label>
-              <Input type="number" className="mt-1.5" value={capacity} onChange={(e) => setCapacity(e.target.value)} />
+              <Input
+                type="number"
+                className="mt-1.5"
+                value={capacity}
+                onChange={(e) => setCapacity(e.target.value)}
+              />
             </div>
             <div>
               <Label>Pricing</Label>
-              <Select value={pricingMode} onValueChange={(v) => setPricingMode(v as FacilityPricingMode)}>
+              <Select
+                value={pricingMode}
+                onValueChange={(v) => setPricingMode(v as FacilityPricingMode)}
+              >
                 <SelectTrigger className="mt-1.5">
                   <SelectValue />
                 </SelectTrigger>
@@ -268,7 +330,12 @@ function NewFacilityDialog({ propertyId, onCreated }: { propertyId?: string; onC
             </div>
             <div>
               <Label>Base price (KSh)</Label>
-              <Input type="number" className="mt-1.5" value={basePrice} onChange={(e) => setBasePrice(e.target.value)} />
+              <Input
+                type="number"
+                className="mt-1.5"
+                value={basePrice}
+                onChange={(e) => setBasePrice(e.target.value)}
+              />
             </div>
           </div>
 
@@ -290,13 +357,22 @@ function NewFacilityDialog({ propertyId, onCreated }: { propertyId?: string; onC
                   {type.replace(/_/g, " ")} details
                 </div>
                 {fieldDefs.map((def) => (
-                  <FieldInput key={def.key} def={def} value={settings[def.key]} onChange={(v) => setField(def.key, v)} />
+                  <FieldInput
+                    key={def.key}
+                    def={def}
+                    value={settings[def.key]}
+                    onChange={(v) => setField(def.key, v)}
+                  />
                 ))}
               </div>
             )
           )}
 
-          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
+          <button
+            onClick={submit}
+            disabled={create.isPending}
+            className="btn-primary mt-2 justify-center"
+          >
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create facility"}
           </button>
         </div>
@@ -310,7 +386,7 @@ function FieldInput({
   value,
   onChange,
 }: {
-  def: NonNullable<typeof FACILITY_TYPE_FIELDS[FacilityType]>[number];
+  def: NonNullable<(typeof FACILITY_TYPE_FIELDS)[FacilityType]>[number];
   value: FacilitySettingsValue;
   onChange: (v: FacilitySettingsValue) => void;
 }) {

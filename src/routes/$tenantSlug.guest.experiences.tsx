@@ -59,7 +59,10 @@ function facilityDeepLink(tenantSlug: string, type: FacilityType): string {
 
 function ExperiencesPage() {
   const { tenantSlug } = Route.useParams();
-  const facilities = useQuery({ queryKey: ["public", "facilities"], queryFn: () => listPublicFacilities() });
+  const facilities = useQuery({
+    queryKey: ["public", "facilities"],
+    queryFn: () => listPublicFacilities(),
+  });
   const items = facilities.data ?? [];
 
   return (
@@ -88,7 +91,8 @@ function ExperiencesPage() {
                   <div className="eyebrow">{LABELS[f.type]}</div>
                   <h3 className="font-display text-3xl mt-2">{f.name}</h3>
                   <p className="mt-3 text-subtle text-lg leading-relaxed max-w-lg">
-                    {f.description || `From ${currency(f.basePrice)}${f.pricingMode === "HOURLY" ? " / hour" : ""}`}
+                    {f.description ||
+                      `From ${currency(f.basePrice)}${f.pricingMode === "HOURLY" ? " / hour" : ""}`}
                   </p>
                   <Link
                     to={facilityDeepLink(tenantSlug, f.type)}

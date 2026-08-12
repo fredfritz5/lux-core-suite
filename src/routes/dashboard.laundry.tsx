@@ -14,16 +14,30 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createLaundryRequest, listLaundryRequests, markLaundryDelivered, markLaundryReady, startLaundry } from "@/lib/api/laundry";
+import {
+  createLaundryRequest,
+  listLaundryRequests,
+  markLaundryDelivered,
+  markLaundryReady,
+  startLaundry,
+} from "@/lib/api/laundry";
 import { listProperties, listRooms } from "@/lib/api/tenants";
 import { useNavForRole } from "@/lib/role-nav";
 import type { LaundryStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/laundry")({
-  head: () => ({ meta: [{ title: "Laundry — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Laundry — Hospitality Core" }, { name: "robots", content: "noindex" }],
+  }),
   component: () => (
     <PropertyProvider>
       <LaundryPage />
@@ -50,10 +64,15 @@ function LaundryPage() {
   });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["laundry-requests"] });
-  const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
+  const onError = (error: unknown) =>
+    toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
   const doStart = useMutation({ mutationFn: startLaundry, onSuccess: invalidate, onError });
   const doMarkReady = useMutation({ mutationFn: markLaundryReady, onSuccess: invalidate, onError });
-  const doMarkDelivered = useMutation({ mutationFn: markLaundryDelivered, onSuccess: invalidate, onError });
+  const doMarkDelivered = useMutation({
+    mutationFn: markLaundryDelivered,
+    onSuccess: invalidate,
+    onError,
+  });
 
   if (isLoading || !isReady) {
     return (
@@ -66,7 +85,7 @@ function LaundryPage() {
   const all = requests.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Laundry · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Laundry · ${user!.email}`} items={[]} navRole={user!.role}>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Shirt className="h-5 w-5 text-primary" />
@@ -90,7 +109,11 @@ function LaundryPage() {
             return (
               <div key={col.key} className="border border-hairline bg-card p-4">
                 <div className="mb-4 flex items-center justify-between border-b border-hairline pb-3">
-                  <span className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${col.tone}`}>{col.label}</span>
+                  <span
+                    className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${col.tone}`}
+                  >
+                    {col.label}
+                  </span>
                   <span className="text-xs text-subtle">{items.length}</span>
                 </div>
                 <div className="grid gap-3">
@@ -100,17 +123,26 @@ function LaundryPage() {
                       <div className="mt-1 text-[11px] text-subtle">{r.itemsDescription}</div>
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         {col.key === "REQUESTED" && (
-                          <button onClick={() => doStart.mutate(r.id)} className="btn-ghost text-[11px] px-2 py-1">
+                          <button
+                            onClick={() => doStart.mutate(r.id)}
+                            className="btn-ghost text-[11px] px-2 py-1"
+                          >
                             Start
                           </button>
                         )}
                         {col.key === "IN_PROGRESS" && (
-                          <button onClick={() => doMarkReady.mutate(r.id)} className="btn-primary text-[11px] px-2 py-1">
+                          <button
+                            onClick={() => doMarkReady.mutate(r.id)}
+                            className="btn-primary text-[11px] px-2 py-1"
+                          >
                             Mark ready
                           </button>
                         )}
                         {col.key === "READY" && (
-                          <button onClick={() => doMarkDelivered.mutate(r.id)} className="btn-primary text-[11px] px-2 py-1">
+                          <button
+                            onClick={() => doMarkDelivered.mutate(r.id)}
+                            className="btn-primary text-[11px] px-2 py-1"
+                          >
                             Mark delivered
                           </button>
                         )}
@@ -118,7 +150,9 @@ function LaundryPage() {
                     </div>
                   ))}
                   {items.length === 0 && (
-                    <div className="border border-dashed border-hairline p-6 text-center text-xs text-subtle">Nothing here</div>
+                    <div className="border border-dashed border-hairline p-6 text-center text-xs text-subtle">
+                      Nothing here
+                    </div>
                   )}
                 </div>
               </div>
@@ -137,7 +171,11 @@ function NewRequestDialog({ onCreated }: { onCreated: () => void }) {
   const [itemsDescription, setItemsDescription] = useState("");
 
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: open });
-  const rooms = useQuery({ queryKey: ["rooms", propertyId], queryFn: () => listRooms(propertyId || undefined), enabled: open });
+  const rooms = useQuery({
+    queryKey: ["rooms", propertyId],
+    queryFn: () => listRooms(propertyId || undefined),
+    enabled: open,
+  });
 
   const create = useMutation({
     mutationFn: () => createLaundryRequest({ propertyId, roomId, itemsDescription }),
@@ -203,9 +241,18 @@ function NewRequestDialog({ onCreated }: { onCreated: () => void }) {
           </div>
           <div>
             <Label>Items</Label>
-            <Input className="mt-1.5" placeholder="2 towels, 1 bedsheet" value={itemsDescription} onChange={(e) => setItemsDescription(e.target.value)} />
+            <Input
+              className="mt-1.5"
+              placeholder="2 towels, 1 bedsheet"
+              value={itemsDescription}
+              onChange={(e) => setItemsDescription(e.target.value)}
+            />
           </div>
-          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
+          <button
+            onClick={submit}
+            disabled={create.isPending}
+            className="btn-primary mt-2 justify-center"
+          >
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create request"}
           </button>
         </div>

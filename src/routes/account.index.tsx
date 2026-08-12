@@ -105,10 +105,13 @@ function GuestPage() {
       toast.success("Reservation cancelled");
       queryClient.invalidateQueries({ queryKey: ["guest", "reservations"] });
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Could not cancel this reservation."),
+    onError: (error) =>
+      toast.error(error instanceof ApiError ? error.message : "Could not cancel this reservation."),
   });
 
-  const all = reservations.data ?? [];
+  // Keep the fallback stable so the memo below only recalculates when the
+  // reservations query genuinely supplies different data.
+  const all = useMemo(() => reservations.data ?? [], [reservations.data]);
   const upcoming = useMemo(
     () => all.filter((r) => ["CONFIRMED", "CHECKING_IN", "CHECKED_IN"].includes(r.status)),
     [all],
@@ -125,12 +128,17 @@ function GuestPage() {
       toast.success("You're checked out — thank you for staying with us.");
       queryClient.invalidateQueries({ queryKey: ["guest", "reservations"] });
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Could not check you out."),
+    onError: (error) =>
+      toast.error(error instanceof ApiError ? error.message : "Could not check you out."),
   });
 
   const bookings = facilityBookings.data ?? [];
-  const upcomingBookings = bookings.filter((b) => b.status === "CONFIRMED" && new Date(b.startsAt) >= new Date());
-  const restaurantCount = upcomingBookings.filter((b) => b.facility?.type === "RESTAURANT_TABLE").length;
+  const upcomingBookings = bookings.filter(
+    (b) => b.status === "CONFIRMED" && new Date(b.startsAt) >= new Date(),
+  );
+  const restaurantCount = upcomingBookings.filter(
+    (b) => b.facility?.type === "RESTAURANT_TABLE",
+  ).length;
   const transferCount = upcomingBookings.filter((b) => b.facility?.type === "OTHER").length;
 
   if (isLoading || !isReady) {
@@ -154,7 +162,11 @@ function GuestPage() {
             <div className="mt-3 inline-flex items-center gap-1.5 border border-hairline bg-stone/40 px-2.5 py-1 text-[11px] uppercase tracking-widest text-subtle">
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  accessLevel === "FULL" ? "bg-primary" : accessLevel === "LIMITED" ? "bg-amber-500" : "bg-subtle/50"
+                  accessLevel === "FULL"
+                    ? "bg-primary"
+                    : accessLevel === "LIMITED"
+                      ? "bg-amber-500"
+                      : "bg-subtle/50"
                 }`}
               />
               {ACCESS_LEVEL_LABEL[accessLevel]}
@@ -167,23 +179,41 @@ function GuestPage() {
 
         {guest!.passwordIsTemporary && (
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border border-primary/30 bg-primary/5 px-5 py-3">
-            <p className="text-sm">You're still using the temporary password we emailed you — worth changing it.</p>
-            <Link to="/account/profile" className="btn-ghost text-xs shrink-0">Change password</Link>
+            <p className="text-sm">
+              You're still using the temporary password we emailed you — worth changing it.
+            </p>
+            <Link to="/account/profile" className="btn-ghost text-xs shrink-0">
+              Change password
+            </Link>
           </div>
         )}
 
         <div className="mt-10 flex flex-wrap gap-3">
           {accessLevel === "FULL" && (
             <>
-              <Link to="/account/room" className="btn-ghost text-xs"><DoorOpen className="h-3.5 w-3.5" /> Your Room</Link>
-              <Link to="/account/room-service" className="btn-ghost text-xs"><UtensilsCrossed className="h-3.5 w-3.5" /> Room Service</Link>
-              <Link to="/account/laundry" className="btn-ghost text-xs"><Shirt className="h-3.5 w-3.5" /> Laundry</Link>
-              <Link to="/account/housekeeping" className="btn-ghost text-xs"><Sparkles className="h-3.5 w-3.5" /> Housekeeping</Link>
-              <Link to="/account/concierge" className="btn-ghost text-xs"><ConciergeBell className="h-3.5 w-3.5" /> Concierge</Link>
-              <Link to="/account/facilities" className="btn-ghost text-xs"><CalendarRange className="h-3.5 w-3.5" /> Facilities</Link>
+              <Link to="/account/room" className="btn-ghost text-xs">
+                <DoorOpen className="h-3.5 w-3.5" /> Your Room
+              </Link>
+              <Link to="/account/room-service" className="btn-ghost text-xs">
+                <UtensilsCrossed className="h-3.5 w-3.5" /> Room Service
+              </Link>
+              <Link to="/account/laundry" className="btn-ghost text-xs">
+                <Shirt className="h-3.5 w-3.5" /> Laundry
+              </Link>
+              <Link to="/account/housekeeping" className="btn-ghost text-xs">
+                <Sparkles className="h-3.5 w-3.5" /> Housekeeping
+              </Link>
+              <Link to="/account/concierge" className="btn-ghost text-xs">
+                <ConciergeBell className="h-3.5 w-3.5" /> Concierge
+              </Link>
+              <Link to="/account/facilities" className="btn-ghost text-xs">
+                <CalendarRange className="h-3.5 w-3.5" /> Facilities
+              </Link>
             </>
           )}
-          <Link to="/account/support" className="btn-ghost text-xs"><LifeBuoy className="h-3.5 w-3.5" /> Support</Link>
+          <Link to="/account/support" className="btn-ghost text-xs">
+            <LifeBuoy className="h-3.5 w-3.5" /> Support
+          </Link>
         </div>
 
         <div className="mt-8 grid gap-8 lg:grid-cols-[1.5fr_1fr]">
@@ -196,27 +226,47 @@ function GuestPage() {
             ) : nextStay ? (
               <div className="grid md:grid-cols-2">
                 <div className="relative aspect-[4/3] md:aspect-auto">
-                  <img src={roomSuite} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                  <img
+                    src={roomSuite}
+                    alt=""
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
                 </div>
                 <div className="p-10">
                   <div className="eyebrow">Upcoming stay</div>
                   <h2 className="display-md mt-3">{nextStay.room?.roomType?.name}</h2>
-                  <p className="mt-2 text-subtle">Reservation #{nextStay.id.slice(-8).toUpperCase()}</p>
+                  <p className="mt-2 text-subtle">
+                    Reservation #{nextStay.id.slice(-8).toUpperCase()}
+                  </p>
                   <div className="mt-8 grid grid-cols-2 gap-6 border-y border-hairline py-6">
                     <div>
-                      <div className="text-[11px] tracking-[0.2em] uppercase text-subtle">Arrival</div>
-                      <div className="font-display text-xl mt-1">{formatDate(nextStay.checkIn)}</div>
+                      <div className="text-[11px] tracking-[0.2em] uppercase text-subtle">
+                        Arrival
+                      </div>
+                      <div className="font-display text-xl mt-1">
+                        {formatDate(nextStay.checkIn)}
+                      </div>
                     </div>
                     <div>
-                      <div className="text-[11px] tracking-[0.2em] uppercase text-subtle">Departure</div>
-                      <div className="font-display text-xl mt-1">{formatDate(nextStay.checkOut)}</div>
+                      <div className="text-[11px] tracking-[0.2em] uppercase text-subtle">
+                        Departure
+                      </div>
+                      <div className="font-display text-xl mt-1">
+                        {formatDate(nextStay.checkOut)}
+                      </div>
                     </div>
                     <div>
-                      <div className="text-[11px] tracking-[0.2em] uppercase text-subtle">Status</div>
-                      <div className="font-display text-xl mt-1">{nextStay.status.replace(/_/g, " ")}</div>
+                      <div className="text-[11px] tracking-[0.2em] uppercase text-subtle">
+                        Status
+                      </div>
+                      <div className="font-display text-xl mt-1">
+                        {nextStay.status.replace(/_/g, " ")}
+                      </div>
                     </div>
                     <div>
-                      <div className="text-[11px] tracking-[0.2em] uppercase text-subtle">Est. Total</div>
+                      <div className="text-[11px] tracking-[0.2em] uppercase text-subtle">
+                        Est. Total
+                      </div>
                       <div className="font-display text-xl mt-1">
                         {currency(
                           Number(nextStay.room?.roomType?.basePrice ?? 0) *
@@ -242,7 +292,9 @@ function GuestPage() {
                       </>
                     ) : (
                       <>
-                        <Link to={bookAgainHref} className="btn-primary">Book Another Stay</Link>
+                        <Link to={bookAgainHref} className="btn-primary">
+                          Book Another Stay
+                        </Link>
                         {nextStay.status === "CONFIRMED" && (
                           <button
                             onClick={() => cancel.mutate(nextStay.id)}
@@ -262,7 +314,9 @@ function GuestPage() {
               <div className="p-10 text-center">
                 <div className="eyebrow">No upcoming stay</div>
                 <h2 className="display-md mt-3">Ready for your next visit?</h2>
-                <Link to={bookAgainHref} className="btn-primary mt-6 inline-flex">Book a Stay</Link>
+                <Link to={bookAgainHref} className="btn-primary mt-6 inline-flex">
+                  Book a Stay
+                </Link>
               </div>
             )}
           </div>
@@ -284,13 +338,24 @@ function GuestPage() {
               value={nextStay ? "View folio" : "No active stay"}
               onClick={nextStay ? () => setBillsOpen(true) : undefined}
             />
-            <Tile icon={<CalendarDays className="h-4 w-4" />} label="Past stays" value={`${pastCount} stays`} />
-            <Tile icon={<User className="h-4 w-4" />} label="Profile" value={guest!.name} onClick={() => navigate({ to: "/account/profile" })} />
+            <Tile
+              icon={<CalendarDays className="h-4 w-4" />}
+              label="Past stays"
+              value={`${pastCount} stays`}
+            />
+            <Tile
+              icon={<User className="h-4 w-4" />}
+              label="Profile"
+              value={guest!.name}
+              onClick={() => navigate({ to: "/account/profile" })}
+            />
           </div>
         </div>
       </div>
 
-      {billsOpen && nextStay && <BillsDialog reservationId={nextStay.id} onClose={() => setBillsOpen(false)} />}
+      {billsOpen && nextStay && (
+        <BillsDialog reservationId={nextStay.id} onClose={() => setBillsOpen(false)} />
+      )}
     </SiteShell>
   );
 }
@@ -322,7 +387,10 @@ function Tile({
 }
 
 function BillsDialog({ reservationId, onClose }: { reservationId: string; onClose: () => void }) {
-  const folio = useQuery({ queryKey: ["guest", "folio", reservationId], queryFn: () => getMyReservationFolio(reservationId) });
+  const folio = useQuery({
+    queryKey: ["guest", "folio", reservationId],
+    queryFn: () => getMyReservationFolio(reservationId),
+  });
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onClick={onClose}>
@@ -343,7 +411,10 @@ function BillsDialog({ reservationId, onClose }: { reservationId: string; onClos
         ) : folio.data ? (
           <div className="p-6">
             <dl className="grid gap-3 text-sm">
-              <Row label={folio.data.charges.room.label} value={currency(folio.data.charges.room.amount)} />
+              <Row
+                label={folio.data.charges.room.label}
+                value={currency(folio.data.charges.room.amount)}
+              />
               {folio.data.charges.kitchen.map((c) => (
                 <Row key={c.id} label={c.label} value={currency(c.amount)} />
               ))}
@@ -356,7 +427,9 @@ function BillsDialog({ reservationId, onClose }: { reservationId: string; onClos
             </dl>
             {folio.data.unpricedLaundryCount > 0 && (
               <p className="mt-3 text-xs text-subtle">
-                {folio.data.unpricedLaundryCount} laundry item{folio.data.unpricedLaundryCount === 1 ? "" : "s"} not yet priced by the property — not included above.
+                {folio.data.unpricedLaundryCount} laundry item
+                {folio.data.unpricedLaundryCount === 1 ? "" : "s"} not yet priced by the property —
+                not included above.
               </p>
             )}
             <div className="mt-6 border-t border-hairline pt-4 grid gap-2">
@@ -364,7 +437,9 @@ function BillsDialog({ reservationId, onClose }: { reservationId: string; onClos
               <Row label="Paid" value={currency(folio.data.totalPaid)} />
               <Row label="Outstanding balance" value={currency(folio.data.outstanding)} bold />
             </div>
-            {folio.data.outstanding > 0 && <PayNowForm reservationId={reservationId} outstanding={folio.data.outstanding} />}
+            {folio.data.outstanding > 0 && (
+              <PayNowForm reservationId={reservationId} outstanding={folio.data.outstanding} />
+            )}
           </div>
         ) : (
           <p className="p-6 text-sm text-subtle">Could not load your bill.</p>
@@ -374,14 +449,22 @@ function BillsDialog({ reservationId, onClose }: { reservationId: string; onClos
   );
 }
 
-function PayNowForm({ reservationId, outstanding }: { reservationId: string; outstanding: number }) {
+function PayNowForm({
+  reservationId,
+  outstanding,
+}: {
+  reservationId: string;
+  outstanding: number;
+}) {
   const [phoneNumber, setPhoneNumber] = useState("");
   const [sent, setSent] = useState(false);
 
   const pay = useMutation({
-    mutationFn: () => payMyReservationWithMpesa(reservationId, { phoneNumber, amount: outstanding }),
+    mutationFn: () =>
+      payMyReservationWithMpesa(reservationId, { phoneNumber, amount: outstanding }),
     onSuccess: () => setSent(true),
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Could not start the payment."),
+    onError: (error) =>
+      toast.error(error instanceof ApiError ? error.message : "Could not start the payment."),
   });
 
   if (sent) {
@@ -424,7 +507,9 @@ function PayNowForm({ reservationId, outstanding }: { reservationId: string; out
 
 function Row({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
   return (
-    <div className={`flex items-center justify-between ${bold ? "font-semibold text-base" : "text-subtle"}`}>
+    <div
+      className={`flex items-center justify-between ${bold ? "font-semibold text-base" : "text-subtle"}`}
+    >
       <span>{label}</span>
       <span className={bold ? "text-foreground" : ""}>{value}</span>
     </div>
