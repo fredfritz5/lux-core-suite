@@ -10,19 +10,33 @@ guarantees (exclusion constraints, row-level security) than
 application-layer checks. See BLUEPRINT.md and progress_razzo.html for
 the reasoning.
 
-**2026-07-17 decision: backend moved into `web/backend/`, merged into
-the same git repo as the frontend.** Both frontend and backend now live
-in one repo — `github.com/fredfritz5/lux-core-suite` — as sibling
-folders (`web/` for the TanStack Start frontend, `web/backend/` for the
-Node/Express backend), reusing the frontend's existing repo/history
-rather than creating a second one, since the two always change together
-in practice. This project's root (this exact folder — where CLAUDE.md,
-BLUEPRINT.md, progress_razzo.html, and the Claude Code memory system all
-still live) is deliberately left outside the git repo and unchanged, so
-memory/project-instruction continuity across sessions isn't affected by
-the restructuring. When running backend commands, `cd web/backend`
-first — its `package.json`/`prisma`/`.env` all live there now, not at
-this root.
+**2026-07-17 decision (superseded 2026-08-12 — see below): backend
+briefly moved into `web/backend/`.** That merge has been reversed.
+
+**2026-08-12 decision: one Git repository rooted at this exact project
+folder, with `backend/` and `web/` as sibling top-level directories.**
+`.git` lives at `C:\Users\Administrator\Documents\Razzo Risiti
+Hospitality\.git` — the project root itself, not inside `web/`.
+`backend/` (Node/Express) and `web/` (TanStack Start frontend) are both
+tracked by this one repository as siblings:
+```
+Razzo Risiti Hospitality/
+├── .git/
+├── backend/
+├── web/
+├── docker/
+├── docs/
+└── project documentation (this file, BLUEPRINT.md, progress_razzo.html, ...)
+```
+**There must never be a `web/backend/` directory** — a duplicate backend
+copy accumulated there during the brief 2026-07-17 arrangement and had
+to be reconciled away. `backend/` is the sole, authoritative backend;
+`.env`, `node_modules/`, `uploads/`, `prisma/` all live there, not under
+`web/`. When running backend commands, `cd backend` from the project
+root (not `cd web/backend`). Remotes (`origin` →
+`github.com/fredfritz5/lux-core-suite`, `razzo-hms` →
+`github.com/Razzo-Africa-Ltd/razzo-hms`) are unaffected by this change —
+both still point at the same repo, now rooted one level up from before.
 
 ## TECH STACK
 - **(Changed 2026-07-15) TanStack Start** (Vite + React 19 + TanStack
