@@ -20,6 +20,34 @@ function getGmailTransporter() {
   }
   return gmailTransporter;
 }
+let brevoTransporter: ReturnType<typeof nodemailer.createTransport> | null = null;
+
+function getBrevoTransporter() {
+  if (!brevoTransporter) {
+    if (
+      !env.email.brevo.user ||
+      !env.email.brevo.password
+    ) {
+      throw new Error(
+        "EMAIL_PROVIDER=brevo requires BREVO_SMTP_USER and BREVO_SMTP_PASSWORD to be set.",
+      );
+    }
+
+    brevoTransporter = nodemailer.createTransport({
+      host: env.email.brevo.host,
+      port: env.email.brevo.port,
+      secure: false,
+      auth: {
+        user: env.email.brevo.user,
+        pass: env.email.brevo.password,
+      },
+    });
+  }
+
+  return brevoTransporter;
+}
+
+
 
 // The one place any real transactional email (guest portal activation,
 // password resets, future booking confirmations) actually goes out —
@@ -35,34 +63,62 @@ export async function sendEmail(input: { to: string; subject: string; html: stri
   delivered: boolean;
   error?: string;
 }> {
-  try {
+    try {
     if (env.email.provider === "gmail") {
-      const fromAddress = env.email.gmail.fromAddress ?? env.email.gmail.user!;
+      const fromAddress =
+        env.email.gmail.fromAddress ?? env.email.gmail.user!;
+
       await getGmailTransporter().sendMail({
         from: fromAddress,
         to: input.to,
         subject: input.subject,
         html: input.html,
       });
+
+      return { delivered: true };
+    }
+
+    if (env.email.provider === "brevo") {
+      if (!env.email.brevo.fromAddress) {
+        throw new Error(
+          "EMAIL_PROVIDER=brevo requires BREVO_FROM_ADDRESS to be set.",
+        );
+      }
+
+      await getBrevoTransporter().sendMail({
+        from: env.email.brevo.fromAddress,
+        to: input.to,
+        subject: input.subject,
+        html: input.html,
+      });
+
       return { delivered: true };
     }
 
     if (!resend) {
-      throw new Error("EMAIL_PROVIDER=resend requires RESEND_API_KEY to be set.");
+      throw new Error(
+        "EMAIL_PROVIDER=resend requires RESEND_API_KEY to be set.",
+      );
     }
+
     const result = await resend.emails.send({
       from: env.email.resend.fromAddress,
       to: input.to,
       subject: input.subject,
       html: input.html,
     });
+
     if (result.error) {
       console.error("[email] Resend rejected the send:", result.error);
       return { delivered: false, error: result.error.message };
     }
+
     return { delivered: true };
   } catch (error) {
     console.error("[email] Failed to send:", error);
-    return { delivered: false, error: error instanceof Error ? error.message : "Unknown error" };
+    return {
+      delivered: false,
+      error: error instanceof Error ? error.message : "Unknown error",
+    };
   }
 }

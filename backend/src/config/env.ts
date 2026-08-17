@@ -68,7 +68,7 @@ export const env = {
     // back to "resend" (or to Brevo, once added) once a real domain is
     // verified is just changing this one var, no code change.
     email: {
-        provider: (process.env.EMAIL_PROVIDER ?? "gmail") as "gmail" | "resend",
+        provider: (process.env.EMAIL_PROVIDER ?? "gmail") as "gmail" | "resend"| "brevo",
         gmail: {
             user: process.env.GMAIL_USER,
             appPassword: process.env.GMAIL_APP_PASSWORD,
@@ -78,6 +78,14 @@ export const env = {
             apiKey: process.env.RESEND_API_KEY,
             fromAddress: process.env.RESEND_FROM_ADDRESS ?? "Hospitality Core <onboarding@resend.dev>",
         },
+        brevo: {
+            host: process.env.BREVO_SMTP_HOST ?? "smtp-relay.brevo.com",
+            port: Number(process.env.BREVO_SMTP_PORT ?? 587),
+            user: process.env.BREVO_SMTP_USER,
+            password: process.env.BREVO_SMTP_PASSWORD,
+           fromAddress: process.env.BREVO_FROM_ADDRESS,
+        },
+
     },
     // Whichever of these three is actually active is chosen by LLM_PROVIDER
     // alone — switching providers (e.g. when cost or quality tips the
