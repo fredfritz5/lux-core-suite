@@ -733,7 +733,7 @@ export interface AutomationRule {
 
 // --- Media ---
 
-export type MediaCategory = "ROOM" | "FACILITY" | "GALLERY" | "PROFILE" | "HERO" | "OTHER";
+export type MediaCategory = "ROOM" | "FACILITY" | "GALLERY" | "PROFILE" | "HERO" | "OTHER" | "RESTAURANT_MENU_ITEM";
 
 export interface MediaAsset {
   id: string;

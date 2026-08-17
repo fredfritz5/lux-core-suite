@@ -1,0 +1,75 @@
+import { api } from "./client";
+
+export type RestaurantTableStatus = "AVAILABLE" | "OCCUPIED" | "RESERVED" | "CLEANING" | "OUT_OF_SERVICE";
+
+export interface RestaurantDiningArea {
+  id: string;
+  name: string;
+  description: string | null;
+  displayOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  _count?: { tables: number };
+}
+
+export interface RestaurantTable {
+  id: string;
+  diningAreaId: string;
+  name: string;
+  capacity: number;
+  minCapacity: number | null;
+  status: RestaurantTableStatus;
+  isActive: boolean;
+  displayOrder: number;
+  createdAt: string;
+  diningArea?: { id: string; name: string };
+}
+
+export interface RestaurantDashboardStats {
+  diningAreaCount: number;
+  tableCount: number;
+  tableStatusCounts: Record<RestaurantTableStatus, number>;
+  menuCategoryCount: number;
+  menuItemCount: number;
+  menuItemAvailableCount: number;
+}
+
+export function getRestaurantDashboard() {
+  return api.get<RestaurantDashboardStats>("/restaurant/dashboard");
+}
+
+export function listDiningAreas() {
+  return api.get<RestaurantDiningArea[]>("/restaurant/dining-areas");
+}
+
+export function createDiningArea(input: { name: string; description?: string; displayOrder?: number }) {
+  return api.post<RestaurantDiningArea>("/restaurant/dining-areas", input);
+}
+
+export function updateDiningArea(id: string, input: Partial<{ name: string; description: string; displayOrder: number; isActive: boolean }>) {
+  return api.patch<RestaurantDiningArea>(`/restaurant/dining-areas/${id}`, input);
+}
+
+export function deleteDiningArea(id: string) {
+  return api.delete<void>(`/restaurant/dining-areas/${id}`);
+}
+
+export function listTables(diningAreaId?: string) {
+  return api.get<RestaurantTable[]>(diningAreaId ? `/restaurant/tables?diningAreaId=${diningAreaId}` : "/restaurant/tables");
+}
+
+export function createTable(input: { diningAreaId: string; name: string; capacity: number; minCapacity?: number; displayOrder?: number }) {
+  return api.post<RestaurantTable>("/restaurant/tables", input);
+}
+
+export function updateTable(id: string, input: Partial<{ name: string; capacity: number; minCapacity: number; displayOrder: number; isActive: boolean }>) {
+  return api.patch<RestaurantTable>(`/restaurant/tables/${id}`, input);
+}
+
+export function setTableStatus(id: string, status: RestaurantTableStatus) {
+  return api.patch<RestaurantTable>(`/restaurant/tables/${id}/status`, { status });
+}
+
+export function deleteTable(id: string) {
+  return api.delete<void>(`/restaurant/tables/${id}`);
+}

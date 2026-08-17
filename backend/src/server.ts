@@ -5,9 +5,7 @@ import { env } from "./config/env.js";
 import { connectPostgres, prisma } from "./shared/db/prisma.js";
 import { redis } from "./shared/redis/redis.js";
 import tenantRoutes from "./modules/tenants/tenantRoutes.js";
-import reservationRoutes from "./modules/reservations/reservationRoutes.js";
 import authRoutes from "./modules/auth/authRoutes.js";
-import roomStatusRoutes from "./modules/housekeeping/roomStatusRoutes.js";
 import paymentRoutes from "./modules/payments/paymentRoutes.js";
 import guestRoutes from "./modules/guests/guestRoutes.js";
 import reportingRoutes from "./modules/reporting/reportingRoutes.js";
@@ -18,7 +16,6 @@ import securityRoutes from "./modules/security/securityRoutes.js";
 import supplierRoutes from "./modules/suppliers/supplierRoutes.js";
 import accountingRoutes from "./modules/accounting/accountingRoutes.js";
 import notificationRoutes from "./modules/notifications/notificationRoutes.js";
-import channelRoutes from "./modules/channels/channelRoutes.js";
 import superAdminAuthRoutes from "./modules/superAdmin/superAdminAuthRoutes.js";
 import superAdminRoutes from "./modules/superAdmin/superAdminRoutes.js";
 import facilityRoutes from "./modules/facilities/facilityRoutes.js";
@@ -36,6 +33,13 @@ import inventoryRoutes from "./modules/inventory/inventoryRoutes.js";
 import staffShiftRoutes from "./modules/staffShifts/staffShiftRoutes.js";
 import automationRoutes from "./modules/automation/automationRoutes.js";
 import aiRoutes from "./modules/ai/aiRoutes.js";
+import businessUnitRoutes from "./modules/businessUnits/businessUnitRoutes.js";
+import { BUSINESS_UNITS } from "./modules/businessUnits/registry.js";
+import roleRoutes from "./modules/roles/roleRoutes.js";
+import { requireGuestAuth } from "./modules/guestAuth/guestAuthMiddleware.js";
+import { requireGuestPortalAccess, requireGuestBusinessUnitActive } from "./modules/guestAuth/guestPortalAccessMiddleware.js";
+import { gateRouterPaths } from "./shared/http/scopedGate.js";
+import restaurantGuestRoutes from "./modules/restaurant/restaurantGuestRoutes.js";
 import { startEventDispatcher } from "./shared/events/dispatcher.js";
 import { startReservationEventSubscriber } from "./modules/housekeeping/reservationEventSubscriber.js";
 import { startNotificationEventSubscriber } from "./modules/notifications/notificationEventSubscriber.js";
@@ -98,8 +102,15 @@ async function main() {
 
   app.use(authRoutes);
   app.use(tenantRoutes);
-  app.use(reservationRoutes);
-  app.use(roomStatusRoutes);
+  app.use(businessUnitRoutes);
+  // Every registered Business Unit's own routers, gated per-tenant by
+  // requireBusinessUnit inside each (see businessUnitMiddleware.ts) —
+  // mounting them here is what "no platform code needs to change to add
+  // a unit" actually means: a future unit's routers arrive purely by
+  // being added to BUSINESS_UNITS, not by another line in this file.
+  for (const unit of BUSINESS_UNITS) {
+    unit.routers.forEach((r) => app.use(r));
+  }
   app.use(paymentRoutes);
   app.use(guestRoutes);
   app.use(reportingRoutes);
@@ -110,13 +121,28 @@ async function main() {
   app.use(supplierRoutes);
   app.use(accountingRoutes);
   app.use(notificationRoutes);
-  app.use(channelRoutes);
   app.use(superAdminAuthRoutes);
   app.use(superAdminRoutes);
   app.use(facilityRoutes);
   app.use(staffActivityRoutes);
   app.use(guestAuthRoutes);
-  app.use(guestPortalRoutes);
+  // gateRouterPaths, not a bare app.use(guestPortalRoutes) + internal
+  // router.use(...) — see shared/http/scopedGate.ts for why: the whole
+  // Guest Self-Service Portal is gated behind Accommodation being
+  // installed/ACTIVE, but a path-unscoped gate would also incorrectly
+  // intercept every staff route mounted after this line (permissions,
+  // roles, media, CMS, ...), since they'd hit requireGuestAuth first and
+  // 401 (no guest cookie on a staff session) before ever reaching their
+  // real handler.
+  app.use(gateRouterPaths(guestPortalRoutes, requireGuestAuth, requireGuestPortalAccess));
+  // Restaurant's own guest-facing surface — a second, narrower gate on top
+  // of the Guest Portal's own (Accommodation must be active for the portal
+  // to exist at all, AND Restaurant must independently be active for this
+  // specific integration). Not part of restaurantBusinessUnit.routers[] —
+  // that array is staff-requireAuth-shaped via gateRouter; this is
+  // guest-session-shaped, so it needs its own mount site here, same as
+  // guestPortalRoutes itself.
+  app.use(gateRouterPaths(restaurantGuestRoutes, requireGuestAuth, requireGuestPortalAccess, requireGuestBusinessUnitActive("restaurant")));
   app.use(mediaRoutes);
   app.use(cmsRoutes);
   app.use(guestServicesRoutes);
@@ -128,6 +154,7 @@ async function main() {
   app.use(staffShiftRoutes);
   app.use(automationRoutes);
   app.use(aiRoutes);
+  app.use(roleRoutes);
 
   startEventDispatcher();
   await startReservationEventSubscriber();

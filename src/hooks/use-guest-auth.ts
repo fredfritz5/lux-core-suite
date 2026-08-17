@@ -89,21 +89,31 @@ export function useGuestLogout() {
 // Same "redirect only once we know for certain" pattern as useRequireAuth —
 // renders null while the check is still in flight so the dashboard never
 // flashes real data before we're sure this is a valid guest session.
+//
+// unavailable (403) is distinct from unauthorized (401): 401 means "log in
+// and you'll see this," 403 means "this organization doesn't have
+// Accommodation installed/active, so the Guest Self-Service Portal doesn't
+// exist here at all" — redirecting to a login form that can never succeed
+// would be misleading. Still redirects to /account/login either way (every
+// protected /account/* page funnels through here), but account.login.tsx
+// reads `unavailable` off the query directly (see useGuestAuth there) to
+// show the right message instead of a login form.
 export function useRequireGuestAuth() {
   const { data, isLoading, isError, error } = useGuestAuth();
   const navigate = useNavigate();
 
   const unauthorized = isError && error instanceof ApiError && error.status === 401;
+  const unavailable = isError && error instanceof ApiError && error.status === 403;
 
   useEffect(() => {
-    if (unauthorized) {
+    if (unauthorized || unavailable) {
       navigate({ to: "/account/login" });
     }
-  }, [unauthorized, navigate]);
+  }, [unauthorized, unavailable, navigate]);
 
   return {
     guest: data?.guest,
     isLoading,
-    isReady: !isLoading && !unauthorized && Boolean(data),
+    isReady: !isLoading && !unauthorized && !unavailable && Boolean(data),
   };
 }

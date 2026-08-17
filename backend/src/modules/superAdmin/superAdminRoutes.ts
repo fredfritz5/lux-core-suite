@@ -4,6 +4,16 @@ import { prisma } from "../../shared/db/prisma.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireSuperAdmin } from "./superAdminMiddleware.js";
+import {
+  listCatalog,
+  listAllInstallationsForSuperAdmin,
+  installUnit,
+  setStatus,
+  getConfig,
+  setConfig,
+  BusinessUnitNotFoundError,
+  BusinessUnitAlreadyInstalledError,
+} from "../businessUnits/businessUnitService.js";
 
 const router = Router();
 
@@ -103,6 +113,119 @@ router.patch(
       data: { enabledFacilityTypes: parsed.data.enabledFacilityTypes },
     });
     res.json(tenant);
+  }),
+);
+
+// Shows the full registry plus which tenants have which unit installed and
+// its lifecycle status — concrete evidence that Business Units attach to
+// Organizations, not to Property.
+router.get(
+  "/super-admin/business-units",
+  requireSuperAdmin,
+  asyncHandler(async (_req, res) => {
+    const catalog = listCatalog().map(({ routers: _routers, ...metadata }) => metadata);
+    const installations = (await listAllInstallationsForSuperAdmin()).map((row) => ({
+      tenantId: row.tenant.id,
+      tenantName: row.tenant.name,
+      tenantSlug: row.tenant.slug,
+      businessUnitId: row.businessUnitId,
+      status: row.status,
+      installedAt: row.installedAt,
+    }));
+    res.json({ catalog, installations });
+  }),
+);
+
+// Cross-organization lifecycle control — Phase 2 expands the panel from
+// read-only to real control, reusing the exact same service functions the
+// Owner-facing routes use, just keyed by a URL :tenantId instead of
+// req.auth.tenantId. Deliberately no hotel-operational controls added
+// anywhere in this file: Super Admin controls the platform (which units
+// exist, who has what installed, at what status), Organization users
+// operate the business (what Front Desk/Reservations/etc. actually do).
+router.post(
+  "/super-admin/tenants/:tenantId/business-units/:businessUnitId/install",
+  requireSuperAdmin,
+  asyncHandler(async (req, res) => {
+    try {
+      await installUnit(req.params.tenantId, req.params.businessUnitId);
+      res.status(201).json({ installed: true });
+    } catch (error) {
+      if (error instanceof BusinessUnitNotFoundError) {
+        res.status(404).json({ error: `No business unit registered with id "${req.params.businessUnitId}"` });
+        return;
+      }
+      if (error instanceof BusinessUnitAlreadyInstalledError) {
+        res.status(409).json({ error: "Already installed" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const superAdminSetStatusSchema = z.object({ status: z.enum(["ACTIVE", "SUSPENDED", "DISABLED"]) });
+
+router.patch(
+  "/super-admin/tenants/:tenantId/business-units/:businessUnitId",
+  requireSuperAdmin,
+  asyncHandler(async (req, res) => {
+    const parsed = superAdminSetStatusSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      await setStatus(req.params.tenantId, req.params.businessUnitId, parsed.data.status);
+      res.json({ status: parsed.data.status });
+    } catch (error) {
+      if (error instanceof BusinessUnitNotFoundError) {
+        res.status(404).json({ error: `No business unit registered with id "${req.params.businessUnitId}"` });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const superAdminSetConfigSchema = z.object({ settings: z.record(z.string(), z.unknown()) });
+
+router.patch(
+  "/super-admin/tenants/:tenantId/business-units/:businessUnitId/config",
+  requireSuperAdmin,
+  asyncHandler(async (req, res) => {
+    const parsed = superAdminSetConfigSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      await setConfig(req.params.tenantId, req.params.businessUnitId, parsed.data.settings);
+      res.json({ settings: parsed.data.settings });
+    } catch (error) {
+      if (error instanceof BusinessUnitNotFoundError) {
+        res.status(404).json({ error: `No business unit registered with id "${req.params.businessUnitId}"` });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.get(
+  "/super-admin/tenants/:tenantId/business-units/:businessUnitId/config",
+  requireSuperAdmin,
+  asyncHandler(async (req, res) => {
+    try {
+      const settings = await getConfig(req.params.tenantId, req.params.businessUnitId);
+      res.json({ settings });
+    } catch (error) {
+      if (error instanceof BusinessUnitNotFoundError) {
+        res.status(404).json({ error: `No business unit registered with id "${req.params.businessUnitId}"` });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 

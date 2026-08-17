@@ -63,8 +63,50 @@ model Tenant {
   faqEntries        FaqEntry[]
   footerContent     FooterContent?
   rolePermissions   RolePermission[]
+  businessUnitInstallations BusinessUnitInstallation[]
+  roles             Role[]
+  restaurantDiningAreas   RestaurantDiningArea[]
+  restaurantTables        RestaurantTable[]
+  restaurantMenuCategories RestaurantMenuCategory[]
+  restaurantMenuItems     RestaurantMenuItem[]
 
   @@map("tenants")
+}
+
+// Which Business Units (Accommodation, and future ones — Restaurant, Spa,
+// Gym...) this Organization actually operates. Attaches directly to
+// Tenant, never to Property — a Business Unit is something an
+// Organization runs, not something a Property has. businessUnitId is a
+// plain string key matching a BusinessUnitDefinition.id from the
+// registry (backend/src/modules/businessUnits/registry.ts), not an FK —
+// the catalog of what units exist is owned by code, this table only
+// records which ones a given tenant has turned on, same split as
+// Tenant.enabledFacilityTypes vs the FacilityType enum.
+// ACTIVE is the only state that passes requireBusinessUnit's gate.
+// SUSPENDED and DISABLED behave identically to callers today (both 403) —
+// kept as two distinct values rather than collapsing to one "off" state
+// because they mean different things to a Super Admin (SUSPENDED implies
+// "temporary, expected to come back," DISABLED implies "off on purpose,
+// indefinitely") even though no code branches on the difference yet.
+enum BusinessUnitInstallationStatus {
+  ACTIVE
+  SUSPENDED
+  DISABLED
+}
+
+model BusinessUnitInstallation {
+  id             String                          @id @default(cuid())
+  tenantId       String
+  businessUnitId String
+  status         BusinessUnitInstallationStatus  @default(ACTIVE)
+  settings       Json?
+  installedAt    DateTime                        @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, businessUnitId])
+  @@index([tenantId])
+  @@map("business_unit_installations")
 }
 
 model Guest {
@@ -171,30 +213,54 @@ model EventLog {
   @@map("event_log")
 }
 
-enum UserRole {
-  OWNER
-  GM
-  FRONT_DESK
-  HOUSEKEEPING
-  KITCHEN
-  LAUNDRY
-  SECURITY
-  ACCOUNTING
-  AI_SERVICE
+// Roles used to be a fixed 9-value Postgres enum (UserRole) — replaced with
+// this table so a new Business Unit can register its own roles ("Spa
+// Therapist," "Restaurant Manager") as plain INSERTs, never a migration.
+// Every tenant is seeded with the same 9 system roles today (see
+// roleService.seedSystemRolesForTenant) — key/name/bypassesPermissionChecks
+// match exactly what the old enum + the two inline
+// `role === "OWNER" || role === "AI_SERVICE"` checks encoded before, just as
+// data now instead of code. scope/businessUnitId exist for roles a future
+// Business Unit registers for itself (BUSINESS_UNIT scope) — unused by any
+// of today's 9 system roles (all ORGANIZATION scope), not yet enforced
+// anywhere beyond being recorded.
+enum RoleScope {
+  PLATFORM
+  ORGANIZATION
+  BUSINESS_UNIT
+}
+
+model Role {
+  id                       String    @id @default(cuid())
+  tenantId                 String
+  key                      String
+  name                     String
+  scope                    RoleScope
+  businessUnitId           String?
+  isSystem                 Boolean   @default(false)
+  bypassesPermissionChecks Boolean   @default(false)
+  createdAt                DateTime  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, key])
+  @@index([tenantId])
+  @@map("roles")
 }
 
 // A "positive grant": a row existing means (tenantId, role, resource) is
-// allowed; no row means denied. OWNER is never checked against this table
-// at all (see requirePermission.ts) — the account holder can never lock
-// themselves out by misconfiguring their own permissions. Every other
-// role's access to every page/feature area is entirely data-driven from
-// here, seeded at migration time to match exactly what each role could
-// already do in code, so shipping this changes nothing until an Owner
-// actually edits a permission.
+// allowed; no row means denied. Roles that bypass the permission table
+// entirely (OWNER, AI_SERVICE — see Role.bypassesPermissionChecks) are
+// never checked against this table at all (see permissionService.hasPermission).
+// Every other role's access to every page/feature area is entirely
+// data-driven from here. `role` is a plain string matching Role.key for
+// this tenant — not an enforced FK, same deliberate pattern as
+// BusinessUnitInstallation.businessUnitId referencing the code-owned
+// registry by string key rather than a DB relation.
 model RolePermission {
   id       String   @id @default(cuid())
   tenantId String
-  role     UserRole
+  role     String
   resource String
   createdAt DateTime @default(now())
 
@@ -210,7 +276,9 @@ model User {
   tenantId     String
   email        String   @unique
   passwordHash String
-  role         UserRole
+  // Plain string matching Role.key for this tenant, not an enforced FK —
+  // was the UserRole enum before roles became data-driven (see Role model).
+  role         String
   createdAt    DateTime @default(now())
 
   tenant            Tenant             @relation(fields: [tenantId], references: [id])
@@ -1337,6 +1405,7 @@ enum MediaCategory {
   PROFILE
   HERO
   OTHER
+  RESTAURANT_MENU_ITEM
 }
 
 // The database never holds the actual file — only a record of it. The real
@@ -1433,4 +1502,107 @@ model FooterContent {
   tenant Tenant @relation(fields: [tenantId], references: [id])
 
   @@map("footer_content")
+}
+
+// --- Restaurant Business Unit (EPIC 2 Phase 1) ---
+// Every model below is tenantId-only — deliberately no propertyId anywhere,
+// the strongest available guarantee that Restaurant never depends on
+// Accommodation/Property. Named with a Restaurant prefix specifically to
+// stay distinct from the pre-existing MenuItem/KitchenOrder models (the
+// Room Service system — property-scoped, reservation-gated, a genuinely
+// different domain, left untouched) and as a naming discipline every
+// future Business Unit's own domain models should follow.
+
+model RestaurantDiningArea {
+  id           String   @id @default(cuid())
+  tenantId     String
+  name         String
+  description  String?
+  displayOrder Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  tenant Tenant            @relation(fields: [tenantId], references: [id])
+  tables RestaurantTable[]
+
+  @@index([tenantId])
+  @@map("restaurant_dining_areas")
+}
+
+// Live floor status, not a time-range booking — deliberately not the
+// generic Facility/FacilityBooking engine (which has no status concept and
+// requires a Property). Kept deliberately simple this phase: any
+// authorized change is allowed directly, no transition state machine yet.
+enum RestaurantTableStatus {
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+  CLEANING
+  OUT_OF_SERVICE
+}
+
+model RestaurantTable {
+  id           String                @id @default(cuid())
+  tenantId     String
+  diningAreaId String
+  name         String
+  capacity     Int
+  minCapacity  Int?
+  status       RestaurantTableStatus @default(AVAILABLE)
+  isActive     Boolean               @default(true)
+  displayOrder Int                   @default(0)
+  createdAt    DateTime              @default(now())
+
+  tenant     Tenant               @relation(fields: [tenantId], references: [id])
+  diningArea RestaurantDiningArea @relation(fields: [diningAreaId], references: [id])
+
+  @@unique([diningAreaId, name])
+  @@index([tenantId])
+  @@map("restaurant_tables")
+}
+
+model RestaurantMenuCategory {
+  id             String   @id @default(cuid())
+  tenantId       String
+  name           String
+  description    String?
+  displayOrder   Int      @default(0)
+  isActive       Boolean  @default(true)
+  // Whole category hidden from the Guest Portal's read-only menu (e.g.
+  // "Staff Meals") even while still visible/usable in the staff dashboard.
+  isGuestVisible Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  tenant Tenant               @relation(fields: [tenantId], references: [id])
+  items  RestaurantMenuItem[]
+
+  @@index([tenantId])
+  @@map("restaurant_menu_categories")
+}
+
+model RestaurantMenuItem {
+  id           String   @id @default(cuid())
+  tenantId     String
+  categoryId   String
+  name         String
+  description  String?
+  price        Decimal  @db.Decimal(10, 2)
+  // In/out of the menu configuration entirely (an Owner archiving an item).
+  isActive     Boolean  @default(true)
+  // Day-to-day "we're out of this today" — operational, never deletes the
+  // item or removes it from the menu configuration.
+  isAvailable  Boolean  @default(true)
+  // Shown to guests via the Guest Portal once Restaurant AND Accommodation
+  // are both installed and ACTIVE (see restaurantMenuService.listGuestVisibleMenu).
+  // Effective guest visibility also requires the parent category's own
+  // isActive/isGuestVisible — computed in the service layer, not stored here.
+  isGuestVisible Boolean @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant                 @relation(fields: [tenantId], references: [id])
+  category RestaurantMenuCategory @relation(fields: [categoryId], references: [id])
+
+  @@index([tenantId])
+  @@map("restaurant_menu_items")
 }

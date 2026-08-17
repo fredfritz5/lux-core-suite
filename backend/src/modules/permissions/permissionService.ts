@@ -1,6 +1,9 @@
+import type { Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { RESOURCES, DEFAULT_ROLE_RESOURCES, type Resource } from "./permissionCatalog.js";
-import type { UserRole } from "@prisma/client";
+import { getRole } from "../roles/roleService.js";
+
+type UserRole = string;
 
 // A short-lived in-memory cache so requirePermission (which runs on every
 // gated request) isn't a database round-trip every single time — the
@@ -37,19 +40,24 @@ async function getGrantedResources(tenantId: string, role: UserRole): Promise<Se
 
 // What the currently-signed-in user's own nav/UI should show — every staff
 // member can call this about themselves (unlike getPermissionGrid, which
-// is Owner-only and covers every role at once). OWNER and AI_SERVICE get
-// every resource back, matching their table-bypass in hasPermission.
+// is Owner-only and covers every role at once). A role flagged
+// bypassesPermissionChecks (OWNER, AI_SERVICE) gets every resource back —
+// was an inline `role === "OWNER" || role === "AI_SERVICE"` string check
+// before roles became data-driven, now a real lookup against Role.
 export async function getMyResources(tenantId: string, role: UserRole): Promise<Resource[]> {
-  if (role === "OWNER" || role === "AI_SERVICE") return [...RESOURCES];
+  const roleRow = await getRole(tenantId, role);
+  if (roleRow?.bypassesPermissionChecks) return [...RESOURCES];
   return [...(await getGrantedResources(tenantId, role))] as Resource[];
 }
 
 export async function hasPermission(tenantId: string, role: UserRole, resource: Resource): Promise<boolean> {
-  // OWNER and the AI_SERVICE machine account are never checked against the
-  // table at all — an Owner can never lock themselves out by misconfiguring
-  // their own permissions, and AI_SERVICE isn't a human staff member an
-  // Owner configures here, so it stays out of the grid entirely.
-  if (role === "OWNER" || role === "AI_SERVICE") return true;
+  // A role flagged bypassesPermissionChecks (OWNER, AI_SERVICE) is never
+  // checked against the table at all — an Owner can never lock themselves
+  // out by misconfiguring their own permissions, and AI_SERVICE isn't a
+  // human staff member an Owner configures here, so it stays out of the
+  // grid entirely.
+  const roleRow = await getRole(tenantId, role);
+  if (roleRow?.bypassesPermissionChecks) return true;
   const grants = await getGrantedResources(tenantId, role);
   return grants.has(resource);
 }
@@ -61,7 +69,7 @@ export async function getPermissionGrid(tenantId: string) {
     tx.rolePermission.findMany({ where: { tenantId }, select: { role: true, resource: true } }),
   );
   const granted = new Set(rows.map((r) => `${r.role}:${r.resource}`));
-  const roles = Object.keys(DEFAULT_ROLE_RESOURCES) as Exclude<UserRole, "OWNER" | "AI_SERVICE">[];
+  const roles = Object.keys(DEFAULT_ROLE_RESOURCES);
   return roles.map((role) => ({
     role,
     resources: RESOURCES.map((resource) => ({ resource, granted: granted.has(`${role}:${resource}`) })),
@@ -84,17 +92,17 @@ export async function setRoleResources(tenantId: string, role: UserRole, resourc
 }
 
 // Called once per tenant the first time this system needs data for it —
-// see seedDefaultPermissions.ts for where this actually gets invoked (new
-// tenant creation, and a one-off backfill for tenants that existed before
-// this table did).
-export async function seedDefaultPermissionsForTenant(tenantId: string): Promise<void> {
+// see tenantRoutes.ts's POST /tenants for where this actually gets invoked.
+// Accepts an optional existingTx so signup can run this as part of its own
+// single all-or-nothing transaction (see withTenant's own doc comment).
+export async function seedDefaultPermissionsForTenant(tenantId: string, existingTx?: Prisma.TransactionClient): Promise<void> {
   await withTenant(tenantId, async (tx) => {
     const existing = await tx.rolePermission.count({ where: { tenantId } });
     if (existing > 0) return;
 
-    const data = (Object.entries(DEFAULT_ROLE_RESOURCES) as [UserRole, Resource[]][]).flatMap(([role, resources]) =>
+    const data = (Object.entries(DEFAULT_ROLE_RESOURCES) as [string, Resource[]][]).flatMap(([role, resources]) =>
       resources.map((resource) => ({ tenantId, role, resource })),
     );
     await tx.rolePermission.createMany({ data });
-  });
+  }, existingTx);
 }

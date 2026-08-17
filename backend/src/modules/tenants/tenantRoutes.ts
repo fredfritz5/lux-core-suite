@@ -1,15 +1,16 @@
 import { Router } from "express";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
-import { Prisma, RoomCategory, BedType, RoomAmenity } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../shared/db/prisma.js";
-import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { seedDefaultPermissionsForTenant } from "../permissions/permissionService.js";
+import { installUnit } from "../businessUnits/businessUnitService.js";
+import { BUSINESS_UNITS } from "../businessUnits/registry.js";
+import { seedSystemRolesForTenant, getRole } from "../roles/roleService.js";
 import { generateUniqueSlug } from "./slug.js";
-import { deleteProperty, PropertyHasHistoryError } from "./propertyService.js";
 
 const router = Router();
 
@@ -17,6 +18,13 @@ const registerTenantSchema = z.object({
   name: z.string().min(1),
   ownerEmail: z.string().email(),
   ownerPassword: z.string().min(8),
+  // Which Business Units to install at signup — defaults to just
+  // Accommodation, preserving today's exact behavior for any caller that
+  // omits this (every tenant before this field existed WAS a hotel). This
+  // is the "clean path for future onboarding" — the actual multi-step
+  // "what does your business do" wizard UI is a separate, later piece of
+  // work; this field is what it would call.
+  businessUnitIds: z.array(z.string()).min(1).default(["accommodation"]),
 });
 
 router.post(
@@ -28,6 +36,13 @@ router.post(
       return;
     }
 
+    const registeredIds = new Set(BUSINESS_UNITS.map((u) => u.id));
+    const unknownIds = parsed.data.businessUnitIds.filter((id) => !registeredIds.has(id));
+    if (unknownIds.length > 0) {
+      res.status(400).json({ error: `Unknown business unit id(s): ${unknownIds.join(", ")}` });
+      return;
+    }
+
     const passwordHash = await bcrypt.hash(parsed.data.ownerPassword, 10);
     // Every tenant gets a working public site the instant they sign up —
     // no domain, no deployment, no developer step. The slug is what makes
@@ -35,20 +50,34 @@ router.post(
     const slug = await generateUniqueSlug(parsed.data.name);
 
     try {
-      const tenant = await prisma.tenant.create({
-        data: {
-          name: parsed.data.name,
-          slug,
-          users: {
-            create: {
-              email: parsed.data.ownerEmail,
-              passwordHash,
-              role: "OWNER",
+      // Tenant+Owner creation, permission seeding, role seeding, and every
+      // requested Business Unit install all happen inside one transaction
+      // now — previously these were 3 separate round-trips, so a tenant
+      // could end up half-initialized (created, but with no permissions or
+      // Business Units) if a later step threw. withTenant's existingTx
+      // param (see shared/db/tenantContext.ts) is what makes this possible
+      // without nesting a nested $transaction inside this one.
+      const tenant = await prisma.$transaction(async (tx) => {
+        const created = await tx.tenant.create({
+          data: {
+            name: parsed.data.name,
+            slug,
+            users: {
+              create: {
+                email: parsed.data.ownerEmail,
+                passwordHash,
+                role: "OWNER",
+              },
             },
           },
-        },
+        });
+        await seedDefaultPermissionsForTenant(created.id, tx);
+        await seedSystemRolesForTenant(created.id, tx);
+        for (const businessUnitId of parsed.data.businessUnitIds) {
+          await installUnit(created.id, businessUnitId, "ACTIVE", tx);
+        }
+        return created;
       });
-      await seedDefaultPermissionsForTenant(tenant.id);
 
       res.status(201).json(tenant);
     } catch (error) {
@@ -138,240 +167,14 @@ router.patch(
   }),
 );
 
-router.post(
-  "/properties",
-  requireAuth,
-  requirePermission("properties"),
-  asyncHandler(async (req, res) => {
-    const parsed = z.object({ name: z.string().min(1) }).safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.flatten() });
-      return;
-    }
-
-    const tenantId = req.auth!.tenantId;
-    const property = await withTenant(tenantId, (tx) =>
-      tx.property.create({ data: { tenantId, name: parsed.data.name } }),
-    );
-    res.status(201).json(property);
-  }),
-);
-
-router.get(
-  "/properties",
-  requireAuth,
-  asyncHandler(async (req, res) => {
-    const tenantId = req.auth!.tenantId;
-    const properties = await withTenant(tenantId, (tx) =>
-      tx.property.findMany({ orderBy: { createdAt: "asc" } }),
-    );
-    res.json(properties);
-  }),
-);
-
-router.delete(
-  "/properties/:id",
-  requireAuth,
-  requirePermission("properties"),
-  asyncHandler(async (req, res) => {
-    try {
-      await deleteProperty(req.auth!.tenantId, req.params.id);
-      res.status(204).end();
-    } catch (error) {
-      if (error instanceof PropertyHasHistoryError) {
-        res.status(409).json({ error: error.message });
-        return;
-      }
-      throw error;
-    }
-  }),
-);
-
-// Every field below optional except propertyId/name/basePrice — a room
-// type is still creatable with just those three the way it always was;
-// everything else is enrichment a property can fill in immediately or
-// come back to later. Shared between create and update so the two never
-// silently drift apart on what's a valid value.
-const roomTypeDetailSchema = z.object({
-  category: z.nativeEnum(RoomCategory).optional(),
-  description: z.string().optional(),
-  weekendPrice: z.coerce.number().positive().optional(),
-  holidayPrice: z.coerce.number().positive().optional(),
-  extraAdultCharge: z.coerce.number().nonnegative().optional(),
-  extraChildCharge: z.coerce.number().nonnegative().optional(),
-  maxAdults: z.coerce.number().int().positive().optional(),
-  maxChildren: z.coerce.number().int().nonnegative().optional(),
-  maxOccupancy: z.coerce.number().int().positive().optional(),
-  numberOfBeds: z.coerce.number().int().positive().optional(),
-  bedConfiguration: z.array(z.nativeEnum(BedType)).optional(),
-  sizeSqm: z.coerce.number().positive().optional(),
-  sizeSqft: z.coerce.number().positive().optional(),
-  amenities: z.array(z.nativeEnum(RoomAmenity)).optional(),
-  smokingAllowed: z.boolean().optional(),
-  petsAllowed: z.boolean().optional(),
-  partiesAllowed: z.boolean().optional(),
-  extraBedAllowed: z.boolean().optional(),
-  childrenAllowed: z.boolean().optional(),
-  visibility: z.boolean().optional(),
-  minStay: z.coerce.number().int().positive().optional(),
-  maxStay: z.coerce.number().int().positive().optional(),
-  instantBooking: z.boolean().optional(),
-  advanceBookingWindowDays: z.coerce.number().int().nonnegative().optional(),
-  cancellationPolicy: z.string().optional(),
-  refundPolicy: z.string().optional(),
-  videoTourUrl: z.string().url().optional(),
-  tour360Url: z.string().url().optional(),
-});
-
-router.post(
-  "/room-types",
-  requireAuth,
-  requirePermission("properties"),
-  asyncHandler(async (req, res) => {
-    const parsed = z
-      .object({
-        propertyId: z.string(),
-        name: z.string().min(1),
-        basePrice: z.coerce.number().positive(),
-      })
-      .and(roomTypeDetailSchema)
-      .safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.flatten() });
-      return;
-    }
-
-    const tenantId = req.auth!.tenantId;
-    const roomType = await withTenant(tenantId, (tx) =>
-      tx.roomType.create({ data: { tenantId, ...parsed.data } }),
-    );
-    res.status(201).json(roomType);
-  }),
-);
-
-router.get(
-  "/room-types",
-  requireAuth,
-  asyncHandler(async (req, res) => {
-    const tenantId = req.auth!.tenantId;
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
-    const roomTypes = await withTenant(tenantId, (tx) =>
-      tx.roomType.findMany({ where: propertyId ? { propertyId } : undefined, orderBy: { createdAt: "asc" } }),
-    );
-    res.json(roomTypes);
-  }),
-);
-
-router.patch(
-  "/room-types/:id",
-  requireAuth,
-  requirePermission("properties"),
-  asyncHandler(async (req, res) => {
-    const parsed = z
-      .object({ name: z.string().min(1).optional(), basePrice: z.coerce.number().positive().optional() })
-      .and(roomTypeDetailSchema)
-      .safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.flatten() });
-      return;
-    }
-
-    const tenantId = req.auth!.tenantId;
-    const roomType = await withTenant(tenantId, (tx) =>
-      tx.roomType.update({ where: { id: req.params.id }, data: parsed.data }),
-    );
-    res.json(roomType);
-  }),
-);
-
-const roomDetailSchema = z.object({
-  name: z.string().optional(),
-  floor: z.string().optional(),
-  wing: z.string().optional(),
-});
-
-router.post(
-  "/rooms",
-  requireAuth,
-  requirePermission("properties"),
-  asyncHandler(async (req, res) => {
-    const parsed = z
-      .object({ propertyId: z.string(), roomTypeId: z.string(), label: z.string().min(1) })
-      .and(roomDetailSchema)
-      .safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.flatten() });
-      return;
-    }
-
-    const tenantId = req.auth!.tenantId;
-    const room = await withTenant(tenantId, (tx) =>
-      tx.room.create({ data: { tenantId, ...parsed.data } }),
-    );
-    res.status(201).json(room);
-  }),
-);
-
-// Bulk creation takes an explicit array of labels rather than a
-// count-and-pattern generator — the frontend's "quick-fill" helper (a
-// prefix + starting number + count) builds that array client-side, which
-// keeps this endpoint's own validation simple (each label just a
-// non-empty string) and lets an owner freely hand-edit any label — a
-// gap in numbering, a non-numeric label — before submitting.
-router.post(
-  "/rooms/bulk",
-  requireAuth,
-  requirePermission("properties"),
-  asyncHandler(async (req, res) => {
-    const parsed = z
-      .object({
-        propertyId: z.string(),
-        roomTypeId: z.string(),
-        labels: z.array(z.string().min(1)).min(1).max(200),
-      })
-      .and(roomDetailSchema)
-      .safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.flatten() });
-      return;
-    }
-
-    const { propertyId, roomTypeId, labels, ...shared } = parsed.data;
-    const tenantId = req.auth!.tenantId;
-    const rooms = await withTenant(tenantId, (tx) =>
-      tx.room.createManyAndReturn({
-        data: labels.map((label) => ({ tenantId, propertyId, roomTypeId, label, ...shared })),
-      }),
-    );
-    res.status(201).json(rooms);
-  }),
-);
-
-router.get(
-  "/rooms",
-  requireAuth,
-  asyncHandler(async (req, res) => {
-    const tenantId = req.auth!.tenantId;
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
-    const rooms = await withTenant(tenantId, (tx) =>
-      tx.room.findMany({
-        where: propertyId ? { propertyId } : undefined,
-        include: {
-          roomType: true,
-          property: true,
-          assignedTo: { select: { id: true, email: true } },
-        },
-        orderBy: { label: "asc" },
-      }),
-    );
-    res.json(rooms);
-  }),
-);
-
+// role used to be a hardcoded 7-value zod enum (roles were a closed
+// UserRole Postgres enum then) — now a plain string, validated at request
+// time against this tenant's real Role rows (see below), same treatment as
+// permissionRoutes.ts's PUT /role-permissions.
 const createStaffSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8),
-  role: z.enum(["GM", "FRONT_DESK", "HOUSEKEEPING", "KITCHEN", "LAUNDRY", "SECURITY", "ACCOUNTING"]),
+  role: z.string().min(1),
 });
 
 // Users has no RLS policy (login must look up an email before any tenant
@@ -389,6 +192,20 @@ router.post(
     }
 
     const tenantId = req.auth!.tenantId;
+
+    const role = await getRole(tenantId, parsed.data.role);
+    if (!role) {
+      res.status(400).json({ error: `No role "${parsed.data.role}" exists for this organization` });
+      return;
+    }
+    // Can't provision a new Owner or the AI_SERVICE machine account via
+    // staff creation — matches the original hardcoded enum's exclusion of
+    // both from its literal list.
+    if (role.bypassesPermissionChecks) {
+      res.status(400).json({ error: `Staff can't be created with the "${role.name}" role` });
+      return;
+    }
+
     const passwordHash = await bcrypt.hash(parsed.data.password, 10);
 
     try {

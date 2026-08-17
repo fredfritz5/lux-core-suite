@@ -9,10 +9,21 @@ import type {
   Reservation,
   ReservationFolio,
 } from "./types";
+import type { PortalSectionContribution, BusinessUnitSummary } from "./businessUnits";
 
 export function listMyReservations() {
   return api.get<Reservation[]>("/guest/reservations");
 }
+
+// The guest-facing counterpart to getMyBusinessUnits (staff-only) — a
+// guest has their own session, so this hits its own route. Drives which
+// Business-Unit-contributed portal sections account.index.tsx shows (e.g.
+// Accommodation's "Your Room").
+export function getMyGuestBusinessUnits() {
+  return api.get<Pick<BusinessUnitSummary, "id" | "name" | "customerPortal">[]>("/guest/business-units");
+}
+
+export type { PortalSectionContribution };
 
 export function getMyReservationFolio(reservationId: string) {
   return api.get<ReservationFolio>(`/guest/reservations/${reservationId}/folio`);

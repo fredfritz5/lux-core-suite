@@ -1,4 +1,10 @@
-import type { UserRole } from "@prisma/client";
+// Role is data now (see modules/roles/), not a closed Postgres enum — this
+// catalog's own literal object keys below (GM, FRONT_DESK, ...) are still
+// exactly the 7 assignable system roles from roleCatalog.ts's
+// ASSIGNABLE_SYSTEM_ROLE_KEYS, just not type-enforced against it, the same
+// way they were never enforced against the old UserRole enum's literal
+// values either (TS doesn't check object literal keys against an unrelated
+// union like that).
 
 // One resource key per genuinely distinct access boundary that already
 // exists in code today. Mostly 1:1 with a dashboard page, but split
@@ -12,6 +18,7 @@ import type { UserRole } from "@prisma/client";
 export const RESOURCES = [
   "accounting",
   "automation",
+  "business_units_manage",
   "channels",
   "concierge",
   "facilities_manage",
@@ -43,6 +50,19 @@ export const RESOURCES = [
   "staff",
   "staff_activity",
   "suppliers",
+  // Dot-namespaced, deliberately — the first Business-Unit-owned resources
+  // in the catalog (Restaurant, EPIC 2 Phase 1). Every prior resource above
+  // is a flat platform-level concern; a "<unit>.<area>.<tier>" prefix gives
+  // future Business Units (Spa, Gym, ...) an obvious, scannable namespace
+  // in this same flat catalog instead of colliding with or extending the
+  // old snake_case convention.
+  "restaurant.dashboard.view",
+  "restaurant.diningAreas.view",
+  "restaurant.diningAreas.manage",
+  "restaurant.tables.view",
+  "restaurant.tables.manage",
+  "restaurant.menu.view",
+  "restaurant.menu.manage",
 ] as const;
 
 export type Resource = (typeof RESOURCES)[number];
@@ -73,7 +93,7 @@ export type Resource = (typeof RESOURCES)[number];
 // fires a tenant-wide notification is a decision-maker action, the same
 // bar as Properties/OTA Channels/Settings, not something to log day to
 // day the way a maintenance issue or a lost phone charger is.
-export const DEFAULT_ROLE_RESOURCES: Record<Exclude<UserRole, "OWNER" | "AI_SERVICE">, Resource[]> = {
+export const DEFAULT_ROLE_RESOURCES: Record<string, Resource[]> = {
   // GM is the one role that already matched OWNER on every single route
   // in the codebase before this system existed — every resource, no
   // exceptions (settings/domain management is the one thing only OWNER
@@ -111,6 +131,13 @@ export const DEFAULT_ROLE_RESOURCES: Record<Exclude<UserRole, "OWNER" | "AI_SERV
     "staff",
     "staff_activity",
     "suppliers",
+    "restaurant.dashboard.view",
+    "restaurant.diningAreas.view",
+    "restaurant.diningAreas.manage",
+    "restaurant.tables.view",
+    "restaurant.tables.manage",
+    "restaurant.menu.view",
+    "restaurant.menu.manage",
   ],
   FRONT_DESK: ["concierge", "facilities_book", "guest_services", "guest_requests_queue", "kitchen_orders", "laundry_request", "lost_found_report", "lost_found_manage", "maintenance_report", "payments", "reservations", "security_create"],
   HOUSEKEEPING: ["guest_services", "housekeeping", "inventory_report", "laundry_request", "lost_found_report", "maintenance_report"],

@@ -4,6 +4,7 @@ import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth, requireRole } from "../auth/authMiddleware.js";
 import { getMyResources, getPermissionGrid, setRoleResources } from "./permissionService.js";
 import { RESOURCES } from "./permissionCatalog.js";
+import { getRole } from "../roles/roleService.js";
 
 const router = Router();
 
@@ -32,8 +33,12 @@ router.get(
   }),
 );
 
+// role used to be a hardcoded 7-value zod enum (roles were a closed
+// UserRole Postgres enum then) — now a plain string, validated at request
+// time against this tenant's real Role rows instead of a literal list that
+// had to be kept in sync by hand across 3 other files.
 const updateSchema = z.object({
-  role: z.enum(["GM", "FRONT_DESK", "HOUSEKEEPING", "KITCHEN", "LAUNDRY", "SECURITY", "ACCOUNTING"]),
+  role: z.string().min(1),
   resources: z.array(z.enum(RESOURCES)),
 });
 
@@ -45,6 +50,15 @@ router.put(
     const parsed = updateSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    const role = await getRole(req.auth!.tenantId, parsed.data.role);
+    if (!role) {
+      res.status(400).json({ error: `No role "${parsed.data.role}" exists for this organization` });
+      return;
+    }
+    if (role.bypassesPermissionChecks) {
+      res.status(400).json({ error: `"${role.name}" always has full access — its permissions can't be configured here` });
       return;
     }
     await setRoleResources(req.auth!.tenantId, parsed.data.role, parsed.data.resources);

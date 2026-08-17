@@ -22,6 +22,7 @@ import {
 } from "./guestAuthService.js";
 import { requestGuestPasswordReset } from "./guestPortalActivationService.js";
 import { GUEST_SESSION_COOKIE_NAME, requireGuestAuth } from "./guestAuthMiddleware.js";
+import { requireGuestPortalAccess, requirePublicPortalAccess } from "./guestPortalAccessMiddleware.js";
 
 const router = Router();
 
@@ -56,6 +57,7 @@ router.post(
   "/guest-auth/register",
   authLimiter,
   publicTenantMiddleware,
+  requirePublicPortalAccess,
   asyncHandler(async (req, res) => {
     const parsed = registerSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -89,6 +91,7 @@ router.post(
   "/guest-auth/login",
   authLimiter,
   publicTenantMiddleware,
+  requirePublicPortalAccess,
   asyncHandler(async (req, res) => {
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -123,6 +126,7 @@ router.post(
   "/guest-auth/set-password",
   authLimiter,
   publicTenantMiddleware,
+  requirePublicPortalAccess,
   asyncHandler(async (req, res) => {
     const parsed = setPasswordSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -152,6 +156,7 @@ router.post(
   "/guest-auth/forgot-password",
   authLimiter,
   publicTenantMiddleware,
+  requirePublicPortalAccess,
   asyncHandler(async (req, res) => {
     const parsed = forgotPasswordSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -166,6 +171,7 @@ router.post(
 router.get(
   "/guest-auth/me",
   requireGuestAuth,
+  requireGuestPortalAccess,
   asyncHandler(async (req, res) => {
     const guest = await withTenant(req.guestAuth!.tenantId, (tx) =>
       tx.guest.findUnique({
@@ -190,6 +196,7 @@ const updateProfileSchema = z.object({
 router.patch(
   "/guest-auth/me",
   requireGuestAuth,
+  requireGuestPortalAccess,
   asyncHandler(async (req, res) => {
     const parsed = updateProfileSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -222,6 +229,7 @@ const changePasswordSchema = z.object({
 router.post(
   "/guest-auth/change-password",
   requireGuestAuth,
+  requireGuestPortalAccess,
   asyncHandler(async (req, res) => {
     const parsed = changePasswordSchema.safeParse(req.body);
     if (!parsed.success) {

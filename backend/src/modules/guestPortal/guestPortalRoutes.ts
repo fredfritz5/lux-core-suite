@@ -19,9 +19,27 @@ import {
 } from "../guestServices/guestServiceRequestService.js";
 import { toSafeGuest } from "../guests/guestService.js";
 import { initiateMpesaPayment } from "../payments/paymentService.js";
+import { listActiveForNav } from "../businessUnits/businessUnitService.js";
 
 const router = Router();
 
+// This whole router — including GET/POST /guest/facility-bookings and
+// GET /guest/business-units, which don't themselves need a Reservation —
+// is the existing "your stay" Guest Self-Service Portal surface, gated
+// behind Accommodation being installed and ACTIVE. The already-separate,
+// already-unauthenticated POST /public/facility-bookings path is
+// untouched, so no real capability is removed by gating this one.
+//
+// The gate itself (requireGuestAuth + requireGuestPortalAccess) is applied
+// where this router is mounted in server.ts, via gateRouterPaths — NOT as
+// a `router.use(...)` here. A bare `.use()` has no path filter, so it
+// would run for every request that reaches this router's position in
+// server.ts's middleware chain, including staff routes mounted afterward
+// (permissions, roles, media, CMS, ...) — those use a different cookie
+// (hc_session, not hc_guest_session), so requireGuestAuth would always see
+// "no guest session" and 401 them outright. See shared/http/scopedGate.ts
+// for the full story (found via the identical bug on the staff side).
+//
 // Every route below is scoped to req.guestAuth.guestId, never just
 // tenantId — a logged-in guest can see their own stays, never another
 // guest's, even one at the same property.
@@ -407,6 +425,21 @@ router.get(
       typeof req.query.category === "string" ? (req.query.category as GuestServiceCategory) : undefined;
     const requests = await listMyGuestServiceRequests(req.guestAuth!.tenantId, req.guestAuth!.guestId, category);
     res.json(requests);
+  }),
+);
+
+// The Customer Portal Engine's guest-facing counterpart to
+// GET /my-business-units (staff-only, gated by the staff session) — a
+// guest has their own separate session (req.guestAuth, not req.auth), so
+// it needs its own route rather than reusing that one. Drives which
+// Business-Unit-contributed sections (e.g. Accommodation's "Your Room")
+// the portal home shows; see account.index.tsx.
+router.get(
+  "/guest/business-units",
+  requireGuestAuth,
+  asyncHandler(async (req, res) => {
+    const units = await listActiveForNav(req.guestAuth!.tenantId);
+    res.json(units.map(({ routers: _routers, ...metadata }) => metadata));
   }),
 );
 

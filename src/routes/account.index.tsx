@@ -25,6 +25,7 @@ import { useGuestLogout, useRequireGuestAuth } from "@/hooks/use-guest-auth";
 import {
   cancelMyReservation,
   checkOutMyReservation,
+  getMyGuestBusinessUnits,
   getMyReservationFolio,
   listMyFacilityBookings,
   listMyReservations,
@@ -58,6 +59,16 @@ const ACCESS_LEVEL_LABEL: Record<PortalAccessLevel, string> = {
   FULL: "Full access — you're checked in",
   LIMITED: "Limited access — before check-in",
   READONLY: "Read-only — no active stay",
+};
+
+const PORTAL_ACCESS_RANK: Record<PortalAccessLevel, number> = { READONLY: 0, LIMITED: 1, FULL: 2 };
+
+// Maps a Business Unit's customerPortal section icon (a plain string on
+// the wire) to the real lucide-react component — same pattern as
+// role-nav.tsx's ICON_MAP for the staff sidebar. Only "Your Room"
+// (Accommodation's one contribution this phase) needs an entry today.
+const PORTAL_ICON_MAP: Record<string, React.ReactNode> = {
+  DoorOpen: <DoorOpen className="h-3.5 w-3.5" />,
 };
 
 export const Route = createFileRoute("/account/")({
@@ -98,6 +109,11 @@ function GuestPage() {
     queryFn: listMyFacilityBookings,
     enabled: isReady,
   });
+  const businessUnits = useQuery({
+    queryKey: ["guest", "business-units"],
+    queryFn: getMyGuestBusinessUnits,
+    enabled: isReady,
+  });
 
   const cancel = useMutation({
     mutationFn: (id: string) => cancelMyReservation(id),
@@ -127,6 +143,14 @@ function GuestPage() {
     },
     onError: (error) => toast.error(error instanceof ApiError ? error.message : "Could not check you out."),
   });
+
+  // Business-Unit-contributed portal sections (e.g. Accommodation's "Your
+  // Room") filtered by the same access-level bar staff dashboard nav uses
+  // for granted resources — see role-nav.tsx's getNavForRole for the
+  // staff-side equivalent of this same registry-driven-visibility idea.
+  const unitPortalSections = (businessUnits.data ?? [])
+    .flatMap((unit) => unit.customerPortal)
+    .filter((section) => PORTAL_ACCESS_RANK[accessLevel] >= PORTAL_ACCESS_RANK[section.requiredAccessLevel]);
 
   const bookings = facilityBookings.data ?? [];
   const upcomingBookings = bookings.filter((b) => b.status === "CONFIRMED" && new Date(b.startsAt) >= new Date());
@@ -173,9 +197,13 @@ function GuestPage() {
         )}
 
         <div className="mt-10 flex flex-wrap gap-3">
+          {unitPortalSections.map((section) => (
+            <Link key={section.to} to={section.to} className="btn-ghost text-xs">
+              {PORTAL_ICON_MAP[section.icon] ?? null} {section.label}
+            </Link>
+          ))}
           {accessLevel === "FULL" && (
             <>
-              <Link to="/account/room" className="btn-ghost text-xs"><DoorOpen className="h-3.5 w-3.5" /> Your Room</Link>
               <Link to="/account/room-service" className="btn-ghost text-xs"><UtensilsCrossed className="h-3.5 w-3.5" /> Room Service</Link>
               <Link to="/account/laundry" className="btn-ghost text-xs"><Shirt className="h-3.5 w-3.5" /> Laundry</Link>
               <Link to="/account/housekeeping" className="btn-ghost text-xs"><Sparkles className="h-3.5 w-3.5" /> Housekeeping</Link>

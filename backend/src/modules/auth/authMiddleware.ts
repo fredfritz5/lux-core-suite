@@ -1,6 +1,5 @@
 import jwt from "jsonwebtoken";
 import type { Request, Response, NextFunction } from "express";
-import type { UserRole } from "@prisma/client";
 import { env } from "../../config/env.js";
 
 export const SESSION_COOKIE_NAME = "hc_session";
@@ -8,7 +7,13 @@ export const SESSION_COOKIE_NAME = "hc_session";
 export interface AuthContext {
   userId: string;
   tenantId: string;
-  role: UserRole;
+  // A plain string matching a Role.key for this user's tenant — was the
+  // UserRole Postgres enum before roles became data-driven (see
+  // modules/roles/roleService.ts). Not validated against Role here; the
+  // JWT is trusted for the life of the session the same way it always was
+  // (role changes take effect on next login, a pre-existing property of
+  // this system, not new risk from this change).
+  role: string;
 }
 
 declare global {
@@ -44,7 +49,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
     const payload = jwt.verify(token, env.jwtSecret) as {
       sub: string;
       tenantId: string;
-      role: UserRole;
+      role: string;
     };
     req.auth = { userId: payload.sub, tenantId: payload.tenantId, role: payload.role };
     next();
@@ -53,7 +58,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
   }
 }
 
-export function requireRole(...roles: UserRole[]) {
+export function requireRole(...roles: string[]) {
   return (req: Request, res: Response, next: NextFunction): void => {
     if (!req.auth) {
       res.status(401).json({ error: "Not authenticated" });

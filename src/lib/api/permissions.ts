@@ -7,6 +7,7 @@ import { api } from "./client";
 export const RESOURCES = [
   "accounting",
   "automation",
+  "business_units_manage",
   "channels",
   "concierge",
   "facilities_manage",
@@ -45,6 +46,7 @@ export type Resource = (typeof RESOURCES)[number];
 export const RESOURCE_LABELS: Record<Resource, string> = {
   accounting: "Accounting",
   automation: "Automation rules",
+  business_units_manage: "Business Units — install & configure",
   channels: "OTA Channels",
   concierge: "Concierge",
   facilities_manage: "Facilities — manage",
