@@ -22,6 +22,7 @@ export interface RestaurantMenuItem {
   isGuestVisible: boolean;
   displayOrder: number;
   createdAt: string;
+  imageUrl: string | null;
   category?: { id: string; name: string };
 }
 

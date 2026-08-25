@@ -4,9 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, PackageSearch, Plus } from "lucide-react";
 import { OpsShell } from "@/components/ops/OpsShell";
-import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
-import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import {
   Dialog,
   DialogContent,
@@ -31,11 +30,7 @@ import type { LostFoundCategory, LostFoundItem, LostFoundStatus } from "@/lib/ap
 
 export const Route = createFileRoute("/dashboard/lost-found")({
   head: () => ({ meta: [{ title: "Lost & Found — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
-  component: () => (
-    <PropertyProvider>
-      <LostFoundPage />
-    </PropertyProvider>
-  ),
+  component: () => <LostFoundPage />,
 });
 
 const CATEGORY_LABELS: Record<LostFoundCategory, string> = {
@@ -94,14 +89,13 @@ function LostFoundPage() {
   const all = items.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Lost & Found · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Lost & Found · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <PackageSearch className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Lost &amp; Found</h1>
         </div>
         <div className="flex items-center gap-3">
-          <PropertySwitcher />
           <NewItemDialog onCreated={invalidate} />
         </div>
       </div>
@@ -309,7 +303,7 @@ function NewItemDialog({ onCreated }: { onCreated: () => void }) {
         </DialogHeader>
         <div className="grid gap-4">
           <div>
-            <Label>Property</Label>
+            <Label>Branch</Label>
             <Select value={propertyId} onValueChange={(v) => { setPropertyId(v); setRoomId(""); }}>
               <SelectTrigger className="mt-1.5">
                 <SelectValue placeholder="Select property" />

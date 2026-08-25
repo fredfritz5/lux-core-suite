@@ -4,9 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, ShieldAlert } from "lucide-react";
 import { OpsShell, StatCard } from "@/components/ops/OpsShell";
-import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
-import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import {
   Dialog,
   DialogContent,
@@ -24,11 +23,7 @@ import type { SecurityLogType } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/security")({
   head: () => ({ meta: [{ title: "Security — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
-  component: () => (
-    <PropertyProvider>
-      <SecurityPage />
-    </PropertyProvider>
-  ),
+  component: () => <SecurityPage />,
 });
 
 const TYPE_TONE: Record<SecurityLogType, string> = {
@@ -67,14 +62,13 @@ function SecurityPage() {
   const visitors = all.filter((l) => l.type === "VISITOR").length;
 
   return (
-    <OpsShell brand="Hospitality" role={`Security · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Security · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <ShieldAlert className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Security</h1>
         </div>
         <div className="flex items-center gap-3">
-          <PropertySwitcher />
           <NewLogDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["security-logs"] })} />
         </div>
       </div>
@@ -170,7 +164,7 @@ function NewLogDialog({ onCreated }: { onCreated: () => void }) {
         <p className="text-sm text-subtle -mt-2">Visitor entries, incidents, and patrol notes — all in one log.</p>
         <div className="grid gap-4">
           <div>
-            <Label>Property</Label>
+            <Label>Branch</Label>
             <Select value={propertyId} onValueChange={setPropertyId}>
               <SelectTrigger className="mt-1.5">
                 <SelectValue placeholder="Select property" />

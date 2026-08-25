@@ -4,10 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ClipboardList, Loader2, Sparkles, UserCircle2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
-import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { GuestServiceRequestsPanel } from "@/components/ops/GuestServiceRequestsPanel";
 import { useAuth, useRequireAuth } from "@/hooks/use-auth";
-import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { listRooms, listStaff } from "@/lib/api/tenants";
@@ -29,11 +28,7 @@ import type { Reservation, Room, RoomStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/housekeeping")({
   head: () => ({ meta: [{ title: "Housekeeping — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
-  component: () => (
-    <PropertyProvider>
-      <HousekeepingPage />
-    </PropertyProvider>
-  ),
+  component: () => <HousekeepingPage />,
 });
 
 // Priority is driven by what the system already knows — whether a real
@@ -127,14 +122,13 @@ function HousekeepingPage() {
   const all = rooms.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Housekeeping · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Housekeeping · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <ClipboardList className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Housekeeping</h1>
         </div>
         <div className="flex items-center gap-3">
-          <PropertySwitcher />
           <PrioritySuggestionDialog propertyId={filterPropertyId} />
         </div>
       </div>

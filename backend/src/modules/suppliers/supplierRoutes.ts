@@ -14,6 +14,7 @@ import { InvalidPurchaseOrderTransitionError } from "./purchaseOrderStateMachine
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 
 const router = Router();
 
@@ -55,10 +56,10 @@ router.post(
 router.get(
   "/purchase-orders",
   requireAuth,
+  attachPropertyContext,
   requirePermission("suppliers"),
   asyncHandler(async (req, res) => {
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
-    res.json(await listPurchaseOrders(req.auth!.tenantId, propertyId));
+    res.json(await listPurchaseOrders(req.auth!.tenantId, req.propertyContext?.propertyId));
   }),
 );
 
@@ -72,6 +73,7 @@ const createPurchaseOrderSchema = z.object({
 router.post(
   "/purchase-orders",
   requireAuth,
+  attachPropertyContext,
   requirePermission("suppliers"),
   asyncHandler(async (req, res) => {
     const parsed = createPurchaseOrderSchema.safeParse(req.body);
@@ -84,17 +86,18 @@ router.post(
   }),
 );
 
-function registerTransitionRoute(path: string, transition: (tenantId: string, id: string) => Promise<unknown>) {
+function registerTransitionRoute(path: string, transition: (tenantId: string, id: string, contextPropertyId?: string) => Promise<unknown>) {
   router.patch(
     path,
     requireAuth,
+    attachPropertyContext,
     requirePermission("suppliers"),
     asyncHandler(async (req, res) => {
       try {
-        const order = await transition(req.auth!.tenantId, req.params.id);
+        const order = await transition(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
         res.json(order);
       } catch (error) {
-        if (isNotFoundError(error)) {
+        if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
           res.status(404).json({ error: "Purchase order not found" });
           return;
         }

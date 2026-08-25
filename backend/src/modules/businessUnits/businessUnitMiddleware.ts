@@ -1,6 +1,8 @@
 import type { Router, Request, Response, NextFunction } from "express";
-import { isBusinessUnitActive } from "./businessUnitService.js";
+import { isBusinessUnitActiveForRequest } from "./businessUnitService.js";
+import { isBusinessUnitEntitled } from "../subscriptions/subscriptionService.js";
 import { requireAuth } from "../auth/authMiddleware.js";
+import { attachPropertyContext } from "../../shared/http/propertyContext.js";
 import { gateRouterPaths } from "../../shared/http/scopedGate.js";
 
 declare global {
@@ -23,13 +25,38 @@ declare global {
 // be able to hit /properties or /reservations, and the whole registry would
 // be decorative rather than a genuine gate. Mirrors requirePermission's
 // shape exactly — same auth precondition, same 401/403 split.
+// Two independent gates, both required: installed-and-ACTIVE
+// (isBusinessUnitActiveForRequest, property-aware as of Phase D1) and
+// entitled under the organization's subscription (isBusinessUnitEntitled,
+// Subscription/Entitlement foundation) — "ENTITLED != ACTIVE," neither
+// implies the other. A tenant with no Subscription row at all is
+// grandfathered by isBusinessUnitEntitled itself (see
+// subscriptionService.ts), so this never regresses any tenant that
+// predates the entitlement system.
+//
+// Reads req.propertyContext (set by attachPropertyContext, which must run
+// ahead of this in gateRouter below) rather than re-parsing the request
+// itself — one canonical place a request's current property is resolved,
+// per Phase D1's Property Context contract. Fixes the bug where a unit
+// installed only at one specific property (not tenant-wide) 403'd on
+// every one of its own real routes despite showing correctly in nav: the
+// old check only ever asked "is there a tenant-wide row," never "is there
+// a row for the property this request is actually about."
 export function requireBusinessUnit(businessUnitId: string) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     if (!req.auth) {
       res.status(401).json({ error: "Not authenticated" });
       return;
     }
-    const active = await isBusinessUnitActive(req.auth.tenantId, businessUnitId);
+    const propertyId = req.propertyContext?.propertyId;
+    const [active, entitled] = await Promise.all([
+      isBusinessUnitActiveForRequest(req.auth.tenantId, businessUnitId, propertyId),
+      isBusinessUnitEntitled(req.auth.tenantId, businessUnitId),
+    ]);
+    if (!entitled) {
+      res.status(403).json({ error: `This organization's subscription doesn't include the "${businessUnitId}" business unit.` });
+      return;
+    }
     if (!active) {
       res.status(403).json({ error: `This organization doesn't have the "${businessUnitId}" business unit installed and active.` });
       return;
@@ -50,7 +77,10 @@ export function requireBusinessUnit(businessUnitId: string) {
 // requireAuth is included ahead of requireBusinessUnit — every route in
 // every wrapped router already calls requireAuth itself downstream, so
 // running it here too is a harmless, redundant JWT verify, not a
-// behavior change.
+// behavior change. attachPropertyContext runs between the two (Phase D1)
+// so requireBusinessUnit can read req.propertyContext; every wrapped
+// route also gets req.propertyContext for free, which is what the
+// object-level fixes elsewhere in this phase rely on.
 export function gateRouter(businessUnitId: string, router: Router): Router {
-  return gateRouterPaths(router, requireAuth, requireBusinessUnit(businessUnitId));
+  return gateRouterPaths(router, requireAuth, attachPropertyContext, requireBusinessUnit(businessUnitId));
 }

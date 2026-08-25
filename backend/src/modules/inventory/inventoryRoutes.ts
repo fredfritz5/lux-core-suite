@@ -13,18 +13,24 @@ import {
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
+import { Prisma } from "@prisma/client";
 
 const router = Router();
+
+function isNotFoundError(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
+}
 
 router.get(
   "/inventory-items",
   requireAuth,
+  attachPropertyContext,
   requirePermission("inventory_report"),
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
     const category = typeof req.query.category === "string" ? (req.query.category as InventoryCategory) : undefined;
-    const items = await listInventoryItems(tenantId, { propertyId, category });
+    const items = await listInventoryItems(tenantId, { propertyId: req.propertyContext?.propertyId, category });
     res.json(items);
   }),
 );
@@ -45,6 +51,7 @@ const createSchema = z.object({
 router.post(
   "/inventory-items",
   requireAuth,
+  attachPropertyContext,
   requirePermission("inventory_manage"),
   asyncHandler(async (req, res) => {
     const parsed = createSchema.safeParse(req.body);
@@ -60,10 +67,19 @@ router.post(
 router.get(
   "/inventory-items/:id/movements",
   requireAuth,
+  attachPropertyContext,
   requirePermission("inventory_report"),
   asyncHandler(async (req, res) => {
-    const movements = await listInventoryMovements(req.auth!.tenantId, req.params.id);
-    res.json(movements);
+    try {
+      const movements = await listInventoryMovements(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
+      res.json(movements);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Inventory item not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -74,6 +90,7 @@ const quantitySchema = z.object({ quantity: z.coerce.number().positive(), note: 
 router.post(
   "/inventory-items/:id/receive",
   requireAuth,
+  attachPropertyContext,
   requirePermission("inventory_manage"),
   asyncHandler(async (req, res) => {
     const parsed = quantitySchema.safeParse(req.body);
@@ -81,8 +98,21 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const item = await receiveStock(req.auth!.tenantId, req.params.id, { ...parsed.data, recordedByUserId: req.auth!.userId });
-    res.json(item);
+    try {
+      const item = await receiveStock(
+        req.auth!.tenantId,
+        req.params.id,
+        { ...parsed.data, recordedByUserId: req.auth!.userId },
+        req.propertyContext?.propertyId,
+      );
+      res.json(item);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Inventory item not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -91,6 +121,7 @@ router.post(
 router.post(
   "/inventory-items/:id/consume",
   requireAuth,
+  attachPropertyContext,
   requirePermission("inventory_report"),
   asyncHandler(async (req, res) => {
     const parsed = quantitySchema.extend({ department: z.nativeEnum(InventoryDepartment).optional() }).safeParse(req.body);
@@ -98,14 +129,28 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const item = await recordConsumption(req.auth!.tenantId, req.params.id, { ...parsed.data, recordedByUserId: req.auth!.userId });
-    res.json(item);
+    try {
+      const item = await recordConsumption(
+        req.auth!.tenantId,
+        req.params.id,
+        { ...parsed.data, recordedByUserId: req.auth!.userId },
+        req.propertyContext?.propertyId,
+      );
+      res.json(item);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Inventory item not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
 router.post(
   "/inventory-items/:id/waste",
   requireAuth,
+  attachPropertyContext,
   requirePermission("inventory_report"),
   asyncHandler(async (req, res) => {
     const parsed = quantitySchema.safeParse(req.body);
@@ -113,8 +158,21 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const item = await recordWastage(req.auth!.tenantId, req.params.id, { ...parsed.data, recordedByUserId: req.auth!.userId });
-    res.json(item);
+    try {
+      const item = await recordWastage(
+        req.auth!.tenantId,
+        req.params.id,
+        { ...parsed.data, recordedByUserId: req.auth!.userId },
+        req.propertyContext?.propertyId,
+      );
+      res.json(item);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Inventory item not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -122,6 +180,7 @@ router.post(
 router.post(
   "/inventory-items/:id/adjust",
   requireAuth,
+  attachPropertyContext,
   requirePermission("inventory_manage"),
   asyncHandler(async (req, res) => {
     const parsed = z.object({ delta: z.coerce.number(), note: z.string().optional() }).safeParse(req.body);
@@ -129,8 +188,21 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const item = await adjustStock(req.auth!.tenantId, req.params.id, { ...parsed.data, recordedByUserId: req.auth!.userId });
-    res.json(item);
+    try {
+      const item = await adjustStock(
+        req.auth!.tenantId,
+        req.params.id,
+        { ...parsed.data, recordedByUserId: req.auth!.userId },
+        req.propertyContext?.propertyId,
+      );
+      res.json(item);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Inventory item not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 

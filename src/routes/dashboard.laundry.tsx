@@ -4,9 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, Shirt } from "lucide-react";
 import { OpsShell } from "@/components/ops/OpsShell";
-import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
-import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import {
   Dialog,
   DialogContent,
@@ -24,11 +23,7 @@ import type { LaundryStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/laundry")({
   head: () => ({ meta: [{ title: "Laundry — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
-  component: () => (
-    <PropertyProvider>
-      <LaundryPage />
-    </PropertyProvider>
-  ),
+  component: () => <LaundryPage />,
 });
 
 const COLUMNS: { key: LaundryStatus; label: string; tone: string }[] = [
@@ -66,14 +61,13 @@ function LaundryPage() {
   const all = requests.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Laundry · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Laundry · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Shirt className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Laundry</h1>
         </div>
         <div className="flex items-center gap-3">
-          <PropertySwitcher />
           <NewRequestDialog onCreated={invalidate} />
         </div>
       </div>
@@ -172,7 +166,7 @@ function NewRequestDialog({ onCreated }: { onCreated: () => void }) {
         <p className="text-sm text-subtle -mt-2">Sent straight to the laundry board.</p>
         <div className="grid gap-4">
           <div>
-            <Label>Property</Label>
+            <Label>Branch</Label>
             <Select value={propertyId} onValueChange={setPropertyId}>
               <SelectTrigger className="mt-1.5">
                 <SelectValue placeholder="Select property" />

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { LostFoundCategory, LostFoundStatus } from "@prisma/client";
+import { LostFoundCategory, LostFoundStatus, Prisma } from "@prisma/client";
 import {
   listLostFoundItems,
   createLostFoundItem,
@@ -10,18 +10,23 @@ import {
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 
 const router = Router();
+
+function isNotFoundError(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
+}
 
 router.get(
   "/lost-found-items",
   requireAuth,
+  attachPropertyContext,
   requirePermission("lost_found_report"),
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
     const status = typeof req.query.status === "string" ? (req.query.status as LostFoundStatus) : undefined;
-    const items = await listLostFoundItems(tenantId, { propertyId, status });
+    const items = await listLostFoundItems(tenantId, { propertyId: req.propertyContext?.propertyId, status });
     res.json(items);
   }),
 );
@@ -40,6 +45,7 @@ const createSchema = z.object({
 router.post(
   "/lost-found-items",
   requireAuth,
+  attachPropertyContext,
   requirePermission("lost_found_report"),
   asyncHandler(async (req, res) => {
     const parsed = createSchema.safeParse(req.body);
@@ -58,6 +64,7 @@ router.post(
 router.patch(
   "/lost-found-items/:id/claim",
   requireAuth,
+  attachPropertyContext,
   requirePermission("lost_found_manage"),
   asyncHandler(async (req, res) => {
     const parsed = z
@@ -67,17 +74,28 @@ router.patch(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const item = await claimLostFoundItem(req.auth!.tenantId, req.params.id, {
-      ...parsed.data,
-      resolvedByUserId: req.auth!.userId,
-    });
-    res.json(item);
+    try {
+      const item = await claimLostFoundItem(
+        req.auth!.tenantId,
+        req.params.id,
+        { ...parsed.data, resolvedByUserId: req.auth!.userId },
+        req.propertyContext?.propertyId,
+      );
+      res.json(item);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Lost & found item not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
 router.patch(
   "/lost-found-items/:id/dispose",
   requireAuth,
+  attachPropertyContext,
   requirePermission("lost_found_manage"),
   asyncHandler(async (req, res) => {
     const parsed = z.object({ resolutionNotes: z.string().optional() }).safeParse(req.body);
@@ -85,11 +103,21 @@ router.patch(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const item = await disposeLostFoundItem(req.auth!.tenantId, req.params.id, {
-      ...parsed.data,
-      resolvedByUserId: req.auth!.userId,
-    });
-    res.json(item);
+    try {
+      const item = await disposeLostFoundItem(
+        req.auth!.tenantId,
+        req.params.id,
+        { ...parsed.data, resolvedByUserId: req.auth!.userId },
+        req.propertyContext?.propertyId,
+      );
+      res.json(item);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Lost & found item not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 

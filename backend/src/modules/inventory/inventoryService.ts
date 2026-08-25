@@ -1,6 +1,7 @@
 import { InventoryCategory, InventoryDepartment, InventoryMovementType, Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { publishEvent } from "../../shared/events/outbox.js";
+import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 
 export async function listInventoryItems(
   tenantId: string,
@@ -30,14 +31,16 @@ export async function createInventoryItem(
   return withTenant(tenantId, (tx) => tx.inventoryItem.create({ data: { tenantId, ...input } }));
 }
 
-export async function listInventoryMovements(tenantId: string, itemId: string) {
-  return withTenant(tenantId, (tx) =>
-    tx.inventoryMovement.findMany({
+export async function listInventoryMovements(tenantId: string, itemId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const item = await tx.inventoryItem.findUniqueOrThrow({ where: { id: itemId }, select: { propertyId: true } });
+    assertPropertyContextMatch(item.propertyId, contextPropertyId);
+    return tx.inventoryMovement.findMany({
       where: { itemId },
       include: { recordedBy: { select: { id: true, email: true } } },
       orderBy: { createdAt: "desc" },
-    }),
-  );
+    });
+  });
 }
 
 // The one place currentQuantity ever changes — every mutation below goes
@@ -52,8 +55,10 @@ async function recordMovement(
   type: InventoryMovementType,
   signedQuantity: number,
   extra: { department?: InventoryDepartment; note?: string; recordedByUserId?: string } = {},
+  contextPropertyId?: string,
 ) {
   const before = await tx.inventoryItem.findUniqueOrThrow({ where: { id: itemId } });
+  assertPropertyContextMatch(before.propertyId, contextPropertyId);
 
   const item = await tx.inventoryItem.update({
     where: { id: itemId },
@@ -87,12 +92,18 @@ export async function receiveStock(
   tenantId: string,
   itemId: string,
   input: { quantity: number; note?: string; recordedByUserId?: string },
+  contextPropertyId?: string,
 ) {
   return withTenant(tenantId, (tx) =>
-    recordMovement(tx, tenantId, itemId, "RECEIVED", Math.abs(input.quantity), {
-      note: input.note,
-      recordedByUserId: input.recordedByUserId,
-    }),
+    recordMovement(
+      tx,
+      tenantId,
+      itemId,
+      "RECEIVED",
+      Math.abs(input.quantity),
+      { note: input.note, recordedByUserId: input.recordedByUserId },
+      contextPropertyId,
+    ),
   );
 }
 
@@ -106,13 +117,18 @@ export async function recordConsumption(
   tenantId: string,
   itemId: string,
   input: { quantity: number; department?: InventoryDepartment; note?: string; recordedByUserId?: string },
+  contextPropertyId?: string,
 ) {
   return withTenant(tenantId, (tx) =>
-    recordMovement(tx, tenantId, itemId, "CONSUMED", -Math.abs(input.quantity), {
-      department: input.department,
-      note: input.note,
-      recordedByUserId: input.recordedByUserId,
-    }),
+    recordMovement(
+      tx,
+      tenantId,
+      itemId,
+      "CONSUMED",
+      -Math.abs(input.quantity),
+      { department: input.department, note: input.note, recordedByUserId: input.recordedByUserId },
+      contextPropertyId,
+    ),
   );
 }
 
@@ -120,12 +136,18 @@ export async function recordWastage(
   tenantId: string,
   itemId: string,
   input: { quantity: number; note?: string; recordedByUserId?: string },
+  contextPropertyId?: string,
 ) {
   return withTenant(tenantId, (tx) =>
-    recordMovement(tx, tenantId, itemId, "WASTAGE", -Math.abs(input.quantity), {
-      note: input.note,
-      recordedByUserId: input.recordedByUserId,
-    }),
+    recordMovement(
+      tx,
+      tenantId,
+      itemId,
+      "WASTAGE",
+      -Math.abs(input.quantity),
+      { note: input.note, recordedByUserId: input.recordedByUserId },
+      contextPropertyId,
+    ),
   );
 }
 
@@ -137,11 +159,17 @@ export async function adjustStock(
   tenantId: string,
   itemId: string,
   input: { delta: number; note?: string; recordedByUserId?: string },
+  contextPropertyId?: string,
 ) {
   return withTenant(tenantId, (tx) =>
-    recordMovement(tx, tenantId, itemId, "ADJUSTED", input.delta, {
-      note: input.note,
-      recordedByUserId: input.recordedByUserId,
-    }),
+    recordMovement(
+      tx,
+      tenantId,
+      itemId,
+      "ADJUSTED",
+      input.delta,
+      { note: input.note, recordedByUserId: input.recordedByUserId },
+      contextPropertyId,
+    ),
   );
 }

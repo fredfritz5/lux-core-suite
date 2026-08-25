@@ -20,7 +20,7 @@ export function PropertySwitcher() {
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={ALL_PROPERTIES}>All properties</SelectItem>
+        <SelectItem value={ALL_PROPERTIES}>All branches</SelectItem>
         {properties.map((p) => (
           <SelectItem key={p.id} value={p.id}>
             {p.name}

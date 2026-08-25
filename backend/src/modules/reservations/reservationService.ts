@@ -7,6 +7,7 @@ import { logStaffActivity } from "../../shared/staffActivity/staffActivityLog.js
 import { findOrCreateGuest, type GuestInput } from "../guests/guestService.js";
 import { markOccupied, markDirty } from "../housekeeping/roomStatusService.js";
 import { InvalidRoomStatusTransitionError } from "../housekeeping/roomStatusStateMachine.js";
+import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 
 const EXCLUSION_VIOLATION_SQLSTATE = "23P01";
 
@@ -19,6 +20,20 @@ export class RoomNotAvailableError extends Error {
 export class NoRoomsAvailableError extends Error {
   constructor(roomTypeId: string) {
     super(`No rooms of type ${roomTypeId} are available for the requested dates`);
+  }
+}
+
+// Phase D1.2 — createReservation trusted propertyId/roomId as an
+// unrelated pair before this: nothing confirmed the room submitted
+// actually belongs to the submitted property, so a self-inconsistent
+// reservation (propertyId of one property, roomId of a room that
+// physically belongs to another) could be created and nothing downstream
+// re-checked it (roomStatusService later trusts room.propertyId as the
+// ground truth for staff-activity attribution, while the reservation
+// itself could disagree).
+export class RoomPropertyMismatchError extends Error {
+  constructor(roomId: string, propertyId: string) {
+    super(`Room ${roomId} does not belong to property ${propertyId}`);
   }
 }
 
@@ -44,6 +59,11 @@ interface CreateReservationInput {
 export async function createReservation(input: CreateReservationInput) {
   return withRoomLock(input.roomId, () =>
     withTenant(input.tenantId, async (tx) => {
+      const room = await tx.room.findUniqueOrThrow({ where: { id: input.roomId }, select: { propertyId: true } });
+      if (room.propertyId !== input.propertyId) {
+        throw new RoomPropertyMismatchError(input.roomId, input.propertyId);
+      }
+
       const guestRecord = await findOrCreateGuest(tx, input.tenantId, input.guest);
 
       try {
@@ -169,13 +189,14 @@ async function transitionReservation(
   tenantId: string,
   reservationId: string,
   to: ReservationStatus,
-  extra?: { keyLabel?: string; actorUserId?: string },
+  extra?: { keyLabel?: string; actorUserId?: string; contextPropertyId?: string },
 ) {
   return withTenant(tenantId, async (tx) => {
     const reservation = await tx.reservation.findUniqueOrThrow({
       where: { id: reservationId },
       include: { guest: true, room: true },
     });
+    assertPropertyContextMatch(reservation.propertyId, extra?.contextPropertyId);
     assertValidTransition(reservation.status, to);
 
     const data: Prisma.ReservationUpdateInput = { status: to };
@@ -257,24 +278,25 @@ async function transitionReservation(
 // A real, visible "reception is working on this guest right now" state —
 // optional, not a required step (checkInReservation still works directly
 // from CONFIRMED for the express one-click path).
-export const beginCheckIn = (tenantId: string, reservationId: string) =>
-  transitionReservation(tenantId, reservationId, "CHECKING_IN");
+export const beginCheckIn = (tenantId: string, reservationId: string, contextPropertyId?: string) =>
+  transitionReservation(tenantId, reservationId, "CHECKING_IN", { contextPropertyId });
 
 export const checkInReservation = (
   tenantId: string,
   reservationId: string,
   keyLabel?: string,
   actorUserId?: string,
-) => transitionReservation(tenantId, reservationId, "CHECKED_IN", { keyLabel, actorUserId });
+  contextPropertyId?: string,
+) => transitionReservation(tenantId, reservationId, "CHECKED_IN", { keyLabel, actorUserId, contextPropertyId });
 
-export const checkOutReservation = (tenantId: string, reservationId: string) =>
-  transitionReservation(tenantId, reservationId, "CHECKED_OUT");
+export const checkOutReservation = (tenantId: string, reservationId: string, contextPropertyId?: string) =>
+  transitionReservation(tenantId, reservationId, "CHECKED_OUT", { contextPropertyId });
 
-export const cancelReservation = (tenantId: string, reservationId: string) =>
-  transitionReservation(tenantId, reservationId, "CANCELLED");
+export const cancelReservation = (tenantId: string, reservationId: string, contextPropertyId?: string) =>
+  transitionReservation(tenantId, reservationId, "CANCELLED", { contextPropertyId });
 
-export const markNoShow = (tenantId: string, reservationId: string) =>
-  transitionReservation(tenantId, reservationId, "NO_SHOW");
+export const markNoShow = (tenantId: string, reservationId: string, contextPropertyId?: string) =>
+  transitionReservation(tenantId, reservationId, "NO_SHOW", { contextPropertyId });
 
 interface RegistrationInput {
   idType: "NATIONAL_ID" | "PASSPORT" | "DRIVING_LICENSE" | "OTHER";
@@ -289,11 +311,14 @@ export async function completeRegistration(
   tenantId: string,
   reservationId: string,
   input: RegistrationInput,
+  contextPropertyId?: string,
 ) {
-  return withTenant(tenantId, (tx) =>
-    tx.reservation.update({
+  return withTenant(tenantId, async (tx) => {
+    const reservation = await tx.reservation.findUniqueOrThrow({ where: { id: reservationId }, select: { propertyId: true } });
+    assertPropertyContextMatch(reservation.propertyId, contextPropertyId);
+    return tx.reservation.update({
       where: { id: reservationId },
       data: { ...input, registrationCompletedAt: new Date() },
-    }),
-  );
+    });
+  });
 }

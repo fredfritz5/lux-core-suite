@@ -4,9 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, Wallet } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
-import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
-import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import {
   Dialog,
   DialogContent,
@@ -24,11 +23,7 @@ import type { ExpenseCategory } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/accounting")({
   head: () => ({ meta: [{ title: "Accounting — Admin" }, { name: "robots", content: "noindex" }] }),
-  component: () => (
-    <PropertyProvider>
-      <AccountingPage />
-    </PropertyProvider>
-  ),
+  component: () => <AccountingPage />,
 });
 
 function AccountingPage() {
@@ -61,14 +56,13 @@ function AccountingPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Wallet className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Accounting</h1>
         </div>
         <div className="flex items-center gap-3">
-          <PropertySwitcher />
           {filterPropertyId && (
             <NewExpenseDialog
               propertyId={filterPropertyId}

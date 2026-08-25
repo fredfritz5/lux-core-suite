@@ -15,6 +15,11 @@ export interface NavContribution {
   section: string;
   roles: string[];
   resource?: string;
+  // Explicit, deliberate ordering within its section — omitted (or equal)
+  // falls back to declaration order as a stable tiebreaker (see
+  // role-nav.tsx's getNavForRole). Additive: no existing entry's position
+  // changes unless a definition file sets one.
+  order?: number;
 }
 
 // Self-describing metadata only — which permission resources this unit's
@@ -63,4 +68,8 @@ export interface BusinessUnitDefinition {
   // Subscription Engine phase know which units require a paid plan
   // without every unit needing a schema change to declare it then.
   subscription?: { tier: string; requiresSubscription: boolean };
+  // Deliberate position within the sidebar's "Business Units" section —
+  // Phase C's fix for ordering that used to be pure registry-array/
+  // install order. Omitted (or equal) falls back to declaration order.
+  order?: number;
 }

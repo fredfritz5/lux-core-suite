@@ -13,9 +13,8 @@ import {
 } from "recharts";
 import { ChevronRight, ExternalLink, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { OpsShell, StatCard, Panel } from "@/components/ops/OpsShell";
-import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
-import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import { getDashboardReport } from "@/lib/api/reports";
 import { listReservations } from "@/lib/api/reservations";
 import { getMyTenant, listRooms } from "@/lib/api/tenants";
@@ -28,11 +27,7 @@ export const Route = createFileRoute("/dashboard/")({
   head: () => ({
     meta: [{ title: "Admin — Hospitality Core" }, { name: "robots", content: "noindex" }],
   }),
-  component: () => (
-    <PropertyProvider>
-      <AdminPage />
-    </PropertyProvider>
-  ),
+  component: () => <AdminPage />,
 });
 
 const ROOM_TILE: Record<RoomStatus, string> = {
@@ -87,14 +82,13 @@ function AdminPage() {
   };
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div>
           <div className="eyebrow">Today</div>
           <h1 className="font-sans text-2xl font-semibold tracking-tight mt-2">Operations dashboard</h1>
         </div>
         <div className="flex items-center gap-3">
-          <PropertySwitcher />
           <button onClick={handleRefresh} className="btn-ghost text-xs">
             <RefreshCw className="h-3.5 w-3.5" /> Refresh
           </button>

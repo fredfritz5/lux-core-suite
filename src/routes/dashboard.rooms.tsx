@@ -2,20 +2,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { BedDouble, Loader2 } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
-import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
-import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import { listRooms } from "@/lib/api/tenants";
 import { useNavForRole } from "@/lib/role-nav";
 import type { RoomStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/rooms")({
   head: () => ({ meta: [{ title: "Rooms — Admin" }, { name: "robots", content: "noindex" }] }),
-  component: () => (
-    <PropertyProvider>
-      <RoomsPage />
-    </PropertyProvider>
-  ),
+  component: () => <RoomsPage />,
 });
 
 const TILE: Record<RoomStatus, string> = {
@@ -52,13 +47,12 @@ function RoomsPage() {
   const oos = all.filter((r) => ["OUT_OF_SERVICE", "OUT_OF_ORDER"].includes(r.status)).length;
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <BedDouble className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Rooms</h1>
         </div>
-        <PropertySwitcher />
       </div>
 
       <div className="mt-8 grid gap-4 md:grid-cols-4">

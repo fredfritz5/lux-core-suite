@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Loader2, MapPinned, Plus, Trash2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
 import { createDiningArea, deleteDiningArea, listDiningAreas, updateDiningArea } from "@/lib/api/restaurant";
 import { ApiError } from "@/lib/api/client";
@@ -17,7 +18,12 @@ export const Route = createFileRoute("/dashboard/restaurant/dining-areas")({
 function DiningAreasPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
   const queryClient = useQueryClient();
-  const areas = useQuery({ queryKey: ["restaurant", "dining-areas"], queryFn: listDiningAreas, enabled: isReady });
+  const { filterPropertyId } = usePropertyContext();
+  const areas = useQuery({
+    queryKey: ["restaurant", "dining-areas", filterPropertyId],
+    queryFn: listDiningAreas,
+    enabled: isReady,
+  });
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
 
@@ -59,7 +65,7 @@ function DiningAreasPage() {
   const rows = areas.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-center gap-3">
         <MapPinned className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Dining Areas</h1>

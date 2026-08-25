@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { LayoutDashboard, Loader2, MapPinned, Table2, UtensilsCrossed } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
 import { getRestaurantDashboard } from "@/lib/api/restaurant";
 import type { RestaurantTableStatus } from "@/lib/api/restaurant";
@@ -30,7 +31,12 @@ const STATUS_TONE: Record<RestaurantTableStatus, string> = {
 
 function RestaurantDashboardPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
-  const stats = useQuery({ queryKey: ["restaurant", "dashboard"], queryFn: getRestaurantDashboard, enabled: isReady });
+  const { filterPropertyId } = usePropertyContext();
+  const stats = useQuery({
+    queryKey: ["restaurant", "dashboard", filterPropertyId],
+    queryFn: getRestaurantDashboard,
+    enabled: isReady,
+  });
 
   if (isLoading || !isReady) {
     return (
@@ -43,7 +49,7 @@ function RestaurantDashboardPage() {
   const data = stats.data;
 
   return (
-    <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-center gap-3">
         <LayoutDashboard className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Restaurant Dashboard</h1>

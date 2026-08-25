@@ -4,9 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ChefHat, Loader2, Plus, Settings2, Trash2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
-import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
-import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import {
   Dialog,
   DialogContent,
@@ -41,11 +40,7 @@ import type { KitchenOrderStatus, MenuItem, MenuItemCategory } from "@/lib/api/t
 
 export const Route = createFileRoute("/dashboard/kitchen")({
   head: () => ({ meta: [{ title: "Kitchen — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
-  component: () => (
-    <PropertyProvider>
-      <KitchenPage />
-    </PropertyProvider>
-  ),
+  component: () => <KitchenPage />,
 });
 
 const COLUMNS: { key: KitchenOrderStatus; label: string; tone: string }[] = [
@@ -96,14 +91,13 @@ function KitchenPage() {
   const all = orders.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Kitchen · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Kitchen · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <ChefHat className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Kitchen</h1>
         </div>
         <div className="flex items-center gap-3">
-          <PropertySwitcher />
           <NewMenuItemDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["menu-items"] })} />
           <NewOrderDialog propertyId={filterPropertyId} onCreated={invalidateOrders} />
         </div>
@@ -258,7 +252,7 @@ function NewMenuItemDialog({ onCreated }: { onCreated: () => void }) {
         <p className="text-sm text-subtle -mt-2">Added to the menu guests and staff can order from.</p>
         <div className="grid gap-4">
           <div>
-            <Label>Property</Label>
+            <Label>Branch</Label>
             <Select value={propertyId} onValueChange={setPropertyId}>
               <SelectTrigger className="mt-1.5">
                 <SelectValue placeholder="Select property" />
@@ -528,7 +522,7 @@ function NewOrderDialog({ propertyId, onCreated }: { propertyId?: string; onCrea
         <p className="text-sm text-subtle -mt-2">Room service or restaurant order — sent straight to the kitchen board.</p>
         <div className="grid gap-4">
           <div>
-            <Label>Property</Label>
+            <Label>Branch</Label>
             <Select value={selectedPropertyId} onValueChange={setSelectedPropertyId}>
               <SelectTrigger className="mt-1.5">
                 <SelectValue placeholder="Select property" />

@@ -2,9 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Download, ListChecks, Loader2 } from "lucide-react";
 import { OpsShell } from "@/components/ops/OpsShell";
-import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
-import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import { listReservations } from "@/lib/api/reservations";
 import { listPayments } from "@/lib/api/payments";
 import { listGuests } from "@/lib/api/guests";
@@ -12,11 +11,7 @@ import { useNavForRole } from "@/lib/role-nav";
 
 export const Route = createFileRoute("/dashboard/reports")({
   head: () => ({ meta: [{ title: "Reports — Admin" }, { name: "robots", content: "noindex" }] }),
-  component: () => (
-    <PropertyProvider>
-      <ReportsPage />
-    </PropertyProvider>
-  ),
+  component: () => <ReportsPage />,
 });
 
 function downloadCsv(filename: string, rows: (string | number)[][]) {
@@ -101,13 +96,12 @@ function ReportsPage() {
   ];
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <ListChecks className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Reports</h1>
         </div>
-        <PropertySwitcher />
       </div>
       <p className="mt-2 text-sm text-subtle">Export your live data as CSV for accounting, audits, or further analysis.</p>
 

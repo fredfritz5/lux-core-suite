@@ -1,6 +1,7 @@
 import { LostFoundCategory, LostFoundStatus, Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertValidLostFoundTransition } from "./lostFoundStateMachine.js";
+import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 
 export async function listLostFoundItems(
   tenantId: string,
@@ -41,8 +42,10 @@ async function runTransition(
   itemId: string,
   to: LostFoundStatus,
   extra: Prisma.LostFoundItemUncheckedUpdateInput = {},
+  contextPropertyId?: string,
 ) {
   const item = await tx.lostFoundItem.findUniqueOrThrow({ where: { id: itemId } });
+  assertPropertyContextMatch(item.propertyId, contextPropertyId);
   assertValidLostFoundTransition(item.status, to);
   return tx.lostFoundItem.update({ where: { id: itemId }, data: { status: to, ...extra } });
 }
@@ -51,14 +54,21 @@ export async function claimLostFoundItem(
   tenantId: string,
   itemId: string,
   input: { claimedByName: string; claimedByContact?: string; resolvedByUserId?: string },
+  contextPropertyId?: string,
 ) {
   return withTenant(tenantId, (tx) =>
-    runTransition(tx, itemId, "CLAIMED", {
-      resolvedAt: new Date(),
-      claimedByName: input.claimedByName,
-      claimedByContact: input.claimedByContact,
-      resolvedByUserId: input.resolvedByUserId,
-    }),
+    runTransition(
+      tx,
+      itemId,
+      "CLAIMED",
+      {
+        resolvedAt: new Date(),
+        claimedByName: input.claimedByName,
+        claimedByContact: input.claimedByContact,
+        resolvedByUserId: input.resolvedByUserId,
+      },
+      contextPropertyId,
+    ),
   );
 }
 
@@ -66,12 +76,19 @@ export async function disposeLostFoundItem(
   tenantId: string,
   itemId: string,
   input: { resolutionNotes?: string; resolvedByUserId?: string },
+  contextPropertyId?: string,
 ) {
   return withTenant(tenantId, (tx) =>
-    runTransition(tx, itemId, "DISPOSED", {
-      resolvedAt: new Date(),
-      resolutionNotes: input.resolutionNotes,
-      resolvedByUserId: input.resolvedByUserId,
-    }),
+    runTransition(
+      tx,
+      itemId,
+      "DISPOSED",
+      {
+        resolvedAt: new Date(),
+        resolutionNotes: input.resolutionNotes,
+        resolvedByUserId: input.resolvedByUserId,
+      },
+      contextPropertyId,
+    ),
   );
 }

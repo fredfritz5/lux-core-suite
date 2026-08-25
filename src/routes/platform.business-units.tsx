@@ -12,6 +12,7 @@ import {
   superAdminSetBusinessUnitStatus,
   superAdminGetBusinessUnitConfig,
   superAdminSetBusinessUnitConfig,
+  superAdminListTenantProperties,
 } from "@/lib/api/super-admin";
 import type { BusinessUnitInstallationStatus } from "@/lib/api/businessUnits";
 import { SUPER_NAV } from "@/lib/super-nav";
@@ -45,7 +46,8 @@ function BusinessUnitsPage() {
   const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
 
   const install = useMutation({
-    mutationFn: ({ tenantId, businessUnitId }: { tenantId: string; businessUnitId: string }) => superAdminInstallBusinessUnit(tenantId, businessUnitId),
+    mutationFn: ({ tenantId, businessUnitId, propertyId }: { tenantId: string; businessUnitId: string; propertyId?: string }) =>
+      superAdminInstallBusinessUnit(tenantId, businessUnitId, propertyId),
     onSuccess: () => {
       toast.success("Installed");
       invalidate();
@@ -53,8 +55,17 @@ function BusinessUnitsPage() {
     onError,
   });
   const setStatus = useMutation({
-    mutationFn: ({ tenantId, businessUnitId, status }: { tenantId: string; businessUnitId: string; status: BusinessUnitInstallationStatus }) =>
-      superAdminSetBusinessUnitStatus(tenantId, businessUnitId, status),
+    mutationFn: ({
+      tenantId,
+      businessUnitId,
+      status,
+      propertyId,
+    }: {
+      tenantId: string;
+      businessUnitId: string;
+      status: BusinessUnitInstallationStatus;
+      propertyId?: string;
+    }) => superAdminSetBusinessUnitStatus(tenantId, businessUnitId, status, propertyId),
     onSuccess: () => {
       toast.success("Status updated");
       invalidate();
@@ -119,7 +130,7 @@ function BusinessUnitsPage() {
                       unitId={unit.id}
                       unitName={unit.name}
                       candidates={notInstalled}
-                      onInstall={(tenantId) => install.mutate({ tenantId, businessUnitId: unit.id })}
+                      onInstall={(tenantId, propertyId) => install.mutate({ tenantId, businessUnitId: unit.id, propertyId })}
                       pending={install.isPending}
                     />
                   )}
@@ -132,6 +143,7 @@ function BusinessUnitsPage() {
                       <thead>
                         <tr className="text-left text-[10px] uppercase tracking-widest text-subtle border-b border-hairline">
                           <th className="px-6 py-3">Organization</th>
+                          <th className="px-6 py-3">Scope</th>
                           <th className="px-6 py-3">Installed</th>
                           <th className="px-6 py-3">Status</th>
                           <th className="px-6 py-3" />
@@ -139,10 +151,19 @@ function BusinessUnitsPage() {
                       </thead>
                       <tbody className="divide-y divide-hairline">
                         {rows.map((row) => (
-                          <tr key={row.tenantId} className="hover:bg-stone/60 transition">
+                          <tr key={`${row.tenantId}:${row.propertyId ?? "tenant-wide"}`} className="hover:bg-stone/60 transition">
                             <td className="px-6 py-3">
                               <div className="font-medium">{row.tenantName}</div>
                               <div className="text-[11px] text-subtle">{row.tenantSlug}</div>
+                            </td>
+                            <td className="px-6 py-3 text-subtle">
+                              {row.propertyId ? (
+                                <span className="text-[11px] font-mono" title={row.propertyId}>
+                                  Property {row.propertyId.slice(-6)}
+                                </span>
+                              ) : (
+                                <span className="text-[11px] uppercase tracking-wide">Tenant-wide</span>
+                              )}
                             </td>
                             <td className="px-6 py-3 text-subtle">{new Date(row.installedAt).toLocaleDateString()}</td>
                             <td className="px-6 py-3">
@@ -155,7 +176,9 @@ function BusinessUnitsPage() {
                                 <ConfigDialog tenantId={row.tenantId} businessUnitId={unit.id} tenantName={row.tenantName} />
                                 {row.status !== "ACTIVE" && (
                                   <button
-                                    onClick={() => setStatus.mutate({ tenantId: row.tenantId, businessUnitId: unit.id, status: "ACTIVE" })}
+                                    onClick={() =>
+                                      setStatus.mutate({ tenantId: row.tenantId, businessUnitId: unit.id, status: "ACTIVE", propertyId: row.propertyId ?? undefined })
+                                    }
                                     disabled={setStatus.isPending}
                                     className="btn-primary text-xs"
                                   >
@@ -164,7 +187,9 @@ function BusinessUnitsPage() {
                                 )}
                                 {row.status !== "SUSPENDED" && (
                                   <button
-                                    onClick={() => setStatus.mutate({ tenantId: row.tenantId, businessUnitId: unit.id, status: "SUSPENDED" })}
+                                    onClick={() =>
+                                      setStatus.mutate({ tenantId: row.tenantId, businessUnitId: unit.id, status: "SUSPENDED", propertyId: row.propertyId ?? undefined })
+                                    }
                                     disabled={setStatus.isPending}
                                     className="btn-ghost text-xs"
                                   >
@@ -173,7 +198,9 @@ function BusinessUnitsPage() {
                                 )}
                                 {row.status !== "DISABLED" && (
                                   <button
-                                    onClick={() => setStatus.mutate({ tenantId: row.tenantId, businessUnitId: unit.id, status: "DISABLED" })}
+                                    onClick={() =>
+                                      setStatus.mutate({ tenantId: row.tenantId, businessUnitId: unit.id, status: "DISABLED", propertyId: row.propertyId ?? undefined })
+                                    }
                                     disabled={setStatus.isPending}
                                     className="btn-ghost text-xs text-destructive"
                                   >
@@ -198,7 +225,7 @@ function BusinessUnitsPage() {
 }
 
 function InstallDialog({
-  unitId,
+  unitId: _unitId,
   unitName,
   candidates,
   onInstall,
@@ -207,35 +234,117 @@ function InstallDialog({
   unitId: string;
   unitName: string;
   candidates: { id: string; name: string; slug: string }[];
-  onInstall: (tenantId: string) => void;
+  onInstall: (tenantId: string, propertyId?: string) => void;
   pending: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  // Two-step: pick a tenant, then optionally scope to one of its
+  // properties. Cleared whenever the dialog is reopened or a different
+  // tenant is picked, so a stale property selection can never carry over.
+  const [selectedTenant, setSelectedTenant] = useState<{ id: string; name: string } | null>(null);
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setSelectedTenant(null);
+      }}
+    >
       <DialogTrigger className="btn-ghost text-xs shrink-0">Install for organization</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle className="font-sans">Install {unitName} for...</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-2 max-h-72 overflow-y-auto">
-          {candidates.map((t) => (
+        {!selectedTenant ? (
+          <div className="grid gap-2 max-h-72 overflow-y-auto">
+            {candidates.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setSelectedTenant({ id: t.id, name: t.name })}
+                className="text-left border border-hairline px-4 py-2.5 text-sm hover:bg-stone/60 transition"
+              >
+                <div className="font-medium">{t.name}</div>
+                <div className="text-[11px] text-subtle">{t.slug}</div>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <InstallScopePicker
+            tenantId={selectedTenant.id}
+            tenantName={selectedTenant.name}
+            pending={pending}
+            onBack={() => setSelectedTenant(null)}
+            onConfirm={(propertyId) => {
+              onInstall(selectedTenant.id, propertyId);
+              setOpen(false);
+              setSelectedTenant(null);
+            }}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// The property-scope step of InstallDialog — "Tenant-wide" is always the
+// first, default option (today's only mode, and the right choice for the
+// common single-property/standalone organization); a tenant's own
+// properties, if any, are listed below it for the multi-property case.
+function InstallScopePicker({
+  tenantId,
+  tenantName,
+  pending,
+  onBack,
+  onConfirm,
+}: {
+  tenantId: string;
+  tenantName: string;
+  pending: boolean;
+  onBack: () => void;
+  onConfirm: (propertyId?: string) => void;
+}) {
+  const properties = useQuery({
+    queryKey: ["super-admin", "tenant-properties", tenantId],
+    queryFn: () => superAdminListTenantProperties(tenantId),
+  });
+
+  return (
+    <div className="grid gap-3">
+      <p className="text-sm text-subtle">
+        Installing for <span className="font-medium text-foreground">{tenantName}</span> — tenant-wide, or scoped to
+        one property?
+      </p>
+      {properties.isLoading ? (
+        <div className="grid h-16 place-items-center">
+          <Loader2 className="h-5 w-5 animate-spin text-subtle" />
+        </div>
+      ) : (
+        <div className="grid gap-2 max-h-64 overflow-y-auto">
+          <button
+            onClick={() => onConfirm(undefined)}
+            disabled={pending}
+            className="text-left border border-hairline px-4 py-2.5 text-sm hover:bg-stone/60 transition"
+          >
+            <div className="font-medium">Tenant-wide</div>
+            <div className="text-[11px] text-subtle">Available across every property this organization has.</div>
+          </button>
+          {(properties.data ?? []).map((p) => (
             <button
-              key={t.id}
-              onClick={() => {
-                onInstall(t.id);
-                setOpen(false);
-              }}
+              key={p.id}
+              onClick={() => onConfirm(p.id)}
               disabled={pending}
               className="text-left border border-hairline px-4 py-2.5 text-sm hover:bg-stone/60 transition"
             >
-              <div className="font-medium">{t.name}</div>
-              <div className="text-[11px] text-subtle">{t.slug}</div>
+              <div className="font-medium">{p.name}</div>
             </button>
           ))}
         </div>
-      </DialogContent>
-    </Dialog>
+      )}
+      <button onClick={onBack} className="btn-ghost text-xs justify-self-start">
+        Back
+      </button>
+    </div>
   );
 }
 

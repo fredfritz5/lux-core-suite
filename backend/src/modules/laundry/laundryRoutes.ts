@@ -7,11 +7,13 @@ import {
   startLaundry,
   markLaundryReady,
   markLaundryDelivered,
+  RoomPropertyMismatchError,
 } from "./laundryService.js";
 import { InvalidLaundryTransitionError } from "./laundryStateMachine.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 
 const router = Router();
 
@@ -22,9 +24,9 @@ function isNotFoundError(error: unknown): boolean {
 router.get(
   "/laundry-requests",
   requireAuth,
+  attachPropertyContext,
   asyncHandler(async (req, res) => {
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
-    res.json(await listLaundryRequests(req.auth!.tenantId, propertyId));
+    res.json(await listLaundryRequests(req.auth!.tenantId, req.propertyContext?.propertyId));
   }),
 );
 
@@ -38,6 +40,7 @@ const createLaundryRequestSchema = z.object({
 router.post(
   "/laundry-requests",
   requireAuth,
+  attachPropertyContext,
   requirePermission("laundry_request"),
   asyncHandler(async (req, res) => {
     const parsed = createLaundryRequestSchema.safeParse(req.body);
@@ -45,22 +48,31 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const request = await createLaundryRequest(req.auth!.tenantId, parsed.data);
-    res.status(201).json(request);
+    try {
+      const request = await createLaundryRequest(req.auth!.tenantId, parsed.data);
+      res.status(201).json(request);
+    } catch (error) {
+      if (error instanceof RoomPropertyMismatchError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
-function registerTransitionRoute(path: string, transition: (tenantId: string, id: string) => Promise<unknown>) {
+function registerTransitionRoute(path: string, transition: (tenantId: string, id: string, contextPropertyId?: string) => Promise<unknown>) {
   router.patch(
     path,
     requireAuth,
+    attachPropertyContext,
     requirePermission("laundry_manage"),
     asyncHandler(async (req, res) => {
       try {
-        const request = await transition(req.auth!.tenantId, req.params.id);
+        const request = await transition(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
         res.json(request);
       } catch (error) {
-        if (isNotFoundError(error)) {
+        if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
           res.status(404).json({ error: "Laundry request not found" });
           return;
         }

@@ -3,6 +3,7 @@ import { prisma } from "../../shared/db/prisma.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { BUSINESS_UNITS } from "./registry.js";
 import type { BusinessUnitDefinition } from "./businessUnitContract.js";
+import { listEntitledBusinessUnitIds } from "../subscriptions/subscriptionService.js";
 
 // Same short-lived in-memory cache shape as permissionService's — this
 // runs on every request into an Accommodation (or future unit) route via
@@ -12,8 +13,8 @@ import type { BusinessUnitDefinition } from "./businessUnitContract.js";
 const CACHE_TTL_MS = 30_000;
 const cache = new Map<string, { installed: boolean; status: BusinessUnitInstallationStatus | null; expiresAt: number }>();
 
-function cacheKey(tenantId: string, businessUnitId: string) {
-  return `${tenantId}:${businessUnitId}`;
+function cacheKey(tenantId: string, businessUnitId: string, propertyId?: string) {
+  return `${tenantId}:${businessUnitId}:${propertyId ?? ""}`;
 }
 
 export function invalidateBusinessUnitCache(tenantId: string): void {
@@ -31,20 +32,63 @@ function findDefinition(businessUnitId: string): BusinessUnitDefinition | undefi
 // place code + data cross-check each other. SUSPENDED and DISABLED both
 // fail this the same way; see the BusinessUnitInstallationStatus enum's
 // own doc comment in schema.prisma for why they're still distinct values.
-export async function isBusinessUnitActive(tenantId: string, businessUnitId: string): Promise<boolean> {
+//
+// propertyId follows the strict two-mode model documented on
+// BusinessUnitInstallation in schema.prisma: omitted (or not passed) means
+// "check the tenant-wide install" (today's only behavior, unchanged — no
+// caller passes a propertyId yet, so this function is 100% backward
+// compatible). Passed means "check ONLY the install scoped to that exact
+// property" — deliberately no fallback to a tenant-wide row, since a
+// fallback would silently leak a tenant-wide unit into a property that was
+// never actually given it, breaking the "Property A has Spa, Property B
+// doesn't" case the two-mode model exists to support. Wiring real
+// request-time property context into requireBusinessUnit/gateRouter is
+// follow-up work (Navigation phase) — this parameter exists so that
+// follow-up doesn't need another signature change.
+export async function isBusinessUnitActive(tenantId: string, businessUnitId: string, propertyId?: string): Promise<boolean> {
   if (!findDefinition(businessUnitId)) return false;
 
-  const key = cacheKey(tenantId, businessUnitId);
+  const key = cacheKey(tenantId, businessUnitId, propertyId);
   const cached = cache.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.status === "ACTIVE";
 
+  // findFirst + a plain equality filter, not findUnique with the compound
+  // key — Prisma's generated compound-unique input type requires a
+  // concrete (non-null) value for every field in the key, even though the
+  // propertyId column itself is nullable at the DB level. The regular
+  // where-filter form below has no such restriction: `propertyId: null`
+  // matches exactly the tenant-wide row, same result, just not through the
+  // compound-unique shortcut. The underlying unique indexes (see the
+  // Platform Consolidation migration) still guarantee at most one match.
   const row = await withTenant(tenantId, (tx) =>
-    tx.businessUnitInstallation.findUnique({ where: { tenantId_businessUnitId: { tenantId, businessUnitId } } }),
+    tx.businessUnitInstallation.findFirst({
+      where: { tenantId, businessUnitId, propertyId: propertyId ?? null },
+    }),
   );
   const installed = row !== null;
   const status = row?.status ?? null;
   cache.set(key, { installed, status, expiresAt: Date.now() + CACHE_TTL_MS });
   return status === "ACTIVE";
+}
+
+// Phase D1 — the check requireBusinessUnit/gateRouter actually needs,
+// distinct from isBusinessUnitActive's deliberately strict single-mode
+// semantics above. A route request has to accept EITHER install mode as
+// valid ("is this unit usable right now, at whichever property this
+// request is operating against") — the strict function alone broke every
+// property-scoped-only install: calling it with no propertyId only ever
+// checks the tenant-wide row, so a unit installed exclusively at one
+// property 403'd on every one of its own operational routes even though
+// GET /my-business-units?propertyId=X correctly showed it as active. This
+// composes the existing strict check twice (cheap — both hit the same
+// 30s cache) rather than duplicating its query logic.
+export async function isBusinessUnitActiveForRequest(tenantId: string, businessUnitId: string, propertyId?: string): Promise<boolean> {
+  if (!propertyId) return isBusinessUnitActive(tenantId, businessUnitId);
+  const [tenantWide, atThisProperty] = await Promise.all([
+    isBusinessUnitActive(tenantId, businessUnitId),
+    isBusinessUnitActive(tenantId, businessUnitId, propertyId),
+  ]);
+  return tenantWide || atThisProperty;
 }
 
 // The full catalog — every registered unit's metadata, no install-state
@@ -58,17 +102,30 @@ export function listCatalog(): BusinessUnitDefinition[] {
 // my organization's units" settings page needs to see it to re-activate
 // it), it just won't come back from listActiveForNav. Units with no
 // BusinessUnitInstallation row at all are simply absent (never installed).
-export async function listInstalled(tenantId: string) {
+//
+// propertyId, when given, is deliberately more permissive than
+// isBusinessUnitActive's strict two-mode check: it returns rows scoped to
+// that property OR installed tenant-wide, each still carrying its own
+// propertyId so a caller (Super Admin's listing today) can tell "installed
+// here specifically" apart from "installed tenant-wide." This is an
+// informational listing, not a gate — merging the two here doesn't create
+// the isolation problem isBusinessUnitActive's strictness exists to avoid.
+export async function listInstalled(tenantId: string, propertyId?: string) {
   const rows = await withTenant(tenantId, (tx) =>
-    tx.businessUnitInstallation.findMany({ where: { tenantId } }),
+    tx.businessUnitInstallation.findMany({
+      where: propertyId ? { tenantId, OR: [{ propertyId }, { propertyId: null }] } : { tenantId },
+    }),
   );
   return rows
     .map((row) => {
       const definition = findDefinition(row.businessUnitId);
       if (!definition) return null;
-      return { ...definition, status: row.status, installedAt: row.installedAt };
+      return { ...definition, status: row.status, installedAt: row.installedAt, propertyId: row.propertyId };
     })
-    .filter((u): u is BusinessUnitDefinition & { status: BusinessUnitInstallationStatus; installedAt: Date } => u !== null);
+    .filter(
+      (u): u is BusinessUnitDefinition & { status: BusinessUnitInstallationStatus; installedAt: Date; propertyId: string | null } =>
+        u !== null,
+    );
 }
 
 // What GET /my-business-units actually returns — only ACTIVE units. A
@@ -76,38 +133,67 @@ export async function listInstalled(tenantId: string) {
 // never-installed one, since its routes 403 either way; enforced here so
 // every consumer (frontend nav merge, guest portal) gets it for free
 // rather than each having to re-filter by status itself.
-export async function listActiveForNav(tenantId: string) {
-  const installed = await listInstalled(tenantId);
-  return installed.filter((u) => u.status === "ACTIVE");
+// Also filters by entitlement, not just installation status — a
+// downgraded org's nav shouldn't show a unit it's no longer entitled to
+// even if a stale ACTIVE installation row exists. null from
+// listEntitledBusinessUnitIds means "no Subscription row, grandfathered"
+// (see subscriptionService.ts), so every pre-existing tenant's nav is
+// completely unaffected by this change.
+// propertyId, when given, reuses listInstalled's existing permissive
+// semantics (a property-scoped install at exactly that property, OR a
+// tenant-wide install) — the right behavior for nav: Property A's sidebar
+// should show both what's installed everywhere AND what's installed only
+// at Property A, never Property B's own property-scoped units. Omitted,
+// this keeps returning every ACTIVE+entitled install regardless of
+// property scope — today's behavior, unchanged for every existing caller.
+export async function listActiveForNav(tenantId: string, propertyId?: string) {
+  const installed = await listInstalled(tenantId, propertyId);
+  const active = installed.filter((u) => u.status === "ACTIVE");
+  const entitledIds = await listEntitledBusinessUnitIds(tenantId);
+  if (entitledIds === null) return active;
+  return active.filter((u) => entitledIds.has(u.id));
 }
 
 export class BusinessUnitNotFoundError extends Error {}
 export class BusinessUnitAlreadyInstalledError extends Error {}
 
+// propertyId omitted installs tenant-wide (every existing call site's
+// behavior, unchanged); passed installs scoped to exactly that property.
+// See the strict two-mode model documented on isBusinessUnitActive above.
 export async function installUnit(
   tenantId: string,
   businessUnitId: string,
   initialStatus: BusinessUnitInstallationStatus = "ACTIVE",
   existingTx?: Prisma.TransactionClient,
+  propertyId?: string,
 ): Promise<void> {
   if (!findDefinition(businessUnitId)) throw new BusinessUnitNotFoundError(businessUnitId);
 
   await withTenant(tenantId, async (tx) => {
-    const existing = await tx.businessUnitInstallation.findUnique({
-      where: { tenantId_businessUnitId: { tenantId, businessUnitId } },
+    const existing = await tx.businessUnitInstallation.findFirst({
+      where: { tenantId, businessUnitId, propertyId: propertyId ?? null },
     });
     if (existing) throw new BusinessUnitAlreadyInstalledError(businessUnitId);
-    await tx.businessUnitInstallation.create({ data: { tenantId, businessUnitId, status: initialStatus } });
+    await tx.businessUnitInstallation.create({ data: { tenantId, businessUnitId, status: initialStatus, propertyId } });
   }, existingTx);
   invalidateBusinessUnitCache(tenantId);
 }
 
-export async function setStatus(tenantId: string, businessUnitId: string, status: BusinessUnitInstallationStatus): Promise<void> {
+export async function setStatus(
+  tenantId: string,
+  businessUnitId: string,
+  status: BusinessUnitInstallationStatus,
+  propertyId?: string,
+): Promise<void> {
   if (!findDefinition(businessUnitId)) throw new BusinessUnitNotFoundError(businessUnitId);
 
+  // updateMany + a plain equality filter, not update with the compound
+  // key — see isBusinessUnitActive's comment on why findUnique/update
+  // can't take a null propertyId directly. The unique indexes still
+  // guarantee this matches at most one row.
   await withTenant(tenantId, (tx) =>
-    tx.businessUnitInstallation.update({
-      where: { tenantId_businessUnitId: { tenantId, businessUnitId } },
+    tx.businessUnitInstallation.updateMany({
+      where: { tenantId, businessUnitId, propertyId: propertyId ?? null },
       data: { status },
     }),
   );
@@ -120,19 +206,27 @@ export async function setStatus(tenantId: string, businessUnitId: string, status
 // a module gains a setting" — the mechanism (arbitrary JSON per
 // installation) is the deliverable; per-unit typed config is future work
 // once a real Business Unit exists to need it.
-export async function getConfig(tenantId: string, businessUnitId: string): Promise<Record<string, unknown> | null> {
+export async function getConfig(tenantId: string, businessUnitId: string, propertyId?: string): Promise<Record<string, unknown> | null> {
   if (!findDefinition(businessUnitId)) throw new BusinessUnitNotFoundError(businessUnitId);
   const row = await withTenant(tenantId, (tx) =>
-    tx.businessUnitInstallation.findUnique({ where: { tenantId_businessUnitId: { tenantId, businessUnitId } }, select: { settings: true } }),
+    tx.businessUnitInstallation.findFirst({
+      where: { tenantId, businessUnitId, propertyId: propertyId ?? null },
+      select: { settings: true },
+    }),
   );
   return (row?.settings as Record<string, unknown> | null) ?? null;
 }
 
-export async function setConfig(tenantId: string, businessUnitId: string, settings: Record<string, unknown>): Promise<void> {
+export async function setConfig(
+  tenantId: string,
+  businessUnitId: string,
+  settings: Record<string, unknown>,
+  propertyId?: string,
+): Promise<void> {
   if (!findDefinition(businessUnitId)) throw new BusinessUnitNotFoundError(businessUnitId);
   await withTenant(tenantId, (tx) =>
-    tx.businessUnitInstallation.update({
-      where: { tenantId_businessUnitId: { tenantId, businessUnitId } },
+    tx.businessUnitInstallation.updateMany({
+      where: { tenantId, businessUnitId, propertyId: propertyId ?? null },
       data: { settings: settings as Prisma.InputJsonValue },
     }),
   );

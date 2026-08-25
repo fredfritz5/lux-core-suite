@@ -3,9 +3,17 @@ import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertValidRoomStatusTransition } from "./roomStatusStateMachine.js";
 import { publishEvent } from "../../shared/events/outbox.js";
 import { logStaffActivity } from "../../shared/staffActivity/staffActivityLog.js";
+import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 
-async function runTransition(tx: Prisma.TransactionClient, tenantId: string, roomId: string, to: RoomStatus) {
+async function runTransition(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  roomId: string,
+  to: RoomStatus,
+  contextPropertyId?: string,
+) {
   const room = await tx.room.findUniqueOrThrow({ where: { id: roomId } });
+  assertPropertyContextMatch(room.propertyId, contextPropertyId);
   assertValidRoomStatusTransition(room.status, to);
 
   // A room passing inspection means its current cleaning task is done —
@@ -48,34 +56,40 @@ async function runTransition(tx: Prisma.TransactionClient, tenantId: string, roo
 // when called standalone (every other caller, including the reservation
 // event subscriber's now-redundant, harmless double-application of the
 // same transition).
-async function transitionRoomStatus(tenantId: string, roomId: string, to: RoomStatus, tx?: Prisma.TransactionClient) {
-  if (tx) return runTransition(tx, tenantId, roomId, to);
-  return withTenant(tenantId, (freshTx) => runTransition(freshTx, tenantId, roomId, to));
+async function transitionRoomStatus(
+  tenantId: string,
+  roomId: string,
+  to: RoomStatus,
+  tx?: Prisma.TransactionClient,
+  contextPropertyId?: string,
+) {
+  if (tx) return runTransition(tx, tenantId, roomId, to, contextPropertyId);
+  return withTenant(tenantId, (freshTx) => runTransition(freshTx, tenantId, roomId, to, contextPropertyId));
 }
 
-export const startCleaning = (tenantId: string, roomId: string) =>
-  transitionRoomStatus(tenantId, roomId, "CLEANING");
+export const startCleaning = (tenantId: string, roomId: string, contextPropertyId?: string) =>
+  transitionRoomStatus(tenantId, roomId, "CLEANING", undefined, contextPropertyId);
 
-export const submitForInspection = (tenantId: string, roomId: string) =>
-  transitionRoomStatus(tenantId, roomId, "INSPECTION");
+export const submitForInspection = (tenantId: string, roomId: string, contextPropertyId?: string) =>
+  transitionRoomStatus(tenantId, roomId, "INSPECTION", undefined, contextPropertyId);
 
-export const passInspection = (tenantId: string, roomId: string) =>
-  transitionRoomStatus(tenantId, roomId, "READY");
+export const passInspection = (tenantId: string, roomId: string, contextPropertyId?: string) =>
+  transitionRoomStatus(tenantId, roomId, "READY", undefined, contextPropertyId);
 
-export const failInspection = (tenantId: string, roomId: string) =>
-  transitionRoomStatus(tenantId, roomId, "CLEANING");
+export const failInspection = (tenantId: string, roomId: string, contextPropertyId?: string) =>
+  transitionRoomStatus(tenantId, roomId, "CLEANING", undefined, contextPropertyId);
 
-export const flagOutOfService = (tenantId: string, roomId: string) =>
-  transitionRoomStatus(tenantId, roomId, "OUT_OF_SERVICE");
+export const flagOutOfService = (tenantId: string, roomId: string, contextPropertyId?: string) =>
+  transitionRoomStatus(tenantId, roomId, "OUT_OF_SERVICE", undefined, contextPropertyId);
 
 // Unplanned — a broken AC, a flood — as opposed to flagOutOfService's
 // planned unavailability (renovation). Both return to DIRTY, not READY,
 // once resolved: the room still needs a real cleaning pass first.
-export const flagOutOfOrder = (tenantId: string, roomId: string) =>
-  transitionRoomStatus(tenantId, roomId, "OUT_OF_ORDER");
+export const flagOutOfOrder = (tenantId: string, roomId: string, contextPropertyId?: string) =>
+  transitionRoomStatus(tenantId, roomId, "OUT_OF_ORDER", undefined, contextPropertyId);
 
-export const markBackInService = (tenantId: string, roomId: string) =>
-  transitionRoomStatus(tenantId, roomId, "DIRTY");
+export const markBackInService = (tenantId: string, roomId: string, contextPropertyId?: string) =>
+  transitionRoomStatus(tenantId, roomId, "DIRTY", undefined, contextPropertyId);
 
 // Called synchronously from reservationService.ts's own transaction (via
 // the tx param) the instant a guest checks in/out — not just reactively
@@ -94,8 +108,10 @@ export const markDirty = (tenantId: string, roomId: string, tx?: Prisma.Transact
 // A supervisor (OWNER/GM) assigns a room's current cleaning task to a
 // housekeeping staff member. Not a permanent owner of the room — just who's
 // responsible for it right now. Pass userId: null to unassign.
-export async function assignRoom(tenantId: string, roomId: string, userId: string | null) {
-  return withTenant(tenantId, (tx) =>
-    tx.room.update({ where: { id: roomId }, data: { assignedToUserId: userId } }),
-  );
+export async function assignRoom(tenantId: string, roomId: string, userId: string | null, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const room = await tx.room.findUniqueOrThrow({ where: { id: roomId }, select: { propertyId: true } });
+    assertPropertyContextMatch(room.propertyId, contextPropertyId);
+    return tx.room.update({ where: { id: roomId }, data: { assignedToUserId: userId } });
+  });
 }

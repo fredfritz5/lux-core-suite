@@ -11,8 +11,27 @@ import { installUnit } from "../businessUnits/businessUnitService.js";
 import { BUSINESS_UNITS } from "../businessUnits/registry.js";
 import { seedSystemRolesForTenant, getRole } from "../roles/roleService.js";
 import { generateUniqueSlug } from "./slug.js";
+import {
+  createSubscription,
+  checkBranchLimit,
+  PlanEntitlementError,
+  BranchLimitExceededError,
+  SubscriptionPlanNotFoundError,
+} from "../subscriptions/subscriptionService.js";
 
 const router = Router();
+
+const branchSchema = z.object({
+  name: z.string().min(1),
+  address: z.string().optional(),
+  phone: z.string().optional(),
+  email: z.string().email().optional(),
+  // Per-branch Business Unit selection — omitted means "everything the
+  // signup selected overall" (falls back to the top-level businessUnitIds
+  // below), so a caller that never mentions per-branch selection gets
+  // identical behavior to before this field existed.
+  businessUnitIds: z.array(z.string()).optional(),
+});
 
 const registerTenantSchema = z.object({
   name: z.string().min(1),
@@ -25,6 +44,26 @@ const registerTenantSchema = z.object({
   // "what does your business do" wizard UI is a separate, later piece of
   // work; this field is what it would call.
   businessUnitIds: z.array(z.string()).min(1).default(["accommodation"]),
+  // Both new, both optional — omitting either preserves today's exact
+  // behavior byte-for-byte (no Subscription created, Business Units
+  // install tenant-wide) for every existing caller (Super Admin's own
+  // tenant creation, this session's test scripts, any pre-onboarding
+  // client). A real onboarding flow passes both.
+  planId: z.string().optional(),
+  // Kept for exact backward compatibility with every caller that predates
+  // multi-branch onboarding — treated as a one-element `properties` array
+  // internally. A caller that passes `properties` instead gets one Property
+  // per array entry, each with its own Business Unit installs (Phase D2.5:
+  // Branch-First Customer Experience).
+  property: z
+    .object({
+      name: z.string().min(1),
+      address: z.string().optional(),
+      phone: z.string().optional(),
+      email: z.string().email().optional(),
+    })
+    .optional(),
+  properties: z.array(branchSchema).optional(),
 });
 
 router.post(
@@ -36,8 +75,23 @@ router.post(
       return;
     }
 
+    // Normalize to one branches array up front — properties[] wins when
+    // given; the singular property (or none at all) behaves exactly as
+    // it always has, just expressed as a 0- or 1-element array.
+    let branches: z.infer<typeof branchSchema>[] = [];
+    if (parsed.data.properties) {
+      branches = parsed.data.properties;
+    } else if (parsed.data.property) {
+      const singleProperty: z.infer<typeof branchSchema> = { ...parsed.data.property, businessUnitIds: undefined };
+      branches = [singleProperty];
+    }
+
     const registeredIds = new Set(BUSINESS_UNITS.map((u) => u.id));
-    const unknownIds = parsed.data.businessUnitIds.filter((id) => !registeredIds.has(id));
+    const allRequestedIds = new Set(parsed.data.businessUnitIds);
+    for (const branch of branches) {
+      for (const id of branch.businessUnitIds ?? []) allRequestedIds.add(id);
+    }
+    const unknownIds = [...allRequestedIds].filter((id) => !registeredIds.has(id));
     if (unknownIds.length > 0) {
       res.status(400).json({ error: `Unknown business unit id(s): ${unknownIds.join(", ")}` });
       return;
@@ -50,13 +104,14 @@ router.post(
     const slug = await generateUniqueSlug(parsed.data.name);
 
     try {
-      // Tenant+Owner creation, permission seeding, role seeding, and every
-      // requested Business Unit install all happen inside one transaction
-      // now — previously these were 3 separate round-trips, so a tenant
-      // could end up half-initialized (created, but with no permissions or
-      // Business Units) if a later step threw. withTenant's existingTx
-      // param (see shared/db/tenantContext.ts) is what makes this possible
-      // without nesting a nested $transaction inside this one.
+      // Tenant+Owner creation, permission seeding, role seeding, Property
+      // creation, Business Unit installs, and Subscription+entitlement
+      // creation all happen inside one transaction — a tenant can never end
+      // up half-initialized (created, but missing permissions, its
+      // Property, its Business Units, or its Subscription) if a later step
+      // throws. withTenant's existingTx param (see shared/db/tenantContext.ts)
+      // is what makes composing installUnit/createSubscription in here
+      // possible without nesting a nested $transaction inside this one.
       const tenant = await prisma.$transaction(async (tx) => {
         const created = await tx.tenant.create({
           data: {
@@ -73,9 +128,46 @@ router.post(
         });
         await seedDefaultPermissionsForTenant(created.id, tx);
         await seedSystemRolesForTenant(created.id, tx);
-        for (const businessUnitId of parsed.data.businessUnitIds) {
-          await installUnit(created.id, businessUnitId, "ACTIVE", tx);
+
+        // A brand-new tenant has no Subscription row yet, so the branch
+        // limit is checked against the plan it's about to subscribe to
+        // (checkBranchLimit, a pure function) rather than assertBranchLimit
+        // (which looks up an existing Subscription — for POST /properties
+        // adding a branch to an already-provisioned tenant instead).
+        if (parsed.data.planId && branches.length > 0) {
+          const plan = await tx.subscriptionPlan.findUnique({ where: { id: parsed.data.planId } });
+          if (!plan) throw new SubscriptionPlanNotFoundError(parsed.data.planId);
+          checkBranchLimit(plan, 0, branches.length);
         }
+
+        // Each branch is created before its own Business Unit installs so
+        // its id is available to scope them — onboarding that creates a
+        // specific Property prefers property-scoped installation over
+        // tenant-wide (Section 14's documented rule). A branch with no
+        // explicit businessUnitIds gets the signup's overall selection —
+        // the exact one-property, tenant-wide-selection behavior every
+        // pre-D2.5 caller already relies on.
+        for (const branch of branches) {
+          const { businessUnitIds: branchUnitIds, ...propertyFields } = branch;
+          const property = await tx.property.create({ data: { tenantId: created.id, ...propertyFields } });
+          for (const businessUnitId of branchUnitIds ?? parsed.data.businessUnitIds) {
+            await installUnit(created.id, businessUnitId, "ACTIVE", tx, property.id);
+          }
+        }
+
+        // No branch at all (an internal/Super-Admin tenant with no
+        // Property yet) still gets its tenant-wide Business Unit installs,
+        // exactly as before branches existed as a concept.
+        if (branches.length === 0) {
+          for (const businessUnitId of parsed.data.businessUnitIds) {
+            await installUnit(created.id, businessUnitId, "ACTIVE", tx, undefined);
+          }
+        }
+
+        if (parsed.data.planId) {
+          await createSubscription(created.id, parsed.data.planId, [...allRequestedIds], tx);
+        }
+
         return created;
       });
 
@@ -87,6 +179,22 @@ router.post(
       // unhandled, surfacing as a raw 500 with no real explanation.
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         res.status(409).json({ error: "An account with this email already exists — sign in instead, or use a different email." });
+        return;
+      }
+      // Never silently trim the Business Unit selection to fit the plan —
+      // report exactly why the request was rejected instead.
+      if (error instanceof PlanEntitlementError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      // Same "explain, never trim" rule for branch count over the plan's
+      // maxProperties — never silently create fewer branches than requested.
+      if (error instanceof BranchLimitExceededError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      if (error instanceof SubscriptionPlanNotFoundError) {
+        res.status(400).json({ error: `No subscription plan found with id "${error.message}"` });
         return;
       }
       throw error;

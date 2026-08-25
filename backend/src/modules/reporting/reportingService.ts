@@ -25,8 +25,13 @@ interface OtaChannelRow {
 // through. Grouped by channel (not just by platform) since a property
 // can have several rooms each connected to the same OTA, and commission
 // rates/negotiated terms can differ per listing.
-export async function getOtaChannelReport(tenantId: string) {
+// propertyId, when given, scopes the report to one property's rooms —
+// previously missing entirely (every other report in this module
+// supports it; this one silently blended every property's OTA
+// performance together for a multi-property tenant).
+export async function getOtaChannelReport(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, async (tx) => {
+    const propertyFilter = propertyId ? Prisma.sql`AND r."propertyId" = ${propertyId}` : Prisma.empty;
     const rows = await tx.$queryRaw<OtaChannelRow[]>`
       SELECT
         c.id AS "channelId",
@@ -41,6 +46,7 @@ export async function getOtaChannelReport(tenantId: string) {
       JOIN "rooms" r ON r.id = c."roomId"
       LEFT JOIN "reservations" res ON res."channelId" = c.id
       LEFT JOIN "payments" p ON p."reservationId" = res.id
+      WHERE true ${propertyFilter}
       GROUP BY c.id, c.platform, r.label, c."commissionRatePercent"
       ORDER BY revenue DESC
     `;

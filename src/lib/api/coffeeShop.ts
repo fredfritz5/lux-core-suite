@@ -1,0 +1,62 @@
+import { api } from "./client";
+
+export interface CoffeeShopCounter {
+  id: string;
+  name: string;
+  description: string | null;
+  isActive: boolean;
+  displayOrder: number;
+  createdAt: string;
+}
+
+export interface CoffeeShopSeatingArea {
+  id: string;
+  name: string;
+  description: string | null;
+  capacity: number;
+  isActive: boolean;
+  displayOrder: number;
+  createdAt: string;
+}
+
+export interface CoffeeShopDashboardStats {
+  counterCount: number;
+  seatingAreaCount: number;
+  menuCategoryCount: number;
+  itemCount: number;
+  activeItemCount: number;
+  modifierGroupCount: number;
+}
+
+export function getCoffeeShopDashboard() {
+  return api.get<CoffeeShopDashboardStats>("/coffee-shop/dashboard");
+}
+
+export function listCounters() {
+  return api.get<CoffeeShopCounter[]>("/coffee-shop/counters");
+}
+export function createCounter(input: { name: string; description?: string; displayOrder?: number }) {
+  return api.post<CoffeeShopCounter>("/coffee-shop/counters", input);
+}
+export function updateCounter(id: string, input: Partial<{ name: string; description: string; displayOrder: number; isActive: boolean }>) {
+  return api.patch<CoffeeShopCounter>(`/coffee-shop/counters/${id}`, input);
+}
+export function deleteCounter(id: string) {
+  return api.delete<void>(`/coffee-shop/counters/${id}`);
+}
+
+export function listSeatingAreas() {
+  return api.get<CoffeeShopSeatingArea[]>("/coffee-shop/seating-areas");
+}
+export function createSeatingArea(input: { name: string; description?: string; capacity?: number; displayOrder?: number }) {
+  return api.post<CoffeeShopSeatingArea>("/coffee-shop/seating-areas", input);
+}
+export function updateSeatingArea(
+  id: string,
+  input: Partial<{ name: string; description: string; capacity: number; displayOrder: number; isActive: boolean }>,
+) {
+  return api.patch<CoffeeShopSeatingArea>(`/coffee-shop/seating-areas/${id}`, input);
+}
+export function deleteSeatingArea(id: string) {
+  return api.delete<void>(`/coffee-shop/seating-areas/${id}`);
+}

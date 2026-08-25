@@ -3,9 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Receipt } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
-import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
-import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import { listReservations } from "@/lib/api/reservations";
 import { listPayments } from "@/lib/api/payments";
 import { useNavForRole } from "@/lib/role-nav";
@@ -13,11 +12,7 @@ import { currency } from "@/lib/format";
 
 export const Route = createFileRoute("/dashboard/invoices")({
   head: () => ({ meta: [{ title: "Invoices — Admin" }, { name: "robots", content: "noindex" }] }),
-  component: () => (
-    <PropertyProvider>
-      <InvoicesPage />
-    </PropertyProvider>
-  ),
+  component: () => <InvoicesPage />,
 });
 
 function nights(checkIn: string, checkOut: string) {
@@ -62,13 +57,12 @@ function InvoicesPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <Receipt className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Invoices</h1>
         </div>
-        <PropertySwitcher />
       </div>
       <p className="mt-2 text-sm text-subtle">
         Each stay's folio — estimated total based on the room rate, what's been collected, and what's outstanding.

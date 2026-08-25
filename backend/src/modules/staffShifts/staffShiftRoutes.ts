@@ -10,12 +10,18 @@ import {
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 
 const router = Router();
+
+function isNotFoundError(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
+}
 
 router.get(
   "/staff-shifts",
   requireAuth,
+  attachPropertyContext,
   requirePermission("staff"),
   asyncHandler(async (req, res) => {
     const date = typeof req.query.date === "string" ? req.query.date : undefined;
@@ -23,8 +29,7 @@ router.get(
       res.status(400).json({ error: "date is required" });
       return;
     }
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
-    const shifts = await listStaffShifts(req.auth!.tenantId, { propertyId, date });
+    const shifts = await listStaffShifts(req.auth!.tenantId, { propertyId: req.propertyContext?.propertyId, date });
     res.json(shifts);
   }),
 );
@@ -40,6 +45,7 @@ const createSchema = z.object({
 router.post(
   "/staff-shifts",
   requireAuth,
+  attachPropertyContext,
   requirePermission("staff"),
   asyncHandler(async (req, res) => {
     const parsed = createSchema.safeParse(req.body);
@@ -63,6 +69,7 @@ router.post(
 router.patch(
   "/staff-shifts/:id/attendance",
   requireAuth,
+  attachPropertyContext,
   requirePermission("staff"),
   asyncHandler(async (req, res) => {
     const parsed = z.object({ status: z.nativeEnum(ShiftAttendanceStatus) }).safeParse(req.body);
@@ -70,18 +77,35 @@ router.patch(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const shift = await markShiftAttendance(req.auth!.tenantId, req.params.id, parsed.data.status);
-    res.json(shift);
+    try {
+      const shift = await markShiftAttendance(req.auth!.tenantId, req.params.id, parsed.data.status, req.propertyContext?.propertyId);
+      res.json(shift);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Shift not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
 router.delete(
   "/staff-shifts/:id",
   requireAuth,
+  attachPropertyContext,
   requirePermission("staff"),
   asyncHandler(async (req, res) => {
-    await deleteStaffShift(req.auth!.tenantId, req.params.id);
-    res.status(204).end();
+    try {
+      await deleteStaffShift(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
+      res.status(204).end();
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Shift not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 

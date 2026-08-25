@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { MaintenanceCategory, MaintenancePriority, MaintenanceStatus } from "@prisma/client";
+import { MaintenanceCategory, MaintenancePriority, MaintenanceStatus, Prisma } from "@prisma/client";
 import {
   listMaintenanceTasks,
   createMaintenanceTask,
@@ -12,19 +12,24 @@ import {
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 
 const router = Router();
+
+function isNotFoundError(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
+}
 
 router.get(
   "/maintenance-tasks",
   requireAuth,
+  attachPropertyContext,
   requirePermission("maintenance_report"),
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
     const status = typeof req.query.status === "string" ? (req.query.status as MaintenanceStatus) : undefined;
     const roomId = typeof req.query.roomId === "string" ? req.query.roomId : undefined;
-    const tasks = await listMaintenanceTasks(tenantId, { propertyId, status, roomId });
+    const tasks = await listMaintenanceTasks(tenantId, { propertyId: req.propertyContext?.propertyId, status, roomId });
     res.json(tasks);
   }),
 );
@@ -45,6 +50,7 @@ const createSchema = z.object({
 router.post(
   "/maintenance-tasks",
   requireAuth,
+  attachPropertyContext,
   requirePermission("maintenance_report"),
   asyncHandler(async (req, res) => {
     const parsed = createSchema.safeParse(req.body);
@@ -63,6 +69,7 @@ router.post(
 router.patch(
   "/maintenance-tasks/:id/assign",
   requireAuth,
+  attachPropertyContext,
   requirePermission("maintenance_manage"),
   asyncHandler(async (req, res) => {
     const parsed = z.object({ userId: z.string() }).safeParse(req.body);
@@ -70,24 +77,42 @@ router.patch(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const task = await assignMaintenanceTask(req.auth!.tenantId, req.params.id, parsed.data.userId);
-    res.json(task);
+    try {
+      const task = await assignMaintenanceTask(req.auth!.tenantId, req.params.id, parsed.data.userId, req.propertyContext?.propertyId);
+      res.json(task);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Maintenance task not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
 router.patch(
   "/maintenance-tasks/:id/start",
   requireAuth,
+  attachPropertyContext,
   requirePermission("maintenance_manage"),
   asyncHandler(async (req, res) => {
-    const task = await startMaintenanceTask(req.auth!.tenantId, req.params.id);
-    res.json(task);
+    try {
+      const task = await startMaintenanceTask(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
+      res.json(task);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Maintenance task not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
 router.patch(
   "/maintenance-tasks/:id/complete",
   requireAuth,
+  attachPropertyContext,
   requirePermission("maintenance_manage"),
   asyncHandler(async (req, res) => {
     const parsed = z
@@ -97,18 +122,35 @@ router.patch(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const task = await completeMaintenanceTask(req.auth!.tenantId, req.params.id, parsed.data);
-    res.json(task);
+    try {
+      const task = await completeMaintenanceTask(req.auth!.tenantId, req.params.id, parsed.data, req.propertyContext?.propertyId);
+      res.json(task);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Maintenance task not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
 router.patch(
   "/maintenance-tasks/:id/cancel",
   requireAuth,
+  attachPropertyContext,
   requirePermission("maintenance_manage"),
   asyncHandler(async (req, res) => {
-    const task = await cancelMaintenanceTask(req.auth!.tenantId, req.params.id);
-    res.json(task);
+    try {
+      const task = await cancelMaintenanceTask(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
+      res.json(task);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Maintenance task not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 

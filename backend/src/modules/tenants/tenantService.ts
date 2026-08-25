@@ -1,17 +1,23 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "../../shared/db/prisma.js";
 import { generateUniqueSlug } from "./slug.js";
-import type { TenantPlan } from "@prisma/client";
 
+// Platform Consolidation audit note: this function currently has no
+// callers anywhere in the backend (tenant creation actually happens via
+// direct prisma.tenant.create calls in tenantRoutes.ts/superAdminRoutes.ts) —
+// it referenced a TenantPlan type and a User.name field that don't exist
+// in the schema (no Subscription/plan concept exists yet; User is a bare
+// login row with no name field), which is why it failed `tsc --noEmit`.
+// Left dead but type-correct rather than deleted, since a real
+// Subscription phase will likely want a single "create tenant + owner +
+// first property" helper like this one.
 export interface CreateTenantWithOwnerInput {
   name: string;
   ownerEmail: string;
-  ownerName?: string;
   // Already-hashed if the caller already has one (the verified registration
   // flow hashes it once, at request time, before the code is even sent —
   // never re-hash a password that's already a hash).
   ownerPasswordHash: string;
-  plan?: TenantPlan;
 }
 
 // The one real place a tenant, its owner, and its first property get
@@ -26,11 +32,9 @@ export async function createTenantWithOwner(input: CreateTenantWithOwnerInput) {
     data: {
       name: input.name,
       slug,
-      plan: input.plan ?? "STARTER",
       users: {
         create: {
           email: input.ownerEmail,
-          name: input.ownerName,
           passwordHash: input.ownerPasswordHash,
           role: "OWNER",
         },

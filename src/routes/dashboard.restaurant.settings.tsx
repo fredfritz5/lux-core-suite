@@ -54,7 +54,7 @@ function RestaurantSettingsPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-center gap-3">
         <SettingsIcon className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Restaurant Settings</h1>

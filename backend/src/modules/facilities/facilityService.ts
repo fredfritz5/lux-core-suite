@@ -2,6 +2,7 @@ import { Prisma, FacilityType, FacilityPricingMode } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { withFacilityLock, FacilityLockError } from "../../shared/redis/roomLock.js";
 import { findOrCreateGuest, type GuestInput } from "../guests/guestService.js";
+import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 
 const EXCLUSION_VIOLATION_SQLSTATE = "23P01";
 
@@ -54,14 +55,25 @@ export async function createFacility(tenantId: string, input: CreateFacilityInpu
   });
 }
 
-export async function deleteFacility(tenantId: string, facilityId: string) {
-  return withTenant(tenantId, (tx) => tx.facility.delete({ where: { id: facilityId } }));
+export async function deleteFacility(tenantId: string, facilityId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const facility = await tx.facility.findUniqueOrThrow({ where: { id: facilityId }, select: { propertyId: true } });
+    assertPropertyContextMatch(facility.propertyId, contextPropertyId);
+    return tx.facility.delete({ where: { id: facilityId } });
+  });
 }
 
-export async function listFacilityBookings(tenantId: string, facilityId?: string) {
+// propertyId, when given, filters via the Facility relation (Booking
+// itself has no propertyId column of its own) — lets a caller list every
+// booking at one property, not just one they already know a facilityId
+// for.
+export async function listFacilityBookings(tenantId: string, facilityId?: string, propertyId?: string) {
   return withTenant(tenantId, (tx) =>
     tx.facilityBooking.findMany({
-      where: facilityId ? { facilityId } : undefined,
+      where: {
+        facilityId,
+        facility: propertyId ? { propertyId } : undefined,
+      },
       include: { facility: true, guest: true },
       orderBy: { startsAt: "desc" },
     }),
@@ -74,6 +86,7 @@ interface CreateFacilityBookingInput {
   guest: GuestInput;
   startsAt: Date;
   endsAt: Date;
+  contextPropertyId?: string;
 }
 
 // The facility-booking counterpart to createReservation(): same shape
@@ -83,6 +96,9 @@ interface CreateFacilityBookingInput {
 export async function createFacilityBooking(input: CreateFacilityBookingInput) {
   return withFacilityLock(input.facilityId, () =>
     withTenant(input.tenantId, async (tx) => {
+      const facility = await tx.facility.findUniqueOrThrow({ where: { id: input.facilityId }, select: { propertyId: true } });
+      assertPropertyContextMatch(facility.propertyId, input.contextPropertyId);
+
       const guestRecord = await findOrCreateGuest(tx, input.tenantId, input.guest);
 
       try {
@@ -109,10 +125,15 @@ export async function createFacilityBooking(input: CreateFacilityBookingInput) {
   );
 }
 
-export async function cancelFacilityBooking(tenantId: string, bookingId: string) {
-  return withTenant(tenantId, (tx) =>
-    tx.facilityBooking.update({ where: { id: bookingId }, data: { status: "CANCELLED" } }),
-  );
+export async function cancelFacilityBooking(tenantId: string, bookingId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const booking = await tx.facilityBooking.findUniqueOrThrow({
+      where: { id: bookingId },
+      include: { facility: { select: { propertyId: true } } },
+    });
+    assertPropertyContextMatch(booking.facility.propertyId, contextPropertyId);
+    return tx.facilityBooking.update({ where: { id: bookingId }, data: { status: "CANCELLED" } });
+  });
 }
 
 export async function checkFacilityAvailability(

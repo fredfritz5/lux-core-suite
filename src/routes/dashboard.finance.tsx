@@ -2,9 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, PiggyBank } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
-import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
-import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import { getAccountingSummary } from "@/lib/api/accounting";
 import { listPayments } from "@/lib/api/payments";
 import { listPurchaseOrders } from "@/lib/api/suppliers";
@@ -13,11 +12,7 @@ import { currency } from "@/lib/format";
 
 export const Route = createFileRoute("/dashboard/finance")({
   head: () => ({ meta: [{ title: "Finance — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
-  component: () => (
-    <PropertyProvider>
-      <FinancePage />
-    </PropertyProvider>
-  ),
+  component: () => <FinancePage />,
 });
 
 // The front door of the Finance section — a small overview built entirely
@@ -58,13 +53,12 @@ function FinancePage() {
   const outstandingTotal = outstandingOrders.reduce((sum, po) => sum + Number(po.amount), 0);
 
   return (
-    <OpsShell brand="Hospitality" role={`Finance · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Finance · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <PiggyBank className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Finance</h1>
         </div>
-        <PropertySwitcher />
       </div>
       <p className="mt-2 text-sm text-subtle">
         Where the money stands right now. For the full detail, see{" "}

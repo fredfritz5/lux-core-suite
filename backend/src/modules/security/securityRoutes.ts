@@ -5,6 +5,7 @@ import { createSecurityLog, listSecurityLogs, resolveSecurityLog } from "./secur
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 
 const router = Router();
 
@@ -15,10 +16,10 @@ function isNotFoundError(error: unknown): boolean {
 router.get(
   "/security-logs",
   requireAuth,
+  attachPropertyContext,
   requirePermission("security"),
   asyncHandler(async (req, res) => {
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
-    res.json(await listSecurityLogs(req.auth!.tenantId, propertyId));
+    res.json(await listSecurityLogs(req.auth!.tenantId, req.propertyContext?.propertyId));
   }),
 );
 
@@ -31,6 +32,7 @@ const createSecurityLogSchema = z.object({
 router.post(
   "/security-logs",
   requireAuth,
+  attachPropertyContext,
   requirePermission("security_create"),
   asyncHandler(async (req, res) => {
     const parsed = createSecurityLogSchema.safeParse(req.body);
@@ -46,13 +48,14 @@ router.post(
 router.patch(
   "/security-logs/:id/resolve",
   requireAuth,
+  attachPropertyContext,
   requirePermission("security"),
   asyncHandler(async (req, res) => {
     try {
-      const log = await resolveSecurityLog(req.auth!.tenantId, req.params.id);
+      const log = await resolveSecurityLog(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
       res.json(log);
     } catch (error) {
-      if (isNotFoundError(error)) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Security log not found" });
         return;
       }

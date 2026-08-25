@@ -1,73 +1,29 @@
 import { Router } from "express";
 import { z } from "zod";
-import { RoomCategory, BedType, RoomAmenity } from "@prisma/client";
+import { RoomCategory, BedType, RoomAmenity, Prisma } from "@prisma/client";
 import { withTenant } from "../../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../../shared/http/asyncHandler.js";
 import { requireAuth } from "../../auth/authMiddleware.js";
 import { requirePermission } from "../../permissions/permissionMiddleware.js";
-import { deleteProperty, PropertyHasHistoryError } from "../../tenants/propertyService.js";
+import { assertPropertyContextMatch, PropertyMismatchError } from "../../../shared/http/propertyContext.js";
 
-// Properties, Room Types, and Rooms — relocated from tenantRoutes.ts
-// (which used to hold these alongside genuine Organization-level concerns
-// like tenant signup and Staff CRUD). Property/Room/RoomType only mean
-// anything to an organization that rents out physical rooms — that's the
-// Accommodation business unit specifically, not every organization on the
-// platform, so these routes are owned and mounted by Accommodation's own
-// definition (see ../accommodation.ts) instead of being always-on. Every
-// handler below is unchanged from its original tenantRoutes.ts form —
-// this is a relocation, not a rewrite. Gating on Accommodation being
-// installed happens where this router is mounted (see
-// ../accommodation.ts's use of gateRouter), not in this file.
+function isNotFoundError(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
+}
+
+// Room Types and Rooms — relocated from tenantRoutes.ts (which used to
+// hold these alongside genuine Organization-level concerns like tenant
+// signup and Staff CRUD). A room/room-type only means anything to an
+// organization that rents out physical rooms — that's the Accommodation
+// business unit specifically, not every organization on the platform, so
+// these routes are owned and mounted by Accommodation's own definition
+// (see ../accommodation.ts) via gateRouter, unlike Property CRUD itself
+// (Platform Consolidation Phase B moved that to
+// ../../properties/propertyRoutes.ts, mounted always-on in server.ts —
+// a Property is a physical location, not an Accommodation-specific
+// concept, and gating its creation behind Accommodation being installed
+// was a real regression this split fixes).
 const router = Router();
-
-router.post(
-  "/properties",
-  requireAuth,
-  requirePermission("properties"),
-  asyncHandler(async (req, res) => {
-    const parsed = z.object({ name: z.string().min(1) }).safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.flatten() });
-      return;
-    }
-
-    const tenantId = req.auth!.tenantId;
-    const property = await withTenant(tenantId, (tx) =>
-      tx.property.create({ data: { tenantId, name: parsed.data.name } }),
-    );
-    res.status(201).json(property);
-  }),
-);
-
-router.get(
-  "/properties",
-  requireAuth,
-  asyncHandler(async (req, res) => {
-    const tenantId = req.auth!.tenantId;
-    const properties = await withTenant(tenantId, (tx) =>
-      tx.property.findMany({ orderBy: { createdAt: "asc" } }),
-    );
-    res.json(properties);
-  }),
-);
-
-router.delete(
-  "/properties/:id",
-  requireAuth,
-  requirePermission("properties"),
-  asyncHandler(async (req, res) => {
-    try {
-      await deleteProperty(req.auth!.tenantId, req.params.id);
-      res.status(204).end();
-    } catch (error) {
-      if (error instanceof PropertyHasHistoryError) {
-        res.status(409).json({ error: error.message });
-        return;
-      }
-      throw error;
-    }
-  }),
-);
 
 // Every field below optional except propertyId/name/basePrice — a room
 // type is still creatable with just those three the way it always was;
@@ -159,10 +115,20 @@ router.patch(
     }
 
     const tenantId = req.auth!.tenantId;
-    const roomType = await withTenant(tenantId, (tx) =>
-      tx.roomType.update({ where: { id: req.params.id }, data: parsed.data }),
-    );
-    res.json(roomType);
+    try {
+      const roomType = await withTenant(tenantId, async (tx) => {
+        const existing = await tx.roomType.findUniqueOrThrow({ where: { id: req.params.id }, select: { propertyId: true } });
+        assertPropertyContextMatch(existing.propertyId, req.propertyContext?.propertyId);
+        return tx.roomType.update({ where: { id: req.params.id }, data: parsed.data });
+      });
+      res.json(roomType);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Room type not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 

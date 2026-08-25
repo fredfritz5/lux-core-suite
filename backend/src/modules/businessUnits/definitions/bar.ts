@@ -1,0 +1,55 @@
+import barRoutes from "../../bar/barRoutes.js";
+import barDrinkRoutes from "../../bar/barDrinkRoutes.js";
+import { gateRouter } from "../businessUnitMiddleware.js";
+import type { BusinessUnitDefinition } from "../businessUnitContract.js";
+
+// EPIC 7 Phase 1 — the first Business Unit built with no pre-existing
+// placeholder to convert (unlike Restaurant/Spa/Gym/Conference & Events/
+// Coffee Shop, all of which started as a self-labeled "not yet
+// implemented" entry already sitting in registry.ts). This file is new,
+// and registry.ts itself needed a real edit to register it — the
+// registry's own design already anticipated this exact situation.
+//
+// Deliberately standalone-capable: every model in barService.ts/
+// barDrinkService.ts is tenantId-only, no propertyId, no dependency on
+// Accommodation. No FacilityType collision exists for bar/lounge in the
+// pre-existing generic Facility system.
+//
+// Tables and seats are two distinct seating concepts a bar genuinely
+// needs (sitting at a table vs. sitting at the bar counter itself) —
+// see barService.ts's header comment for why both block area deletion.
+// BarDrink.isAlcoholic is Phase 1's minimal, concrete response to the
+// "implement jurisdiction-appropriate legal/compliance controls"
+// instruction — a real data flag for later phases to act on, not
+// enforcement logic itself (nothing to enforce against yet — no ordering
+// flow exists this phase).
+//
+// No bar POS/tabs, inventory/recipes, or Guest Portal exposure yet — all
+// later phases (2-5). customerPortal stays empty this phase.
+export const barBusinessUnit: BusinessUnitDefinition = {
+  id: "bar",
+  name: "Bar & Lounge",
+  description: "Areas, tables, seats, and drinks for organizations that run a bar or lounge — with or without Accommodation.",
+  icon: "Martini",
+  navigation: [
+    { label: "Dashboard", to: "/dashboard/bar", icon: "LayoutDashboard", section: "Business Units", roles: ["OWNER", "GM"], resource: "bar.dashboard.view" },
+    { label: "Areas", to: "/dashboard/bar/areas", icon: "DoorOpen", section: "Business Units", roles: ["OWNER", "GM"], resource: "bar.areas.view" },
+    { label: "Seating", to: "/dashboard/bar/seating", icon: "Armchair", section: "Business Units", roles: ["OWNER", "GM"], resource: "bar.seating.view" },
+    { label: "Drinks", to: "/dashboard/bar/drinks", icon: "Martini", section: "Business Units", roles: ["OWNER", "GM"], resource: "bar.drinks.view" },
+    { label: "Drink Categories", to: "/dashboard/bar/drink-categories", icon: "Tags", section: "Business Units", roles: ["OWNER", "GM"], resource: "bar.drinks.view" },
+    { label: "Settings", to: "/dashboard/bar/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
+  ],
+  resources: [
+    { key: "bar.dashboard.view", label: "Bar — dashboard", tier: "view" },
+    { key: "bar.areas.view", label: "Bar — areas (view)", tier: "view" },
+    { key: "bar.areas.manage", label: "Bar — areas (manage)", tier: "manage" },
+    { key: "bar.seating.view", label: "Bar — seating (view)", tier: "view" },
+    { key: "bar.seating.manage", label: "Bar — seating (manage)", tier: "manage" },
+    { key: "bar.drinks.view", label: "Bar — drinks (view)", tier: "view" },
+    { key: "bar.drinks.manage", label: "Bar — drinks (manage)", tier: "manage" },
+  ],
+  routers: [gateRouter("bar", barRoutes), gateRouter("bar", barDrinkRoutes)],
+  customerPortal: [],
+  subscription: { tier: "addon", requiresSubscription: true },
+  order: 3,
+};

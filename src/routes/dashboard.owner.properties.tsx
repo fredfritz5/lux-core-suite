@@ -9,7 +9,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
 
 export const Route = createFileRoute("/dashboard/owner/properties")({
-  head: () => ({ meta: [{ title: "Properties — Owner" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Branches — Owner" }, { name: "robots", content: "noindex" }] }),
   component: OwnerPropertiesPage,
 });
 
@@ -40,14 +40,14 @@ function OwnerPropertiesPage() {
   const busy = properties.isLoading || roomTypes.isLoading || rooms.isLoading;
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-center gap-3">
         <Building2 className="h-5 w-5 text-primary" />
-        <h1 className="font-sans text-2xl font-semibold tracking-tight">Properties</h1>
+        <h1 className="font-sans text-2xl font-semibold tracking-tight">Branches</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Every property in your portfolio, its room types and current inventory. Add or edit inventory from
-        Operations → Properties.
+        Every branch in your portfolio, its room types and current inventory. Add or edit inventory from
+        Operations → Branches.
       </p>
 
       {busy ? (
@@ -55,7 +55,7 @@ function OwnerPropertiesPage() {
           <Loader2 className="h-6 w-6 animate-spin text-subtle" />
         </div>
       ) : byProperty.length === 0 ? (
-        <p className="mt-8 text-sm text-subtle">No properties yet.</p>
+        <p className="mt-8 text-sm text-subtle">No branches yet.</p>
       ) : (
         <div className="mt-8 grid gap-6 md:grid-cols-2">
           {byProperty.map(({ property, roomTypes: types, rooms: propertyRooms }) => (

@@ -1,4 +1,5 @@
 import {
+  Armchair,
   BarChart3,
   BedDouble,
   Boxes,
@@ -11,23 +12,30 @@ import {
   Coffee,
   ConciergeBell,
   CreditCard,
+  DoorOpen,
   Dumbbell,
   Gauge,
   IdCard,
   Inbox,
   Landmark,
+  LayoutDashboard,
   ListChecks,
+  MapPin,
+  Martini,
   PackageSearch,
   PiggyBank,
   Radio,
   Receipt,
+  Route,
   Settings,
   ShieldAlert,
   Shirt,
   Sparkles,
+  Tags,
   Truck,
   Users,
   UtensilsCrossed,
+  Waves,
   Wallet,
   Wrench,
   Zap,
@@ -35,7 +43,8 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import type { UserRole } from "@/lib/api/types";
 import { getMyPermissions, type Resource } from "@/lib/api/permissions";
-import { getMyBusinessUnits, type NavContribution } from "@/lib/api/businessUnits";
+import { getMyBusinessUnits, type BusinessUnitSummary, type NavContribution } from "@/lib/api/businessUnits";
+import { usePropertyContext } from "@/hooks/use-property-context";
 
 // Single source of truth for every role-shell's sidebar. Previously each
 // dashboard (dashboard.*.tsx, dashboard.owner.*.tsx, dashboard.frontdesk.tsx,
@@ -61,13 +70,23 @@ import { getMyBusinessUnits, type NavContribution } from "@/lib/api/businessUnit
 // accommodation.ts) since they only make sense for an organization that
 // rents out physical rooms, not every organization on the platform. See
 // getNavForRole's unitNav parameter and useNavForRole below for the merge.
-type NavEntry = { label: string; to: string; icon: React.ReactNode; section: string; roles: UserRole[]; resource?: Resource };
+type NavEntry = {
+  label: string;
+  to: string;
+  icon: React.ReactNode;
+  section: string;
+  roles: UserRole[];
+  resource?: Resource;
+  // Explicit, deliberate ordering within its section — mirrors
+  // NavContribution's `order` (businessUnitContract.ts). Omitted (or
+  // equal) falls back to declaration order as a stable tiebreaker.
+  order?: number;
+};
 
 // Maps a Business Unit's `icon` string (a plain string on the wire, since a
-// backend module can't ship JSX) to the real lucide-react component. Only
-// covers icons Accommodation actually uses today — a future unit
-// contributing an icon not listed here needs one line added, same as
-// importing any other icon into this file.
+// backend module can't ship JSX) to the real lucide-react component. A
+// future unit contributing an icon not listed here needs one line added,
+// same as importing any other icon into this file.
 const ICON_MAP: Record<string, React.ReactNode> = {
   IdCard: <IdCard className="h-4 w-4" />,
   CalendarCheck: <CalendarCheck className="h-4 w-4" />,
@@ -79,16 +98,35 @@ const ICON_MAP: Record<string, React.ReactNode> = {
   Dumbbell: <Dumbbell className="h-4 w-4" />,
   CalendarRange: <CalendarRange className="h-4 w-4" />,
   Coffee: <Coffee className="h-4 w-4" />,
+  LayoutDashboard: <LayoutDashboard className="h-4 w-4" />,
+  DoorOpen: <DoorOpen className="h-4 w-4" />,
+  Users: <Users className="h-4 w-4" />,
+  Boxes: <Boxes className="h-4 w-4" />,
+  Settings: <Settings className="h-4 w-4" />,
+  CreditCard: <CreditCard className="h-4 w-4" />,
+  Wrench: <Wrench className="h-4 w-4" />,
+  Tags: <Tags className="h-4 w-4" />,
+  ListChecks: <ListChecks className="h-4 w-4" />,
+  Martini: <Martini className="h-4 w-4" />,
+  Armchair: <Armchair className="h-4 w-4" />,
+  Shirt: <Shirt className="h-4 w-4" />,
+  Waves: <Waves className="h-4 w-4" />,
+  Truck: <Truck className="h-4 w-4" />,
+  Route: <Route className="h-4 w-4" />,
+  MapPin: <MapPin className="h-4 w-4" />,
 };
 
 // The order sections appear in the sidebar. Static entries and
 // business-unit-contributed entries are merged and grouped by this order
-// (see getNavForRole) — a unit contributing to an existing section (e.g.
-// Accommodation into "Operations"/"Property") lands its entries after that
-// section's static ones, not interleaved at their old exact positions; a
-// minor, acceptable reordering within the same visual grouping, not a
-// change to which links exist or who can see them.
-const SECTION_ORDER = ["Portfolio", "Operations", "Property", "Finance", "Insights", "Setup"];
+// (see getNavForRole). Every Business Unit's own contributed nav (Restaurant,
+// Spa, Accommodation's Front Desk/Reservations/Rooms/OTA Channels, etc.)
+// lives in "Business Units" — Accommodation is deliberately not
+// special-cased into "Branch"; it's simply one Business Unit among ten.
+// "Branch" (internally still the Property model — Phase D2.5's
+// customer-facing terminology, not a schema rename) keeps genuinely
+// installation-independent platform concepts (Branches, Facilities) that
+// exist regardless of which Business Units are installed.
+const SECTION_ORDER = ["Portfolio", "Overview", "Branch", "Business Units", "Operations", "Finance", "Insights", "Management"];
 
 function sectionRank(section: string): number {
   const i = SECTION_ORDER.indexOf(section);
@@ -116,11 +154,18 @@ const NAV: NavEntry[] = [
   { label: "Portfolio Analytics", to: "/dashboard/owner/analytics", icon: <BarChart3 className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
   { label: "Owner Staff", to: "/dashboard/owner/staff", icon: <Users className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
 
+  // Overview — the one cross-cutting landing page, its own section so it
+  // doesn't get lost among "Operations"'s per-department pages.
+  { label: "Dashboard", to: "/dashboard", icon: <BarChart3 className="h-4 w-4" />, section: "Overview", roles: ["OWNER", "GM", "ACCOUNTING", "AI_SERVICE"], resource: "reports" },
+
   // Operations — the day-to-day, per-property work.
-  { label: "Dashboard", to: "/dashboard", icon: <BarChart3 className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "ACCOUNTING", "AI_SERVICE"], resource: "reports" },
   { label: "Guest Requests", to: "/dashboard/guest-requests", icon: <Inbox className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "guest_requests_queue" },
   { label: "Housekeeping", to: "/dashboard/housekeeping", icon: <ClipboardList className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "HOUSEKEEPING"], resource: "housekeeping" },
-  { label: "Kitchen", to: "/dashboard/kitchen", icon: <ChefHat className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "KITCHEN", "FRONT_DESK"], resource: "kitchen_orders" },
+  // Label reads "Orders" — this is the real order-taking system (legacy
+  // MenuItem/KitchenOrder model), just mislabeled in nav before Phase C.
+  // Route/resource stay /dashboard/kitchen and kitchen_orders — nothing
+  // forces the URL to match the label, so no redirect is needed.
+  { label: "Orders", to: "/dashboard/kitchen", icon: <ChefHat className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "KITCHEN", "FRONT_DESK"], resource: "kitchen_orders" },
   { label: "Laundry", to: "/dashboard/laundry", icon: <Shirt className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "LAUNDRY", "FRONT_DESK"], resource: "laundry_request" },
   { label: "Security", to: "/dashboard/security", icon: <ShieldAlert className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "SECURITY"], resource: "security" },
   { label: "Maintenance", to: "/dashboard/maintenance", icon: <Wrench className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING", "SECURITY"], resource: "maintenance_report" },
@@ -130,8 +175,14 @@ const NAV: NavEntry[] = [
   { label: "Guests", to: "/dashboard/guests", icon: <Users className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK"] },
   { label: "Staff", to: "/dashboard/staff", icon: <CalendarClock className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM"], resource: "staff" },
 
-  // Property — setup and inventory, Owner/GM only.
-  { label: "Facilities", to: "/dashboard/facilities", icon: <CalendarRange className="h-4 w-4" />, section: "Property", roles: ["OWNER", "GM"], resource: "facilities_manage" },
+  // Property — setup and inventory, Owner/GM only. Properties itself is
+  // platform-level (a physical location, not an Accommodation-specific
+  // concept — see backend/src/modules/properties/propertyRoutes.ts), so
+  // it lives here in the static nav rather than in Accommodation's own
+  // contributed navigation, and is reachable regardless of which
+  // Business Units an organization has installed.
+  { label: "Branches", to: "/dashboard/properties", icon: <Building2 className="h-4 w-4" />, section: "Branch", roles: ["OWNER", "GM"], resource: "properties" },
+  { label: "Facilities", to: "/dashboard/facilities", icon: <CalendarRange className="h-4 w-4" />, section: "Branch", roles: ["OWNER", "GM"], resource: "facilities_manage" },
 
   // Finance
   { label: "Finance", to: "/dashboard/finance", icon: <Landmark className="h-4 w-4" />, section: "Finance", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "finance" },
@@ -144,11 +195,19 @@ const NAV: NavEntry[] = [
   // Insights
   { label: "Analytics", to: "/dashboard/analytics", icon: <BarChart3 className="h-4 w-4" />, section: "Insights", roles: ["OWNER", "GM"] },
 
-  // Setup
-  { label: "Automation", to: "/dashboard/automation", icon: <Zap className="h-4 w-4" />, section: "Setup", roles: ["OWNER", "GM"], resource: "automation" },
-  { label: "Settings", to: "/dashboard/settings", icon: <Settings className="h-4 w-4" />, section: "Setup", roles: ["OWNER", "GM"], resource: "settings" },
-  { label: "Staff Permissions", to: "/dashboard/permissions", icon: <ShieldAlert className="h-4 w-4" />, section: "Setup", roles: ["OWNER"] },
+  // Management
+  { label: "Subscription & Business Units", to: "/dashboard/subscription", icon: <Boxes className="h-4 w-4" />, section: "Management", roles: ["OWNER"] },
+  { label: "Automation", to: "/dashboard/automation", icon: <Zap className="h-4 w-4" />, section: "Management", roles: ["OWNER", "GM"], resource: "automation" },
+  { label: "Settings", to: "/dashboard/settings", icon: <Settings className="h-4 w-4" />, section: "Management", roles: ["OWNER", "GM"], resource: "settings" },
+  { label: "Staff Permissions", to: "/dashboard/permissions", icon: <ShieldAlert className="h-4 w-4" />, section: "Management", roles: ["OWNER"] },
 ];
+
+// A Business-Unit-contributed item's parent — lets OpsShell collapse an
+// entire unit's nav entries under one clickable dropdown header instead of
+// listing every entry flat under "Operations." Static NAV entries have no
+// group (rendered exactly as before); only unit-contributed entries do.
+export type NavGroup = { id: string; label: string; icon: React.ReactNode };
+export type RenderedNavItem = { label: string; to: string; icon: React.ReactNode; section: string; group?: NavGroup };
 
 // grantedResources comes from GET /my-permissions — for OWNER and
 // AI_SERVICE that's every resource (they're never actually checked
@@ -158,23 +217,56 @@ const NAV: NavEntry[] = [
 // old static role check (Guests, Invoices, Analytics — pages with no
 // backend permission of their own yet).
 //
-// unitNav is every installed+enabled Business Unit's own contributed nav
-// (from GET /my-business-units) — filtered by the exact same
-// resource-then-roles rule as the static NAV, then merged in and grouped
-// by section alongside it. An organization with no Accommodation
-// installed simply never has its entries pass this filter, since it has
-// no BusinessUnitInstallation row for "accommodation" to have contributed
-// them from in the first place.
-export function getNavForRole(role: UserRole, grantedResources: ReadonlySet<string> = new Set(), unitNav: NavContribution[] = []) {
-  const staticEntries = NAV.filter((entry) => (entry.resource ? grantedResources.has(entry.resource) : entry.roles.includes(role))).map(
-    ({ label, to, icon, section }) => ({ label, to, icon, section }),
-  );
+// units is every installed+enabled Business Unit (from GET
+// /my-business-units) with its own contributed nav still attached — each
+// unit's entries are filtered by the exact same resource-then-roles rule
+// as the static NAV, then tagged with that unit's id/name/icon as a
+// `group` so OpsShell can render them as one collapsible dropdown instead
+// of flattening every unit's pages into one long list (Restaurant alone
+// contributes 6 entries; a tenant with several units installed would
+// otherwise bury "Operations" under dozens of flat links). An organization
+// with no Accommodation installed simply never has its entries pass this
+// filter, since it has no BusinessUnitInstallation row for "accommodation"
+// to have contributed them from in the first place.
+type RankedNavItem = RenderedNavItem & { order: number; index: number };
 
-  const unitEntries = unitNav
-    .filter((entry) => (entry.resource ? grantedResources.has(entry.resource) : entry.roles.includes(role)))
-    .map(({ label, to, icon, section }) => ({ label, to, icon: ICON_MAP[icon] ?? null, section }));
+export function getNavForRole(
+  role: UserRole,
+  grantedResources: ReadonlySet<string> = new Set(),
+  units: Pick<BusinessUnitSummary, "id" | "name" | "icon" | "navigation" | "order">[] = [],
+): RenderedNavItem[] {
+  const staticEntries: RankedNavItem[] = NAV.filter((entry) =>
+    entry.resource ? grantedResources.has(entry.resource) : entry.roles.includes(role),
+  ).map((entry, index) => ({ label: entry.label, to: entry.to, icon: entry.icon, section: entry.section, order: entry.order ?? 0, index }));
 
-  return [...staticEntries, ...unitEntries].sort((a, b) => sectionRank(a.section) - sectionRank(b.section));
+  // Installed units are flattened in their own deliberate order (§ 20 —
+  // Accommodation, Restaurant, Bar & Lounge, ...), not registry/install
+  // order, so an org that installed Spa before Restaurant still sees
+  // Restaurant's group above Spa's in the sidebar.
+  const sortedUnits = [...units].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+  let declarationIndex = staticEntries.length;
+  const unitEntries: RankedNavItem[] = sortedUnits.flatMap((unit) => {
+    const group: NavGroup = { id: unit.id, label: unit.name, icon: ICON_MAP[unit.icon] ?? null };
+    return unit.navigation
+      .filter((entry: NavContribution) => (entry.resource ? grantedResources.has(entry.resource) : entry.roles.includes(role)))
+      .map((entry) => ({
+        label: entry.label,
+        to: entry.to,
+        icon: ICON_MAP[entry.icon] ?? null,
+        section: entry.section,
+        group,
+        order: entry.order ?? 0,
+        index: declarationIndex++,
+      }));
+  });
+
+  // Three-way stable sort: section (SECTION_ORDER), then each entry's own
+  // explicit `order`, then declaration order as the final tiebreaker —
+  // matches businessUnitContract.ts's NavContribution.order contract.
+  return [...staticEntries, ...unitEntries]
+    .sort((a, b) => sectionRank(a.section) - sectionRank(b.section) || a.order - b.order || a.index - b.index)
+    .map(({ label, to, icon, section, group }) => ({ label, to, icon, section, group }));
 }
 
 // The hook every page actually uses — fetches the signed-in user's own
@@ -183,12 +275,22 @@ export function getNavForRole(role: UserRole, grantedResources: ReadonlySet<stri
 // the old plain getNavForRole(role) call everywhere: nav visibility is
 // live/configurable now, not a hardcoded mapping baked into the frontend
 // bundle.
+//
+// Reads the current Current Property Context (usePropertyContext, set by
+// PropertyProvider wrapping /dashboard) so a multi-property org's sidebar
+// reflects only what's installed at the property currently selected — "All
+// properties" (filterPropertyId undefined) keeps today's tenant-wide-only
+// behavior. Requires this hook to only be called from within the /dashboard
+// tree, same as every other page already assumes.
 export function useNavForRole(role: UserRole) {
+  const { filterPropertyId } = usePropertyContext();
   const { data: permissionsData } = useQuery({ queryKey: ["my-permissions"], queryFn: getMyPermissions });
-  const { data: businessUnitsData } = useQuery({ queryKey: ["my-business-units"], queryFn: getMyBusinessUnits });
+  const { data: businessUnitsData } = useQuery({
+    queryKey: ["my-business-units", filterPropertyId ?? "all"],
+    queryFn: () => getMyBusinessUnits(filterPropertyId),
+  });
   const granted = new Set<string>(permissionsData?.resources ?? []);
-  const unitNav = (businessUnitsData ?? []).flatMap((unit) => unit.navigation);
-  return getNavForRole(role, granted, unitNav);
+  return getNavForRole(role, granted, businessUnitsData ?? []);
 }
 
 // Kept for anywhere that genuinely needs "every role that can sign in as

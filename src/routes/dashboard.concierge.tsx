@@ -34,7 +34,7 @@ function ConciergePage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Concierge · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Concierge · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-center gap-3">
         <IdCard className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Concierge</h1>

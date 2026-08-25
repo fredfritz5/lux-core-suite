@@ -16,6 +16,7 @@ import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { toSafeGuest } from "../guests/guestService.js";
+import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 
 // Same reasoning as reservationRoutes.ts's copy — a Guest relation carries
 // real login credentials a booking response has no business exposing.
@@ -32,9 +33,9 @@ function isNotFoundError(error: unknown): boolean {
 router.get(
   "/facilities",
   requireAuth,
+  attachPropertyContext,
   asyncHandler(async (req, res) => {
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
-    res.json(await listFacilities(req.auth!.tenantId, propertyId));
+    res.json(await listFacilities(req.auth!.tenantId, req.propertyContext?.propertyId));
   }),
 );
 
@@ -62,6 +63,7 @@ const createFacilitySchema = z.object({
 router.post(
   "/facilities",
   requireAuth,
+  attachPropertyContext,
   requirePermission("facilities_manage"),
   asyncHandler(async (req, res) => {
     const parsed = createFacilitySchema.safeParse(req.body);
@@ -85,13 +87,14 @@ router.post(
 router.delete(
   "/facilities/:id",
   requireAuth,
+  attachPropertyContext,
   requirePermission("facilities_manage"),
   asyncHandler(async (req, res) => {
     try {
-      await deleteFacility(req.auth!.tenantId, req.params.id);
+      await deleteFacility(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
       res.status(204).end();
     } catch (error) {
-      if (isNotFoundError(error)) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Facility not found" });
         return;
       }
@@ -103,9 +106,10 @@ router.delete(
 router.get(
   "/facility-bookings",
   requireAuth,
+  attachPropertyContext,
   asyncHandler(async (req, res) => {
     const facilityId = typeof req.query.facilityId === "string" ? req.query.facilityId : undefined;
-    const bookings = await listFacilityBookings(req.auth!.tenantId, facilityId);
+    const bookings = await listFacilityBookings(req.auth!.tenantId, facilityId, req.propertyContext?.propertyId);
     res.json(bookings.map(sanitizeBooking));
   }),
 );
@@ -122,6 +126,7 @@ const createFacilityBookingSchema = z.object({
 router.post(
   "/facility-bookings",
   requireAuth,
+  attachPropertyContext,
   requirePermission("facilities_book"),
   asyncHandler(async (req, res) => {
     const parsed = createFacilityBookingSchema.safeParse(req.body);
@@ -136,11 +141,16 @@ router.post(
         guest: { name: parsed.data.guestName, phone: parsed.data.guestPhone, email: parsed.data.guestEmail },
         startsAt: parsed.data.startsAt,
         endsAt: parsed.data.endsAt,
+        contextPropertyId: req.propertyContext?.propertyId,
       });
       res.status(201).json(sanitizeBooking(booking));
     } catch (error) {
       if (error instanceof FacilityNotAvailableError || error instanceof FacilityLockError) {
         res.status(409).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Facility not found" });
         return;
       }
       throw error;
@@ -151,13 +161,14 @@ router.post(
 router.patch(
   "/facility-bookings/:id/cancel",
   requireAuth,
+  attachPropertyContext,
   requirePermission("facilities_book"),
   asyncHandler(async (req, res) => {
     try {
-      const booking = await cancelFacilityBooking(req.auth!.tenantId, req.params.id);
+      const booking = await cancelFacilityBooking(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
       res.json(booking);
     } catch (error) {
-      if (isNotFoundError(error)) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Booking not found" });
         return;
       }

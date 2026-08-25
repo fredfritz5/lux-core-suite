@@ -65,10 +65,12 @@ const PORTAL_ACCESS_RANK: Record<PortalAccessLevel, number> = { READONLY: 0, LIM
 
 // Maps a Business Unit's customerPortal section icon (a plain string on
 // the wire) to the real lucide-react component — same pattern as
-// role-nav.tsx's ICON_MAP for the staff sidebar. Only "Your Room"
-// (Accommodation's one contribution this phase) needs an entry today.
+// role-nav.tsx's ICON_MAP for the staff sidebar. Add an entry here whenever
+// a Business Unit definition's customerPortal contribution references a new
+// icon name (see e.g. restaurant.ts's "Dining" contribution).
 const PORTAL_ICON_MAP: Record<string, React.ReactNode> = {
   DoorOpen: <DoorOpen className="h-3.5 w-3.5" />,
+  UtensilsCrossed: <UtensilsCrossed className="h-3.5 w-3.5" />,
 };
 
 export const Route = createFileRoute("/account/")({

@@ -3,6 +3,8 @@ import { z } from "zod";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { attachPropertyContext, resolvePropertyOrRespond, PropertyMismatchError } from "../../shared/http/propertyContext.js";
+import { Prisma } from "@prisma/client";
 import {
   listDiningAreas,
   createDiningArea,
@@ -15,18 +17,24 @@ import {
   setTableStatus,
   deleteTable,
   getDashboardStats,
+  ParentPropertyMismatchError,
 } from "./restaurantService.js";
 
 const router = Router();
+
+function isNotFoundError(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
+}
 
 // --- Dashboard ---
 
 router.get(
   "/restaurant/dashboard",
   requireAuth,
+  attachPropertyContext,
   requirePermission("restaurant.dashboard.view"),
   asyncHandler(async (req, res) => {
-    const stats = await getDashboardStats(req.auth!.tenantId);
+    const stats = await getDashboardStats(req.auth!.tenantId, req.propertyContext?.propertyId);
     res.json(stats);
   }),
 );
@@ -36,9 +44,10 @@ router.get(
 router.get(
   "/restaurant/dining-areas",
   requireAuth,
+  attachPropertyContext,
   requirePermission("restaurant.diningAreas.view"),
   asyncHandler(async (req, res) => {
-    const areas = await listDiningAreas(req.auth!.tenantId);
+    const areas = await listDiningAreas(req.auth!.tenantId, req.propertyContext?.propertyId);
     res.json(areas);
   }),
 );
@@ -52,6 +61,7 @@ const createDiningAreaSchema = z.object({
 router.post(
   "/restaurant/dining-areas",
   requireAuth,
+  attachPropertyContext,
   requirePermission("restaurant.diningAreas.manage"),
   asyncHandler(async (req, res) => {
     const parsed = createDiningAreaSchema.safeParse(req.body);
@@ -59,7 +69,9 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const area = await createDiningArea(req.auth!.tenantId, parsed.data);
+    const propertyId = await resolvePropertyOrRespond(req, res);
+    if (!propertyId) return;
+    const area = await createDiningArea(req.auth!.tenantId, propertyId, parsed.data);
     res.status(201).json(area);
   }),
 );
@@ -74,6 +86,7 @@ const updateDiningAreaSchema = z.object({
 router.patch(
   "/restaurant/dining-areas/:id",
   requireAuth,
+  attachPropertyContext,
   requirePermission("restaurant.diningAreas.manage"),
   asyncHandler(async (req, res) => {
     const parsed = updateDiningAreaSchema.safeParse(req.body);
@@ -81,22 +94,35 @@ router.patch(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const area = await updateDiningArea(req.auth!.tenantId, req.params.id, parsed.data);
-    res.json(area);
+    try {
+      const area = await updateDiningArea(req.auth!.tenantId, req.params.id, parsed.data, req.propertyContext?.propertyId);
+      res.json(area);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Dining area not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
 router.delete(
   "/restaurant/dining-areas/:id",
   requireAuth,
+  attachPropertyContext,
   requirePermission("restaurant.diningAreas.manage"),
   asyncHandler(async (req, res) => {
     try {
-      await deleteDiningArea(req.auth!.tenantId, req.params.id);
+      await deleteDiningArea(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
       res.status(204).end();
     } catch (error) {
       if (error instanceof DiningAreaHasTablesError) {
         res.status(409).json({ error: "Remove or move this area's tables first." });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Dining area not found" });
         return;
       }
       throw error;
@@ -109,10 +135,11 @@ router.delete(
 router.get(
   "/restaurant/tables",
   requireAuth,
+  attachPropertyContext,
   requirePermission("restaurant.tables.view"),
   asyncHandler(async (req, res) => {
     const diningAreaId = typeof req.query.diningAreaId === "string" ? req.query.diningAreaId : undefined;
-    const tables = await listTables(req.auth!.tenantId, diningAreaId);
+    const tables = await listTables(req.auth!.tenantId, diningAreaId, req.propertyContext?.propertyId);
     res.json(tables);
   }),
 );
@@ -128,6 +155,7 @@ const createTableSchema = z.object({
 router.post(
   "/restaurant/tables",
   requireAuth,
+  attachPropertyContext,
   requirePermission("restaurant.tables.manage"),
   asyncHandler(async (req, res) => {
     const parsed = createTableSchema.safeParse(req.body);
@@ -135,8 +163,18 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const table = await createTable(req.auth!.tenantId, parsed.data);
-    res.status(201).json(table);
+    const propertyId = await resolvePropertyOrRespond(req, res);
+    if (!propertyId) return;
+    try {
+      const table = await createTable(req.auth!.tenantId, propertyId, parsed.data);
+      res.status(201).json(table);
+    } catch (error) {
+      if (error instanceof ParentPropertyMismatchError) {
+        res.status(400).json({ error: "That dining area does not belong to the current property." });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -151,6 +189,7 @@ const updateTableSchema = z.object({
 router.patch(
   "/restaurant/tables/:id",
   requireAuth,
+  attachPropertyContext,
   requirePermission("restaurant.tables.manage"),
   asyncHandler(async (req, res) => {
     const parsed = updateTableSchema.safeParse(req.body);
@@ -158,8 +197,16 @@ router.patch(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const table = await updateTable(req.auth!.tenantId, req.params.id, parsed.data);
-    res.json(table);
+    try {
+      const table = await updateTable(req.auth!.tenantId, req.params.id, parsed.data, req.propertyContext?.propertyId);
+      res.json(table);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Table not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -170,6 +217,7 @@ const setTableStatusSchema = z.object({
 router.patch(
   "/restaurant/tables/:id/status",
   requireAuth,
+  attachPropertyContext,
   requirePermission("restaurant.tables.manage"),
   asyncHandler(async (req, res) => {
     const parsed = setTableStatusSchema.safeParse(req.body);
@@ -177,18 +225,35 @@ router.patch(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const table = await setTableStatus(req.auth!.tenantId, req.params.id, parsed.data.status);
-    res.json(table);
+    try {
+      const table = await setTableStatus(req.auth!.tenantId, req.params.id, parsed.data.status, req.propertyContext?.propertyId);
+      res.json(table);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Table not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
 router.delete(
   "/restaurant/tables/:id",
   requireAuth,
+  attachPropertyContext,
   requirePermission("restaurant.tables.manage"),
   asyncHandler(async (req, res) => {
-    await deleteTable(req.auth!.tenantId, req.params.id);
-    res.status(204).end();
+    try {
+      await deleteTable(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
+      res.status(204).end();
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Table not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 

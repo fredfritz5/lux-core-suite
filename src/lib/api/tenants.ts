@@ -1,7 +1,24 @@
 import { api } from "./client";
 import type { BedType, Property, Room, RoomAmenity, RoomCategory, RoomType, StaffUser, TenantSettings, UserRole } from "./types";
 
-export function registerTenant(input: { name: string; ownerEmail: string; ownerPassword: string }) {
+export interface RegisterBranchInput {
+  name: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  // Omitted = this branch gets every Business Unit the signup selected
+  // overall — set explicitly only when a branch operates a narrower subset.
+  businessUnitIds?: string[];
+}
+
+export function registerTenant(input: {
+  name: string;
+  ownerEmail: string;
+  ownerPassword: string;
+  businessUnitIds?: string[];
+  planId?: string;
+  properties?: RegisterBranchInput[];
+}) {
   return api.post<TenantSettings>("/tenants", input);
 }
 
@@ -21,8 +38,15 @@ export function listProperties() {
   return api.get<Property[]>("/properties");
 }
 
-export function createProperty(name: string) {
-  return api.post<Property>("/properties", { name });
+export function createProperty(input: { name: string; address?: string; phone?: string; email?: string }) {
+  return api.post<Property>("/properties", input);
+}
+
+export function updateProperty(
+  propertyId: string,
+  input: Partial<{ name: string; address: string; phone: string; email: string; status: "ACTIVE" | "INACTIVE" }>,
+) {
+  return api.patch<Property>(`/properties/${propertyId}`, input);
 }
 
 export function deleteProperty(propertyId: string) {

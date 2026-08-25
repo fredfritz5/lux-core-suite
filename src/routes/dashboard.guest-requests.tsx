@@ -3,20 +3,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Inbox } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
-import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
-import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import { listGuestRequestsQueue } from "@/lib/api/guestRequests";
 import { useNavForRole } from "@/lib/role-nav";
 import type { GuestRequestQueueItem, GuestRequestSource } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/guest-requests")({
   head: () => ({ meta: [{ title: "Guest Requests — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
-  component: () => (
-    <PropertyProvider>
-      <GuestRequestsPage />
-    </PropertyProvider>
-  ),
+  component: () => <GuestRequestsPage />,
 });
 
 const SOURCE_LABELS: Record<GuestRequestSource, string> = {
@@ -66,13 +61,12 @@ function GuestRequestsPage() {
   const openCount = all.filter((item) => item.isOpen).length;
 
   return (
-    <OpsShell brand="Hospitality" role={`Guest Requests · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Guest Requests · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Inbox className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Guest Requests</h1>
         </div>
-        <PropertySwitcher />
       </div>
       <p className="mt-2 text-sm text-subtle">
         Every guest-initiated ask across departments, in one queue — housekeeping, concierge, room service and laundry.

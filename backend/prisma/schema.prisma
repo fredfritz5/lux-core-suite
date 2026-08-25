@@ -12,78 +12,121 @@ model Tenant {
   id                   String         @id @default(cuid())
   name                 String
   // Kept as an internal identifier only (was briefly used to build a free
-  // {slug}.platform-domain guest site — that model was abandoned 2026-07-17
+  // {slug}.platform-domain guest site â€” that model was abandoned 2026-07-17
   // in favor of every tenant requiring a real connected domain). Still
   // unique, still auto-generated at signup, just no longer a live URL.
   slug                 String         @unique
-  // The tenant's real domain — required for their guest site to actually go
+  // The tenant's real domain â€” required for their guest site to actually go
   // live (either brought by the tenant, or bought for them as a paid setup
   // step). Nullable only for the brief window between signup and that step
   // being completed, not because it's optional long-term.
   domain               String?        @unique
   createdAt            DateTime       @default(now())
-  // Set by a Super Admin to freeze a non-paying/offboarded tenant — blocks
+  // Set by a Super Admin to freeze a non-paying/offboarded tenant â€” blocks
   // staff login and the public booking API both, since the point of
   // suspension is "this account isn't operational," not just "staff can't
   // log in but guests can still book and pay."
   suspendedAt          DateTime?
   // Which facility types (event space, pool, gym, spa...) this tenant
-  // offers — the Owner turns these on directly from Settings (was a Super
+  // offers â€” the Owner turns these on directly from Settings (was a Super
   // Admin-only lever before that console was retired). Still has to
   // actually create a Facility of an enabled type for it to appear
   // anywhere; enabling a type alone shows nothing by itself.
   enabledFacilityTypes FacilityType[] @default([])
 
-  properties        Property[]
-  users             User[]
-  events            EventLog[]
-  guests            Guest[]
-  menuItems         MenuItem[]
-  kitchenOrders     KitchenOrder[]
-  laundryRequests   LaundryRequest[]
-  maintenanceTasks  MaintenanceTask[]
-  lostFoundItems    LostFoundItem[]
-  securityLogs      SecurityLog[]
-  suppliers         Supplier[]
-  purchaseOrders    PurchaseOrder[]
-  inventoryItems    InventoryItem[]
-  inventoryMovements InventoryMovement[]
-  staffShifts       StaffShift[]
-  automationRules   AutomationRule[]
-  expenses          Expense[]
-  notifications     Notification[]
-  channels          Channel[]
-  facilities        Facility[]
-  facilityBookings  FacilityBooking[]
-  guestServiceRequests GuestServiceRequest[]
-  staffActivityLogs StaffActivityLog[]
-  mediaAssets       MediaAsset[]
-  heroContent       HeroContent?
-  policyEntries     PolicyEntry[]
-  faqEntries        FaqEntry[]
-  footerContent     FooterContent?
-  rolePermissions   RolePermission[]
-  businessUnitInstallations BusinessUnitInstallation[]
-  roles             Role[]
-  restaurantDiningAreas   RestaurantDiningArea[]
-  restaurantTables        RestaurantTable[]
-  restaurantMenuCategories RestaurantMenuCategory[]
-  restaurantMenuItems     RestaurantMenuItem[]
+  properties                       Property[]
+  users                            User[]
+  events                           EventLog[]
+  guests                           Guest[]
+  menuItems                        MenuItem[]
+  kitchenOrders                    KitchenOrder[]
+  laundryRequests                  LaundryRequest[]
+  maintenanceTasks                 MaintenanceTask[]
+  lostFoundItems                   LostFoundItem[]
+  securityLogs                     SecurityLog[]
+  suppliers                        Supplier[]
+  purchaseOrders                   PurchaseOrder[]
+  inventoryItems                   InventoryItem[]
+  inventoryMovements               InventoryMovement[]
+  staffShifts                      StaffShift[]
+  automationRules                  AutomationRule[]
+  expenses                         Expense[]
+  notifications                    Notification[]
+  channels                         Channel[]
+  facilities                       Facility[]
+  facilityBookings                 FacilityBooking[]
+  guestServiceRequests             GuestServiceRequest[]
+  staffActivityLogs                StaffActivityLog[]
+  mediaAssets                      MediaAsset[]
+  heroContent                      HeroContent?
+  policyEntries                    PolicyEntry[]
+  faqEntries                       FaqEntry[]
+  footerContent                    FooterContent?
+  rolePermissions                  RolePermission[]
+  businessUnitInstallations        BusinessUnitInstallation[]
+  roles                            Role[]
+  restaurantDiningAreas            RestaurantDiningArea[]
+  restaurantTables                 RestaurantTable[]
+  restaurantMenuCategories         RestaurantMenuCategory[]
+  restaurantMenuItems              RestaurantMenuItem[]
+  spaTreatmentCategories           SpaTreatmentCategory[]
+  spaTreatments                    SpaTreatment[]
+  spaTreatmentRooms                SpaTreatmentRoom[]
+  spaTherapists                    SpaTherapist[]
+  spaTherapistAvailability         SpaTherapistAvailability[]
+  spaPackages                      SpaPackage[]
+  spaPackageItems                  SpaPackageItem[]
+  gymMembershipPlans               GymMembershipPlan[]
+  gymMembers                       GymMember[]
+  gymTrainers                      GymTrainer[]
+  gymFitnessAreas                  GymFitnessArea[]
+  gymEquipment                     GymEquipment[]
+  conferenceVenues                 ConferenceVenue[]
+  conferenceSeatingConfigurations  ConferenceSeatingConfiguration[]
+  coffeeShopCounters               CoffeeShopCounter[]
+  coffeeShopSeatingAreas           CoffeeShopSeatingArea[]
+  coffeeShopMenuCategories         CoffeeShopMenuCategory[]
+  coffeeShopMenuItems              CoffeeShopMenuItem[]
+  coffeeShopModifierGroups         CoffeeShopModifierGroup[]
+  coffeeShopModifiers              CoffeeShopModifier[]
+  coffeeShopMenuItemModifierGroups CoffeeShopMenuItemModifierGroup[]
+  barAreas                         BarArea[]
+  barTables                        BarTable[]
+  barSeats                         BarSeat[]
+  barDrinkCategories               BarDrinkCategory[]
+  barDrinks                        BarDrink[]
+  laundryServiceCategories         LaundryServiceCategory[]
+  laundryServices                  LaundryService[]
+  poolAreas                        PoolArea[]
+  poolActivityCategories           PoolActivityCategory[]
+  poolActivities                   PoolActivity[]
+  poolInstructors                  PoolInstructor[]
+  poolCabanas                      PoolCabana[]
+  poolLoungers                     PoolLounger[]
+  poolEquipmentItems               PoolEquipmentItem[]
+  vehicles                         Vehicle[]
+  drivers                          Driver[]
+  transferServiceCategories        TransferServiceCategory[]
+  transferServices                 TransferService[]
+  transferLocations                TransferLocation[]
+  subscription                     Subscription?
+  subscriptionEntitlements         SubscriptionEntitlement[]
+  subscriptionEvents               SubscriptionEvent[]
 
   @@map("tenants")
 }
 
-// Which Business Units (Accommodation, and future ones — Restaurant, Spa,
+// Which Business Units (Accommodation, and future ones â€” Restaurant, Spa,
 // Gym...) this Organization actually operates. Attaches directly to
-// Tenant, never to Property — a Business Unit is something an
+// Tenant, never to Property â€” a Business Unit is something an
 // Organization runs, not something a Property has. businessUnitId is a
 // plain string key matching a BusinessUnitDefinition.id from the
-// registry (backend/src/modules/businessUnits/registry.ts), not an FK —
+// registry (backend/src/modules/businessUnits/registry.ts), not an FK â€”
 // the catalog of what units exist is owned by code, this table only
 // records which ones a given tenant has turned on, same split as
 // Tenant.enabledFacilityTypes vs the FacilityType enum.
 // ACTIVE is the only state that passes requireBusinessUnit's gate.
-// SUSPENDED and DISABLED behave identically to callers today (both 403) —
+// SUSPENDED and DISABLED behave identically to callers today (both 403) â€”
 // kept as two distinct values rather than collapsing to one "off" state
 // because they mean different things to a Super Admin (SUSPENDED implies
 // "temporary, expected to come back," DISABLED implies "off on purpose,
@@ -94,57 +137,70 @@ enum BusinessUnitInstallationStatus {
   DISABLED
 }
 
+// propertyId is nullable with a strict two-mode meaning (see
+// businessUnitService.ts's header comment): null = installed tenant-wide;
+// set = installed at exactly that one property, and nowhere else. The two
+// modes never implicitly merge â€” a tenant-wide install of a unit does not
+// leak into a property that only has that unit installed elsewhere (or not
+// at all), since that's the only way to express "Property A has Spa,
+// Property B doesn't" for a single organization. A partial unique index
+// (see the platform-consolidation migration) additionally guarantees at
+// most one tenant-wide row per (tenantId, businessUnitId), since Postgres
+// itself treats NULL as distinct in the compound @@unique below.
 model BusinessUnitInstallation {
-  id             String                          @id @default(cuid())
+  id             String                         @id @default(cuid())
   tenantId       String
   businessUnitId String
-  status         BusinessUnitInstallationStatus  @default(ACTIVE)
+  propertyId     String?
+  status         BusinessUnitInstallationStatus @default(ACTIVE)
   settings       Json?
-  installedAt    DateTime                        @default(now())
+  installedAt    DateTime                       @default(now())
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  property Property? @relation(fields: [propertyId], references: [id])
 
-  @@unique([tenantId, businessUnitId])
+  @@unique([tenantId, businessUnitId, propertyId])
   @@index([tenantId])
+  @@index([propertyId])
   @@map("business_unit_installations")
 }
 
 model Guest {
-  id        String   @id @default(cuid())
-  tenantId  String
-  name      String
-  phone     String?
-  email     String?
-  // Portal login credential — null until the guest actually sets one.
+  id                     String    @id @default(cuid())
+  tenantId               String
+  name                   String
+  phone                  String?
+  email                  String?
+  // Portal login credential â€” null until the guest actually sets one.
   // A Guest row is created the moment someone books (see
   // guestService.findOrCreateGuest); most never get a password at all,
-  // and that's fine — they just can't log into the self-service portal.
+  // and that's fine â€” they just can't log into the self-service portal.
   // No DB-level unique constraint on email: two guest rows in the same
   // tenant can share an email as long as at most one of them ever has a
   // password (enforced in guestAuthService at register time), since
   // email itself was never deduped the way phone is.
-  passwordHash String?
+  passwordHash           String?
   // True from the moment activateGuestPortal issues a system-generated
   // temporary password until the guest successfully changes it themselves
-  // via POST /guest-auth/change-password — lets the portal nudge "you're
+  // via POST /guest-auth/change-password â€” lets the portal nudge "you're
   // still on the password we emailed you" without storing or comparing
   // the actual temporary value anywhere past that one email.
-  passwordIsTemporary Boolean @default(false)
-  createdAt DateTime @default(now())
+  passwordIsTemporary    Boolean   @default(false)
+  createdAt              DateTime  @default(now())
   // Set the moment front desk first activates portal access for this
-  // guest (see guestPortalActivationService.ts) — kept forever, even
+  // guest (see guestPortalActivationService.ts) â€” kept forever, even
   // across later stays, since it answers "has this guest ever had portal
   // access," not "is their current stay active." Reservation.status is
   // what actually gates what they can do right now.
-  portalActivatedAt DateTime?
+  portalActivatedAt      DateTime?
   // Null except during the brief window between a self-service "forgot
-  // password" request and the guest using it — activation itself no
+  // password" request and the guest using it â€” activation itself no
   // longer uses these (it emails a ready-to-use temporary password
   // directly instead, see activateGuestPortal). The token itself is
   // what's emailed, not a lookup id, so a leaked email search history
   // can't be used to guess it.
-  passwordResetToken       String?   @unique
-  passwordResetExpiresAt   DateTime?
+  passwordResetToken     String?   @unique
+  passwordResetExpiresAt DateTime?
 
   tenant               Tenant                @relation(fields: [tenantId], references: [id])
   reservations         Reservation[]
@@ -168,12 +224,12 @@ enum GuestServiceRequestStatus {
 }
 
 // Covers both Housekeeping requests (extra towels, DND, make-up room...)
-// and Concierge requests (taxi, wake-up call, tours...) with one model —
+// and Concierge requests (taxi, wake-up call, tours...) with one model â€”
 // they're the same real shape underneath (a guest asks for something, a
 // department works it, it moves through a status), unlike Room Service and
 // Laundry, which already had their own real staff-side models
 // (KitchenOrder, LaundryRequest) this reuses instead of duplicating.
-// `type` is a plain string, not its own enum, on purpose — same reasoning
+// `type` is a plain string, not its own enum, on purpose â€” same reasoning
 // as MediaAsset.linkedToId: a new request type (e.g. adding "Newspaper
 // delivery" to Concierge) shouldn't need a migration.
 model GuestServiceRequest {
@@ -213,15 +269,15 @@ model EventLog {
   @@map("event_log")
 }
 
-// Roles used to be a fixed 9-value Postgres enum (UserRole) — replaced with
+// Roles used to be a fixed 9-value Postgres enum (UserRole) â€” replaced with
 // this table so a new Business Unit can register its own roles ("Spa
 // Therapist," "Restaurant Manager") as plain INSERTs, never a migration.
 // Every tenant is seeded with the same 9 system roles today (see
-// roleService.seedSystemRolesForTenant) — key/name/bypassesPermissionChecks
+// roleService.seedSystemRolesForTenant) â€” key/name/bypassesPermissionChecks
 // match exactly what the old enum + the two inline
 // `role === "OWNER" || role === "AI_SERVICE"` checks encoded before, just as
 // data now instead of code. scope/businessUnitId exist for roles a future
-// Business Unit registers for itself (BUSINESS_UNIT scope) — unused by any
+// Business Unit registers for itself (BUSINESS_UNIT scope) â€” unused by any
 // of today's 9 system roles (all ORGANIZATION scope), not yet enforced
 // anywhere beyond being recorded.
 enum RoleScope {
@@ -250,18 +306,18 @@ model Role {
 
 // A "positive grant": a row existing means (tenantId, role, resource) is
 // allowed; no row means denied. Roles that bypass the permission table
-// entirely (OWNER, AI_SERVICE — see Role.bypassesPermissionChecks) are
+// entirely (OWNER, AI_SERVICE â€” see Role.bypassesPermissionChecks) are
 // never checked against this table at all (see permissionService.hasPermission).
 // Every other role's access to every page/feature area is entirely
 // data-driven from here. `role` is a plain string matching Role.key for
-// this tenant — not an enforced FK, same deliberate pattern as
+// this tenant â€” not an enforced FK, same deliberate pattern as
 // BusinessUnitInstallation.businessUnitId referencing the code-owned
 // registry by string key rather than a DB relation.
 model RolePermission {
-  id       String   @id @default(cuid())
-  tenantId String
-  role     String
-  resource String
+  id        String   @id @default(cuid())
+  tenantId  String
+  role      String
+  resource  String
   createdAt DateTime @default(now())
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
@@ -276,18 +332,18 @@ model User {
   tenantId     String
   email        String   @unique
   passwordHash String
-  // Plain string matching Role.key for this tenant, not an enforced FK —
+  // Plain string matching Role.key for this tenant, not an enforced FK â€”
   // was the UserRole enum before roles became data-driven (see Role model).
   role         String
   createdAt    DateTime @default(now())
 
-  tenant            Tenant             @relation(fields: [tenantId], references: [id])
-  assignedRooms     Room[]             @relation("RoomAssignee")
-  staffActivityLogs StaffActivityLog[]
-  maintenanceTasksReported MaintenanceTask[] @relation("MaintenanceReporter")
-  maintenanceTasksAssigned MaintenanceTask[] @relation("MaintenanceAssignee")
-  lostFoundItemsReported   LostFoundItem[]   @relation("LostFoundReporter")
-  lostFoundItemsResolved   LostFoundItem[]   @relation("LostFoundResolver")
+  tenant                     Tenant              @relation(fields: [tenantId], references: [id])
+  assignedRooms              Room[]              @relation("RoomAssignee")
+  staffActivityLogs          StaffActivityLog[]
+  maintenanceTasksReported   MaintenanceTask[]   @relation("MaintenanceReporter")
+  maintenanceTasksAssigned   MaintenanceTask[]   @relation("MaintenanceAssignee")
+  lostFoundItemsReported     LostFoundItem[]     @relation("LostFoundReporter")
+  lostFoundItemsResolved     LostFoundItem[]     @relation("LostFoundResolver")
   inventoryMovementsRecorded InventoryMovement[]
   staffShifts                StaffShift[]
 
@@ -295,35 +351,96 @@ model User {
   @@map("users")
 }
 
+enum PropertyStatus {
+  ACTIVE
+  INACTIVE
+}
+
 model Property {
-  id        String   @id @default(cuid())
+  id        String         @id @default(cuid())
   tenantId  String
   name      String
-  createdAt DateTime @default(now())
+  address   String?
+  phone     String?
+  email     String?
+  status    PropertyStatus @default(ACTIVE)
+  createdAt DateTime       @default(now())
 
-  tenant            Tenant             @relation(fields: [tenantId], references: [id])
-  roomTypes         RoomType[]
-  rooms             Room[]
-  reservations      Reservation[]
-  menuItems         MenuItem[]
-  kitchenOrders     KitchenOrder[]
-  laundryRequests   LaundryRequest[]
-  maintenanceTasks  MaintenanceTask[]
-  lostFoundItems    LostFoundItem[]
-  securityLogs      SecurityLog[]
-  facilities        Facility[]
-  purchaseOrders    PurchaseOrder[]
-  inventoryItems    InventoryItem[]
-  staffShifts       StaffShift[]
-  expenses          Expense[]
-  staffActivityLogs StaffActivityLog[]
-  guestServiceRequests GuestServiceRequest[]
+  tenant                    Tenant                     @relation(fields: [tenantId], references: [id])
+  roomTypes                 RoomType[]
+  rooms                     Room[]
+  reservations              Reservation[]
+  menuItems                 MenuItem[]
+  kitchenOrders             KitchenOrder[]
+  laundryRequests           LaundryRequest[]
+  maintenanceTasks          MaintenanceTask[]
+  lostFoundItems            LostFoundItem[]
+  securityLogs              SecurityLog[]
+  facilities                Facility[]
+  purchaseOrders            PurchaseOrder[]
+  inventoryItems            InventoryItem[]
+  staffShifts               StaffShift[]
+  expenses                  Expense[]
+  staffActivityLogs         StaffActivityLog[]
+  guestServiceRequests      GuestServiceRequest[]
+  businessUnitInstallations BusinessUnitInstallation[]
+
+  // --- Phase D2 - Business Unit operational data back-relations ---
+  // One array per model that gained a direct propertyId in the D2
+  // migrations (property_boundary_business_units_*). Grouped by unit,
+  // in the same order as the model definitions themselves, purely so
+  // this block stays navigable at 44 entries rather than because Prisma
+  // requires any particular order.
+  restaurantDiningAreas            RestaurantDiningArea[]
+  restaurantTables                 RestaurantTable[]
+  restaurantMenuCategories         RestaurantMenuCategory[]
+  restaurantMenuItems              RestaurantMenuItem[]
+  spaTreatmentCategories           SpaTreatmentCategory[]
+  spaTreatments                    SpaTreatment[]
+  spaTreatmentRooms                SpaTreatmentRoom[]
+  spaTherapists                    SpaTherapist[]
+  spaTherapistAvailability         SpaTherapistAvailability[]
+  spaPackages                      SpaPackage[]
+  spaPackageItems                  SpaPackageItem[]
+  gymMembershipPlans               GymMembershipPlan[]
+  gymMembers                       GymMember[]
+  gymTrainers                      GymTrainer[]
+  gymFitnessAreas                  GymFitnessArea[]
+  gymEquipment                     GymEquipment[]
+  conferenceVenues                 ConferenceVenue[]
+  conferenceSeatingConfigurations  ConferenceSeatingConfiguration[]
+  coffeeShopCounters               CoffeeShopCounter[]
+  coffeeShopSeatingAreas           CoffeeShopSeatingArea[]
+  coffeeShopMenuCategories         CoffeeShopMenuCategory[]
+  coffeeShopMenuItems              CoffeeShopMenuItem[]
+  coffeeShopModifierGroups         CoffeeShopModifierGroup[]
+  coffeeShopModifiers              CoffeeShopModifier[]
+  coffeeShopMenuItemModifierGroups CoffeeShopMenuItemModifierGroup[]
+  barAreas                         BarArea[]
+  barTables                        BarTable[]
+  barSeats                         BarSeat[]
+  barDrinkCategories               BarDrinkCategory[]
+  barDrinks                        BarDrink[]
+  laundryServiceCategories         LaundryServiceCategory[]
+  laundryServices                  LaundryService[]
+  poolAreas                        PoolArea[]
+  poolActivityCategories           PoolActivityCategory[]
+  poolActivities                   PoolActivity[]
+  poolInstructors                  PoolInstructor[]
+  poolCabanas                      PoolCabana[]
+  poolLoungers                     PoolLounger[]
+  poolEquipmentItems               PoolEquipmentItem[]
+  vehicles                         Vehicle[]
+  drivers                          Driver[]
+  transferServiceCategories        TransferServiceCategory[]
+  transferLocations                TransferLocation[]
+  transferServices                 TransferService[]
 
   @@index([tenantId])
   @@map("properties")
 }
 
-// The 9 top-level groupings hotels actually organize room types under —
+// The 9 top-level groupings hotels actually organize room types under â€”
 // name stays free text (e.g. "Executive King Room") so a property can
 // call its own room types whatever it wants; category is the fixed,
 // reportable axis (grouping, filtering, and the guest site's category
@@ -351,7 +468,7 @@ enum BedType {
 }
 
 // Every real amenity a room type can offer, as actual checkboxes rather
-// than a free-text field — chosen deliberately over a text field so
+// than a free-text field â€” chosen deliberately over a text field so
 // filtering/reporting/the guest site's amenity icons all work off real,
 // consistent values instead of parsing whatever a staff member typed.
 enum RoomAmenity {
@@ -436,45 +553,45 @@ enum RoomAmenity {
 }
 
 model RoomType {
-  id         String       @id @default(cuid())
-  tenantId   String
-  propertyId String
-  category   RoomCategory @default(STANDARD)
-  name       String
-  description String?
-  basePrice  Decimal  @db.Decimal(10, 2)
-  // All optional/defaulted — every field below is a genuine enrichment a
+  id                       String        @id @default(cuid())
+  tenantId                 String
+  propertyId               String
+  category                 RoomCategory  @default(STANDARD)
+  name                     String
+  description              String?
+  basePrice                Decimal       @db.Decimal(10, 2)
+  // All optional/defaulted â€” every field below is a genuine enrichment a
   // property can fill in over time, never a blocker to creating a room
   // type with just a name and a price the way this always worked before.
-  weekendPrice     Decimal? @db.Decimal(10, 2)
-  holidayPrice     Decimal? @db.Decimal(10, 2)
-  extraAdultCharge Decimal? @db.Decimal(10, 2)
-  extraChildCharge Decimal? @db.Decimal(10, 2)
-  maxAdults        Int?
-  maxChildren      Int?
-  maxOccupancy     Int?
-  numberOfBeds     Int?
-  bedConfiguration BedType[]      @default([])
-  sizeSqm          Decimal?       @db.Decimal(6, 2)
-  sizeSqft         Decimal?       @db.Decimal(6, 2)
-  amenities        RoomAmenity[]  @default([])
-  smokingAllowed   Boolean        @default(false)
-  petsAllowed      Boolean        @default(false)
-  partiesAllowed   Boolean        @default(false)
-  extraBedAllowed  Boolean        @default(true)
-  childrenAllowed  Boolean        @default(true)
-  // Whether this room type is shown on the public guest site at all —
+  weekendPrice             Decimal?      @db.Decimal(10, 2)
+  holidayPrice             Decimal?      @db.Decimal(10, 2)
+  extraAdultCharge         Decimal?      @db.Decimal(10, 2)
+  extraChildCharge         Decimal?      @db.Decimal(10, 2)
+  maxAdults                Int?
+  maxChildren              Int?
+  maxOccupancy             Int?
+  numberOfBeds             Int?
+  bedConfiguration         BedType[]     @default([])
+  sizeSqm                  Decimal?      @db.Decimal(6, 2)
+  sizeSqft                 Decimal?      @db.Decimal(6, 2)
+  amenities                RoomAmenity[] @default([])
+  smokingAllowed           Boolean       @default(false)
+  petsAllowed              Boolean       @default(false)
+  partiesAllowed           Boolean       @default(false)
+  extraBedAllowed          Boolean       @default(true)
+  childrenAllowed          Boolean       @default(true)
+  // Whether this room type is shown on the public guest site at all â€”
   // lets a property finish setting one up privately before it's bookable.
-  visibility       Boolean        @default(true)
-  minStay          Int?
-  maxStay          Int?
-  instantBooking   Boolean        @default(true)
+  visibility               Boolean       @default(true)
+  minStay                  Int?
+  maxStay                  Int?
+  instantBooking           Boolean       @default(true)
   advanceBookingWindowDays Int?
-  cancellationPolicy String?
-  refundPolicy        String?
-  videoTourUrl        String?
-  tour360Url          String?
-  createdAt  DateTime @default(now())
+  cancellationPolicy       String?
+  refundPolicy             String?
+  videoTourUrl             String?
+  tour360Url               String?
+  createdAt                DateTime      @default(now())
 
   property Property @relation(fields: [propertyId], references: [id])
   rooms    Room[]
@@ -489,11 +606,11 @@ enum RoomStatus {
   INSPECTION
   READY
   OCCUPIED
-  // Planned unavailability — renovation, seasonal closure. Distinct from
+  // Planned unavailability â€” renovation, seasonal closure. Distinct from
   // OUT_OF_ORDER (below) since neither the cause nor the urgency is the
   // same: this one is scheduled, that one is a surprise.
   OUT_OF_SERVICE
-  // Unplanned — a broken AC, a flood, a broken door. Reachable from any
+  // Unplanned â€” a broken AC, a flood, a broken door. Reachable from any
   // status at any time, since a maintenance problem doesn't wait for a
   // convenient moment in the cleaning cycle.
   OUT_OF_ORDER
@@ -508,7 +625,7 @@ model Room {
   // Optional, distinct from label: label is the short internal identifier
   // used everywhere today (front desk, housekeeping boards, room lists);
   // name is an optional guest-facing display name (e.g. "Ocean Breeze")
-  // layered on top, not a replacement — keeps every existing call site
+  // layered on top, not a replacement â€” keeps every existing call site
   // that reads label working unchanged.
   name             String?
   floor            String?
@@ -516,11 +633,11 @@ model Room {
   status           RoomStatus @default(READY)
   createdAt        DateTime   @default(now())
   // Which housekeeping staff member this room's current cleaning task is
-  // assigned to — cleared automatically once the room passes inspection
+  // assigned to â€” cleared automatically once the room passes inspection
   // (the task is done), not a permanent "owner" of the room.
   assignedToUserId String?
 
-  // Housekeeping detail — not shown on the guest site, only on internal
+  // Housekeeping detail â€” not shown on the guest site, only on internal
   // housekeeping/front-desk views.
   lastCleanedAt     DateTime?
   lastInspectedAt   DateTime?
@@ -529,15 +646,15 @@ model Room {
   maintenanceNeeded Boolean   @default(false)
   outOfOrderReason  String?
 
-  property        Property         @relation(fields: [propertyId], references: [id])
-  roomType        RoomType         @relation(fields: [roomTypeId], references: [id])
-  reservations    Reservation[]
-  kitchenOrders   KitchenOrder[]
-  laundryRequests LaundryRequest[]
-  maintenanceTasks MaintenanceTask[]
-  lostFoundItems  LostFoundItem[]
-  channels        Channel[]
-  assignedTo      User?            @relation("RoomAssignee", fields: [assignedToUserId], references: [id])
+  property             Property              @relation(fields: [propertyId], references: [id])
+  roomType             RoomType              @relation(fields: [roomTypeId], references: [id])
+  reservations         Reservation[]
+  kitchenOrders        KitchenOrder[]
+  laundryRequests      LaundryRequest[]
+  maintenanceTasks     MaintenanceTask[]
+  lostFoundItems       LostFoundItem[]
+  channels             Channel[]
+  assignedTo           User?                 @relation("RoomAssignee", fields: [assignedToUserId], references: [id])
   guestServiceRequests GuestServiceRequest[]
 
   @@index([tenantId])
@@ -546,8 +663,8 @@ model Room {
 
 enum ReservationStatus {
   CONFIRMED
-  // Reception is actively processing this guest right now — a real, visible
-  // intermediate state, distinct from the instant CONFIRMED → CHECKED_IN
+  // Reception is actively processing this guest right now â€” a real, visible
+  // intermediate state, distinct from the instant CONFIRMED â†’ CHECKED_IN
   // express path (used when a guest already pre-registered online).
   CHECKING_IN
   CHECKED_IN
@@ -580,11 +697,11 @@ model Reservation {
   status      ReservationStatus @default(CONFIRMED)
   source      ReservationSource @default(DIRECT)
   // The iCal VEVENT UID this reservation was imported from, when
-  // source = EXTERNAL_CHANNEL — how the OTA sync poller recognizes "already
+  // source = EXTERNAL_CHANNEL â€” how the OTA sync poller recognizes "already
   // imported this one" on the next poll instead of creating a duplicate.
   externalUid String?           @unique
   // Which OTA channel connection this booking came through, when
-  // source = EXTERNAL_CHANNEL — lets the revenue/commission report group by
+  // source = EXTERNAL_CHANNEL â€” lets the revenue/commission report group by
   // channel (and, through it, by platform) without re-parsing externalUid.
   // Null for DIRECT/WALK_IN reservations, which have no channel at all.
   channelId   String?
@@ -592,26 +709,26 @@ model Reservation {
 
   // Digital pre-arrival check-in: a guest can fill this in themselves right
   // after booking (on the confirmation page), before ever physically
-  // arriving — so front desk's check-in becomes a real one-click "express"
+  // arriving â€” so front desk's check-in becomes a real one-click "express"
   // action instead of re-asking questions already answered. No ID photo
-  // storage — deliberately just a type + number, not a document scan.
+  // storage â€” deliberately just a type + number, not a document scan.
   idType                  IdType?
   idNumber                String?
   registrationCompletedAt DateTime?
-  // A plain log, not a real electronic lock integration — "Key #12 issued"
+  // A plain log, not a real electronic lock integration â€” "Key #12 issued"
   // / "returned," tracked by timestamp. Works for any hotel regardless of
   // what physical lock hardware (if any) they actually use.
   keyLabel                String?
   keyIssuedAt             DateTime?
   keyReturnedAt           DateTime?
 
-  property        Property         @relation(fields: [propertyId], references: [id])
-  room            Room             @relation(fields: [roomId], references: [id])
-  guest           Guest            @relation(fields: [guestId], references: [id])
-  channel         Channel?         @relation(fields: [channelId], references: [id])
-  payments        Payment[]
-  kitchenOrders   KitchenOrder[]
-  laundryRequests LaundryRequest[]
+  property             Property              @relation(fields: [propertyId], references: [id])
+  room                 Room                  @relation(fields: [roomId], references: [id])
+  guest                Guest                 @relation(fields: [guestId], references: [id])
+  channel              Channel?              @relation(fields: [channelId], references: [id])
+  payments             Payment[]
+  kitchenOrders        KitchenOrder[]
+  laundryRequests      LaundryRequest[]
   guestServiceRequests GuestServiceRequest[]
 
   @@index([tenantId])
@@ -668,8 +785,8 @@ model MenuItem {
   available  Boolean          @default(true)
   createdAt  DateTime         @default(now())
 
-  tenant       Tenant                 @relation(fields: [tenantId], references: [id])
-  property     Property               @relation(fields: [propertyId], references: [id])
+  tenant       Tenant                @relation(fields: [tenantId], references: [id])
+  property     Property              @relation(fields: [propertyId], references: [id])
   orderItems   KitchenOrderItem[]
   optionGroups MenuItemOptionGroup[]
 
@@ -677,7 +794,7 @@ model MenuItem {
   @@map("menu_items")
 }
 
-// A customization axis for one specific menu item — e.g. "Size" (required,
+// A customization axis for one specific menu item â€” e.g. "Size" (required,
 // pick exactly one) or "Add-ons" (optional, pick any number). Deliberately
 // owned by one MenuItem rather than a shared modifier library reusable
 // across items: a single hotel's menu is small enough that "Burger's Size
@@ -696,7 +813,7 @@ model MenuItemOptionGroup {
   maxSelect  Int      @default(1)
   createdAt  DateTime @default(now())
 
-  menuItem MenuItem           @relation(fields: [menuItemId], references: [id])
+  menuItem MenuItem         @relation(fields: [menuItemId], references: [id])
   options  MenuItemOption[]
 
   @@index([tenantId])
@@ -704,13 +821,13 @@ model MenuItemOptionGroup {
 }
 
 model MenuItemOption {
-  id       String  @id @default(cuid())
-  tenantId String
-  groupId  String
-  name     String
-  // Added to the base item's price when this option is selected — 0 for a
+  id         String   @id @default(cuid())
+  tenantId   String
+  groupId    String
+  name       String
+  // Added to the base item's price when this option is selected â€” 0 for a
   // free option like "No onions".
-  priceDelta Decimal @db.Decimal(10, 2) @default(0)
+  priceDelta Decimal  @default(0) @db.Decimal(10, 2)
   createdAt  DateTime @default(now())
 
   group MenuItemOptionGroup @relation(fields: [groupId], references: [id])
@@ -734,7 +851,7 @@ model KitchenOrder {
   roomId        String?
   // The specific stay this order's charges belong to, so a checkout
   // folio can query directly instead of guessing from room + date range.
-  // Nullable and never backfilled for historical rows — set automatically
+  // Nullable and never backfilled for historical rows â€” set automatically
   // at creation time from whichever reservation currently has that room
   // checked in, when one exists.
   reservationId String?
@@ -759,7 +876,7 @@ model KitchenOrderItem {
   kitchenOrderId String
   menuItemId     String
   quantity       Int
-  // The menu item's price at the moment this order was placed — folio
+  // The menu item's price at the moment this order was placed â€” folio
   // charges are computed from this, never from MenuItem.price live, so a
   // later menu price change never silently re-prices a past order.
   unitPrice      Decimal @db.Decimal(10, 2)
@@ -772,7 +889,7 @@ model KitchenOrderItem {
   @@map("kitchen_order_items")
 }
 
-// One selected option on one order line — name and priceDelta are a
+// One selected option on one order line â€” name and priceDelta are a
 // snapshot taken at order time (not a live FK to MenuItemOption), for the
 // same reason KitchenOrderItem.unitPrice is a snapshot: a later edit or
 // removal of the option itself must never change what a past order's folio
@@ -804,11 +921,11 @@ model LaundryRequest {
   tenantId         String
   propertyId       String
   roomId           String
-  // Same reasoning as KitchenOrder.reservationId — direct link to the
+  // Same reasoning as KitchenOrder.reservationId â€” direct link to the
   // stay this charge belongs to, set automatically at creation.
   reservationId    String?
   itemsDescription String
-  // Flat price for the whole request, entered by whoever logs it —
+  // Flat price for the whole request, entered by whoever logs it â€”
   // nullable since existing rows were never priced; a null price is
   // honestly excluded from a checkout bill total, not treated as zero.
   price            Decimal?      @db.Decimal(10, 2)
@@ -853,31 +970,31 @@ enum MaintenanceStatus {
 }
 
 model MaintenanceTask {
-  id          String              @id @default(cuid())
-  tenantId    String
-  propertyId  String
-  // Nullable — many real maintenance issues aren't about any one room at
+  id               String              @id @default(cuid())
+  tenantId         String
+  propertyId       String
+  // Nullable â€” many real maintenance issues aren't about any one room at
   // all (a broken generator, a leaking roof over the lobby, a pool pump).
-  roomId      String?
-  category    MaintenanceCategory @default(OTHER)
-  priority    MaintenancePriority @default(MEDIUM)
-  status      MaintenanceStatus   @default(REPORTED)
-  description String
-  cost        Decimal?            @db.Decimal(10, 2)
-  resolutionNotes String?
-  resolvedAt      DateTime?
+  roomId           String?
+  category         MaintenanceCategory @default(OTHER)
+  priority         MaintenancePriority @default(MEDIUM)
+  status           MaintenanceStatus   @default(REPORTED)
+  description      String
+  cost             Decimal?            @db.Decimal(10, 2)
+  resolutionNotes  String?
+  resolvedAt       DateTime?
   // Preventive maintenance: when set, completing this task creates its own
-  // successor dated recurAfterDays later — a recurring AC service or
+  // successor dated recurAfterDays later â€” a recurring AC service or
   // fire-extinguisher check that shouldn't depend on a person remembering
   // to log the next one by hand. nextDueAt is only ever set on the
   // successor task itself (its own createdAt + recurAfterDays), so a
   // maintenance calendar view can sort/filter on it directly.
-  isRecurring    Boolean  @default(false)
-  recurAfterDays Int?
-  nextDueAt      DateTime?
+  isRecurring      Boolean             @default(false)
+  recurAfterDays   Int?
+  nextDueAt        DateTime?
   reportedByUserId String?
   assignedToUserId String?
-  createdAt        DateTime @default(now())
+  createdAt        DateTime            @default(now())
 
   tenant     Tenant   @relation(fields: [tenantId], references: [id])
   property   Property @relation(fields: [propertyId], references: [id])
@@ -908,21 +1025,21 @@ enum LostFoundStatus {
 }
 
 model LostFoundItem {
-  id          String            @id @default(cuid())
-  tenantId    String
-  propertyId  String
-  // Nullable, same reasoning as MaintenanceTask.roomId — plenty of found
+  id               String            @id @default(cuid())
+  tenantId         String
+  propertyId       String
+  // Nullable, same reasoning as MaintenanceTask.roomId â€” plenty of found
   // items turn up in a public area (pool deck, lobby, parking) with no
   // room to attach to at all.
-  roomId      String?
+  roomId           String?
   // Free text for exactly the cases roomId can't cover well even when
-  // it's set — "under the pool bar counter", "left in the shuttle van" —
+  // it's set â€” "under the pool bar counter", "left in the shuttle van" â€”
   // detail a room FK alone doesn't capture.
-  foundLocation String?
-  category    LostFoundCategory @default(OTHER)
-  status      LostFoundStatus   @default(FOUND)
-  description String
-  // Not a Guest FK — a found item is often claimed weeks after the guest's
+  foundLocation    String?
+  category         LostFoundCategory @default(OTHER)
+  status           LostFoundStatus   @default(FOUND)
+  description      String
+  // Not a Guest FK â€” a found item is often claimed weeks after the guest's
   // stay ended, or by someone the finder never formally identified as a
   // system Guest record at all. Same reasoning as KitchenOrder.guestName:
   // free text is honest about what's actually known.
@@ -932,7 +1049,7 @@ model LostFoundItem {
   resolvedAt       DateTime?
   reportedByUserId String?
   resolvedByUserId String?
-  createdAt        DateTime @default(now())
+  createdAt        DateTime          @default(now())
 
   tenant     Tenant   @relation(fields: [tenantId], references: [id])
   property   Property @relation(fields: [propertyId], references: [id])
@@ -1030,7 +1147,7 @@ enum InventoryCategory {
   OTHER
 }
 
-// Purely categorical — why a movement happened — not sign-bearing. The
+// Purely categorical â€” why a movement happened â€” not sign-bearing. The
 // sign lives on InventoryMovement.quantity itself (see below), so this
 // never has to be interpreted to know which direction stock moved.
 enum InventoryMovementType {
@@ -1049,25 +1166,25 @@ enum InventoryDepartment {
 }
 
 model InventoryItem {
-  id         String            @id @default(cuid())
-  tenantId   String
-  propertyId String
-  name       String
-  category   InventoryCategory @default(OTHER)
-  // Free text on purpose, same reasoning as Room.label — "pieces", "kg",
+  id              String            @id @default(cuid())
+  tenantId        String
+  propertyId      String
+  name            String
+  category        InventoryCategory @default(OTHER)
+  // Free text on purpose, same reasoning as Room.label â€” "pieces", "kg",
   // "liters", "rolls" all need to coexist without a fixed enum forcing an
   // awkward fit for whatever a hotel actually stocks.
-  unit       String
-  // The current on-hand count — a denormalized running total, not derived
+  unit            String
+  // The current on-hand count â€” a denormalized running total, not derived
   // by summing InventoryMovement on every read. Kept correct by always
   // updating it in the same transaction as the movement that caused it
   // (see recordMovement in inventoryService.ts), the same discipline
   // already used for Room.status alongside reservation transitions.
-  currentQuantity Decimal  @default(0) @db.Decimal(10, 2)
-  parLevel        Decimal  @default(0) @db.Decimal(10, 2)
-  reorderQuantity Decimal? @db.Decimal(10, 2)
+  currentQuantity Decimal           @default(0) @db.Decimal(10, 2)
+  parLevel        Decimal           @default(0) @db.Decimal(10, 2)
+  reorderQuantity Decimal?          @db.Decimal(10, 2)
   supplierId      String?
-  createdAt       DateTime @default(now())
+  createdAt       DateTime          @default(now())
 
   tenant    Tenant              @relation(fields: [tenantId], references: [id])
   property  Property            @relation(fields: [propertyId], references: [id])
@@ -1079,11 +1196,11 @@ model InventoryItem {
 }
 
 // An append-only ledger explaining every change to InventoryItem.
-// currentQuantity — same "real record of what actually happened" role
+// currentQuantity â€” same "real record of what actually happened" role
 // StaffActivityLog plays for completed work elsewhere in this schema.
 // quantity is a signed delta (positive = stock increased, negative =
 // stock decreased), always exactly equal to how much currentQuantity
-// changed by in the same transaction — so reading the ledger never
+// changed by in the same transaction â€” so reading the ledger never
 // requires re-interpreting `type` to know direction.
 model InventoryMovement {
   id               String                @id @default(cuid())
@@ -1119,11 +1236,11 @@ enum ShiftAttendanceStatus {
   LATE
 }
 
-// Staff *accounts* (who can log in, what role) are already tenant-wide —
+// Staff *accounts* (who can log in, what role) are already tenant-wide â€”
 // see User below, no propertyId on it. A shift is the property-scoped
 // thing: which of the tenant's staff is actually expected to work at
 // *this* property, on *this* date, during *this* period. GM-facing only
-// for now (gated by the existing "staff" resource) — individual staff
+// for now (gated by the existing "staff" resource) â€” individual staff
 // self-service ("my schedule") is a natural follow-up, not built here.
 model StaffShift {
   id         String                @id @default(cuid())
@@ -1141,7 +1258,7 @@ model StaffShift {
   user     User     @relation(fields: [userId], references: [id])
 
   // The same person can't be scheduled twice for the same period on the
-  // same day — a real double-booking, not a legitimate edge case to allow.
+  // same day â€” a real double-booking, not a legitimate edge case to allow.
   @@unique([userId, date, period])
   @@index([tenantId, propertyId, date])
   @@map("staff_shifts")
@@ -1150,14 +1267,14 @@ model StaffShift {
 // --- Automation ---
 
 // An Owner-configured reaction to a domain event that's already flowing
-// through the transactional outbox → Redis Streams pipeline (see
-// shared/events/outbox.ts, dispatcher.ts) — every reservation, payment,
+// through the transactional outbox â†’ Redis Streams pipeline (see
+// shared/events/outbox.ts, dispatcher.ts) â€” every reservation, payment,
 // housekeeping, and now inventory/staff event already gets published
 // there for other subscribers (notifications, housekeeping) to react to.
 // This is the generic, data-driven layer on top: instead of a fixed
 // if/else chain of hardcoded reactions, an Owner can wire "when X
 // happens, notify staff with this message" without a code change.
-// triggerEvent is a free string, not an enum, on purpose — matches
+// triggerEvent is a free string, not an enum, on purpose â€” matches
 // EventLog.type itself, which is also a string; the fixed catalog of
 // known event types lives in application code (automationEventCatalog.ts)
 // instead of the database, so adding a new triggerable event elsewhere in
@@ -1169,7 +1286,7 @@ model AutomationRule {
   triggerEvent      String
   notificationTitle String
   // Supports {fieldName} placeholders, filled in from the triggering
-  // event's own payload at fire time — see automationEventSubscriber.ts.
+  // event's own payload at fire time â€” see automationEventSubscriber.ts.
   // A field with no matching payload key is left as literal text rather
   // than failing the whole notification.
   notificationBody  String
@@ -1229,7 +1346,7 @@ model Notification {
   type      String
   title     String
   body      String
-  // The guest's phone/email for SMS/EMAIL channel notifications — not a FK
+  // The guest's phone/email for SMS/EMAIL channel notifications â€” not a FK
   // to Guest, since the destination itself (not the guest record) is what
   // matters once a message is sent. Unused for IN_APP.
   recipient String?
@@ -1252,24 +1369,24 @@ enum ChannelPlatform {
 }
 
 model Channel {
-  id            String          @id @default(cuid())
-  tenantId      String
-  roomId        String
-  platform      ChannelPlatform
-  // The OTA's own calendar feed URL — we poll this to learn about bookings
+  id                    String          @id @default(cuid())
+  tenantId              String
+  roomId                String
+  platform              ChannelPlatform
+  // The OTA's own calendar feed URL â€” we poll this to learn about bookings
   // made on their platform. Our own availability is exposed the other
   // direction via GET /calendar/:roomId.ics, which needs no record here;
   // it just reads straight from the reservation ledger.
-  importUrl     String
-  lastSyncAt    DateTime?
-  lastSyncError String?
+  importUrl             String
+  lastSyncAt            DateTime?
+  lastSyncError         String?
   // The commission percentage this OTA takes on bookings through this
-  // channel (e.g. 15.00) — owner-entered, since it varies by the OTA's
+  // channel (e.g. 15.00) â€” owner-entered, since it varies by the OTA's
   // actual contract terms rather than being something we can infer. Null
   // until the owner sets it; the revenue/commission report just shows
   // revenue with no commission breakdown for a channel until then.
-  commissionRatePercent Decimal? @db.Decimal(5, 2)
-  createdAt     DateTime        @default(now())
+  commissionRatePercent Decimal?        @db.Decimal(5, 2)
+  createdAt             DateTime        @default(now())
 
   tenant       Tenant        @relation(fields: [tenantId], references: [id])
   room         Room          @relation(fields: [roomId], references: [id])
@@ -1279,7 +1396,7 @@ model Channel {
   @@map("channels")
 }
 
-// Deliberately NOT a UserRole on the tenant-scoped User model — a super
+// Deliberately NOT a UserRole on the tenant-scoped User model â€” a super
 // admin doesn't belong to any tenant at all, so it needs its own separate
 // identity table entirely, the same way tenants/users already have no RLS
 // (this table needs even less: it's not tenant data in any sense, it's the
@@ -1299,7 +1416,7 @@ model SuperAdminUser {
 // ledger already solves for rooms: a bookable resource, a time range, and a
 // guarantee two bookings can't overlap. Rather than a separate hardcoded
 // system per amenity type, this is one generalized model reusing the exact
-// same Postgres exclusion-constraint mechanism as Room/Reservation — see
+// same Postgres exclusion-constraint mechanism as Room/Reservation â€” see
 // the facility_bookings migration for the constraint itself.
 
 enum FacilityType {
@@ -1321,14 +1438,14 @@ model Facility {
   id          String              @id @default(cuid())
   tenantId    String
   propertyId  String
-  // Must be one of the tenant's own Tenant.enabledFacilityTypes — enforced
+  // Must be one of the tenant's own Tenant.enabledFacilityTypes â€” enforced
   // in the service layer (Super Admin's per-tenant gate), not the DB, since
   // that gate can change independently of any facility already created.
   type        FacilityType
   name        String
   description String?
   capacity    Int?
-  // Per-type default settings, editable per instance when creating one — a
+  // Per-type default settings, editable per instance when creating one â€” a
   // conference room's settings (seating layout, AV equipment, catering)
   // look nothing like a pool's (operating hours, lifeguard required) or a
   // gym's (equipment list, trainer add-on). One flexible field instead of a
@@ -1369,7 +1486,7 @@ model FacilityBooking {
   @@map("facility_bookings")
 }
 
-// A real, append-only record of completed staff work — the source of
+// A real, append-only record of completed staff work â€” the source of
 // truth for "staff productivity" on the Operations Intelligence
 // Dashboard. Deliberately narrow (an action string, not a generic event
 // blob) so every entry can only mean "this person did this specific
@@ -1379,11 +1496,11 @@ model StaffActivityLog {
   tenantId   String
   propertyId String
   userId     String
-  // "room.cleaned" | "reservation.checked_in" — new action types are
+  // "room.cleaned" | "reservation.checked_in" â€” new action types are
   // additive, not a schema change.
   action     String
-  // Human-readable label for whatever this entry is about — a room's
-  // label, a guest's name — not a foreign key, since different action
+  // Human-readable label for whatever this entry is about â€” a room's
+  // label, a guest's name â€” not a foreign key, since different action
   // types point at different kinds of things (a room for room.cleaned, a
   // reservation for reservation.checked_in). Good enough for a history
   // display; not meant to support querying "all logs for room X" directly.
@@ -1406,30 +1523,39 @@ enum MediaCategory {
   HERO
   OTHER
   RESTAURANT_MENU_ITEM
+  SPA_TREATMENT
+  SPA_THERAPIST
+  GYM_TRAINER
+  COFFEE_MENU_ITEM
+  BAR_DRINK
+  POOL_AREA
+  POOL_INSTRUCTOR
+  VEHICLE
+  DRIVER
 }
 
-// The database never holds the actual file — only a record of it. The real
+// The database never holds the actual file â€” only a record of it. The real
 // bytes live on disk today (uploads/{tenantId}/...), swappable for a real
 // object-storage provider (Cloudflare R2) later without touching this table
 // at all, since every consumer only ever reads `url`.
 model MediaAsset {
-  id       String        @id @default(cuid())
-  tenantId String
-  category MediaCategory
+  id         String        @id @default(cuid())
+  tenantId   String
+  category   MediaCategory
   // What this photo is actually attached to (a room id, a facility id,
   // a guest id for a profile photo, or null for a tenant-wide asset like
-  // a homepage hero image) — a plain label, not a per-category foreign
+  // a homepage hero image) â€” a plain label, not a per-category foreign
   // key, same reasoning as StaffActivityLog.refLabel: different
   // categories point at different kinds of things.
   linkedToId String?
   url        String
-  // Cloudinary's own asset identifier — required to delete or transform the
+  // Cloudinary's own asset identifier â€” required to delete or transform the
   // asset later via their API; the URL alone isn't enough for that. Nullable
   // only because rows created before this field existed (local-disk era)
   // don't have one and are already broken references regardless.
   publicId   String?
   altText    String?
-  createdAt  DateTime @default(now())
+  createdAt  DateTime      @default(now())
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
 
@@ -1437,7 +1563,7 @@ model MediaAsset {
   @@map("media_assets")
 }
 
-// The homepage hero's editable text and optional video — the hero *image*
+// The homepage hero's editable text and optional video â€” the hero *image*
 // still comes from MediaAsset(category: HERO), same mechanism as every
 // other photo. One row per tenant: there's only ever one homepage.
 model HeroContent {
@@ -1456,7 +1582,7 @@ model HeroContent {
 }
 
 // A single policy section (cancellation policy, check-in/check-out times,
-// house rules...) — a tenant can have any number, ordered by sortOrder.
+// house rules...) â€” a tenant can have any number, ordered by sortOrder.
 model PolicyEntry {
   id        String   @id @default(cuid())
   tenantId  String
@@ -1488,7 +1614,7 @@ model FaqEntry {
   @@map("faq_entries")
 }
 
-// The footer's editable copy — tagline and direct contact details shown
+// The footer's editable copy â€” tagline and direct contact details shown
 // under "reach us." Internal navigation links (Guest Portal, Staff Login)
 // stay hardcoded in the component; they're app structure, not content.
 model FooterContent {
@@ -1505,31 +1631,40 @@ model FooterContent {
 }
 
 // --- Restaurant Business Unit (EPIC 2 Phase 1) ---
-// Every model below is tenantId-only — deliberately no propertyId anywhere,
+// Every model below is tenantId-only â€” deliberately no propertyId anywhere,
 // the strongest available guarantee that Restaurant never depends on
 // Accommodation/Property. Named with a Restaurant prefix specifically to
 // stay distinct from the pre-existing MenuItem/KitchenOrder models (the
-// Room Service system — property-scoped, reservation-gated, a genuinely
+// Room Service system â€” property-scoped, reservation-gated, a genuinely
 // different domain, left untouched) and as a naming discipline every
 // future Business Unit's own domain models should follow.
 
 model RestaurantDiningArea {
   id           String   @id @default(cuid())
   tenantId     String
+  // Phase D2 â€” nullable through the backfill window (see the
+  // property_boundary_business_units migrations), NOT NULL once every
+  // existing row has one. Direct on every model in this Business Unit,
+  // not just this top-level one â€” mirrors Room's own precedent (Room
+  // carries propertyId directly even though RoomType, its parent, also
+  // does) rather than relying on a join through a parent for Property
+  // resolution/security checks.
+  propertyId   String
   name         String
   description  String?
   displayOrder Int      @default(0)
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
 
-  tenant Tenant            @relation(fields: [tenantId], references: [id])
-  tables RestaurantTable[]
+  tenant   Tenant            @relation(fields: [tenantId], references: [id])
+  property Property          @relation(fields: [propertyId], references: [id])
+  tables   RestaurantTable[]
 
-  @@index([tenantId])
+  @@index([tenantId, propertyId])
   @@map("restaurant_dining_areas")
 }
 
-// Live floor status, not a time-range booking — deliberately not the
+// Live floor status, not a time-range booking â€” deliberately not the
 // generic Facility/FacilityBooking engine (which has no status concept and
 // requires a Property). Kept deliberately simple this phase: any
 // authorized change is allowed directly, no transition state machine yet.
@@ -1544,6 +1679,7 @@ enum RestaurantTableStatus {
 model RestaurantTable {
   id           String                @id @default(cuid())
   tenantId     String
+  propertyId   String
   diningAreaId String
   name         String
   capacity     Int
@@ -1554,16 +1690,18 @@ model RestaurantTable {
   createdAt    DateTime              @default(now())
 
   tenant     Tenant               @relation(fields: [tenantId], references: [id])
+  property   Property             @relation(fields: [propertyId], references: [id])
   diningArea RestaurantDiningArea @relation(fields: [diningAreaId], references: [id])
 
   @@unique([diningAreaId, name])
-  @@index([tenantId])
+  @@index([tenantId, propertyId])
   @@map("restaurant_tables")
 }
 
 model RestaurantMenuCategory {
   id             String   @id @default(cuid())
   tenantId       String
+  propertyId     String
   name           String
   description    String?
   displayOrder   Int      @default(0)
@@ -1573,36 +1711,1082 @@ model RestaurantMenuCategory {
   isGuestVisible Boolean  @default(true)
   createdAt      DateTime @default(now())
 
-  tenant Tenant               @relation(fields: [tenantId], references: [id])
-  items  RestaurantMenuItem[]
+  tenant   Tenant               @relation(fields: [tenantId], references: [id])
+  property Property             @relation(fields: [propertyId], references: [id])
+  items    RestaurantMenuItem[]
 
-  @@index([tenantId])
+  @@index([tenantId, propertyId])
   @@map("restaurant_menu_categories")
 }
 
 model RestaurantMenuItem {
+  id             String   @id @default(cuid())
+  tenantId       String
+  propertyId     String
+  categoryId     String
+  name           String
+  description    String?
+  price          Decimal  @db.Decimal(10, 2)
+  // In/out of the menu configuration entirely (an Owner archiving an item).
+  isActive       Boolean  @default(true)
+  // Day-to-day "we're out of this today" â€” operational, never deletes the
+  // item or removes it from the menu configuration.
+  isAvailable    Boolean  @default(true)
+  // Shown to guests via the Guest Portal once Restaurant AND Accommodation
+  // are both installed and ACTIVE (see restaurantMenuService.listGuestVisibleMenu).
+  // Effective guest visibility also requires the parent category's own
+  // isActive/isGuestVisible â€” computed in the service layer, not stored here.
+  isGuestVisible Boolean  @default(true)
+  displayOrder   Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  tenant   Tenant                 @relation(fields: [tenantId], references: [id])
+  property Property               @relation(fields: [propertyId], references: [id])
+  category RestaurantMenuCategory @relation(fields: [categoryId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("restaurant_menu_items")
+}
+
+// --- Spa & Wellness Business Unit (EPIC 3 Phase 1) ---
+// Every model below is tenantId-only â€” deliberately no propertyId anywhere,
+// the same guarantee Restaurant makes: Spa never depends on Accommodation/
+// Property. Named with a Spa prefix per the naming discipline established
+// above. Not to be confused with the pre-existing, unrelated
+// FacilityType.SPA / Facility / FacilityBooking system (propertyId-scoped,
+// guest-bookable, a genuinely different domain) â€” left untouched.
+
+model SpaTreatmentCategory {
   id           String   @id @default(cuid())
   tenantId     String
+  propertyId   String
+  name         String
+  description  String?
+  displayOrder Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  tenant     Tenant         @relation(fields: [tenantId], references: [id])
+  property   Property       @relation(fields: [propertyId], references: [id])
+  treatments SpaTreatment[]
+
+  @@index([tenantId, propertyId])
+  @@map("spa_treatment_categories")
+}
+
+model SpaTreatment {
+  id              String   @id @default(cuid())
+  tenantId        String
+  propertyId      String
+  categoryId      String
+  name            String
+  description     String?
+  durationMinutes Int
+  price           Decimal  @db.Decimal(10, 2)
+  isActive        Boolean  @default(true)
+  displayOrder    Int      @default(0)
+  createdAt       DateTime @default(now())
+
+  tenant       Tenant               @relation(fields: [tenantId], references: [id])
+  property     Property             @relation(fields: [propertyId], references: [id])
+  category     SpaTreatmentCategory @relation(fields: [categoryId], references: [id])
+  packageItems SpaPackageItem[]
+
+  @@index([tenantId, propertyId])
+  @@map("spa_treatments")
+}
+
+model SpaTreatmentRoom {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  description  String?
+  capacity     Int      @default(1)
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("spa_treatment_rooms")
+}
+
+model SpaTherapist {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  bio          String?
+  specialties  String[] @default([])
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant       Tenant                     @relation(fields: [tenantId], references: [id])
+  property     Property                   @relation(fields: [propertyId], references: [id])
+  availability SpaTherapistAvailability[]
+
+  @@index([tenantId, propertyId])
+  @@map("spa_therapists")
+}
+
+// A weekly availability *template* â€” master data describing which days/
+// hours a therapist generally works, not a bookable calendar (no
+// appointment engine exists yet to consume it beyond display â€” that's
+// Phase 2). One row per day of week per therapist. dayOfWeek matches
+// Date#getDay() (0=Sunday..6=Saturday) so the frontend needs no
+// translation table.
+model SpaTherapistAvailability {
+  id          String   @id @default(cuid())
+  tenantId    String
+  propertyId  String
+  therapistId String
+  dayOfWeek   Int
+  startTime   String
+  endTime     String
+  createdAt   DateTime @default(now())
+
+  tenant    Tenant       @relation(fields: [tenantId], references: [id])
+  property  Property     @relation(fields: [propertyId], references: [id])
+  therapist SpaTherapist @relation(fields: [therapistId], references: [id])
+
+  @@unique([therapistId, dayOfWeek])
+  @@index([tenantId, propertyId])
+  @@map("spa_therapist_availability")
+}
+
+model SpaPackage {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  description  String?
+  price        Decimal  @db.Decimal(10, 2)
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant           @relation(fields: [tenantId], references: [id])
+  property Property         @relation(fields: [propertyId], references: [id])
+  items    SpaPackageItem[]
+
+  @@index([tenantId, propertyId])
+  @@map("spa_packages")
+}
+
+// Join row: one bundled treatment inside one package (e.g. "Couples
+// Retreat" = 2x "60-min Swedish Massage" + 1x "Express Facial"). quantity
+// lets the same treatment appear more than once without duplicate rows.
+model SpaPackageItem {
+  id          String   @id @default(cuid())
+  tenantId    String
+  propertyId  String
+  packageId   String
+  treatmentId String
+  quantity    Int      @default(1)
+  createdAt   DateTime @default(now())
+
+  tenant    Tenant       @relation(fields: [tenantId], references: [id])
+  property  Property     @relation(fields: [propertyId], references: [id])
+  package   SpaPackage   @relation(fields: [packageId], references: [id])
+  treatment SpaTreatment @relation(fields: [treatmentId], references: [id])
+
+  @@unique([packageId, treatmentId])
+  @@index([tenantId, propertyId])
+  @@map("spa_package_items")
+}
+
+// --- Gym & Fitness Business Unit (EPIC 4 Phase 1) ---
+// Every model below is tenantId-only â€” no propertyId anywhere, same
+// standalone guarantee as Restaurant/Spa. Not to be confused with the
+// pre-existing, unrelated FacilityType.GYM / Facility / FacilityBooking
+// system (propertyId-scoped, guest-bookable) â€” left untouched.
+
+model GymMembershipPlan {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  description  String?
+  price        Decimal  @db.Decimal(10, 2)
+  durationDays Int
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant      @relation(fields: [tenantId], references: [id])
+  property Property    @relation(fields: [propertyId], references: [id])
+  members  GymMember[]
+
+  @@index([tenantId, propertyId])
+  @@map("gym_membership_plans")
+}
+
+// ACTIVE/EXPIRED/SUSPENDED/CANCELLED with a real transition guard in
+// gymMemberService.changeMembershipStatus â€” unlike RestaurantTableStatus/
+// SpaTherapistAvailability, this phase's spec explicitly calls for "an
+// explicit membership state machine," so invalid transitions (e.g.
+// CANCELLED -> ACTIVE) are rejected in the service layer, not just any
+// authorized change allowed directly.
+enum GymMembershipStatus {
+  ACTIVE
+  EXPIRED
+  SUSPENDED
+  CANCELLED
+}
+
+model GymMember {
+  id         String              @id @default(cuid())
+  tenantId   String
+  propertyId String
+  planId     String
+  fullName   String
+  email      String?
+  phone      String?
+  status     GymMembershipStatus @default(ACTIVE)
+  startDate  DateTime
+  endDate    DateTime
+  createdAt  DateTime            @default(now())
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id])
+  property Property          @relation(fields: [propertyId], references: [id])
+  plan     GymMembershipPlan @relation(fields: [planId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("gym_members")
+}
+
+model GymTrainer {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  bio          String?
+  specialties  String[] @default([])
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("gym_trainers")
+}
+
+model GymFitnessArea {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  description  String?
+  capacity     Int      @default(1)
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant    Tenant         @relation(fields: [tenantId], references: [id])
+  property  Property       @relation(fields: [propertyId], references: [id])
+  equipment GymEquipment[]
+
+  @@index([tenantId, propertyId])
+  @@map("gym_fitness_areas")
+}
+
+model GymEquipment {
+  id            String   @id @default(cuid())
+  tenantId      String
+  propertyId    String
+  fitnessAreaId String?
+  name          String
+  description   String?
+  quantity      Int      @default(1)
+  isActive      Boolean  @default(true)
+  displayOrder  Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  tenant      Tenant          @relation(fields: [tenantId], references: [id])
+  property    Property        @relation(fields: [propertyId], references: [id])
+  fitnessArea GymFitnessArea? @relation(fields: [fitnessAreaId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("gym_equipment")
+}
+
+// --- Conference & Events Business Unit (EPIC 5 Phase 1) ---
+// Every model below is tenantId-only â€” no propertyId anywhere, same
+// standalone guarantee as Restaurant/Spa/Gym. Not to be confused with the
+// pre-existing, unrelated FacilityType.CONFERENCE_ROOM / Facility /
+// FacilityBooking system (propertyId-scoped, guest-bookable) â€” left
+// untouched. No status enum this phase â€” nothing is "booked"/"occupied"
+// yet without a booking engine (Phase 2) to occupy it.
+
+model ConferenceVenue {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  description  String?
+  capacity     Int
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant                Tenant                           @relation(fields: [tenantId], references: [id])
+  property              Property                         @relation(fields: [propertyId], references: [id])
+  seatingConfigurations ConferenceSeatingConfiguration[]
+
+  @@index([tenantId, propertyId])
+  @@map("conference_venues")
+}
+
+// A named layout for one venue (e.g. "Theatre" 200, "Classroom" 100,
+// "Boardroom" 30) â€” has no meaning outside its one venue, so it cascades
+// away with it (see conferenceEventsService.deleteVenue), the same
+// pattern as SpaPackageItem, not Restaurant's independently-meaningful
+// tables.
+model ConferenceSeatingConfiguration {
+  id         String   @id @default(cuid())
+  tenantId   String
+  propertyId String
+  venueId    String
+  name       String
+  capacity   Int
+  createdAt  DateTime @default(now())
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id])
+  property Property        @relation(fields: [propertyId], references: [id])
+  venue    ConferenceVenue @relation(fields: [venueId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("conference_seating_configurations")
+}
+
+// --- Coffee Shop / Cafeteria Business Unit (EPIC 6 Phase 1) ---
+// Every model below is tenantId-only â€” no propertyId anywhere, same
+// standalone guarantee as Restaurant/Spa/Gym/Conference & Events.
+// Modifiers are the one genuinely new concept this Epic introduces:
+// reusable option groups (e.g. "Size", "Milk Type") attachable to many
+// menu items via a join table, not per-item duplicated fields.
+
+model CoffeeShopCounter {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  description  String?
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("coffee_shop_counters")
+}
+
+model CoffeeShopSeatingArea {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  description  String?
+  capacity     Int      @default(1)
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("coffee_shop_seating_areas")
+}
+
+model CoffeeShopMenuCategory {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  description  String?
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant               @relation(fields: [tenantId], references: [id])
+  property Property             @relation(fields: [propertyId], references: [id])
+  items    CoffeeShopMenuItem[]
+
+  @@index([tenantId, propertyId])
+  @@map("coffee_shop_menu_categories")
+}
+
+model CoffeeShopMenuItem {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
   categoryId   String
   name         String
   description  String?
   price        Decimal  @db.Decimal(10, 2)
-  // In/out of the menu configuration entirely (an Owner archiving an item).
   isActive     Boolean  @default(true)
-  // Day-to-day "we're out of this today" — operational, never deletes the
-  // item or removes it from the menu configuration.
   isAvailable  Boolean  @default(true)
-  // Shown to guests via the Guest Portal once Restaurant AND Accommodation
-  // are both installed and ACTIVE (see restaurantMenuService.listGuestVisibleMenu).
-  // Effective guest visibility also requires the parent category's own
-  // isActive/isGuestVisible — computed in the service layer, not stored here.
-  isGuestVisible Boolean @default(true)
   displayOrder Int      @default(0)
   createdAt    DateTime @default(now())
 
+  tenant        Tenant                            @relation(fields: [tenantId], references: [id])
+  property      Property                          @relation(fields: [propertyId], references: [id])
+  category      CoffeeShopMenuCategory            @relation(fields: [categoryId], references: [id])
+  modifierLinks CoffeeShopMenuItemModifierGroup[]
+
+  @@index([tenantId, propertyId])
+  @@map("coffee_shop_menu_items")
+}
+
+model CoffeeShopModifierGroup {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  minSelect    Int      @default(0)
+  maxSelect    Int      @default(1)
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant        Tenant                            @relation(fields: [tenantId], references: [id])
+  property      Property                          @relation(fields: [propertyId], references: [id])
+  modifiers     CoffeeShopModifier[]
+  menuItemLinks CoffeeShopMenuItemModifierGroup[]
+
+  @@index([tenantId, propertyId])
+  @@map("coffee_shop_modifier_groups")
+}
+
+model CoffeeShopModifier {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  groupId      String
+  name         String
+  priceDelta   Decimal  @default(0) @db.Decimal(10, 2)
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant                  @relation(fields: [tenantId], references: [id])
+  property Property                @relation(fields: [propertyId], references: [id])
+  group    CoffeeShopModifierGroup @relation(fields: [groupId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("coffee_shop_modifiers")
+}
+
+// Many-to-many join: which modifier groups apply to which menu items.
+model CoffeeShopMenuItemModifierGroup {
+  id              String   @id @default(cuid())
+  tenantId        String
+  propertyId      String
+  menuItemId      String
+  modifierGroupId String
+  createdAt       DateTime @default(now())
+
+  tenant        Tenant                  @relation(fields: [tenantId], references: [id])
+  property      Property                @relation(fields: [propertyId], references: [id])
+  menuItem      CoffeeShopMenuItem      @relation(fields: [menuItemId], references: [id])
+  modifierGroup CoffeeShopModifierGroup @relation(fields: [modifierGroupId], references: [id])
+
+  @@unique([menuItemId, modifierGroupId])
+  @@index([tenantId, propertyId])
+  @@map("coffee_shop_menu_item_modifier_groups")
+}
+
+// --- Bar & Lounge Business Unit (EPIC 7 Phase 1) ---
+// Every model below is tenantId-only â€” no propertyId anywhere, same
+// standalone guarantee as every prior unit. No FacilityType collision
+// exists for bar/lounge in the pre-existing generic Facility system.
+// Tables and seats are both independently meaningful operational seating
+// positions (a bar counter stool is a genuinely different guest
+// experience from a table), so both block their area's deletion â€” see
+// barService.AreaHasSeatingError.
+
+model BarArea {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  description  String?
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant     @relation(fields: [tenantId], references: [id])
+  property Property   @relation(fields: [propertyId], references: [id])
+  tables   BarTable[]
+  seats    BarSeat[]
+
+  @@index([tenantId, propertyId])
+  @@map("bar_areas")
+}
+
+model BarTable {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  areaId       String
+  name         String
+  capacity     Int
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+  area     BarArea  @relation(fields: [areaId], references: [id])
+
+  @@unique([areaId, name])
+  @@index([tenantId, propertyId])
+  @@map("bar_tables")
+}
+
+// An individual bar-counter stool â€” no capacity field, since each seat is
+// one person by definition (unlike BarTable, which can seat a group).
+model BarSeat {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  areaId       String
+  name         String
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+  area     BarArea  @relation(fields: [areaId], references: [id])
+
+  @@unique([areaId, name])
+  @@index([tenantId, propertyId])
+  @@map("bar_seats")
+}
+
+model BarDrinkCategory {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  description  String?
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant     @relation(fields: [tenantId], references: [id])
+  property Property   @relation(fields: [propertyId], references: [id])
+  drinks   BarDrink[]
+
+  @@index([tenantId, propertyId])
+  @@map("bar_drink_categories")
+}
+
+// isAlcoholic is Phase 1's minimal, concrete response to the "implement
+// jurisdiction-appropriate legal/compliance controls" instruction â€” a
+// real data flag a later phase's age-verification/serving-hours logic
+// can act on, not enforcement logic itself (nothing to enforce against
+// yet â€” no ordering flow exists this phase).
+model BarDrink {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  categoryId   String
+  name         String
+  description  String?
+  price        Decimal  @db.Decimal(10, 2)
+  isAlcoholic  Boolean  @default(true)
+  isActive     Boolean  @default(true)
+  isAvailable  Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant           @relation(fields: [tenantId], references: [id])
+  property Property         @relation(fields: [propertyId], references: [id])
+  category BarDrinkCategory @relation(fields: [categoryId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("bar_drinks")
+}
+
+// EPIC 8 Phase 1 â€” a service catalog only (categories/services/pricing/
+// turnaround times). Deliberately separate from the old, pre-existing
+// LaundryRequest system (guest room-pickup requests tied to a
+// reservation, free-text itemsDescription, no catalog at all) â€” same
+// unmerged-coexistence pattern as Restaurant/Kitchen, except here the
+// names collide, so this unit is namespaced "laundry_services" (not
+// "laundry") throughout: model names, tenantId, routes, resources. See
+// laundryServiceService.ts's header comment for the full collision
+// rationale.
+model LaundryServiceCategory {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  description  String?
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant           @relation(fields: [tenantId], references: [id])
+  property Property         @relation(fields: [propertyId], references: [id])
+  services LaundryService[]
+
+  @@index([tenantId, propertyId])
+  @@map("laundry_service_categories")
+}
+
+// turnaroundHours is this Epic's one genuinely new field, named directly
+// in the spec ("turnaround times") â€” not present on any prior unit's
+// catalog item.
+model LaundryService {
+  id              String   @id @default(cuid())
+  tenantId        String
+  propertyId      String
+  categoryId      String
+  name            String
+  description     String?
+  price           Decimal  @db.Decimal(10, 2)
+  turnaroundHours Int
+  isActive        Boolean  @default(true)
+  isAvailable     Boolean  @default(true)
+  displayOrder    Int      @default(0)
+  createdAt       DateTime @default(now())
+
   tenant   Tenant                 @relation(fields: [tenantId], references: [id])
-  category RestaurantMenuCategory @relation(fields: [categoryId], references: [id])
+  property Property               @relation(fields: [propertyId], references: [id])
+  category LaundryServiceCategory @relation(fields: [categoryId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("laundry_services")
+}
+
+// EPIC 9 Phase 1 â€” pools, activities (sessions/day passes/lessons),
+// instructors, cabanas, loungers, equipment: the catalog/resource layer
+// only. Deliberately NOT reduced to a Facility-booking module â€” no
+// capacity-controlled booking/check-in/waitlist engine yet (Phase 2).
+// Not to be confused with the pre-existing, unrelated FacilityType.POOL /
+// Facility / FacilityBooking system (propertyId-scoped, guest-bookable) â€”
+// left untouched by this Business Unit entirely, same non-collision as
+// Gym/Spa/Conference & Events before it.
+model PoolArea {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  description  String?
+  capacity     Int      @default(1)
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant     Tenant              @relation(fields: [tenantId], references: [id])
+  property   Property            @relation(fields: [propertyId], references: [id])
+  activities PoolActivity[]
+  cabanas    PoolCabana[]
+  loungers   PoolLounger[]
+  equipment  PoolEquipmentItem[]
+
+  @@index([tenantId, propertyId])
+  @@map("pool_areas")
+}
+
+model PoolActivityCategory {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  description  String?
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant     Tenant         @relation(fields: [tenantId], references: [id])
+  property   Property       @relation(fields: [propertyId], references: [id])
+  activities PoolActivity[]
+
+  @@index([tenantId, propertyId])
+  @@map("pool_activity_categories")
+}
+
+// poolId is nullable â€” a day pass isn't tied to one physical pool, but a
+// lesson or lap-swim session can specify one. Mirrors GymEquipment's
+// nullable fitnessAreaId precedent.
+model PoolActivity {
+  id              String   @id @default(cuid())
+  tenantId        String
+  propertyId      String
+  categoryId      String
+  poolId          String?
+  name            String
+  description     String?
+  price           Decimal  @db.Decimal(10, 2)
+  durationMinutes Int?
+  capacity        Int?
+  isActive        Boolean  @default(true)
+  isAvailable     Boolean  @default(true)
+  displayOrder    Int      @default(0)
+  createdAt       DateTime @default(now())
+
+  tenant   Tenant               @relation(fields: [tenantId], references: [id])
+  property Property             @relation(fields: [propertyId], references: [id])
+  category PoolActivityCategory @relation(fields: [categoryId], references: [id])
+  pool     PoolArea?            @relation(fields: [poolId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("pool_activities")
+}
+
+model PoolInstructor {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  bio          String?
+  specialties  String[] @default([])
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("pool_instructors")
+}
+
+// Cabanas and loungers are Pool's own version of Bar's table/seat split â€”
+// two independently meaningful poolside seating experiences. Both require
+// a poolId (physically sited on one pool's deck), unlike PoolActivity/
+// PoolEquipmentItem which can be pool-agnostic.
+model PoolCabana {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  poolId       String
+  name         String
+  capacity     Int
+  price        Decimal  @db.Decimal(10, 2)
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+  pool     PoolArea @relation(fields: [poolId], references: [id])
+
+  @@unique([poolId, name])
+  @@index([tenantId, propertyId])
+  @@map("pool_cabanas")
+}
+
+model PoolLounger {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  poolId       String
+  name         String
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+  pool     PoolArea @relation(fields: [poolId], references: [id])
+
+  @@unique([poolId, name])
+  @@index([tenantId, propertyId])
+  @@map("pool_loungers")
+}
+
+// poolId is nullable â€” loanable gear (floats/goggles/kickboards) isn't
+// tied to one pool's physical deck the way a cabana is. Matches
+// GymEquipment's exact nullable-FK shape, plus rentalPrice since this
+// equipment is guest-rented (Gym's own equipment is just gym inventory,
+// not priced).
+model PoolEquipmentItem {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  poolId       String?
+  name         String
+  description  String?
+  quantity     Int      @default(1)
+  rentalPrice  Decimal  @db.Decimal(10, 2)
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  property Property  @relation(fields: [propertyId], references: [id])
+  pool     PoolArea? @relation(fields: [poolId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("pool_equipment_items")
+}
+
+// EPIC 10 Phase 1 â€” the final Business Unit: vehicles, drivers, transfer
+// services/pricing, pickup/drop-off/airport locations. Catalog/resource
+// layer only â€” no booking+dispatch engine yet (Phase 2), so nothing here
+// automatically drives Vehicle.status transitions; every transition is
+// an explicit admin action.
+enum VehicleStatus {
+  AVAILABLE
+  ASSIGNED
+  IN_TRIP
+  MAINTENANCE
+  OUT_OF_SERVICE
+}
+
+enum TransferLocationType {
+  PICKUP
+  DROPOFF
+  AIRPORT
+  OTHER
+}
+
+// No isActive field â€” status alone drives this entity's lifecycle,
+// exactly like GymMember (the only other model in this codebase with a
+// real state-machine guard, see transportationVehicleService.ts).
+model Vehicle {
+  id           String        @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  plateNumber  String
+  make         String
+  model        String
+  year         Int?
+  capacity     Int
+  status       VehicleStatus @default(AVAILABLE)
+  displayOrder Int           @default(0)
+  createdAt    DateTime      @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@unique([tenantId, plateNumber])
+  @@index([tenantId, propertyId])
+  @@map("vehicles")
+}
+
+model Driver {
+  id            String    @id @default(cuid())
+  tenantId      String
+  propertyId    String
+  name          String
+  phone         String?
+  licenseNumber String?
+  licenseExpiry DateTime?
+  isActive      Boolean   @default(true)
+  displayOrder  Int       @default(0)
+  createdAt     DateTime  @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("drivers")
+}
+
+model TransferServiceCategory {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  description  String?
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id])
+  property Property          @relation(fields: [propertyId], references: [id])
+  services TransferService[]
+
+  @@index([tenantId, propertyId])
+  @@map("transfer_service_categories")
+}
+
+// A place like "JKIA Airport" is realistically both a pickup and a
+// dropoff point depending on trip direction, so TransferService
+// references locations by ID via two separate relations rather than a
+// location being locked to one direction.
+model TransferLocation {
+  id           String               @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  address      String?
+  type         TransferLocationType @default(OTHER)
+  isActive     Boolean              @default(true)
+  displayOrder Int                  @default(0)
+  createdAt    DateTime             @default(now())
+
+  tenant          Tenant            @relation(fields: [tenantId], references: [id])
+  property        Property          @relation(fields: [propertyId], references: [id])
+  pickupServices  TransferService[] @relation("PickupLocation")
+  dropoffServices TransferService[] @relation("DropoffLocation")
+
+  @@index([tenantId, propertyId])
+  @@map("transfer_locations")
+}
+
+// pickupLocationId/dropoffLocationId are both nullable â€” a charter
+// service has no fixed route. Mirrors PoolActivity.poolId's
+// nullable-FK precedent.
+model TransferService {
+  id                       String   @id @default(cuid())
+  tenantId                 String
+  propertyId               String
+  categoryId               String
+  pickupLocationId         String?
+  dropoffLocationId        String?
+  name                     String
+  description              String?
+  price                    Decimal  @db.Decimal(10, 2)
+  estimatedDurationMinutes Int?
+  capacity                 Int?
+  isActive                 Boolean  @default(true)
+  isAvailable              Boolean  @default(true)
+  displayOrder             Int      @default(0)
+  createdAt                DateTime @default(now())
+
+  tenant          Tenant                  @relation(fields: [tenantId], references: [id])
+  property        Property                @relation(fields: [propertyId], references: [id])
+  category        TransferServiceCategory @relation(fields: [categoryId], references: [id])
+  pickupLocation  TransferLocation?       @relation("PickupLocation", fields: [pickupLocationId], references: [id])
+  dropoffLocation TransferLocation?       @relation("DropoffLocation", fields: [dropoffLocationId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("transfer_services")
+}
+
+// ============================================================
+// Subscription -> Entitlement -> Property -> Business Unit Installation
+// foundation. SUBSCRIPTION/ENTITLEMENT answers "what is this organization
+// allowed to use" (this block); BusinessUnitInstallation (see above, from
+// Platform Consolidation Phase B) answers "what is actually active, and
+// where" â€” these are deliberately separate concepts, never merged. A
+// tenant with no Subscription row at all is treated as grandfathered/
+// unrestricted by subscriptionService.ts's isBusinessUnitEntitled â€” every
+// tenant that existed before this model was added keeps working exactly
+// as before; entitlement enforcement only activates for tenants that
+// actually go through the new onboarding flow.
+// ============================================================
+
+enum SubscriptionStatus {
+  TRIAL
+  PENDING
+  ACTIVE
+  PAST_DUE
+  SUSPENDED
+  CANCELLED
+  EXPIRED
+}
+
+// Database/configuration-driven plan catalog â€” never hardcoded in
+// frontend code. maxBusinessUnits null = unlimited (Enterprise); 1 =
+// Single Unit's "exactly one, your choice" rule; a small number =
+// Starter/Professional's count limits. Deliberately no allowed-unit-list
+// field â€” every plan can include any registered Business Unit up to its
+// count limit, not a fixed per-plan allowlist.
+model SubscriptionPlan {
+  id                String   @id @default(cuid())
+  key               String   @unique
+  name              String
+  description       String?
+  status            String   @default("ACTIVE")
+  priceAmount       Decimal? @db.Decimal(10, 2)
+  currency          String   @default("KES")
+  billingInterval   String   @default("MONTHLY")
+  maxBusinessUnits  Int?
+  maxProperties     Int?
+  displayOrder      Int      @default(0)
+  isPubliclyOffered Boolean  @default(true)
+  metadata          Json?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  subscriptions Subscription[]
+
+  @@map("subscription_plans")
+}
+
+// One mutable row per tenant (unique tenantId) â€” upgrades/downgrades
+// update this row in place rather than creating new ones; history is
+// captured via SubscriptionEvent, matching how BusinessUnitInstallation
+// is a single mutable row too, not an append-only log.
+model Subscription {
+  id               String             @id @default(cuid())
+  tenantId         String             @unique
+  planId           String
+  status           SubscriptionStatus @default(TRIAL)
+  startedAt        DateTime           @default(now())
+  currentPeriodEnd DateTime?
+  trialEndsAt      DateTime?
+  cancelledAt      DateTime?
+  billingMetadata  Json?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  tenant       Tenant                    @relation(fields: [tenantId], references: [id])
+  plan         SubscriptionPlan          @relation(fields: [planId], references: [id])
+  entitlements SubscriptionEntitlement[]
+  events       SubscriptionEvent[]
 
   @@index([tenantId])
-  @@map("restaurant_menu_items")
+  @@map("subscriptions")
+}
+
+// The literal answer to "is this organization entitled to use Business
+// Unit X" â€” deliberately separate from BusinessUnitInstallation (entitled
+// != active). revokedAt is a soft-revoke (set on downgrade), not a
+// delete â€” preserves history, and re-upgrading just clears it rather
+// than needing a new row.
+model SubscriptionEntitlement {
+  id             String    @id @default(cuid())
+  tenantId       String
+  subscriptionId String
+  businessUnitId String
+  grantedAt      DateTime  @default(now())
+  revokedAt      DateTime?
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id])
+  subscription Subscription @relation(fields: [subscriptionId], references: [id])
+
+  @@unique([tenantId, businessUnitId])
+  @@index([tenantId])
+  @@map("subscription_entitlements")
+}
+
+// Lightweight audit trail for plan/status transitions â€” created,
+// plan_changed, status_changed â€” so "what happened to this org's
+// subscription and when" is answerable without needing full event
+// sourcing. Same spirit as StaffActivityLog, scoped to this one concern.
+model SubscriptionEvent {
+  id             String   @id @default(cuid())
+  tenantId       String
+  subscriptionId String
+  type           String
+  fromPlanId     String?
+  toPlanId       String?
+  fromStatus     String?
+  toStatus       String?
+  note           String?
+  createdAt      DateTime @default(now())
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id])
+  subscription Subscription @relation(fields: [subscriptionId], references: [id])
+
+  @@index([tenantId])
+  @@map("subscription_events")
 }

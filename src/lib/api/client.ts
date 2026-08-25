@@ -5,6 +5,26 @@ export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:4001";
 
 const PREVIEW_SLUG_KEY = "hc_preview_tenant_slug";
 
+// Same key use-property-context.tsx's PropertyProvider persists the
+// current selection under — read directly here (not via React context,
+// since this module has no component tree) so every request, not just
+// list routes that remember to pass ?propertyId=, carries the currently
+// selected property. This is what makes object-level routes (GET/PATCH/
+// DELETE by :id, which never had a propertyId param at all before Phase
+// D1) property-aware without editing every individual mutate() call site.
+// The ALL_PROPERTIES sentinel ("ALL") deliberately sends no header — an
+// Owner who has chosen "All properties" is not currently operating
+// against one specific property, so there is nothing to attach.
+const SELECTED_PROPERTY_KEY = "hc_selected_property_id";
+const ALL_PROPERTIES_SENTINEL = "ALL";
+
+function getCurrentPropertyId(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  const stored = window.localStorage.getItem(SELECTED_PROPERTY_KEY);
+  if (!stored || stored === ALL_PROPERTIES_SENTINEL) return undefined;
+  return stored;
+}
+
 // The canonical way a guest reaches a specific tenant's site is the path
 // itself — /{tenantSlug}/guest/... — set via $tenantSlug.guest.tsx's
 // beforeLoad calling setPreviewTenantSlug() below. Stored in sessionStorage
@@ -58,6 +78,7 @@ async function parseErrorMessage(res: Response): Promise<string> {
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const previewSlug = getPreviewTenantSlug();
+  const currentPropertyId = getCurrentPropertyId();
   const res = await fetch(`${API_URL}${path}`, {
     ...options,
     // Sends the httpOnly session cookie set by /auth/login on every request —
@@ -69,6 +90,10 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       // no-op on authenticated staff/admin routes, which resolve tenant from
       // the session JWT instead.
       ...(previewSlug ? { "x-tenant-slug": previewSlug } : {}),
+      // Read server-side by attachPropertyContext (shared/http/
+      // propertyContext.ts) — a request-level fallback only, an explicit
+      // ?propertyId=/body propertyId a caller passes always wins over this.
+      ...(currentPropertyId ? { "x-property-id": currentPropertyId } : {}),
       ...options.headers,
     },
   });

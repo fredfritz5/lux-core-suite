@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Loader2, Plus, Tags, Trash2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
 import { createMenuCategory, deleteMenuCategory, listMenuCategories, updateMenuCategory } from "@/lib/api/restaurantMenu";
 import { ApiError } from "@/lib/api/client";
@@ -17,7 +18,12 @@ export const Route = createFileRoute("/dashboard/restaurant/menu-categories")({
 function MenuCategoriesPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
   const queryClient = useQueryClient();
-  const categories = useQuery({ queryKey: ["restaurant", "menu-categories"], queryFn: listMenuCategories, enabled: isReady });
+  const { filterPropertyId } = usePropertyContext();
+  const categories = useQuery({
+    queryKey: ["restaurant", "menu-categories", filterPropertyId],
+    queryFn: listMenuCategories,
+    enabled: isReady,
+  });
   const [name, setName] = useState("");
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["restaurant", "menu-categories"] });
@@ -57,7 +63,7 @@ function MenuCategoriesPage() {
   const rows = categories.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-center gap-3">
         <Tags className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Menu Categories</h1>

@@ -1,12 +1,18 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef, type ReactNode, type UIEvent } from "react";
-import { LogOut } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type ReactNode, type UIEvent } from "react";
+import { ChevronDown, LogOut } from "lucide-react";
 import { NotificationBell } from "./NotificationBell";
 import { HeaderSearch } from "./HeaderSearch";
+import { PropertySwitcher } from "./PropertySwitcher";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 
-type Item = { label: string; to: string; icon: ReactNode; section?: string };
+export type BreadcrumbEntry = { label: string; to?: string };
+
+type NavGroup = { id: string; label: string; icon: ReactNode };
+type Item = { label: string; to: string; icon: ReactNode; section?: string; group?: NavGroup };
 
 const NAV_SCROLL_KEY = "hc_nav_scroll_top";
+const NAV_GROUP_KEY_PREFIX = "hc_nav_group_";
 
 // Every dashboard page renders its own complete OpsShell instance (see
 // dashboard.tsx for why), so the sidebar <nav> is a brand-new DOM element
@@ -30,6 +36,30 @@ function useRestoredNavScroll() {
   return { ref, onScroll };
 }
 
+// Each Business-Unit group's expand/collapse state, keyed by unit id.
+// sessionStorage (not component state) is what survives OpsShell's
+// per-page remount — same reasoning as useRestoredNavScroll above. Defaults
+// to expanded the first time a group is seen whose active page is inside
+// it (so navigating straight to e.g. /dashboard/restaurant/menu doesn't
+// land on a collapsed group hiding the very page you're on); collapsed
+// otherwise, and every later render just respects whatever the user last
+// chose for that group.
+function useNavGroupExpanded(groupId: string, defaultExpanded: boolean) {
+  const storageKey = NAV_GROUP_KEY_PREFIX + groupId;
+  const [expanded, setExpanded] = useState(() => {
+    const saved = sessionStorage.getItem(storageKey);
+    return saved === null ? defaultExpanded : saved === "1";
+  });
+  const toggle = () => {
+    setExpanded((prev) => {
+      const next = !prev;
+      sessionStorage.setItem(storageKey, next ? "1" : "0");
+      return next;
+    });
+  };
+  return { expanded, toggle };
+}
+
 export function OpsShell({
   brand,
   role,
@@ -39,6 +69,8 @@ export function OpsShell({
   onSignOut,
   search = true,
   notifications = true,
+  propertySwitcher = false,
+  breadcrumbs,
 }: {
   brand: string;
   role: string;
@@ -51,6 +83,16 @@ export function OpsShell({
   // hotel's reservations), so it opts out of both.
   search?: boolean;
   notifications?: boolean;
+  // Opt-in, default off — PropertySwitcher calls usePropertyContext(),
+  // which throws outside PropertyProvider. Every /dashboard page is
+  // wrapped (dashboard.tsx, Phase C) so it's safe there; Super Admin's
+  // platform.*.tsx pages render OpsShell outside that tree with their own
+  // static SUPER_NAV, so they must never turn this on.
+  propertySwitcher?: boolean;
+  // Optional trail rendered above the page's own <h1> — establishes the
+  // pattern (Phase C wires it into one representative flow) rather than
+  // retrofitting it onto every one of the ~92 dashboard pages at once.
+  breadcrumbs?: BreadcrumbEntry[];
 }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const isDark = accent === "ink";
@@ -71,21 +113,49 @@ export function OpsShell({
             <div className={`mt-1 text-[11px] tracking-[0.2em] uppercase ${isDark ? "text-white/50" : "text-subtle"}`}>{role}</div>
           </div>
           <nav ref={navScroll.ref} onScroll={navScroll.onScroll} className="px-4 flex-1 space-y-1 overflow-y-auto">
-            {items.map((it, i) => {
-              const active = path === it.to;
-              const newSection = it.section && it.section !== items[i - 1]?.section;
-              return (
-                <div key={it.label}>
-                  {newSection && (
+            {(() => {
+              const rendered: ReactNode[] = [];
+              let i = 0;
+              while (i < items.length) {
+                const it = items[i];
+                const newSection = it.section && it.section !== items[i - 1]?.section;
+                if (newSection) {
+                  rendered.push(
                     <div
+                      key={`section-${it.section}-${i}`}
                       className={`px-4 pb-1 text-[10px] tracking-[0.2em] uppercase ${
                         i === 0 ? "" : "mt-4"
                       } ${isDark ? "text-white/40" : "text-subtle/70"}`}
                     >
                       {it.section}
-                    </div>
-                  )}
+                    </div>,
+                  );
+                }
+
+                if (it.group) {
+                  // Every Business-Unit-contributed item stays contiguous
+                  // (unitEntries in role-nav.tsx's flatMap keeps them
+                  // together, and the section sort is stable), so one pass
+                  // collecting matching group ids is enough — no need to
+                  // scan the whole array per group.
+                  const groupId = it.group.id;
+                  const groupItems: typeof items = [];
+                  let j = i;
+                  while (j < items.length && items[j].group?.id === groupId) {
+                    groupItems.push(items[j]);
+                    j++;
+                  }
+                  rendered.push(
+                    <NavGroupBlock key={`group-${groupId}`} group={it.group} groupItems={groupItems} path={path} isDark={isDark} />,
+                  );
+                  i = j;
+                  continue;
+                }
+
+                const active = path === it.to;
+                rendered.push(
                   <Link
+                    key={it.label}
                     to={it.to}
                     className={`flex items-center gap-3 px-4 py-2.5 rounded-sm text-sm transition ${
                       active
@@ -99,10 +169,12 @@ export function OpsShell({
                   >
                     <span className={active ? "text-primary" : ""}>{it.icon}</span>
                     <span>{it.label}</span>
-                  </Link>
-                </div>
-              );
-            })}
+                  </Link>,
+                );
+                i++;
+              }
+              return rendered;
+            })()}
           </nav>
           <div className={`p-6 border-t ${isDark ? "border-white/10" : "border-hairline"}`}>
             {onSignOut ? (
@@ -120,15 +192,95 @@ export function OpsShell({
         <div className="flex flex-col min-w-0">
           <header className={`h-16 flex items-center gap-4 px-6 lg:px-10 border-b ${isDark ? "border-white/10" : "border-hairline"}`}>
             {search && <HeaderSearch dark={isDark} />}
-            {!search && <div className="flex-1" />}
+            {!search && !propertySwitcher && <div className="flex-1" />}
+            {propertySwitcher && (
+              <div className="flex-1 flex justify-end">
+                <PropertySwitcher />
+              </div>
+            )}
             {notifications && <NotificationBell dark={isDark} />}
             <div className={`h-10 w-10 grid place-items-center rounded-full ${isDark ? "bg-white/10" : "bg-stone"} font-sans font-semibold`}>
               {role.trim().charAt(0).toUpperCase() || "A"}
             </div>
           </header>
-          <main className="p-6 lg:p-10 flex-1">{children}</main>
+          <main className="p-6 lg:p-10 flex-1">
+            {breadcrumbs && breadcrumbs.length > 0 && (
+              <Breadcrumb className="mb-4">
+                <BreadcrumbList>
+                  {breadcrumbs.map((crumb, i) => (
+                    <Fragment key={crumb.label}>
+                      {i > 0 && <BreadcrumbSeparator />}
+                      <BreadcrumbItem>
+                        {crumb.to ? (
+                          <BreadcrumbLink asChild>
+                            <Link to={crumb.to}>{crumb.label}</Link>
+                          </BreadcrumbLink>
+                        ) : (
+                          <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+                        )}
+                      </BreadcrumbItem>
+                    </Fragment>
+                  ))}
+                </BreadcrumbList>
+              </Breadcrumb>
+            )}
+            {children}
+          </main>
         </div>
       </div>
+    </div>
+  );
+}
+
+// A Business Unit's contributed pages collapsed under one clickable header
+// instead of listing every page flat under "Operations" — Restaurant alone
+// contributes 6 entries, and each further unit (Spa, Gym, ...) adds its
+// own cluster on top, so flattening all of them stops being readable fast.
+// Defaults open only when the currently active page is inside this group,
+// so landing on e.g. /dashboard/restaurant/menu directly never hides the
+// very page you're on; the user's later toggle choice persists across
+// OpsShell's per-page remount via sessionStorage (useNavGroupExpanded).
+function NavGroupBlock({ group, groupItems, path, isDark }: { group: NavGroup; groupItems: Item[]; path: string; isDark: boolean }) {
+  const isActiveInGroup = groupItems.some((it) => it.to === path);
+  const { expanded, toggle } = useNavGroupExpanded(group.id, isActiveInGroup);
+
+  return (
+    <div>
+      <button
+        onClick={toggle}
+        className={`flex w-full items-center gap-3 px-4 py-2.5 rounded-sm text-sm transition ${
+          isDark ? "text-white/70 hover:bg-white/5" : "text-subtle hover:bg-stone/60 hover:text-foreground"
+        }`}
+      >
+        <span className={isActiveInGroup ? "text-primary" : ""}>{group.icon}</span>
+        <span className="flex-1 text-left">{group.label}</span>
+        <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform ${expanded ? "" : "-rotate-90"}`} />
+      </button>
+      {expanded && (
+        <div className="mt-1 space-y-1 border-l border-dashed border-current/10 pl-3 ml-4">
+          {groupItems.map((it) => {
+            const active = path === it.to;
+            return (
+              <Link
+                key={it.label}
+                to={it.to}
+                className={`flex items-center gap-3 px-3 py-2 rounded-sm text-sm transition ${
+                  active
+                    ? isDark
+                      ? "bg-white/10 text-white"
+                      : "bg-stone text-foreground"
+                    : isDark
+                      ? "text-white/70 hover:bg-white/5"
+                      : "text-subtle hover:bg-stone/60 hover:text-foreground"
+                }`}
+              >
+                <span className={active ? "text-primary" : ""}>{it.icon}</span>
+                <span>{it.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { ShiftAttendanceStatus, ShiftPeriod } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { publishEvent } from "../../shared/events/outbox.js";
+import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 
 export async function listStaffShifts(tenantId: string, filters: { propertyId?: string; date: string }) {
   return withTenant(tenantId, (tx) =>
@@ -27,8 +28,11 @@ export async function createStaffShift(
 // for GuestServiceRequest: marking someone Present by mistake and
 // correcting it to Late a minute later shouldn't be blocked by transition
 // rules, there's no real production line here to protect.
-export async function markShiftAttendance(tenantId: string, shiftId: string, status: ShiftAttendanceStatus) {
+export async function markShiftAttendance(tenantId: string, shiftId: string, status: ShiftAttendanceStatus, contextPropertyId?: string) {
   return withTenant(tenantId, async (tx) => {
+    const existing = await tx.staffShift.findUniqueOrThrow({ where: { id: shiftId }, select: { propertyId: true } });
+    assertPropertyContextMatch(existing.propertyId, contextPropertyId);
+
     const shift = await tx.staffShift.update({
       where: { id: shiftId },
       data: { status },
@@ -49,6 +53,10 @@ export async function markShiftAttendance(tenantId: string, shiftId: string, sta
   });
 }
 
-export async function deleteStaffShift(tenantId: string, shiftId: string) {
-  return withTenant(tenantId, (tx) => tx.staffShift.delete({ where: { id: shiftId } }));
+export async function deleteStaffShift(tenantId: string, shiftId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const shift = await tx.staffShift.findUniqueOrThrow({ where: { id: shiftId }, select: { propertyId: true } });
+    assertPropertyContextMatch(shift.propertyId, contextPropertyId);
+    return tx.staffShift.delete({ where: { id: shiftId } });
+  });
 }

@@ -4,6 +4,7 @@ import { Prisma, ReservationSource, type Guest } from "@prisma/client";
 import {
   createReservation,
   RoomNotAvailableError,
+  RoomPropertyMismatchError,
   beginCheckIn,
   checkInReservation,
   checkOutReservation,
@@ -17,6 +18,7 @@ import { RoomLockError } from "../../shared/redis/roomLock.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { PropertyMismatchError, assertPropertyContextMatch, attachPropertyContext } from "../../shared/http/propertyContext.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { env } from "../../config/env.js";
 import { toSafeGuest } from "../guests/guestService.js";
@@ -78,6 +80,10 @@ router.post(
     } catch (error) {
       if (error instanceof RoomNotAvailableError || error instanceof RoomLockError) {
         res.status(409).json({ error: error.message });
+        return;
+      }
+      if (error instanceof RoomPropertyMismatchError) {
+        res.status(400).json({ error: error.message });
         return;
       }
       throw error;
@@ -143,6 +149,7 @@ const registrationSchema = z.object({
 router.patch(
   "/reservations/:id/registration",
   requireAuth,
+  attachPropertyContext,
   requirePermission("reservations"),
   asyncHandler(async (req, res) => {
     const parsed = registrationSchema.safeParse(req.body);
@@ -151,10 +158,10 @@ router.patch(
       return;
     }
     try {
-      const reservation = await completeRegistration(req.auth!.tenantId, req.params.id, parsed.data);
+      const reservation = await completeRegistration(req.auth!.tenantId, req.params.id, parsed.data, req.propertyContext?.propertyId);
       res.json(reservation);
     } catch (error) {
-      if (isNotFoundError(error)) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Reservation not found" });
         return;
       }
@@ -166,6 +173,7 @@ router.patch(
 router.get(
   "/reservations/:id",
   requireAuth,
+  attachPropertyContext,
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
     const reservation = await withTenant(tenantId, (tx) =>
@@ -180,6 +188,12 @@ router.get(
       }),
     );
     if (!reservation) {
+      res.status(404).json({ error: "Reservation not found" });
+      return;
+    }
+    try {
+      assertPropertyContextMatch(reservation.propertyId, req.propertyContext?.propertyId);
+    } catch {
       res.status(404).json({ error: "Reservation not found" });
       return;
     }
@@ -257,13 +271,14 @@ router.post(
 router.patch(
   "/reservations/:id/begin-check-in",
   requireAuth,
+  attachPropertyContext,
   requirePermission("reservations"),
   asyncHandler(async (req, res) => {
     try {
-      const reservation = await beginCheckIn(req.auth!.tenantId, req.params.id);
+      const reservation = await beginCheckIn(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
       res.json(reservation);
     } catch (error) {
-      if (isNotFoundError(error)) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Reservation not found" });
         return;
       }
@@ -281,6 +296,7 @@ const checkInSchema = z.object({ keyLabel: z.string().optional() });
 router.patch(
   "/reservations/:id/check-in",
   requireAuth,
+  attachPropertyContext,
   requirePermission("reservations"),
   asyncHandler(async (req, res) => {
     const parsed = checkInSchema.safeParse(req.body ?? {});
@@ -294,10 +310,11 @@ router.patch(
         req.params.id,
         parsed.data.keyLabel,
         req.auth!.userId,
+        req.propertyContext?.propertyId,
       );
       res.json(reservation);
     } catch (error) {
-      if (isNotFoundError(error)) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Reservation not found" });
         return;
       }
@@ -313,13 +330,14 @@ router.patch(
 router.patch(
   "/reservations/:id/check-out",
   requireAuth,
+  attachPropertyContext,
   requirePermission("reservations"),
   asyncHandler(async (req, res) => {
     try {
-      const reservation = await checkOutReservation(req.auth!.tenantId, req.params.id);
+      const reservation = await checkOutReservation(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
       res.json(reservation);
     } catch (error) {
-      if (isNotFoundError(error)) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Reservation not found" });
         return;
       }
@@ -335,13 +353,14 @@ router.patch(
 router.patch(
   "/reservations/:id/cancel",
   requireAuth,
+  attachPropertyContext,
   requirePermission("reservations"),
   asyncHandler(async (req, res) => {
     try {
-      const reservation = await cancelReservation(req.auth!.tenantId, req.params.id);
+      const reservation = await cancelReservation(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
       res.json(reservation);
     } catch (error) {
-      if (isNotFoundError(error)) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Reservation not found" });
         return;
       }
@@ -357,13 +376,14 @@ router.patch(
 router.patch(
   "/reservations/:id/no-show",
   requireAuth,
+  attachPropertyContext,
   requirePermission("reservations"),
   asyncHandler(async (req, res) => {
     try {
-      const reservation = await markNoShow(req.auth!.tenantId, req.params.id);
+      const reservation = await markNoShow(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
       res.json(reservation);
     } catch (error) {
-      if (isNotFoundError(error)) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Reservation not found" });
         return;
       }

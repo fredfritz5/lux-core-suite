@@ -1,6 +1,7 @@
 import type { GuestServiceCategory, GuestServiceRequestStatus } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { getActiveReservation } from "../guestAuth/activeReservation.js";
+import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 
 // Covers both Housekeeping (extra towels, DND, make-up room...) and
 // Concierge (taxi, wake-up call, tours...) — see the schema comment on
@@ -59,6 +60,11 @@ export async function updateGuestServiceRequestStatus(
   tenantId: string,
   id: string,
   status: GuestServiceRequestStatus,
+  contextPropertyId?: string,
 ) {
-  return withTenant(tenantId, (tx) => tx.guestServiceRequest.update({ where: { id }, data: { status } }));
+  return withTenant(tenantId, async (tx) => {
+    const request = await tx.guestServiceRequest.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
+    assertPropertyContextMatch(request.propertyId, contextPropertyId);
+    return tx.guestServiceRequest.update({ where: { id }, data: { status } });
+  });
 }

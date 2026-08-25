@@ -21,6 +21,30 @@ export async function listMediaAssets(
   );
 }
 
+// Batch form of listMediaAssets for pages rendering N items with N
+// potential linked photos each (e.g. a restaurant menu) — one query
+// instead of N. Most recent asset per linkedToId wins (orderBy createdAt
+// desc, first match kept).
+export async function listMediaAssetsForLinkedIds(
+  tenantId: string,
+  category: MediaCategory,
+  linkedToIds: string[],
+): Promise<Map<string, string>> {
+  if (linkedToIds.length === 0) return new Map();
+  const assets = await withTenant(tenantId, (tx) =>
+    tx.mediaAsset.findMany({
+      where: { category, linkedToId: { in: linkedToIds } },
+      orderBy: { createdAt: "desc" },
+      select: { linkedToId: true, url: true },
+    }),
+  );
+  const map = new Map<string, string>();
+  for (const asset of assets) {
+    if (asset.linkedToId && !map.has(asset.linkedToId)) map.set(asset.linkedToId, asset.url);
+  }
+  return map;
+}
+
 export class MediaAssetNotFoundError extends Error {
   constructor() {
     super("Media asset not found");

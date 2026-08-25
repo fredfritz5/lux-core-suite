@@ -2,7 +2,8 @@ import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { KeyRound, Loader2 } from "lucide-react";
 import heroLobby from "@/assets/hero-lobby.jpg";
-import { useLogin, roleHomePath } from "@/hooks/use-auth";
+import { useLogin } from "@/hooks/use-auth";
+import { routeAfterAuth } from "@/lib/post-auth-routing";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard-login")({
@@ -30,7 +31,7 @@ function StaffLogin() {
     login.mutate(
       { email, password },
       {
-        onSuccess: (data) => navigate({ to: roleHomePath(data.user.role) }),
+        onSuccess: async (data) => navigate({ to: await routeAfterAuth(data.user.role) }),
         onError: (err) => setError(err instanceof ApiError ? err.message : "Could not sign in."),
       },
     );

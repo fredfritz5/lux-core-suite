@@ -1,10 +1,11 @@
 import { Router } from "express";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
-import { listChannels, createChannel, deleteChannel, getRoomAvailabilityIcs, updateChannelCommissionRate } from "./channelService.js";
+import { listChannels, createChannel, deleteChannel, getRoomAvailabilityIcs, updateChannelCommissionRate, RoomNotFoundForChannelError } from "./channelService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { PropertyMismatchError } from "../../shared/http/propertyContext.js";
 
 const router = Router();
 
@@ -34,7 +35,7 @@ router.get(
   requireAuth,
   requirePermission("channels"),
   asyncHandler(async (req, res) => {
-    res.json(await listChannels(req.auth!.tenantId));
+    res.json(await listChannels(req.auth!.tenantId, req.propertyContext?.propertyId));
   }),
 );
 
@@ -54,8 +55,20 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const channel = await createChannel(req.auth!.tenantId, parsed.data);
-    res.status(201).json(channel);
+    try {
+      const channel = await createChannel(req.auth!.tenantId, parsed.data, req.propertyContext?.propertyId);
+      res.status(201).json(channel);
+    } catch (error) {
+      if (error instanceof RoomNotFoundForChannelError) {
+        res.status(400).json({ error: "Room not found" });
+        return;
+      }
+      if (error instanceof PropertyMismatchError) {
+        res.status(400).json({ error: "That room does not belong to the current property" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -78,10 +91,11 @@ router.patch(
         req.auth!.tenantId,
         req.params.id,
         parsed.data.commissionRatePercent,
+        req.propertyContext?.propertyId,
       );
       res.json(channel);
     } catch (error) {
-      if (isNotFoundError(error)) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Channel not found" });
         return;
       }
@@ -96,10 +110,10 @@ router.delete(
   requirePermission("channels"),
   asyncHandler(async (req, res) => {
     try {
-      await deleteChannel(req.auth!.tenantId, req.params.id);
+      await deleteChannel(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
       res.status(204).end();
     } catch (error) {
-      if (isNotFoundError(error)) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Channel not found" });
         return;
       }

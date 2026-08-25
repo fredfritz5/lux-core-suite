@@ -21,7 +21,9 @@ import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
 import { Route as AccountIndexRouteImport } from './routes/account.index'
 import { Route as PlatformBusinessUnitsRouteImport } from './routes/platform.business-units'
 import { Route as PlatformBillingRouteImport } from './routes/platform.billing'
+import { Route as DashboardTransportationRouteImport } from './routes/dashboard.transportation'
 import { Route as DashboardSuppliersRouteImport } from './routes/dashboard.suppliers'
+import { Route as DashboardSubscriptionRouteImport } from './routes/dashboard.subscription'
 import { Route as DashboardStaffRouteImport } from './routes/dashboard.staff'
 import { Route as DashboardSpaRouteImport } from './routes/dashboard.spa'
 import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settings'
@@ -31,11 +33,13 @@ import { Route as DashboardRestaurantRouteImport } from './routes/dashboard.rest
 import { Route as DashboardReservationsRouteImport } from './routes/dashboard.reservations'
 import { Route as DashboardReportsRouteImport } from './routes/dashboard.reports'
 import { Route as DashboardPropertiesRouteImport } from './routes/dashboard.properties'
+import { Route as DashboardPoolRecreationRouteImport } from './routes/dashboard.pool-recreation'
 import { Route as DashboardPermissionsRouteImport } from './routes/dashboard.permissions'
 import { Route as DashboardPaymentsRouteImport } from './routes/dashboard.payments'
 import { Route as DashboardOwnerRouteImport } from './routes/dashboard.owner'
 import { Route as DashboardMaintenanceRouteImport } from './routes/dashboard.maintenance'
 import { Route as DashboardLostFoundRouteImport } from './routes/dashboard.lost-found'
+import { Route as DashboardLaundryServicesRouteImport } from './routes/dashboard.laundry-services'
 import { Route as DashboardLaundryRouteImport } from './routes/dashboard.laundry'
 import { Route as DashboardKitchenRouteImport } from './routes/dashboard.kitchen'
 import { Route as DashboardInvoicesRouteImport } from './routes/dashboard.invoices'
@@ -51,6 +55,8 @@ import { Route as DashboardConferenceEventsRouteImport } from './routes/dashboar
 import { Route as DashboardConciergeRouteImport } from './routes/dashboard.concierge'
 import { Route as DashboardCoffeeShopRouteImport } from './routes/dashboard.coffee-shop'
 import { Route as DashboardChannelsRouteImport } from './routes/dashboard.channels'
+import { Route as DashboardBranchesRouteImport } from './routes/dashboard.branches'
+import { Route as DashboardBarRouteImport } from './routes/dashboard.bar'
 import { Route as DashboardAutomationRouteImport } from './routes/dashboard.automation'
 import { Route as DashboardAnalyticsRouteImport } from './routes/dashboard.analytics'
 import { Route as DashboardAccountingRouteImport } from './routes/dashboard.accounting'
@@ -64,20 +70,71 @@ import { Route as AccountLaundryRouteImport } from './routes/account.laundry'
 import { Route as AccountHousekeepingRouteImport } from './routes/account.housekeeping'
 import { Route as AccountForgotPasswordRouteImport } from './routes/account.forgot-password'
 import { Route as AccountFacilitiesRouteImport } from './routes/account.facilities'
+import { Route as AccountDiningRouteImport } from './routes/account.dining'
 import { Route as AccountConciergeRouteImport } from './routes/account.concierge'
 import { Route as AccountActivateRouteImport } from './routes/account.activate'
 import { Route as TenantSlugGuestRouteImport } from './routes/$tenantSlug.guest'
+import { Route as DashboardTransportationIndexRouteImport } from './routes/dashboard.transportation.index'
+import { Route as DashboardSpaIndexRouteImport } from './routes/dashboard.spa.index'
 import { Route as DashboardRestaurantIndexRouteImport } from './routes/dashboard.restaurant.index'
+import { Route as DashboardPoolRecreationIndexRouteImport } from './routes/dashboard.pool-recreation.index'
 import { Route as DashboardOwnerIndexRouteImport } from './routes/dashboard.owner.index'
+import { Route as DashboardLaundryServicesIndexRouteImport } from './routes/dashboard.laundry-services.index'
+import { Route as DashboardGymIndexRouteImport } from './routes/dashboard.gym.index'
+import { Route as DashboardConferenceEventsIndexRouteImport } from './routes/dashboard.conference-events.index'
+import { Route as DashboardCoffeeShopIndexRouteImport } from './routes/dashboard.coffee-shop.index'
+import { Route as DashboardBarIndexRouteImport } from './routes/dashboard.bar.index'
 import { Route as TenantSlugGuestIndexRouteImport } from './routes/$tenantSlug.guest.index'
+import { Route as DashboardTransportationVehiclesRouteImport } from './routes/dashboard.transportation.vehicles'
+import { Route as DashboardTransportationSettingsRouteImport } from './routes/dashboard.transportation.settings'
+import { Route as DashboardTransportationServicesRouteImport } from './routes/dashboard.transportation.services'
+import { Route as DashboardTransportationServiceCategoriesRouteImport } from './routes/dashboard.transportation.service-categories'
+import { Route as DashboardTransportationLocationsRouteImport } from './routes/dashboard.transportation.locations'
+import { Route as DashboardTransportationDriversRouteImport } from './routes/dashboard.transportation.drivers'
+import { Route as DashboardSpaTreatmentsRouteImport } from './routes/dashboard.spa.treatments'
+import { Route as DashboardSpaTreatmentRoomsRouteImport } from './routes/dashboard.spa.treatment-rooms'
+import { Route as DashboardSpaTreatmentCategoriesRouteImport } from './routes/dashboard.spa.treatment-categories'
+import { Route as DashboardSpaTherapistsRouteImport } from './routes/dashboard.spa.therapists'
+import { Route as DashboardSpaSettingsRouteImport } from './routes/dashboard.spa.settings'
+import { Route as DashboardSpaPackagesRouteImport } from './routes/dashboard.spa.packages'
 import { Route as DashboardRestaurantTablesRouteImport } from './routes/dashboard.restaurant.tables'
+import { Route as DashboardRestaurantSettingsRouteImport } from './routes/dashboard.restaurant.settings'
 import { Route as DashboardRestaurantMenuCategoriesRouteImport } from './routes/dashboard.restaurant.menu-categories'
+import { Route as DashboardRestaurantMenuRouteImport } from './routes/dashboard.restaurant.menu'
 import { Route as DashboardRestaurantDiningAreasRouteImport } from './routes/dashboard.restaurant.dining-areas'
+import { Route as DashboardPoolRecreationSettingsRouteImport } from './routes/dashboard.pool-recreation.settings'
+import { Route as DashboardPoolRecreationRentalsRouteImport } from './routes/dashboard.pool-recreation.rentals'
+import { Route as DashboardPoolRecreationInstructorsRouteImport } from './routes/dashboard.pool-recreation.instructors'
+import { Route as DashboardPoolRecreationAreasRouteImport } from './routes/dashboard.pool-recreation.areas'
+import { Route as DashboardPoolRecreationActivityCategoriesRouteImport } from './routes/dashboard.pool-recreation.activity-categories'
+import { Route as DashboardPoolRecreationActivitiesRouteImport } from './routes/dashboard.pool-recreation.activities'
 import { Route as DashboardOwnerStaffRouteImport } from './routes/dashboard.owner.staff'
 import { Route as DashboardOwnerRevenueRouteImport } from './routes/dashboard.owner.revenue'
 import { Route as DashboardOwnerPropertiesRouteImport } from './routes/dashboard.owner.properties'
 import { Route as DashboardOwnerForecastRouteImport } from './routes/dashboard.owner.forecast'
 import { Route as DashboardOwnerAnalyticsRouteImport } from './routes/dashboard.owner.analytics'
+import { Route as DashboardLaundryServicesSettingsRouteImport } from './routes/dashboard.laundry-services.settings'
+import { Route as DashboardLaundryServicesServicesRouteImport } from './routes/dashboard.laundry-services.services'
+import { Route as DashboardLaundryServicesCategoriesRouteImport } from './routes/dashboard.laundry-services.categories'
+import { Route as DashboardGymTrainersRouteImport } from './routes/dashboard.gym.trainers'
+import { Route as DashboardGymSettingsRouteImport } from './routes/dashboard.gym.settings'
+import { Route as DashboardGymMembershipPlansRouteImport } from './routes/dashboard.gym.membership-plans'
+import { Route as DashboardGymMembersRouteImport } from './routes/dashboard.gym.members'
+import { Route as DashboardGymFitnessAreasRouteImport } from './routes/dashboard.gym.fitness-areas'
+import { Route as DashboardGymEquipmentRouteImport } from './routes/dashboard.gym.equipment'
+import { Route as DashboardConferenceEventsVenuesRouteImport } from './routes/dashboard.conference-events.venues'
+import { Route as DashboardConferenceEventsSettingsRouteImport } from './routes/dashboard.conference-events.settings'
+import { Route as DashboardCoffeeShopSettingsRouteImport } from './routes/dashboard.coffee-shop.settings'
+import { Route as DashboardCoffeeShopSeatingAreasRouteImport } from './routes/dashboard.coffee-shop.seating-areas'
+import { Route as DashboardCoffeeShopModifiersRouteImport } from './routes/dashboard.coffee-shop.modifiers'
+import { Route as DashboardCoffeeShopMenuCategoriesRouteImport } from './routes/dashboard.coffee-shop.menu-categories'
+import { Route as DashboardCoffeeShopMenuRouteImport } from './routes/dashboard.coffee-shop.menu'
+import { Route as DashboardCoffeeShopCountersRouteImport } from './routes/dashboard.coffee-shop.counters'
+import { Route as DashboardBarSettingsRouteImport } from './routes/dashboard.bar.settings'
+import { Route as DashboardBarSeatingRouteImport } from './routes/dashboard.bar.seating'
+import { Route as DashboardBarDrinksRouteImport } from './routes/dashboard.bar.drinks'
+import { Route as DashboardBarDrinkCategoriesRouteImport } from './routes/dashboard.bar.drink-categories'
+import { Route as DashboardBarAreasRouteImport } from './routes/dashboard.bar.areas'
 import { Route as TenantSlugGuestSpaRouteImport } from './routes/$tenantSlug.guest.spa'
 import { Route as TenantSlugGuestRoomsRouteImport } from './routes/$tenantSlug.guest.rooms'
 import { Route as TenantSlugGuestPoliciesRouteImport } from './routes/$tenantSlug.guest.policies'
@@ -151,9 +208,19 @@ const PlatformBillingRoute = PlatformBillingRouteImport.update({
   path: '/billing',
   getParentRoute: () => PlatformRoute,
 } as any)
+const DashboardTransportationRoute = DashboardTransportationRouteImport.update({
+  id: '/transportation',
+  path: '/transportation',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardSuppliersRoute = DashboardSuppliersRouteImport.update({
   id: '/suppliers',
   path: '/suppliers',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardSubscriptionRoute = DashboardSubscriptionRouteImport.update({
+  id: '/subscription',
+  path: '/subscription',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardStaffRoute = DashboardStaffRouteImport.update({
@@ -201,6 +268,11 @@ const DashboardPropertiesRoute = DashboardPropertiesRouteImport.update({
   path: '/properties',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardPoolRecreationRoute = DashboardPoolRecreationRouteImport.update({
+  id: '/pool-recreation',
+  path: '/pool-recreation',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardPermissionsRoute = DashboardPermissionsRouteImport.update({
   id: '/permissions',
   path: '/permissions',
@@ -226,6 +298,12 @@ const DashboardLostFoundRoute = DashboardLostFoundRouteImport.update({
   path: '/lost-found',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardLaundryServicesRoute =
+  DashboardLaundryServicesRouteImport.update({
+    id: '/laundry-services',
+    path: '/laundry-services',
+    getParentRoute: () => DashboardRoute,
+  } as any)
 const DashboardLaundryRoute = DashboardLaundryRouteImport.update({
   id: '/laundry',
   path: '/laundry',
@@ -302,6 +380,16 @@ const DashboardChannelsRoute = DashboardChannelsRouteImport.update({
   path: '/channels',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardBranchesRoute = DashboardBranchesRouteImport.update({
+  id: '/branches',
+  path: '/branches',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardBarRoute = DashboardBarRouteImport.update({
+  id: '/bar',
+  path: '/bar',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardAutomationRoute = DashboardAutomationRouteImport.update({
   id: '/automation',
   path: '/automation',
@@ -367,6 +455,11 @@ const AccountFacilitiesRoute = AccountFacilitiesRouteImport.update({
   path: '/facilities',
   getParentRoute: () => AccountRoute,
 } as any)
+const AccountDiningRoute = AccountDiningRouteImport.update({
+  id: '/dining',
+  path: '/dining',
+  getParentRoute: () => AccountRoute,
+} as any)
 const AccountConciergeRoute = AccountConciergeRouteImport.update({
   id: '/concierge',
   path: '/concierge',
@@ -382,26 +475,145 @@ const TenantSlugGuestRoute = TenantSlugGuestRouteImport.update({
   path: '/$tenantSlug/guest',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DashboardTransportationIndexRoute =
+  DashboardTransportationIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => DashboardTransportationRoute,
+  } as any)
+const DashboardSpaIndexRoute = DashboardSpaIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DashboardSpaRoute,
+} as any)
 const DashboardRestaurantIndexRoute =
   DashboardRestaurantIndexRouteImport.update({
     id: '/',
     path: '/',
     getParentRoute: () => DashboardRestaurantRoute,
   } as any)
+const DashboardPoolRecreationIndexRoute =
+  DashboardPoolRecreationIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => DashboardPoolRecreationRoute,
+  } as any)
 const DashboardOwnerIndexRoute = DashboardOwnerIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => DashboardOwnerRoute,
+} as any)
+const DashboardLaundryServicesIndexRoute =
+  DashboardLaundryServicesIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => DashboardLaundryServicesRoute,
+  } as any)
+const DashboardGymIndexRoute = DashboardGymIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DashboardGymRoute,
+} as any)
+const DashboardConferenceEventsIndexRoute =
+  DashboardConferenceEventsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => DashboardConferenceEventsRoute,
+  } as any)
+const DashboardCoffeeShopIndexRoute =
+  DashboardCoffeeShopIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => DashboardCoffeeShopRoute,
+  } as any)
+const DashboardBarIndexRoute = DashboardBarIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DashboardBarRoute,
 } as any)
 const TenantSlugGuestIndexRoute = TenantSlugGuestIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => TenantSlugGuestRoute,
 } as any)
+const DashboardTransportationVehiclesRoute =
+  DashboardTransportationVehiclesRouteImport.update({
+    id: '/vehicles',
+    path: '/vehicles',
+    getParentRoute: () => DashboardTransportationRoute,
+  } as any)
+const DashboardTransportationSettingsRoute =
+  DashboardTransportationSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => DashboardTransportationRoute,
+  } as any)
+const DashboardTransportationServicesRoute =
+  DashboardTransportationServicesRouteImport.update({
+    id: '/services',
+    path: '/services',
+    getParentRoute: () => DashboardTransportationRoute,
+  } as any)
+const DashboardTransportationServiceCategoriesRoute =
+  DashboardTransportationServiceCategoriesRouteImport.update({
+    id: '/service-categories',
+    path: '/service-categories',
+    getParentRoute: () => DashboardTransportationRoute,
+  } as any)
+const DashboardTransportationLocationsRoute =
+  DashboardTransportationLocationsRouteImport.update({
+    id: '/locations',
+    path: '/locations',
+    getParentRoute: () => DashboardTransportationRoute,
+  } as any)
+const DashboardTransportationDriversRoute =
+  DashboardTransportationDriversRouteImport.update({
+    id: '/drivers',
+    path: '/drivers',
+    getParentRoute: () => DashboardTransportationRoute,
+  } as any)
+const DashboardSpaTreatmentsRoute = DashboardSpaTreatmentsRouteImport.update({
+  id: '/treatments',
+  path: '/treatments',
+  getParentRoute: () => DashboardSpaRoute,
+} as any)
+const DashboardSpaTreatmentRoomsRoute =
+  DashboardSpaTreatmentRoomsRouteImport.update({
+    id: '/treatment-rooms',
+    path: '/treatment-rooms',
+    getParentRoute: () => DashboardSpaRoute,
+  } as any)
+const DashboardSpaTreatmentCategoriesRoute =
+  DashboardSpaTreatmentCategoriesRouteImport.update({
+    id: '/treatment-categories',
+    path: '/treatment-categories',
+    getParentRoute: () => DashboardSpaRoute,
+  } as any)
+const DashboardSpaTherapistsRoute = DashboardSpaTherapistsRouteImport.update({
+  id: '/therapists',
+  path: '/therapists',
+  getParentRoute: () => DashboardSpaRoute,
+} as any)
+const DashboardSpaSettingsRoute = DashboardSpaSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => DashboardSpaRoute,
+} as any)
+const DashboardSpaPackagesRoute = DashboardSpaPackagesRouteImport.update({
+  id: '/packages',
+  path: '/packages',
+  getParentRoute: () => DashboardSpaRoute,
+} as any)
 const DashboardRestaurantTablesRoute =
   DashboardRestaurantTablesRouteImport.update({
     id: '/tables',
     path: '/tables',
+    getParentRoute: () => DashboardRestaurantRoute,
+  } as any)
+const DashboardRestaurantSettingsRoute =
+  DashboardRestaurantSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
     getParentRoute: () => DashboardRestaurantRoute,
   } as any)
 const DashboardRestaurantMenuCategoriesRoute =
@@ -410,11 +622,52 @@ const DashboardRestaurantMenuCategoriesRoute =
     path: '/menu-categories',
     getParentRoute: () => DashboardRestaurantRoute,
   } as any)
+const DashboardRestaurantMenuRoute = DashboardRestaurantMenuRouteImport.update({
+  id: '/menu',
+  path: '/menu',
+  getParentRoute: () => DashboardRestaurantRoute,
+} as any)
 const DashboardRestaurantDiningAreasRoute =
   DashboardRestaurantDiningAreasRouteImport.update({
     id: '/dining-areas',
     path: '/dining-areas',
     getParentRoute: () => DashboardRestaurantRoute,
+  } as any)
+const DashboardPoolRecreationSettingsRoute =
+  DashboardPoolRecreationSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => DashboardPoolRecreationRoute,
+  } as any)
+const DashboardPoolRecreationRentalsRoute =
+  DashboardPoolRecreationRentalsRouteImport.update({
+    id: '/rentals',
+    path: '/rentals',
+    getParentRoute: () => DashboardPoolRecreationRoute,
+  } as any)
+const DashboardPoolRecreationInstructorsRoute =
+  DashboardPoolRecreationInstructorsRouteImport.update({
+    id: '/instructors',
+    path: '/instructors',
+    getParentRoute: () => DashboardPoolRecreationRoute,
+  } as any)
+const DashboardPoolRecreationAreasRoute =
+  DashboardPoolRecreationAreasRouteImport.update({
+    id: '/areas',
+    path: '/areas',
+    getParentRoute: () => DashboardPoolRecreationRoute,
+  } as any)
+const DashboardPoolRecreationActivityCategoriesRoute =
+  DashboardPoolRecreationActivityCategoriesRouteImport.update({
+    id: '/activity-categories',
+    path: '/activity-categories',
+    getParentRoute: () => DashboardPoolRecreationRoute,
+  } as any)
+const DashboardPoolRecreationActivitiesRoute =
+  DashboardPoolRecreationActivitiesRouteImport.update({
+    id: '/activities',
+    path: '/activities',
+    getParentRoute: () => DashboardPoolRecreationRoute,
   } as any)
 const DashboardOwnerStaffRoute = DashboardOwnerStaffRouteImport.update({
   id: '/staff',
@@ -441,6 +694,129 @@ const DashboardOwnerAnalyticsRoute = DashboardOwnerAnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
   getParentRoute: () => DashboardOwnerRoute,
+} as any)
+const DashboardLaundryServicesSettingsRoute =
+  DashboardLaundryServicesSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => DashboardLaundryServicesRoute,
+  } as any)
+const DashboardLaundryServicesServicesRoute =
+  DashboardLaundryServicesServicesRouteImport.update({
+    id: '/services',
+    path: '/services',
+    getParentRoute: () => DashboardLaundryServicesRoute,
+  } as any)
+const DashboardLaundryServicesCategoriesRoute =
+  DashboardLaundryServicesCategoriesRouteImport.update({
+    id: '/categories',
+    path: '/categories',
+    getParentRoute: () => DashboardLaundryServicesRoute,
+  } as any)
+const DashboardGymTrainersRoute = DashboardGymTrainersRouteImport.update({
+  id: '/trainers',
+  path: '/trainers',
+  getParentRoute: () => DashboardGymRoute,
+} as any)
+const DashboardGymSettingsRoute = DashboardGymSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => DashboardGymRoute,
+} as any)
+const DashboardGymMembershipPlansRoute =
+  DashboardGymMembershipPlansRouteImport.update({
+    id: '/membership-plans',
+    path: '/membership-plans',
+    getParentRoute: () => DashboardGymRoute,
+  } as any)
+const DashboardGymMembersRoute = DashboardGymMembersRouteImport.update({
+  id: '/members',
+  path: '/members',
+  getParentRoute: () => DashboardGymRoute,
+} as any)
+const DashboardGymFitnessAreasRoute =
+  DashboardGymFitnessAreasRouteImport.update({
+    id: '/fitness-areas',
+    path: '/fitness-areas',
+    getParentRoute: () => DashboardGymRoute,
+  } as any)
+const DashboardGymEquipmentRoute = DashboardGymEquipmentRouteImport.update({
+  id: '/equipment',
+  path: '/equipment',
+  getParentRoute: () => DashboardGymRoute,
+} as any)
+const DashboardConferenceEventsVenuesRoute =
+  DashboardConferenceEventsVenuesRouteImport.update({
+    id: '/venues',
+    path: '/venues',
+    getParentRoute: () => DashboardConferenceEventsRoute,
+  } as any)
+const DashboardConferenceEventsSettingsRoute =
+  DashboardConferenceEventsSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => DashboardConferenceEventsRoute,
+  } as any)
+const DashboardCoffeeShopSettingsRoute =
+  DashboardCoffeeShopSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => DashboardCoffeeShopRoute,
+  } as any)
+const DashboardCoffeeShopSeatingAreasRoute =
+  DashboardCoffeeShopSeatingAreasRouteImport.update({
+    id: '/seating-areas',
+    path: '/seating-areas',
+    getParentRoute: () => DashboardCoffeeShopRoute,
+  } as any)
+const DashboardCoffeeShopModifiersRoute =
+  DashboardCoffeeShopModifiersRouteImport.update({
+    id: '/modifiers',
+    path: '/modifiers',
+    getParentRoute: () => DashboardCoffeeShopRoute,
+  } as any)
+const DashboardCoffeeShopMenuCategoriesRoute =
+  DashboardCoffeeShopMenuCategoriesRouteImport.update({
+    id: '/menu-categories',
+    path: '/menu-categories',
+    getParentRoute: () => DashboardCoffeeShopRoute,
+  } as any)
+const DashboardCoffeeShopMenuRoute = DashboardCoffeeShopMenuRouteImport.update({
+  id: '/menu',
+  path: '/menu',
+  getParentRoute: () => DashboardCoffeeShopRoute,
+} as any)
+const DashboardCoffeeShopCountersRoute =
+  DashboardCoffeeShopCountersRouteImport.update({
+    id: '/counters',
+    path: '/counters',
+    getParentRoute: () => DashboardCoffeeShopRoute,
+  } as any)
+const DashboardBarSettingsRoute = DashboardBarSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => DashboardBarRoute,
+} as any)
+const DashboardBarSeatingRoute = DashboardBarSeatingRouteImport.update({
+  id: '/seating',
+  path: '/seating',
+  getParentRoute: () => DashboardBarRoute,
+} as any)
+const DashboardBarDrinksRoute = DashboardBarDrinksRouteImport.update({
+  id: '/drinks',
+  path: '/drinks',
+  getParentRoute: () => DashboardBarRoute,
+} as any)
+const DashboardBarDrinkCategoriesRoute =
+  DashboardBarDrinkCategoriesRouteImport.update({
+    id: '/drink-categories',
+    path: '/drink-categories',
+    getParentRoute: () => DashboardBarRoute,
+  } as any)
+const DashboardBarAreasRoute = DashboardBarAreasRouteImport.update({
+  id: '/areas',
+  path: '/areas',
+  getParentRoute: () => DashboardBarRoute,
 } as any)
 const TenantSlugGuestSpaRoute = TenantSlugGuestSpaRouteImport.update({
   id: '/spa',
@@ -517,6 +893,7 @@ export interface FileRoutesByFullPath {
   '/$tenantSlug/guest': typeof TenantSlugGuestRouteWithChildren
   '/account/activate': typeof AccountActivateRoute
   '/account/concierge': typeof AccountConciergeRoute
+  '/account/dining': typeof AccountDiningRoute
   '/account/facilities': typeof AccountFacilitiesRoute
   '/account/forgot-password': typeof AccountForgotPasswordRoute
   '/account/housekeeping': typeof AccountHousekeepingRoute
@@ -530,26 +907,30 @@ export interface FileRoutesByFullPath {
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
+  '/dashboard/bar': typeof DashboardBarRouteWithChildren
+  '/dashboard/branches': typeof DashboardBranchesRoute
   '/dashboard/channels': typeof DashboardChannelsRoute
-  '/dashboard/coffee-shop': typeof DashboardCoffeeShopRoute
+  '/dashboard/coffee-shop': typeof DashboardCoffeeShopRouteWithChildren
   '/dashboard/concierge': typeof DashboardConciergeRoute
-  '/dashboard/conference-events': typeof DashboardConferenceEventsRoute
+  '/dashboard/conference-events': typeof DashboardConferenceEventsRouteWithChildren
   '/dashboard/facilities': typeof DashboardFacilitiesRoute
   '/dashboard/finance': typeof DashboardFinanceRoute
   '/dashboard/frontdesk': typeof DashboardFrontdeskRoute
   '/dashboard/guest-requests': typeof DashboardGuestRequestsRoute
   '/dashboard/guests': typeof DashboardGuestsRoute
-  '/dashboard/gym': typeof DashboardGymRoute
+  '/dashboard/gym': typeof DashboardGymRouteWithChildren
   '/dashboard/housekeeping': typeof DashboardHousekeepingRoute
   '/dashboard/inventory': typeof DashboardInventoryRoute
   '/dashboard/invoices': typeof DashboardInvoicesRoute
   '/dashboard/kitchen': typeof DashboardKitchenRoute
   '/dashboard/laundry': typeof DashboardLaundryRoute
+  '/dashboard/laundry-services': typeof DashboardLaundryServicesRouteWithChildren
   '/dashboard/lost-found': typeof DashboardLostFoundRoute
   '/dashboard/maintenance': typeof DashboardMaintenanceRoute
   '/dashboard/owner': typeof DashboardOwnerRouteWithChildren
   '/dashboard/payments': typeof DashboardPaymentsRoute
   '/dashboard/permissions': typeof DashboardPermissionsRoute
+  '/dashboard/pool-recreation': typeof DashboardPoolRecreationRouteWithChildren
   '/dashboard/properties': typeof DashboardPropertiesRoute
   '/dashboard/reports': typeof DashboardReportsRoute
   '/dashboard/reservations': typeof DashboardReservationsRoute
@@ -557,9 +938,11 @@ export interface FileRoutesByFullPath {
   '/dashboard/rooms': typeof DashboardRoomsRoute
   '/dashboard/security': typeof DashboardSecurityRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
-  '/dashboard/spa': typeof DashboardSpaRoute
+  '/dashboard/spa': typeof DashboardSpaRouteWithChildren
   '/dashboard/staff': typeof DashboardStaffRoute
+  '/dashboard/subscription': typeof DashboardSubscriptionRoute
   '/dashboard/suppliers': typeof DashboardSuppliersRoute
+  '/dashboard/transportation': typeof DashboardTransportationRouteWithChildren
   '/platform/billing': typeof PlatformBillingRoute
   '/platform/business-units': typeof PlatformBusinessUnitsRoute
   '/account/': typeof AccountIndexRoute
@@ -577,17 +960,67 @@ export interface FileRoutesByFullPath {
   '/$tenantSlug/guest/policies': typeof TenantSlugGuestPoliciesRoute
   '/$tenantSlug/guest/rooms': typeof TenantSlugGuestRoomsRoute
   '/$tenantSlug/guest/spa': typeof TenantSlugGuestSpaRoute
+  '/dashboard/bar/areas': typeof DashboardBarAreasRoute
+  '/dashboard/bar/drink-categories': typeof DashboardBarDrinkCategoriesRoute
+  '/dashboard/bar/drinks': typeof DashboardBarDrinksRoute
+  '/dashboard/bar/seating': typeof DashboardBarSeatingRoute
+  '/dashboard/bar/settings': typeof DashboardBarSettingsRoute
+  '/dashboard/coffee-shop/counters': typeof DashboardCoffeeShopCountersRoute
+  '/dashboard/coffee-shop/menu': typeof DashboardCoffeeShopMenuRoute
+  '/dashboard/coffee-shop/menu-categories': typeof DashboardCoffeeShopMenuCategoriesRoute
+  '/dashboard/coffee-shop/modifiers': typeof DashboardCoffeeShopModifiersRoute
+  '/dashboard/coffee-shop/seating-areas': typeof DashboardCoffeeShopSeatingAreasRoute
+  '/dashboard/coffee-shop/settings': typeof DashboardCoffeeShopSettingsRoute
+  '/dashboard/conference-events/settings': typeof DashboardConferenceEventsSettingsRoute
+  '/dashboard/conference-events/venues': typeof DashboardConferenceEventsVenuesRoute
+  '/dashboard/gym/equipment': typeof DashboardGymEquipmentRoute
+  '/dashboard/gym/fitness-areas': typeof DashboardGymFitnessAreasRoute
+  '/dashboard/gym/members': typeof DashboardGymMembersRoute
+  '/dashboard/gym/membership-plans': typeof DashboardGymMembershipPlansRoute
+  '/dashboard/gym/settings': typeof DashboardGymSettingsRoute
+  '/dashboard/gym/trainers': typeof DashboardGymTrainersRoute
+  '/dashboard/laundry-services/categories': typeof DashboardLaundryServicesCategoriesRoute
+  '/dashboard/laundry-services/services': typeof DashboardLaundryServicesServicesRoute
+  '/dashboard/laundry-services/settings': typeof DashboardLaundryServicesSettingsRoute
   '/dashboard/owner/analytics': typeof DashboardOwnerAnalyticsRoute
   '/dashboard/owner/forecast': typeof DashboardOwnerForecastRoute
   '/dashboard/owner/properties': typeof DashboardOwnerPropertiesRoute
   '/dashboard/owner/revenue': typeof DashboardOwnerRevenueRoute
   '/dashboard/owner/staff': typeof DashboardOwnerStaffRoute
+  '/dashboard/pool-recreation/activities': typeof DashboardPoolRecreationActivitiesRoute
+  '/dashboard/pool-recreation/activity-categories': typeof DashboardPoolRecreationActivityCategoriesRoute
+  '/dashboard/pool-recreation/areas': typeof DashboardPoolRecreationAreasRoute
+  '/dashboard/pool-recreation/instructors': typeof DashboardPoolRecreationInstructorsRoute
+  '/dashboard/pool-recreation/rentals': typeof DashboardPoolRecreationRentalsRoute
+  '/dashboard/pool-recreation/settings': typeof DashboardPoolRecreationSettingsRoute
   '/dashboard/restaurant/dining-areas': typeof DashboardRestaurantDiningAreasRoute
+  '/dashboard/restaurant/menu': typeof DashboardRestaurantMenuRoute
   '/dashboard/restaurant/menu-categories': typeof DashboardRestaurantMenuCategoriesRoute
+  '/dashboard/restaurant/settings': typeof DashboardRestaurantSettingsRoute
   '/dashboard/restaurant/tables': typeof DashboardRestaurantTablesRoute
+  '/dashboard/spa/packages': typeof DashboardSpaPackagesRoute
+  '/dashboard/spa/settings': typeof DashboardSpaSettingsRoute
+  '/dashboard/spa/therapists': typeof DashboardSpaTherapistsRoute
+  '/dashboard/spa/treatment-categories': typeof DashboardSpaTreatmentCategoriesRoute
+  '/dashboard/spa/treatment-rooms': typeof DashboardSpaTreatmentRoomsRoute
+  '/dashboard/spa/treatments': typeof DashboardSpaTreatmentsRoute
+  '/dashboard/transportation/drivers': typeof DashboardTransportationDriversRoute
+  '/dashboard/transportation/locations': typeof DashboardTransportationLocationsRoute
+  '/dashboard/transportation/service-categories': typeof DashboardTransportationServiceCategoriesRoute
+  '/dashboard/transportation/services': typeof DashboardTransportationServicesRoute
+  '/dashboard/transportation/settings': typeof DashboardTransportationSettingsRoute
+  '/dashboard/transportation/vehicles': typeof DashboardTransportationVehiclesRoute
   '/$tenantSlug/guest/': typeof TenantSlugGuestIndexRoute
+  '/dashboard/bar/': typeof DashboardBarIndexRoute
+  '/dashboard/coffee-shop/': typeof DashboardCoffeeShopIndexRoute
+  '/dashboard/conference-events/': typeof DashboardConferenceEventsIndexRoute
+  '/dashboard/gym/': typeof DashboardGymIndexRoute
+  '/dashboard/laundry-services/': typeof DashboardLaundryServicesIndexRoute
   '/dashboard/owner/': typeof DashboardOwnerIndexRoute
+  '/dashboard/pool-recreation/': typeof DashboardPoolRecreationIndexRoute
   '/dashboard/restaurant/': typeof DashboardRestaurantIndexRoute
+  '/dashboard/spa/': typeof DashboardSpaIndexRoute
+  '/dashboard/transportation/': typeof DashboardTransportationIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -596,6 +1029,7 @@ export interface FileRoutesByTo {
   '/portal': typeof PortalRoute
   '/account/activate': typeof AccountActivateRoute
   '/account/concierge': typeof AccountConciergeRoute
+  '/account/dining': typeof AccountDiningRoute
   '/account/facilities': typeof AccountFacilitiesRoute
   '/account/forgot-password': typeof AccountForgotPasswordRoute
   '/account/housekeeping': typeof AccountHousekeepingRoute
@@ -609,16 +1043,14 @@ export interface FileRoutesByTo {
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
+  '/dashboard/branches': typeof DashboardBranchesRoute
   '/dashboard/channels': typeof DashboardChannelsRoute
-  '/dashboard/coffee-shop': typeof DashboardCoffeeShopRoute
   '/dashboard/concierge': typeof DashboardConciergeRoute
-  '/dashboard/conference-events': typeof DashboardConferenceEventsRoute
   '/dashboard/facilities': typeof DashboardFacilitiesRoute
   '/dashboard/finance': typeof DashboardFinanceRoute
   '/dashboard/frontdesk': typeof DashboardFrontdeskRoute
   '/dashboard/guest-requests': typeof DashboardGuestRequestsRoute
   '/dashboard/guests': typeof DashboardGuestsRoute
-  '/dashboard/gym': typeof DashboardGymRoute
   '/dashboard/housekeeping': typeof DashboardHousekeepingRoute
   '/dashboard/inventory': typeof DashboardInventoryRoute
   '/dashboard/invoices': typeof DashboardInvoicesRoute
@@ -634,8 +1066,8 @@ export interface FileRoutesByTo {
   '/dashboard/rooms': typeof DashboardRoomsRoute
   '/dashboard/security': typeof DashboardSecurityRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
-  '/dashboard/spa': typeof DashboardSpaRoute
   '/dashboard/staff': typeof DashboardStaffRoute
+  '/dashboard/subscription': typeof DashboardSubscriptionRoute
   '/dashboard/suppliers': typeof DashboardSuppliersRoute
   '/platform/billing': typeof PlatformBillingRoute
   '/platform/business-units': typeof PlatformBusinessUnitsRoute
@@ -654,17 +1086,67 @@ export interface FileRoutesByTo {
   '/$tenantSlug/guest/policies': typeof TenantSlugGuestPoliciesRoute
   '/$tenantSlug/guest/rooms': typeof TenantSlugGuestRoomsRoute
   '/$tenantSlug/guest/spa': typeof TenantSlugGuestSpaRoute
+  '/dashboard/bar/areas': typeof DashboardBarAreasRoute
+  '/dashboard/bar/drink-categories': typeof DashboardBarDrinkCategoriesRoute
+  '/dashboard/bar/drinks': typeof DashboardBarDrinksRoute
+  '/dashboard/bar/seating': typeof DashboardBarSeatingRoute
+  '/dashboard/bar/settings': typeof DashboardBarSettingsRoute
+  '/dashboard/coffee-shop/counters': typeof DashboardCoffeeShopCountersRoute
+  '/dashboard/coffee-shop/menu': typeof DashboardCoffeeShopMenuRoute
+  '/dashboard/coffee-shop/menu-categories': typeof DashboardCoffeeShopMenuCategoriesRoute
+  '/dashboard/coffee-shop/modifiers': typeof DashboardCoffeeShopModifiersRoute
+  '/dashboard/coffee-shop/seating-areas': typeof DashboardCoffeeShopSeatingAreasRoute
+  '/dashboard/coffee-shop/settings': typeof DashboardCoffeeShopSettingsRoute
+  '/dashboard/conference-events/settings': typeof DashboardConferenceEventsSettingsRoute
+  '/dashboard/conference-events/venues': typeof DashboardConferenceEventsVenuesRoute
+  '/dashboard/gym/equipment': typeof DashboardGymEquipmentRoute
+  '/dashboard/gym/fitness-areas': typeof DashboardGymFitnessAreasRoute
+  '/dashboard/gym/members': typeof DashboardGymMembersRoute
+  '/dashboard/gym/membership-plans': typeof DashboardGymMembershipPlansRoute
+  '/dashboard/gym/settings': typeof DashboardGymSettingsRoute
+  '/dashboard/gym/trainers': typeof DashboardGymTrainersRoute
+  '/dashboard/laundry-services/categories': typeof DashboardLaundryServicesCategoriesRoute
+  '/dashboard/laundry-services/services': typeof DashboardLaundryServicesServicesRoute
+  '/dashboard/laundry-services/settings': typeof DashboardLaundryServicesSettingsRoute
   '/dashboard/owner/analytics': typeof DashboardOwnerAnalyticsRoute
   '/dashboard/owner/forecast': typeof DashboardOwnerForecastRoute
   '/dashboard/owner/properties': typeof DashboardOwnerPropertiesRoute
   '/dashboard/owner/revenue': typeof DashboardOwnerRevenueRoute
   '/dashboard/owner/staff': typeof DashboardOwnerStaffRoute
+  '/dashboard/pool-recreation/activities': typeof DashboardPoolRecreationActivitiesRoute
+  '/dashboard/pool-recreation/activity-categories': typeof DashboardPoolRecreationActivityCategoriesRoute
+  '/dashboard/pool-recreation/areas': typeof DashboardPoolRecreationAreasRoute
+  '/dashboard/pool-recreation/instructors': typeof DashboardPoolRecreationInstructorsRoute
+  '/dashboard/pool-recreation/rentals': typeof DashboardPoolRecreationRentalsRoute
+  '/dashboard/pool-recreation/settings': typeof DashboardPoolRecreationSettingsRoute
   '/dashboard/restaurant/dining-areas': typeof DashboardRestaurantDiningAreasRoute
+  '/dashboard/restaurant/menu': typeof DashboardRestaurantMenuRoute
   '/dashboard/restaurant/menu-categories': typeof DashboardRestaurantMenuCategoriesRoute
+  '/dashboard/restaurant/settings': typeof DashboardRestaurantSettingsRoute
   '/dashboard/restaurant/tables': typeof DashboardRestaurantTablesRoute
+  '/dashboard/spa/packages': typeof DashboardSpaPackagesRoute
+  '/dashboard/spa/settings': typeof DashboardSpaSettingsRoute
+  '/dashboard/spa/therapists': typeof DashboardSpaTherapistsRoute
+  '/dashboard/spa/treatment-categories': typeof DashboardSpaTreatmentCategoriesRoute
+  '/dashboard/spa/treatment-rooms': typeof DashboardSpaTreatmentRoomsRoute
+  '/dashboard/spa/treatments': typeof DashboardSpaTreatmentsRoute
+  '/dashboard/transportation/drivers': typeof DashboardTransportationDriversRoute
+  '/dashboard/transportation/locations': typeof DashboardTransportationLocationsRoute
+  '/dashboard/transportation/service-categories': typeof DashboardTransportationServiceCategoriesRoute
+  '/dashboard/transportation/services': typeof DashboardTransportationServicesRoute
+  '/dashboard/transportation/settings': typeof DashboardTransportationSettingsRoute
+  '/dashboard/transportation/vehicles': typeof DashboardTransportationVehiclesRoute
   '/$tenantSlug/guest': typeof TenantSlugGuestIndexRoute
+  '/dashboard/bar': typeof DashboardBarIndexRoute
+  '/dashboard/coffee-shop': typeof DashboardCoffeeShopIndexRoute
+  '/dashboard/conference-events': typeof DashboardConferenceEventsIndexRoute
+  '/dashboard/gym': typeof DashboardGymIndexRoute
+  '/dashboard/laundry-services': typeof DashboardLaundryServicesIndexRoute
   '/dashboard/owner': typeof DashboardOwnerIndexRoute
+  '/dashboard/pool-recreation': typeof DashboardPoolRecreationIndexRoute
   '/dashboard/restaurant': typeof DashboardRestaurantIndexRoute
+  '/dashboard/spa': typeof DashboardSpaIndexRoute
+  '/dashboard/transportation': typeof DashboardTransportationIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -678,6 +1160,7 @@ export interface FileRoutesById {
   '/$tenantSlug/guest': typeof TenantSlugGuestRouteWithChildren
   '/account/activate': typeof AccountActivateRoute
   '/account/concierge': typeof AccountConciergeRoute
+  '/account/dining': typeof AccountDiningRoute
   '/account/facilities': typeof AccountFacilitiesRoute
   '/account/forgot-password': typeof AccountForgotPasswordRoute
   '/account/housekeeping': typeof AccountHousekeepingRoute
@@ -691,26 +1174,30 @@ export interface FileRoutesById {
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
+  '/dashboard/bar': typeof DashboardBarRouteWithChildren
+  '/dashboard/branches': typeof DashboardBranchesRoute
   '/dashboard/channels': typeof DashboardChannelsRoute
-  '/dashboard/coffee-shop': typeof DashboardCoffeeShopRoute
+  '/dashboard/coffee-shop': typeof DashboardCoffeeShopRouteWithChildren
   '/dashboard/concierge': typeof DashboardConciergeRoute
-  '/dashboard/conference-events': typeof DashboardConferenceEventsRoute
+  '/dashboard/conference-events': typeof DashboardConferenceEventsRouteWithChildren
   '/dashboard/facilities': typeof DashboardFacilitiesRoute
   '/dashboard/finance': typeof DashboardFinanceRoute
   '/dashboard/frontdesk': typeof DashboardFrontdeskRoute
   '/dashboard/guest-requests': typeof DashboardGuestRequestsRoute
   '/dashboard/guests': typeof DashboardGuestsRoute
-  '/dashboard/gym': typeof DashboardGymRoute
+  '/dashboard/gym': typeof DashboardGymRouteWithChildren
   '/dashboard/housekeeping': typeof DashboardHousekeepingRoute
   '/dashboard/inventory': typeof DashboardInventoryRoute
   '/dashboard/invoices': typeof DashboardInvoicesRoute
   '/dashboard/kitchen': typeof DashboardKitchenRoute
   '/dashboard/laundry': typeof DashboardLaundryRoute
+  '/dashboard/laundry-services': typeof DashboardLaundryServicesRouteWithChildren
   '/dashboard/lost-found': typeof DashboardLostFoundRoute
   '/dashboard/maintenance': typeof DashboardMaintenanceRoute
   '/dashboard/owner': typeof DashboardOwnerRouteWithChildren
   '/dashboard/payments': typeof DashboardPaymentsRoute
   '/dashboard/permissions': typeof DashboardPermissionsRoute
+  '/dashboard/pool-recreation': typeof DashboardPoolRecreationRouteWithChildren
   '/dashboard/properties': typeof DashboardPropertiesRoute
   '/dashboard/reports': typeof DashboardReportsRoute
   '/dashboard/reservations': typeof DashboardReservationsRoute
@@ -718,9 +1205,11 @@ export interface FileRoutesById {
   '/dashboard/rooms': typeof DashboardRoomsRoute
   '/dashboard/security': typeof DashboardSecurityRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
-  '/dashboard/spa': typeof DashboardSpaRoute
+  '/dashboard/spa': typeof DashboardSpaRouteWithChildren
   '/dashboard/staff': typeof DashboardStaffRoute
+  '/dashboard/subscription': typeof DashboardSubscriptionRoute
   '/dashboard/suppliers': typeof DashboardSuppliersRoute
+  '/dashboard/transportation': typeof DashboardTransportationRouteWithChildren
   '/platform/billing': typeof PlatformBillingRoute
   '/platform/business-units': typeof PlatformBusinessUnitsRoute
   '/account/': typeof AccountIndexRoute
@@ -738,17 +1227,67 @@ export interface FileRoutesById {
   '/$tenantSlug/guest/policies': typeof TenantSlugGuestPoliciesRoute
   '/$tenantSlug/guest/rooms': typeof TenantSlugGuestRoomsRoute
   '/$tenantSlug/guest/spa': typeof TenantSlugGuestSpaRoute
+  '/dashboard/bar/areas': typeof DashboardBarAreasRoute
+  '/dashboard/bar/drink-categories': typeof DashboardBarDrinkCategoriesRoute
+  '/dashboard/bar/drinks': typeof DashboardBarDrinksRoute
+  '/dashboard/bar/seating': typeof DashboardBarSeatingRoute
+  '/dashboard/bar/settings': typeof DashboardBarSettingsRoute
+  '/dashboard/coffee-shop/counters': typeof DashboardCoffeeShopCountersRoute
+  '/dashboard/coffee-shop/menu': typeof DashboardCoffeeShopMenuRoute
+  '/dashboard/coffee-shop/menu-categories': typeof DashboardCoffeeShopMenuCategoriesRoute
+  '/dashboard/coffee-shop/modifiers': typeof DashboardCoffeeShopModifiersRoute
+  '/dashboard/coffee-shop/seating-areas': typeof DashboardCoffeeShopSeatingAreasRoute
+  '/dashboard/coffee-shop/settings': typeof DashboardCoffeeShopSettingsRoute
+  '/dashboard/conference-events/settings': typeof DashboardConferenceEventsSettingsRoute
+  '/dashboard/conference-events/venues': typeof DashboardConferenceEventsVenuesRoute
+  '/dashboard/gym/equipment': typeof DashboardGymEquipmentRoute
+  '/dashboard/gym/fitness-areas': typeof DashboardGymFitnessAreasRoute
+  '/dashboard/gym/members': typeof DashboardGymMembersRoute
+  '/dashboard/gym/membership-plans': typeof DashboardGymMembershipPlansRoute
+  '/dashboard/gym/settings': typeof DashboardGymSettingsRoute
+  '/dashboard/gym/trainers': typeof DashboardGymTrainersRoute
+  '/dashboard/laundry-services/categories': typeof DashboardLaundryServicesCategoriesRoute
+  '/dashboard/laundry-services/services': typeof DashboardLaundryServicesServicesRoute
+  '/dashboard/laundry-services/settings': typeof DashboardLaundryServicesSettingsRoute
   '/dashboard/owner/analytics': typeof DashboardOwnerAnalyticsRoute
   '/dashboard/owner/forecast': typeof DashboardOwnerForecastRoute
   '/dashboard/owner/properties': typeof DashboardOwnerPropertiesRoute
   '/dashboard/owner/revenue': typeof DashboardOwnerRevenueRoute
   '/dashboard/owner/staff': typeof DashboardOwnerStaffRoute
+  '/dashboard/pool-recreation/activities': typeof DashboardPoolRecreationActivitiesRoute
+  '/dashboard/pool-recreation/activity-categories': typeof DashboardPoolRecreationActivityCategoriesRoute
+  '/dashboard/pool-recreation/areas': typeof DashboardPoolRecreationAreasRoute
+  '/dashboard/pool-recreation/instructors': typeof DashboardPoolRecreationInstructorsRoute
+  '/dashboard/pool-recreation/rentals': typeof DashboardPoolRecreationRentalsRoute
+  '/dashboard/pool-recreation/settings': typeof DashboardPoolRecreationSettingsRoute
   '/dashboard/restaurant/dining-areas': typeof DashboardRestaurantDiningAreasRoute
+  '/dashboard/restaurant/menu': typeof DashboardRestaurantMenuRoute
   '/dashboard/restaurant/menu-categories': typeof DashboardRestaurantMenuCategoriesRoute
+  '/dashboard/restaurant/settings': typeof DashboardRestaurantSettingsRoute
   '/dashboard/restaurant/tables': typeof DashboardRestaurantTablesRoute
+  '/dashboard/spa/packages': typeof DashboardSpaPackagesRoute
+  '/dashboard/spa/settings': typeof DashboardSpaSettingsRoute
+  '/dashboard/spa/therapists': typeof DashboardSpaTherapistsRoute
+  '/dashboard/spa/treatment-categories': typeof DashboardSpaTreatmentCategoriesRoute
+  '/dashboard/spa/treatment-rooms': typeof DashboardSpaTreatmentRoomsRoute
+  '/dashboard/spa/treatments': typeof DashboardSpaTreatmentsRoute
+  '/dashboard/transportation/drivers': typeof DashboardTransportationDriversRoute
+  '/dashboard/transportation/locations': typeof DashboardTransportationLocationsRoute
+  '/dashboard/transportation/service-categories': typeof DashboardTransportationServiceCategoriesRoute
+  '/dashboard/transportation/services': typeof DashboardTransportationServicesRoute
+  '/dashboard/transportation/settings': typeof DashboardTransportationSettingsRoute
+  '/dashboard/transportation/vehicles': typeof DashboardTransportationVehiclesRoute
   '/$tenantSlug/guest/': typeof TenantSlugGuestIndexRoute
+  '/dashboard/bar/': typeof DashboardBarIndexRoute
+  '/dashboard/coffee-shop/': typeof DashboardCoffeeShopIndexRoute
+  '/dashboard/conference-events/': typeof DashboardConferenceEventsIndexRoute
+  '/dashboard/gym/': typeof DashboardGymIndexRoute
+  '/dashboard/laundry-services/': typeof DashboardLaundryServicesIndexRoute
   '/dashboard/owner/': typeof DashboardOwnerIndexRoute
+  '/dashboard/pool-recreation/': typeof DashboardPoolRecreationIndexRoute
   '/dashboard/restaurant/': typeof DashboardRestaurantIndexRoute
+  '/dashboard/spa/': typeof DashboardSpaIndexRoute
+  '/dashboard/transportation/': typeof DashboardTransportationIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -763,6 +1302,7 @@ export interface FileRouteTypes {
     | '/$tenantSlug/guest'
     | '/account/activate'
     | '/account/concierge'
+    | '/account/dining'
     | '/account/facilities'
     | '/account/forgot-password'
     | '/account/housekeeping'
@@ -776,6 +1316,8 @@ export interface FileRouteTypes {
     | '/dashboard/accounting'
     | '/dashboard/analytics'
     | '/dashboard/automation'
+    | '/dashboard/bar'
+    | '/dashboard/branches'
     | '/dashboard/channels'
     | '/dashboard/coffee-shop'
     | '/dashboard/concierge'
@@ -791,11 +1333,13 @@ export interface FileRouteTypes {
     | '/dashboard/invoices'
     | '/dashboard/kitchen'
     | '/dashboard/laundry'
+    | '/dashboard/laundry-services'
     | '/dashboard/lost-found'
     | '/dashboard/maintenance'
     | '/dashboard/owner'
     | '/dashboard/payments'
     | '/dashboard/permissions'
+    | '/dashboard/pool-recreation'
     | '/dashboard/properties'
     | '/dashboard/reports'
     | '/dashboard/reservations'
@@ -805,7 +1349,9 @@ export interface FileRouteTypes {
     | '/dashboard/settings'
     | '/dashboard/spa'
     | '/dashboard/staff'
+    | '/dashboard/subscription'
     | '/dashboard/suppliers'
+    | '/dashboard/transportation'
     | '/platform/billing'
     | '/platform/business-units'
     | '/account/'
@@ -823,17 +1369,67 @@ export interface FileRouteTypes {
     | '/$tenantSlug/guest/policies'
     | '/$tenantSlug/guest/rooms'
     | '/$tenantSlug/guest/spa'
+    | '/dashboard/bar/areas'
+    | '/dashboard/bar/drink-categories'
+    | '/dashboard/bar/drinks'
+    | '/dashboard/bar/seating'
+    | '/dashboard/bar/settings'
+    | '/dashboard/coffee-shop/counters'
+    | '/dashboard/coffee-shop/menu'
+    | '/dashboard/coffee-shop/menu-categories'
+    | '/dashboard/coffee-shop/modifiers'
+    | '/dashboard/coffee-shop/seating-areas'
+    | '/dashboard/coffee-shop/settings'
+    | '/dashboard/conference-events/settings'
+    | '/dashboard/conference-events/venues'
+    | '/dashboard/gym/equipment'
+    | '/dashboard/gym/fitness-areas'
+    | '/dashboard/gym/members'
+    | '/dashboard/gym/membership-plans'
+    | '/dashboard/gym/settings'
+    | '/dashboard/gym/trainers'
+    | '/dashboard/laundry-services/categories'
+    | '/dashboard/laundry-services/services'
+    | '/dashboard/laundry-services/settings'
     | '/dashboard/owner/analytics'
     | '/dashboard/owner/forecast'
     | '/dashboard/owner/properties'
     | '/dashboard/owner/revenue'
     | '/dashboard/owner/staff'
+    | '/dashboard/pool-recreation/activities'
+    | '/dashboard/pool-recreation/activity-categories'
+    | '/dashboard/pool-recreation/areas'
+    | '/dashboard/pool-recreation/instructors'
+    | '/dashboard/pool-recreation/rentals'
+    | '/dashboard/pool-recreation/settings'
     | '/dashboard/restaurant/dining-areas'
+    | '/dashboard/restaurant/menu'
     | '/dashboard/restaurant/menu-categories'
+    | '/dashboard/restaurant/settings'
     | '/dashboard/restaurant/tables'
+    | '/dashboard/spa/packages'
+    | '/dashboard/spa/settings'
+    | '/dashboard/spa/therapists'
+    | '/dashboard/spa/treatment-categories'
+    | '/dashboard/spa/treatment-rooms'
+    | '/dashboard/spa/treatments'
+    | '/dashboard/transportation/drivers'
+    | '/dashboard/transportation/locations'
+    | '/dashboard/transportation/service-categories'
+    | '/dashboard/transportation/services'
+    | '/dashboard/transportation/settings'
+    | '/dashboard/transportation/vehicles'
     | '/$tenantSlug/guest/'
+    | '/dashboard/bar/'
+    | '/dashboard/coffee-shop/'
+    | '/dashboard/conference-events/'
+    | '/dashboard/gym/'
+    | '/dashboard/laundry-services/'
     | '/dashboard/owner/'
+    | '/dashboard/pool-recreation/'
     | '/dashboard/restaurant/'
+    | '/dashboard/spa/'
+    | '/dashboard/transportation/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -842,6 +1438,7 @@ export interface FileRouteTypes {
     | '/portal'
     | '/account/activate'
     | '/account/concierge'
+    | '/account/dining'
     | '/account/facilities'
     | '/account/forgot-password'
     | '/account/housekeeping'
@@ -855,16 +1452,14 @@ export interface FileRouteTypes {
     | '/dashboard/accounting'
     | '/dashboard/analytics'
     | '/dashboard/automation'
+    | '/dashboard/branches'
     | '/dashboard/channels'
-    | '/dashboard/coffee-shop'
     | '/dashboard/concierge'
-    | '/dashboard/conference-events'
     | '/dashboard/facilities'
     | '/dashboard/finance'
     | '/dashboard/frontdesk'
     | '/dashboard/guest-requests'
     | '/dashboard/guests'
-    | '/dashboard/gym'
     | '/dashboard/housekeeping'
     | '/dashboard/inventory'
     | '/dashboard/invoices'
@@ -880,8 +1475,8 @@ export interface FileRouteTypes {
     | '/dashboard/rooms'
     | '/dashboard/security'
     | '/dashboard/settings'
-    | '/dashboard/spa'
     | '/dashboard/staff'
+    | '/dashboard/subscription'
     | '/dashboard/suppliers'
     | '/platform/billing'
     | '/platform/business-units'
@@ -900,17 +1495,67 @@ export interface FileRouteTypes {
     | '/$tenantSlug/guest/policies'
     | '/$tenantSlug/guest/rooms'
     | '/$tenantSlug/guest/spa'
+    | '/dashboard/bar/areas'
+    | '/dashboard/bar/drink-categories'
+    | '/dashboard/bar/drinks'
+    | '/dashboard/bar/seating'
+    | '/dashboard/bar/settings'
+    | '/dashboard/coffee-shop/counters'
+    | '/dashboard/coffee-shop/menu'
+    | '/dashboard/coffee-shop/menu-categories'
+    | '/dashboard/coffee-shop/modifiers'
+    | '/dashboard/coffee-shop/seating-areas'
+    | '/dashboard/coffee-shop/settings'
+    | '/dashboard/conference-events/settings'
+    | '/dashboard/conference-events/venues'
+    | '/dashboard/gym/equipment'
+    | '/dashboard/gym/fitness-areas'
+    | '/dashboard/gym/members'
+    | '/dashboard/gym/membership-plans'
+    | '/dashboard/gym/settings'
+    | '/dashboard/gym/trainers'
+    | '/dashboard/laundry-services/categories'
+    | '/dashboard/laundry-services/services'
+    | '/dashboard/laundry-services/settings'
     | '/dashboard/owner/analytics'
     | '/dashboard/owner/forecast'
     | '/dashboard/owner/properties'
     | '/dashboard/owner/revenue'
     | '/dashboard/owner/staff'
+    | '/dashboard/pool-recreation/activities'
+    | '/dashboard/pool-recreation/activity-categories'
+    | '/dashboard/pool-recreation/areas'
+    | '/dashboard/pool-recreation/instructors'
+    | '/dashboard/pool-recreation/rentals'
+    | '/dashboard/pool-recreation/settings'
     | '/dashboard/restaurant/dining-areas'
+    | '/dashboard/restaurant/menu'
     | '/dashboard/restaurant/menu-categories'
+    | '/dashboard/restaurant/settings'
     | '/dashboard/restaurant/tables'
+    | '/dashboard/spa/packages'
+    | '/dashboard/spa/settings'
+    | '/dashboard/spa/therapists'
+    | '/dashboard/spa/treatment-categories'
+    | '/dashboard/spa/treatment-rooms'
+    | '/dashboard/spa/treatments'
+    | '/dashboard/transportation/drivers'
+    | '/dashboard/transportation/locations'
+    | '/dashboard/transportation/service-categories'
+    | '/dashboard/transportation/services'
+    | '/dashboard/transportation/settings'
+    | '/dashboard/transportation/vehicles'
     | '/$tenantSlug/guest'
+    | '/dashboard/bar'
+    | '/dashboard/coffee-shop'
+    | '/dashboard/conference-events'
+    | '/dashboard/gym'
+    | '/dashboard/laundry-services'
     | '/dashboard/owner'
+    | '/dashboard/pool-recreation'
     | '/dashboard/restaurant'
+    | '/dashboard/spa'
+    | '/dashboard/transportation'
   id:
     | '__root__'
     | '/'
@@ -923,6 +1568,7 @@ export interface FileRouteTypes {
     | '/$tenantSlug/guest'
     | '/account/activate'
     | '/account/concierge'
+    | '/account/dining'
     | '/account/facilities'
     | '/account/forgot-password'
     | '/account/housekeeping'
@@ -936,6 +1582,8 @@ export interface FileRouteTypes {
     | '/dashboard/accounting'
     | '/dashboard/analytics'
     | '/dashboard/automation'
+    | '/dashboard/bar'
+    | '/dashboard/branches'
     | '/dashboard/channels'
     | '/dashboard/coffee-shop'
     | '/dashboard/concierge'
@@ -951,11 +1599,13 @@ export interface FileRouteTypes {
     | '/dashboard/invoices'
     | '/dashboard/kitchen'
     | '/dashboard/laundry'
+    | '/dashboard/laundry-services'
     | '/dashboard/lost-found'
     | '/dashboard/maintenance'
     | '/dashboard/owner'
     | '/dashboard/payments'
     | '/dashboard/permissions'
+    | '/dashboard/pool-recreation'
     | '/dashboard/properties'
     | '/dashboard/reports'
     | '/dashboard/reservations'
@@ -965,7 +1615,9 @@ export interface FileRouteTypes {
     | '/dashboard/settings'
     | '/dashboard/spa'
     | '/dashboard/staff'
+    | '/dashboard/subscription'
     | '/dashboard/suppliers'
+    | '/dashboard/transportation'
     | '/platform/billing'
     | '/platform/business-units'
     | '/account/'
@@ -983,17 +1635,67 @@ export interface FileRouteTypes {
     | '/$tenantSlug/guest/policies'
     | '/$tenantSlug/guest/rooms'
     | '/$tenantSlug/guest/spa'
+    | '/dashboard/bar/areas'
+    | '/dashboard/bar/drink-categories'
+    | '/dashboard/bar/drinks'
+    | '/dashboard/bar/seating'
+    | '/dashboard/bar/settings'
+    | '/dashboard/coffee-shop/counters'
+    | '/dashboard/coffee-shop/menu'
+    | '/dashboard/coffee-shop/menu-categories'
+    | '/dashboard/coffee-shop/modifiers'
+    | '/dashboard/coffee-shop/seating-areas'
+    | '/dashboard/coffee-shop/settings'
+    | '/dashboard/conference-events/settings'
+    | '/dashboard/conference-events/venues'
+    | '/dashboard/gym/equipment'
+    | '/dashboard/gym/fitness-areas'
+    | '/dashboard/gym/members'
+    | '/dashboard/gym/membership-plans'
+    | '/dashboard/gym/settings'
+    | '/dashboard/gym/trainers'
+    | '/dashboard/laundry-services/categories'
+    | '/dashboard/laundry-services/services'
+    | '/dashboard/laundry-services/settings'
     | '/dashboard/owner/analytics'
     | '/dashboard/owner/forecast'
     | '/dashboard/owner/properties'
     | '/dashboard/owner/revenue'
     | '/dashboard/owner/staff'
+    | '/dashboard/pool-recreation/activities'
+    | '/dashboard/pool-recreation/activity-categories'
+    | '/dashboard/pool-recreation/areas'
+    | '/dashboard/pool-recreation/instructors'
+    | '/dashboard/pool-recreation/rentals'
+    | '/dashboard/pool-recreation/settings'
     | '/dashboard/restaurant/dining-areas'
+    | '/dashboard/restaurant/menu'
     | '/dashboard/restaurant/menu-categories'
+    | '/dashboard/restaurant/settings'
     | '/dashboard/restaurant/tables'
+    | '/dashboard/spa/packages'
+    | '/dashboard/spa/settings'
+    | '/dashboard/spa/therapists'
+    | '/dashboard/spa/treatment-categories'
+    | '/dashboard/spa/treatment-rooms'
+    | '/dashboard/spa/treatments'
+    | '/dashboard/transportation/drivers'
+    | '/dashboard/transportation/locations'
+    | '/dashboard/transportation/service-categories'
+    | '/dashboard/transportation/services'
+    | '/dashboard/transportation/settings'
+    | '/dashboard/transportation/vehicles'
     | '/$tenantSlug/guest/'
+    | '/dashboard/bar/'
+    | '/dashboard/coffee-shop/'
+    | '/dashboard/conference-events/'
+    | '/dashboard/gym/'
+    | '/dashboard/laundry-services/'
     | '/dashboard/owner/'
+    | '/dashboard/pool-recreation/'
     | '/dashboard/restaurant/'
+    | '/dashboard/spa/'
+    | '/dashboard/transportation/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1093,11 +1795,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlatformBillingRouteImport
       parentRoute: typeof PlatformRoute
     }
+    '/dashboard/transportation': {
+      id: '/dashboard/transportation'
+      path: '/transportation'
+      fullPath: '/dashboard/transportation'
+      preLoaderRoute: typeof DashboardTransportationRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/suppliers': {
       id: '/dashboard/suppliers'
       path: '/suppliers'
       fullPath: '/dashboard/suppliers'
       preLoaderRoute: typeof DashboardSuppliersRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/subscription': {
+      id: '/dashboard/subscription'
+      path: '/subscription'
+      fullPath: '/dashboard/subscription'
+      preLoaderRoute: typeof DashboardSubscriptionRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/staff': {
@@ -1163,6 +1879,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardPropertiesRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/pool-recreation': {
+      id: '/dashboard/pool-recreation'
+      path: '/pool-recreation'
+      fullPath: '/dashboard/pool-recreation'
+      preLoaderRoute: typeof DashboardPoolRecreationRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/permissions': {
       id: '/dashboard/permissions'
       path: '/permissions'
@@ -1196,6 +1919,13 @@ declare module '@tanstack/react-router' {
       path: '/lost-found'
       fullPath: '/dashboard/lost-found'
       preLoaderRoute: typeof DashboardLostFoundRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/laundry-services': {
+      id: '/dashboard/laundry-services'
+      path: '/laundry-services'
+      fullPath: '/dashboard/laundry-services'
+      preLoaderRoute: typeof DashboardLaundryServicesRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/laundry': {
@@ -1303,6 +2033,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardChannelsRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/branches': {
+      id: '/dashboard/branches'
+      path: '/branches'
+      fullPath: '/dashboard/branches'
+      preLoaderRoute: typeof DashboardBranchesRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/bar': {
+      id: '/dashboard/bar'
+      path: '/bar'
+      fullPath: '/dashboard/bar'
+      preLoaderRoute: typeof DashboardBarRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/automation': {
       id: '/dashboard/automation'
       path: '/automation'
@@ -1394,6 +2138,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountFacilitiesRouteImport
       parentRoute: typeof AccountRoute
     }
+    '/account/dining': {
+      id: '/account/dining'
+      path: '/dining'
+      fullPath: '/account/dining'
+      preLoaderRoute: typeof AccountDiningRouteImport
+      parentRoute: typeof AccountRoute
+    }
     '/account/concierge': {
       id: '/account/concierge'
       path: '/concierge'
@@ -1415,12 +2166,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TenantSlugGuestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dashboard/transportation/': {
+      id: '/dashboard/transportation/'
+      path: '/'
+      fullPath: '/dashboard/transportation/'
+      preLoaderRoute: typeof DashboardTransportationIndexRouteImport
+      parentRoute: typeof DashboardTransportationRoute
+    }
+    '/dashboard/spa/': {
+      id: '/dashboard/spa/'
+      path: '/'
+      fullPath: '/dashboard/spa/'
+      preLoaderRoute: typeof DashboardSpaIndexRouteImport
+      parentRoute: typeof DashboardSpaRoute
+    }
     '/dashboard/restaurant/': {
       id: '/dashboard/restaurant/'
       path: '/'
       fullPath: '/dashboard/restaurant/'
       preLoaderRoute: typeof DashboardRestaurantIndexRouteImport
       parentRoute: typeof DashboardRestaurantRoute
+    }
+    '/dashboard/pool-recreation/': {
+      id: '/dashboard/pool-recreation/'
+      path: '/'
+      fullPath: '/dashboard/pool-recreation/'
+      preLoaderRoute: typeof DashboardPoolRecreationIndexRouteImport
+      parentRoute: typeof DashboardPoolRecreationRoute
     }
     '/dashboard/owner/': {
       id: '/dashboard/owner/'
@@ -1429,6 +2201,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardOwnerIndexRouteImport
       parentRoute: typeof DashboardOwnerRoute
     }
+    '/dashboard/laundry-services/': {
+      id: '/dashboard/laundry-services/'
+      path: '/'
+      fullPath: '/dashboard/laundry-services/'
+      preLoaderRoute: typeof DashboardLaundryServicesIndexRouteImport
+      parentRoute: typeof DashboardLaundryServicesRoute
+    }
+    '/dashboard/gym/': {
+      id: '/dashboard/gym/'
+      path: '/'
+      fullPath: '/dashboard/gym/'
+      preLoaderRoute: typeof DashboardGymIndexRouteImport
+      parentRoute: typeof DashboardGymRoute
+    }
+    '/dashboard/conference-events/': {
+      id: '/dashboard/conference-events/'
+      path: '/'
+      fullPath: '/dashboard/conference-events/'
+      preLoaderRoute: typeof DashboardConferenceEventsIndexRouteImport
+      parentRoute: typeof DashboardConferenceEventsRoute
+    }
+    '/dashboard/coffee-shop/': {
+      id: '/dashboard/coffee-shop/'
+      path: '/'
+      fullPath: '/dashboard/coffee-shop/'
+      preLoaderRoute: typeof DashboardCoffeeShopIndexRouteImport
+      parentRoute: typeof DashboardCoffeeShopRoute
+    }
+    '/dashboard/bar/': {
+      id: '/dashboard/bar/'
+      path: '/'
+      fullPath: '/dashboard/bar/'
+      preLoaderRoute: typeof DashboardBarIndexRouteImport
+      parentRoute: typeof DashboardBarRoute
+    }
     '/$tenantSlug/guest/': {
       id: '/$tenantSlug/guest/'
       path: '/'
@@ -1436,11 +2243,102 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TenantSlugGuestIndexRouteImport
       parentRoute: typeof TenantSlugGuestRoute
     }
+    '/dashboard/transportation/vehicles': {
+      id: '/dashboard/transportation/vehicles'
+      path: '/vehicles'
+      fullPath: '/dashboard/transportation/vehicles'
+      preLoaderRoute: typeof DashboardTransportationVehiclesRouteImport
+      parentRoute: typeof DashboardTransportationRoute
+    }
+    '/dashboard/transportation/settings': {
+      id: '/dashboard/transportation/settings'
+      path: '/settings'
+      fullPath: '/dashboard/transportation/settings'
+      preLoaderRoute: typeof DashboardTransportationSettingsRouteImport
+      parentRoute: typeof DashboardTransportationRoute
+    }
+    '/dashboard/transportation/services': {
+      id: '/dashboard/transportation/services'
+      path: '/services'
+      fullPath: '/dashboard/transportation/services'
+      preLoaderRoute: typeof DashboardTransportationServicesRouteImport
+      parentRoute: typeof DashboardTransportationRoute
+    }
+    '/dashboard/transportation/service-categories': {
+      id: '/dashboard/transportation/service-categories'
+      path: '/service-categories'
+      fullPath: '/dashboard/transportation/service-categories'
+      preLoaderRoute: typeof DashboardTransportationServiceCategoriesRouteImport
+      parentRoute: typeof DashboardTransportationRoute
+    }
+    '/dashboard/transportation/locations': {
+      id: '/dashboard/transportation/locations'
+      path: '/locations'
+      fullPath: '/dashboard/transportation/locations'
+      preLoaderRoute: typeof DashboardTransportationLocationsRouteImport
+      parentRoute: typeof DashboardTransportationRoute
+    }
+    '/dashboard/transportation/drivers': {
+      id: '/dashboard/transportation/drivers'
+      path: '/drivers'
+      fullPath: '/dashboard/transportation/drivers'
+      preLoaderRoute: typeof DashboardTransportationDriversRouteImport
+      parentRoute: typeof DashboardTransportationRoute
+    }
+    '/dashboard/spa/treatments': {
+      id: '/dashboard/spa/treatments'
+      path: '/treatments'
+      fullPath: '/dashboard/spa/treatments'
+      preLoaderRoute: typeof DashboardSpaTreatmentsRouteImport
+      parentRoute: typeof DashboardSpaRoute
+    }
+    '/dashboard/spa/treatment-rooms': {
+      id: '/dashboard/spa/treatment-rooms'
+      path: '/treatment-rooms'
+      fullPath: '/dashboard/spa/treatment-rooms'
+      preLoaderRoute: typeof DashboardSpaTreatmentRoomsRouteImport
+      parentRoute: typeof DashboardSpaRoute
+    }
+    '/dashboard/spa/treatment-categories': {
+      id: '/dashboard/spa/treatment-categories'
+      path: '/treatment-categories'
+      fullPath: '/dashboard/spa/treatment-categories'
+      preLoaderRoute: typeof DashboardSpaTreatmentCategoriesRouteImport
+      parentRoute: typeof DashboardSpaRoute
+    }
+    '/dashboard/spa/therapists': {
+      id: '/dashboard/spa/therapists'
+      path: '/therapists'
+      fullPath: '/dashboard/spa/therapists'
+      preLoaderRoute: typeof DashboardSpaTherapistsRouteImport
+      parentRoute: typeof DashboardSpaRoute
+    }
+    '/dashboard/spa/settings': {
+      id: '/dashboard/spa/settings'
+      path: '/settings'
+      fullPath: '/dashboard/spa/settings'
+      preLoaderRoute: typeof DashboardSpaSettingsRouteImport
+      parentRoute: typeof DashboardSpaRoute
+    }
+    '/dashboard/spa/packages': {
+      id: '/dashboard/spa/packages'
+      path: '/packages'
+      fullPath: '/dashboard/spa/packages'
+      preLoaderRoute: typeof DashboardSpaPackagesRouteImport
+      parentRoute: typeof DashboardSpaRoute
+    }
     '/dashboard/restaurant/tables': {
       id: '/dashboard/restaurant/tables'
       path: '/tables'
       fullPath: '/dashboard/restaurant/tables'
       preLoaderRoute: typeof DashboardRestaurantTablesRouteImport
+      parentRoute: typeof DashboardRestaurantRoute
+    }
+    '/dashboard/restaurant/settings': {
+      id: '/dashboard/restaurant/settings'
+      path: '/settings'
+      fullPath: '/dashboard/restaurant/settings'
+      preLoaderRoute: typeof DashboardRestaurantSettingsRouteImport
       parentRoute: typeof DashboardRestaurantRoute
     }
     '/dashboard/restaurant/menu-categories': {
@@ -1450,12 +2348,61 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRestaurantMenuCategoriesRouteImport
       parentRoute: typeof DashboardRestaurantRoute
     }
+    '/dashboard/restaurant/menu': {
+      id: '/dashboard/restaurant/menu'
+      path: '/menu'
+      fullPath: '/dashboard/restaurant/menu'
+      preLoaderRoute: typeof DashboardRestaurantMenuRouteImport
+      parentRoute: typeof DashboardRestaurantRoute
+    }
     '/dashboard/restaurant/dining-areas': {
       id: '/dashboard/restaurant/dining-areas'
       path: '/dining-areas'
       fullPath: '/dashboard/restaurant/dining-areas'
       preLoaderRoute: typeof DashboardRestaurantDiningAreasRouteImport
       parentRoute: typeof DashboardRestaurantRoute
+    }
+    '/dashboard/pool-recreation/settings': {
+      id: '/dashboard/pool-recreation/settings'
+      path: '/settings'
+      fullPath: '/dashboard/pool-recreation/settings'
+      preLoaderRoute: typeof DashboardPoolRecreationSettingsRouteImport
+      parentRoute: typeof DashboardPoolRecreationRoute
+    }
+    '/dashboard/pool-recreation/rentals': {
+      id: '/dashboard/pool-recreation/rentals'
+      path: '/rentals'
+      fullPath: '/dashboard/pool-recreation/rentals'
+      preLoaderRoute: typeof DashboardPoolRecreationRentalsRouteImport
+      parentRoute: typeof DashboardPoolRecreationRoute
+    }
+    '/dashboard/pool-recreation/instructors': {
+      id: '/dashboard/pool-recreation/instructors'
+      path: '/instructors'
+      fullPath: '/dashboard/pool-recreation/instructors'
+      preLoaderRoute: typeof DashboardPoolRecreationInstructorsRouteImport
+      parentRoute: typeof DashboardPoolRecreationRoute
+    }
+    '/dashboard/pool-recreation/areas': {
+      id: '/dashboard/pool-recreation/areas'
+      path: '/areas'
+      fullPath: '/dashboard/pool-recreation/areas'
+      preLoaderRoute: typeof DashboardPoolRecreationAreasRouteImport
+      parentRoute: typeof DashboardPoolRecreationRoute
+    }
+    '/dashboard/pool-recreation/activity-categories': {
+      id: '/dashboard/pool-recreation/activity-categories'
+      path: '/activity-categories'
+      fullPath: '/dashboard/pool-recreation/activity-categories'
+      preLoaderRoute: typeof DashboardPoolRecreationActivityCategoriesRouteImport
+      parentRoute: typeof DashboardPoolRecreationRoute
+    }
+    '/dashboard/pool-recreation/activities': {
+      id: '/dashboard/pool-recreation/activities'
+      path: '/activities'
+      fullPath: '/dashboard/pool-recreation/activities'
+      preLoaderRoute: typeof DashboardPoolRecreationActivitiesRouteImport
+      parentRoute: typeof DashboardPoolRecreationRoute
     }
     '/dashboard/owner/staff': {
       id: '/dashboard/owner/staff'
@@ -1491,6 +2438,160 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard/owner/analytics'
       preLoaderRoute: typeof DashboardOwnerAnalyticsRouteImport
       parentRoute: typeof DashboardOwnerRoute
+    }
+    '/dashboard/laundry-services/settings': {
+      id: '/dashboard/laundry-services/settings'
+      path: '/settings'
+      fullPath: '/dashboard/laundry-services/settings'
+      preLoaderRoute: typeof DashboardLaundryServicesSettingsRouteImport
+      parentRoute: typeof DashboardLaundryServicesRoute
+    }
+    '/dashboard/laundry-services/services': {
+      id: '/dashboard/laundry-services/services'
+      path: '/services'
+      fullPath: '/dashboard/laundry-services/services'
+      preLoaderRoute: typeof DashboardLaundryServicesServicesRouteImport
+      parentRoute: typeof DashboardLaundryServicesRoute
+    }
+    '/dashboard/laundry-services/categories': {
+      id: '/dashboard/laundry-services/categories'
+      path: '/categories'
+      fullPath: '/dashboard/laundry-services/categories'
+      preLoaderRoute: typeof DashboardLaundryServicesCategoriesRouteImport
+      parentRoute: typeof DashboardLaundryServicesRoute
+    }
+    '/dashboard/gym/trainers': {
+      id: '/dashboard/gym/trainers'
+      path: '/trainers'
+      fullPath: '/dashboard/gym/trainers'
+      preLoaderRoute: typeof DashboardGymTrainersRouteImport
+      parentRoute: typeof DashboardGymRoute
+    }
+    '/dashboard/gym/settings': {
+      id: '/dashboard/gym/settings'
+      path: '/settings'
+      fullPath: '/dashboard/gym/settings'
+      preLoaderRoute: typeof DashboardGymSettingsRouteImport
+      parentRoute: typeof DashboardGymRoute
+    }
+    '/dashboard/gym/membership-plans': {
+      id: '/dashboard/gym/membership-plans'
+      path: '/membership-plans'
+      fullPath: '/dashboard/gym/membership-plans'
+      preLoaderRoute: typeof DashboardGymMembershipPlansRouteImport
+      parentRoute: typeof DashboardGymRoute
+    }
+    '/dashboard/gym/members': {
+      id: '/dashboard/gym/members'
+      path: '/members'
+      fullPath: '/dashboard/gym/members'
+      preLoaderRoute: typeof DashboardGymMembersRouteImport
+      parentRoute: typeof DashboardGymRoute
+    }
+    '/dashboard/gym/fitness-areas': {
+      id: '/dashboard/gym/fitness-areas'
+      path: '/fitness-areas'
+      fullPath: '/dashboard/gym/fitness-areas'
+      preLoaderRoute: typeof DashboardGymFitnessAreasRouteImport
+      parentRoute: typeof DashboardGymRoute
+    }
+    '/dashboard/gym/equipment': {
+      id: '/dashboard/gym/equipment'
+      path: '/equipment'
+      fullPath: '/dashboard/gym/equipment'
+      preLoaderRoute: typeof DashboardGymEquipmentRouteImport
+      parentRoute: typeof DashboardGymRoute
+    }
+    '/dashboard/conference-events/venues': {
+      id: '/dashboard/conference-events/venues'
+      path: '/venues'
+      fullPath: '/dashboard/conference-events/venues'
+      preLoaderRoute: typeof DashboardConferenceEventsVenuesRouteImport
+      parentRoute: typeof DashboardConferenceEventsRoute
+    }
+    '/dashboard/conference-events/settings': {
+      id: '/dashboard/conference-events/settings'
+      path: '/settings'
+      fullPath: '/dashboard/conference-events/settings'
+      preLoaderRoute: typeof DashboardConferenceEventsSettingsRouteImport
+      parentRoute: typeof DashboardConferenceEventsRoute
+    }
+    '/dashboard/coffee-shop/settings': {
+      id: '/dashboard/coffee-shop/settings'
+      path: '/settings'
+      fullPath: '/dashboard/coffee-shop/settings'
+      preLoaderRoute: typeof DashboardCoffeeShopSettingsRouteImport
+      parentRoute: typeof DashboardCoffeeShopRoute
+    }
+    '/dashboard/coffee-shop/seating-areas': {
+      id: '/dashboard/coffee-shop/seating-areas'
+      path: '/seating-areas'
+      fullPath: '/dashboard/coffee-shop/seating-areas'
+      preLoaderRoute: typeof DashboardCoffeeShopSeatingAreasRouteImport
+      parentRoute: typeof DashboardCoffeeShopRoute
+    }
+    '/dashboard/coffee-shop/modifiers': {
+      id: '/dashboard/coffee-shop/modifiers'
+      path: '/modifiers'
+      fullPath: '/dashboard/coffee-shop/modifiers'
+      preLoaderRoute: typeof DashboardCoffeeShopModifiersRouteImport
+      parentRoute: typeof DashboardCoffeeShopRoute
+    }
+    '/dashboard/coffee-shop/menu-categories': {
+      id: '/dashboard/coffee-shop/menu-categories'
+      path: '/menu-categories'
+      fullPath: '/dashboard/coffee-shop/menu-categories'
+      preLoaderRoute: typeof DashboardCoffeeShopMenuCategoriesRouteImport
+      parentRoute: typeof DashboardCoffeeShopRoute
+    }
+    '/dashboard/coffee-shop/menu': {
+      id: '/dashboard/coffee-shop/menu'
+      path: '/menu'
+      fullPath: '/dashboard/coffee-shop/menu'
+      preLoaderRoute: typeof DashboardCoffeeShopMenuRouteImport
+      parentRoute: typeof DashboardCoffeeShopRoute
+    }
+    '/dashboard/coffee-shop/counters': {
+      id: '/dashboard/coffee-shop/counters'
+      path: '/counters'
+      fullPath: '/dashboard/coffee-shop/counters'
+      preLoaderRoute: typeof DashboardCoffeeShopCountersRouteImport
+      parentRoute: typeof DashboardCoffeeShopRoute
+    }
+    '/dashboard/bar/settings': {
+      id: '/dashboard/bar/settings'
+      path: '/settings'
+      fullPath: '/dashboard/bar/settings'
+      preLoaderRoute: typeof DashboardBarSettingsRouteImport
+      parentRoute: typeof DashboardBarRoute
+    }
+    '/dashboard/bar/seating': {
+      id: '/dashboard/bar/seating'
+      path: '/seating'
+      fullPath: '/dashboard/bar/seating'
+      preLoaderRoute: typeof DashboardBarSeatingRouteImport
+      parentRoute: typeof DashboardBarRoute
+    }
+    '/dashboard/bar/drinks': {
+      id: '/dashboard/bar/drinks'
+      path: '/drinks'
+      fullPath: '/dashboard/bar/drinks'
+      preLoaderRoute: typeof DashboardBarDrinksRouteImport
+      parentRoute: typeof DashboardBarRoute
+    }
+    '/dashboard/bar/drink-categories': {
+      id: '/dashboard/bar/drink-categories'
+      path: '/drink-categories'
+      fullPath: '/dashboard/bar/drink-categories'
+      preLoaderRoute: typeof DashboardBarDrinkCategoriesRouteImport
+      parentRoute: typeof DashboardBarRoute
+    }
+    '/dashboard/bar/areas': {
+      id: '/dashboard/bar/areas'
+      path: '/areas'
+      fullPath: '/dashboard/bar/areas'
+      preLoaderRoute: typeof DashboardBarAreasRouteImport
+      parentRoute: typeof DashboardBarRoute
     }
     '/$tenantSlug/guest/spa': {
       id: '/$tenantSlug/guest/spa'
@@ -1582,6 +2683,7 @@ declare module '@tanstack/react-router' {
 interface AccountRouteChildren {
   AccountActivateRoute: typeof AccountActivateRoute
   AccountConciergeRoute: typeof AccountConciergeRoute
+  AccountDiningRoute: typeof AccountDiningRoute
   AccountFacilitiesRoute: typeof AccountFacilitiesRoute
   AccountForgotPasswordRoute: typeof AccountForgotPasswordRoute
   AccountHousekeepingRoute: typeof AccountHousekeepingRoute
@@ -1598,6 +2700,7 @@ interface AccountRouteChildren {
 const AccountRouteChildren: AccountRouteChildren = {
   AccountActivateRoute: AccountActivateRoute,
   AccountConciergeRoute: AccountConciergeRoute,
+  AccountDiningRoute: AccountDiningRoute,
   AccountFacilitiesRoute: AccountFacilitiesRoute,
   AccountForgotPasswordRoute: AccountForgotPasswordRoute,
   AccountHousekeepingRoute: AccountHousekeepingRoute,
@@ -1613,6 +2716,118 @@ const AccountRouteChildren: AccountRouteChildren = {
 
 const AccountRouteWithChildren =
   AccountRoute._addFileChildren(AccountRouteChildren)
+
+interface DashboardBarRouteChildren {
+  DashboardBarAreasRoute: typeof DashboardBarAreasRoute
+  DashboardBarDrinkCategoriesRoute: typeof DashboardBarDrinkCategoriesRoute
+  DashboardBarDrinksRoute: typeof DashboardBarDrinksRoute
+  DashboardBarSeatingRoute: typeof DashboardBarSeatingRoute
+  DashboardBarSettingsRoute: typeof DashboardBarSettingsRoute
+  DashboardBarIndexRoute: typeof DashboardBarIndexRoute
+}
+
+const DashboardBarRouteChildren: DashboardBarRouteChildren = {
+  DashboardBarAreasRoute: DashboardBarAreasRoute,
+  DashboardBarDrinkCategoriesRoute: DashboardBarDrinkCategoriesRoute,
+  DashboardBarDrinksRoute: DashboardBarDrinksRoute,
+  DashboardBarSeatingRoute: DashboardBarSeatingRoute,
+  DashboardBarSettingsRoute: DashboardBarSettingsRoute,
+  DashboardBarIndexRoute: DashboardBarIndexRoute,
+}
+
+const DashboardBarRouteWithChildren = DashboardBarRoute._addFileChildren(
+  DashboardBarRouteChildren,
+)
+
+interface DashboardCoffeeShopRouteChildren {
+  DashboardCoffeeShopCountersRoute: typeof DashboardCoffeeShopCountersRoute
+  DashboardCoffeeShopMenuRoute: typeof DashboardCoffeeShopMenuRoute
+  DashboardCoffeeShopMenuCategoriesRoute: typeof DashboardCoffeeShopMenuCategoriesRoute
+  DashboardCoffeeShopModifiersRoute: typeof DashboardCoffeeShopModifiersRoute
+  DashboardCoffeeShopSeatingAreasRoute: typeof DashboardCoffeeShopSeatingAreasRoute
+  DashboardCoffeeShopSettingsRoute: typeof DashboardCoffeeShopSettingsRoute
+  DashboardCoffeeShopIndexRoute: typeof DashboardCoffeeShopIndexRoute
+}
+
+const DashboardCoffeeShopRouteChildren: DashboardCoffeeShopRouteChildren = {
+  DashboardCoffeeShopCountersRoute: DashboardCoffeeShopCountersRoute,
+  DashboardCoffeeShopMenuRoute: DashboardCoffeeShopMenuRoute,
+  DashboardCoffeeShopMenuCategoriesRoute:
+    DashboardCoffeeShopMenuCategoriesRoute,
+  DashboardCoffeeShopModifiersRoute: DashboardCoffeeShopModifiersRoute,
+  DashboardCoffeeShopSeatingAreasRoute: DashboardCoffeeShopSeatingAreasRoute,
+  DashboardCoffeeShopSettingsRoute: DashboardCoffeeShopSettingsRoute,
+  DashboardCoffeeShopIndexRoute: DashboardCoffeeShopIndexRoute,
+}
+
+const DashboardCoffeeShopRouteWithChildren =
+  DashboardCoffeeShopRoute._addFileChildren(DashboardCoffeeShopRouteChildren)
+
+interface DashboardConferenceEventsRouteChildren {
+  DashboardConferenceEventsSettingsRoute: typeof DashboardConferenceEventsSettingsRoute
+  DashboardConferenceEventsVenuesRoute: typeof DashboardConferenceEventsVenuesRoute
+  DashboardConferenceEventsIndexRoute: typeof DashboardConferenceEventsIndexRoute
+}
+
+const DashboardConferenceEventsRouteChildren: DashboardConferenceEventsRouteChildren =
+  {
+    DashboardConferenceEventsSettingsRoute:
+      DashboardConferenceEventsSettingsRoute,
+    DashboardConferenceEventsVenuesRoute: DashboardConferenceEventsVenuesRoute,
+    DashboardConferenceEventsIndexRoute: DashboardConferenceEventsIndexRoute,
+  }
+
+const DashboardConferenceEventsRouteWithChildren =
+  DashboardConferenceEventsRoute._addFileChildren(
+    DashboardConferenceEventsRouteChildren,
+  )
+
+interface DashboardGymRouteChildren {
+  DashboardGymEquipmentRoute: typeof DashboardGymEquipmentRoute
+  DashboardGymFitnessAreasRoute: typeof DashboardGymFitnessAreasRoute
+  DashboardGymMembersRoute: typeof DashboardGymMembersRoute
+  DashboardGymMembershipPlansRoute: typeof DashboardGymMembershipPlansRoute
+  DashboardGymSettingsRoute: typeof DashboardGymSettingsRoute
+  DashboardGymTrainersRoute: typeof DashboardGymTrainersRoute
+  DashboardGymIndexRoute: typeof DashboardGymIndexRoute
+}
+
+const DashboardGymRouteChildren: DashboardGymRouteChildren = {
+  DashboardGymEquipmentRoute: DashboardGymEquipmentRoute,
+  DashboardGymFitnessAreasRoute: DashboardGymFitnessAreasRoute,
+  DashboardGymMembersRoute: DashboardGymMembersRoute,
+  DashboardGymMembershipPlansRoute: DashboardGymMembershipPlansRoute,
+  DashboardGymSettingsRoute: DashboardGymSettingsRoute,
+  DashboardGymTrainersRoute: DashboardGymTrainersRoute,
+  DashboardGymIndexRoute: DashboardGymIndexRoute,
+}
+
+const DashboardGymRouteWithChildren = DashboardGymRoute._addFileChildren(
+  DashboardGymRouteChildren,
+)
+
+interface DashboardLaundryServicesRouteChildren {
+  DashboardLaundryServicesCategoriesRoute: typeof DashboardLaundryServicesCategoriesRoute
+  DashboardLaundryServicesServicesRoute: typeof DashboardLaundryServicesServicesRoute
+  DashboardLaundryServicesSettingsRoute: typeof DashboardLaundryServicesSettingsRoute
+  DashboardLaundryServicesIndexRoute: typeof DashboardLaundryServicesIndexRoute
+}
+
+const DashboardLaundryServicesRouteChildren: DashboardLaundryServicesRouteChildren =
+  {
+    DashboardLaundryServicesCategoriesRoute:
+      DashboardLaundryServicesCategoriesRoute,
+    DashboardLaundryServicesServicesRoute:
+      DashboardLaundryServicesServicesRoute,
+    DashboardLaundryServicesSettingsRoute:
+      DashboardLaundryServicesSettingsRoute,
+    DashboardLaundryServicesIndexRoute: DashboardLaundryServicesIndexRoute,
+  }
+
+const DashboardLaundryServicesRouteWithChildren =
+  DashboardLaundryServicesRoute._addFileChildren(
+    DashboardLaundryServicesRouteChildren,
+  )
 
 interface DashboardOwnerRouteChildren {
   DashboardOwnerAnalyticsRoute: typeof DashboardOwnerAnalyticsRoute
@@ -1636,17 +2851,50 @@ const DashboardOwnerRouteWithChildren = DashboardOwnerRoute._addFileChildren(
   DashboardOwnerRouteChildren,
 )
 
+interface DashboardPoolRecreationRouteChildren {
+  DashboardPoolRecreationActivitiesRoute: typeof DashboardPoolRecreationActivitiesRoute
+  DashboardPoolRecreationActivityCategoriesRoute: typeof DashboardPoolRecreationActivityCategoriesRoute
+  DashboardPoolRecreationAreasRoute: typeof DashboardPoolRecreationAreasRoute
+  DashboardPoolRecreationInstructorsRoute: typeof DashboardPoolRecreationInstructorsRoute
+  DashboardPoolRecreationRentalsRoute: typeof DashboardPoolRecreationRentalsRoute
+  DashboardPoolRecreationSettingsRoute: typeof DashboardPoolRecreationSettingsRoute
+  DashboardPoolRecreationIndexRoute: typeof DashboardPoolRecreationIndexRoute
+}
+
+const DashboardPoolRecreationRouteChildren: DashboardPoolRecreationRouteChildren =
+  {
+    DashboardPoolRecreationActivitiesRoute:
+      DashboardPoolRecreationActivitiesRoute,
+    DashboardPoolRecreationActivityCategoriesRoute:
+      DashboardPoolRecreationActivityCategoriesRoute,
+    DashboardPoolRecreationAreasRoute: DashboardPoolRecreationAreasRoute,
+    DashboardPoolRecreationInstructorsRoute:
+      DashboardPoolRecreationInstructorsRoute,
+    DashboardPoolRecreationRentalsRoute: DashboardPoolRecreationRentalsRoute,
+    DashboardPoolRecreationSettingsRoute: DashboardPoolRecreationSettingsRoute,
+    DashboardPoolRecreationIndexRoute: DashboardPoolRecreationIndexRoute,
+  }
+
+const DashboardPoolRecreationRouteWithChildren =
+  DashboardPoolRecreationRoute._addFileChildren(
+    DashboardPoolRecreationRouteChildren,
+  )
+
 interface DashboardRestaurantRouteChildren {
   DashboardRestaurantDiningAreasRoute: typeof DashboardRestaurantDiningAreasRoute
+  DashboardRestaurantMenuRoute: typeof DashboardRestaurantMenuRoute
   DashboardRestaurantMenuCategoriesRoute: typeof DashboardRestaurantMenuCategoriesRoute
+  DashboardRestaurantSettingsRoute: typeof DashboardRestaurantSettingsRoute
   DashboardRestaurantTablesRoute: typeof DashboardRestaurantTablesRoute
   DashboardRestaurantIndexRoute: typeof DashboardRestaurantIndexRoute
 }
 
 const DashboardRestaurantRouteChildren: DashboardRestaurantRouteChildren = {
   DashboardRestaurantDiningAreasRoute: DashboardRestaurantDiningAreasRoute,
+  DashboardRestaurantMenuRoute: DashboardRestaurantMenuRoute,
   DashboardRestaurantMenuCategoriesRoute:
     DashboardRestaurantMenuCategoriesRoute,
+  DashboardRestaurantSettingsRoute: DashboardRestaurantSettingsRoute,
   DashboardRestaurantTablesRoute: DashboardRestaurantTablesRoute,
   DashboardRestaurantIndexRoute: DashboardRestaurantIndexRoute,
 }
@@ -1654,30 +2902,86 @@ const DashboardRestaurantRouteChildren: DashboardRestaurantRouteChildren = {
 const DashboardRestaurantRouteWithChildren =
   DashboardRestaurantRoute._addFileChildren(DashboardRestaurantRouteChildren)
 
+interface DashboardSpaRouteChildren {
+  DashboardSpaPackagesRoute: typeof DashboardSpaPackagesRoute
+  DashboardSpaSettingsRoute: typeof DashboardSpaSettingsRoute
+  DashboardSpaTherapistsRoute: typeof DashboardSpaTherapistsRoute
+  DashboardSpaTreatmentCategoriesRoute: typeof DashboardSpaTreatmentCategoriesRoute
+  DashboardSpaTreatmentRoomsRoute: typeof DashboardSpaTreatmentRoomsRoute
+  DashboardSpaTreatmentsRoute: typeof DashboardSpaTreatmentsRoute
+  DashboardSpaIndexRoute: typeof DashboardSpaIndexRoute
+}
+
+const DashboardSpaRouteChildren: DashboardSpaRouteChildren = {
+  DashboardSpaPackagesRoute: DashboardSpaPackagesRoute,
+  DashboardSpaSettingsRoute: DashboardSpaSettingsRoute,
+  DashboardSpaTherapistsRoute: DashboardSpaTherapistsRoute,
+  DashboardSpaTreatmentCategoriesRoute: DashboardSpaTreatmentCategoriesRoute,
+  DashboardSpaTreatmentRoomsRoute: DashboardSpaTreatmentRoomsRoute,
+  DashboardSpaTreatmentsRoute: DashboardSpaTreatmentsRoute,
+  DashboardSpaIndexRoute: DashboardSpaIndexRoute,
+}
+
+const DashboardSpaRouteWithChildren = DashboardSpaRoute._addFileChildren(
+  DashboardSpaRouteChildren,
+)
+
+interface DashboardTransportationRouteChildren {
+  DashboardTransportationDriversRoute: typeof DashboardTransportationDriversRoute
+  DashboardTransportationLocationsRoute: typeof DashboardTransportationLocationsRoute
+  DashboardTransportationServiceCategoriesRoute: typeof DashboardTransportationServiceCategoriesRoute
+  DashboardTransportationServicesRoute: typeof DashboardTransportationServicesRoute
+  DashboardTransportationSettingsRoute: typeof DashboardTransportationSettingsRoute
+  DashboardTransportationVehiclesRoute: typeof DashboardTransportationVehiclesRoute
+  DashboardTransportationIndexRoute: typeof DashboardTransportationIndexRoute
+}
+
+const DashboardTransportationRouteChildren: DashboardTransportationRouteChildren =
+  {
+    DashboardTransportationDriversRoute: DashboardTransportationDriversRoute,
+    DashboardTransportationLocationsRoute:
+      DashboardTransportationLocationsRoute,
+    DashboardTransportationServiceCategoriesRoute:
+      DashboardTransportationServiceCategoriesRoute,
+    DashboardTransportationServicesRoute: DashboardTransportationServicesRoute,
+    DashboardTransportationSettingsRoute: DashboardTransportationSettingsRoute,
+    DashboardTransportationVehiclesRoute: DashboardTransportationVehiclesRoute,
+    DashboardTransportationIndexRoute: DashboardTransportationIndexRoute,
+  }
+
+const DashboardTransportationRouteWithChildren =
+  DashboardTransportationRoute._addFileChildren(
+    DashboardTransportationRouteChildren,
+  )
+
 interface DashboardRouteChildren {
   DashboardAccountingRoute: typeof DashboardAccountingRoute
   DashboardAnalyticsRoute: typeof DashboardAnalyticsRoute
   DashboardAutomationRoute: typeof DashboardAutomationRoute
+  DashboardBarRoute: typeof DashboardBarRouteWithChildren
+  DashboardBranchesRoute: typeof DashboardBranchesRoute
   DashboardChannelsRoute: typeof DashboardChannelsRoute
-  DashboardCoffeeShopRoute: typeof DashboardCoffeeShopRoute
+  DashboardCoffeeShopRoute: typeof DashboardCoffeeShopRouteWithChildren
   DashboardConciergeRoute: typeof DashboardConciergeRoute
-  DashboardConferenceEventsRoute: typeof DashboardConferenceEventsRoute
+  DashboardConferenceEventsRoute: typeof DashboardConferenceEventsRouteWithChildren
   DashboardFacilitiesRoute: typeof DashboardFacilitiesRoute
   DashboardFinanceRoute: typeof DashboardFinanceRoute
   DashboardFrontdeskRoute: typeof DashboardFrontdeskRoute
   DashboardGuestRequestsRoute: typeof DashboardGuestRequestsRoute
   DashboardGuestsRoute: typeof DashboardGuestsRoute
-  DashboardGymRoute: typeof DashboardGymRoute
+  DashboardGymRoute: typeof DashboardGymRouteWithChildren
   DashboardHousekeepingRoute: typeof DashboardHousekeepingRoute
   DashboardInventoryRoute: typeof DashboardInventoryRoute
   DashboardInvoicesRoute: typeof DashboardInvoicesRoute
   DashboardKitchenRoute: typeof DashboardKitchenRoute
   DashboardLaundryRoute: typeof DashboardLaundryRoute
+  DashboardLaundryServicesRoute: typeof DashboardLaundryServicesRouteWithChildren
   DashboardLostFoundRoute: typeof DashboardLostFoundRoute
   DashboardMaintenanceRoute: typeof DashboardMaintenanceRoute
   DashboardOwnerRoute: typeof DashboardOwnerRouteWithChildren
   DashboardPaymentsRoute: typeof DashboardPaymentsRoute
   DashboardPermissionsRoute: typeof DashboardPermissionsRoute
+  DashboardPoolRecreationRoute: typeof DashboardPoolRecreationRouteWithChildren
   DashboardPropertiesRoute: typeof DashboardPropertiesRoute
   DashboardReportsRoute: typeof DashboardReportsRoute
   DashboardReservationsRoute: typeof DashboardReservationsRoute
@@ -1685,9 +2989,11 @@ interface DashboardRouteChildren {
   DashboardRoomsRoute: typeof DashboardRoomsRoute
   DashboardSecurityRoute: typeof DashboardSecurityRoute
   DashboardSettingsRoute: typeof DashboardSettingsRoute
-  DashboardSpaRoute: typeof DashboardSpaRoute
+  DashboardSpaRoute: typeof DashboardSpaRouteWithChildren
   DashboardStaffRoute: typeof DashboardStaffRoute
+  DashboardSubscriptionRoute: typeof DashboardSubscriptionRoute
   DashboardSuppliersRoute: typeof DashboardSuppliersRoute
+  DashboardTransportationRoute: typeof DashboardTransportationRouteWithChildren
   DashboardIndexRoute: typeof DashboardIndexRoute
 }
 
@@ -1695,26 +3001,30 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardAccountingRoute: DashboardAccountingRoute,
   DashboardAnalyticsRoute: DashboardAnalyticsRoute,
   DashboardAutomationRoute: DashboardAutomationRoute,
+  DashboardBarRoute: DashboardBarRouteWithChildren,
+  DashboardBranchesRoute: DashboardBranchesRoute,
   DashboardChannelsRoute: DashboardChannelsRoute,
-  DashboardCoffeeShopRoute: DashboardCoffeeShopRoute,
+  DashboardCoffeeShopRoute: DashboardCoffeeShopRouteWithChildren,
   DashboardConciergeRoute: DashboardConciergeRoute,
-  DashboardConferenceEventsRoute: DashboardConferenceEventsRoute,
+  DashboardConferenceEventsRoute: DashboardConferenceEventsRouteWithChildren,
   DashboardFacilitiesRoute: DashboardFacilitiesRoute,
   DashboardFinanceRoute: DashboardFinanceRoute,
   DashboardFrontdeskRoute: DashboardFrontdeskRoute,
   DashboardGuestRequestsRoute: DashboardGuestRequestsRoute,
   DashboardGuestsRoute: DashboardGuestsRoute,
-  DashboardGymRoute: DashboardGymRoute,
+  DashboardGymRoute: DashboardGymRouteWithChildren,
   DashboardHousekeepingRoute: DashboardHousekeepingRoute,
   DashboardInventoryRoute: DashboardInventoryRoute,
   DashboardInvoicesRoute: DashboardInvoicesRoute,
   DashboardKitchenRoute: DashboardKitchenRoute,
   DashboardLaundryRoute: DashboardLaundryRoute,
+  DashboardLaundryServicesRoute: DashboardLaundryServicesRouteWithChildren,
   DashboardLostFoundRoute: DashboardLostFoundRoute,
   DashboardMaintenanceRoute: DashboardMaintenanceRoute,
   DashboardOwnerRoute: DashboardOwnerRouteWithChildren,
   DashboardPaymentsRoute: DashboardPaymentsRoute,
   DashboardPermissionsRoute: DashboardPermissionsRoute,
+  DashboardPoolRecreationRoute: DashboardPoolRecreationRouteWithChildren,
   DashboardPropertiesRoute: DashboardPropertiesRoute,
   DashboardReportsRoute: DashboardReportsRoute,
   DashboardReservationsRoute: DashboardReservationsRoute,
@@ -1722,9 +3032,11 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardRoomsRoute: DashboardRoomsRoute,
   DashboardSecurityRoute: DashboardSecurityRoute,
   DashboardSettingsRoute: DashboardSettingsRoute,
-  DashboardSpaRoute: DashboardSpaRoute,
+  DashboardSpaRoute: DashboardSpaRouteWithChildren,
   DashboardStaffRoute: DashboardStaffRoute,
+  DashboardSubscriptionRoute: DashboardSubscriptionRoute,
   DashboardSuppliersRoute: DashboardSuppliersRoute,
+  DashboardTransportationRoute: DashboardTransportationRouteWithChildren,
   DashboardIndexRoute: DashboardIndexRoute,
 }
 

@@ -6,6 +6,7 @@ import { Loader2, Plus, Trash2, UtensilsCrossed } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { MediaUploader } from "@/components/ops/MediaUploader";
 import { useRequireAuth } from "@/hooks/use-auth";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
 import { listMenuCategories } from "@/lib/api/restaurantMenu";
 import { createMenuItem, deleteMenuItem, listMenuItems, updateMenuItem } from "@/lib/api/restaurantMenu";
@@ -27,10 +28,15 @@ export const Route = createFileRoute("/dashboard/restaurant/menu")({
 function MenuPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
   const queryClient = useQueryClient();
-  const categories = useQuery({ queryKey: ["restaurant", "menu-categories"], queryFn: listMenuCategories, enabled: isReady });
+  const { filterPropertyId } = usePropertyContext();
+  const categories = useQuery({
+    queryKey: ["restaurant", "menu-categories", filterPropertyId],
+    queryFn: listMenuCategories,
+    enabled: isReady,
+  });
   const [categoryFilter, setCategoryFilter] = useState("");
   const items = useQuery({
-    queryKey: ["restaurant", "menu-items", categoryFilter],
+    queryKey: ["restaurant", "menu-items", categoryFilter, filterPropertyId],
     queryFn: () => listMenuItems(categoryFilter || undefined),
     enabled: isReady,
   });
@@ -79,7 +85,7 @@ function MenuPage() {
 
   if (!categories.isLoading && categoryRows.length === 0) {
     return (
-      <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={useNavForRole(user!.role)}>
+      <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
         <div className="flex items-center gap-3">
           <UtensilsCrossed className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Menu</h1>
@@ -95,7 +101,7 @@ function MenuPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-center gap-3">
         <UtensilsCrossed className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Menu</h1>

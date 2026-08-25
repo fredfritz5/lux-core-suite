@@ -4,9 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CreditCard, Loader2, Plus } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
-import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
-import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import {
   Dialog,
   DialogContent,
@@ -25,11 +24,7 @@ import type { PaymentStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/payments")({
   head: () => ({ meta: [{ title: "Payments — Admin" }, { name: "robots", content: "noindex" }] }),
-  component: () => (
-    <PropertyProvider>
-      <PaymentsPage />
-    </PropertyProvider>
-  ),
+  component: () => <PaymentsPage />,
 });
 
 const STATUS_TONE: Record<PaymentStatus, string> = {
@@ -63,14 +58,13 @@ function PaymentsPage() {
   const failed = all.filter((p) => p.status === "FAILED").length;
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <CreditCard className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Payments</h1>
         </div>
         <div className="flex items-center gap-3">
-          <PropertySwitcher />
           <RecordPaymentDialog onRecorded={() => queryClient.invalidateQueries({ queryKey: ["payments"] })} />
         </div>
       </div>

@@ -1,22 +1,50 @@
+import spaRoutes from "../../spa/spaRoutes.js";
+import spaTreatmentRoutes from "../../spa/spaTreatmentRoutes.js";
+import spaTherapistRoutes from "../../spa/spaTherapistRoutes.js";
+import spaPackageRoutes from "../../spa/spaPackageRoutes.js";
+import { gateRouter } from "../businessUnitMiddleware.js";
 import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 
-// A placeholder, not a product — proves the registry genuinely accepts a
-// Business Unit that has nothing to do with Accommodation (no Property, no
-// Room, zero routers) rather than describing that capability without ever
-// exercising it. Real Spa functionality (appointments, therapists,
-// packages) is a future, dedicated Business Unit Epic — this is
-// deliberately empty beyond the minimum needed to install, appear in nav,
-// and render a single "not yet implemented" page.
+// EPIC 3 Phase 1 — replicates the Restaurant Business Unit's pattern (EPIC 2
+// Phase 1) almost exactly. Deliberately standalone-capable: every model in
+// spaService.ts/spaTreatmentService.ts/spaTherapistService.ts/
+// spaPackageService.ts is tenantId-only, no propertyId, no dependency on
+// Accommodation.
+//
+// No appointment/booking engine yet (that's Phase 2) — therapists carry a
+// weekly availability *template* only (master data, not a live calendar).
+// customerPortal stays empty this phase — no Guest Portal integration.
+//
+// Not to be confused with the pre-existing, unrelated FacilityType.SPA /
+// Facility / FacilityBooking system (propertyId-scoped, guest-bookable) —
+// left untouched by this Business Unit entirely.
 export const spaBusinessUnit: BusinessUnitDefinition = {
   id: "spa",
   name: "Spa & Wellness",
-  description: "Appointments, treatments, and therapists. Not yet implemented — registered to prove an organization doesn't need Accommodation to exist.",
+  description: "Treatments, treatment rooms, therapists, and packages for organizations that run a spa — with or without Accommodation.",
   icon: "Sparkles",
   navigation: [
-    { label: "Spa", to: "/dashboard/spa", icon: "Sparkles", section: "Operations", roles: ["OWNER", "GM"] },
+    { label: "Dashboard", to: "/dashboard/spa", icon: "LayoutDashboard", section: "Business Units", roles: ["OWNER", "GM"], resource: "spa.dashboard.view" },
+    { label: "Treatments", to: "/dashboard/spa/treatments", icon: "Sparkles", section: "Business Units", roles: ["OWNER", "GM"], resource: "spa.treatments.view" },
+    { label: "Treatment Categories", to: "/dashboard/spa/treatment-categories", icon: "Sparkles", section: "Business Units", roles: ["OWNER", "GM"], resource: "spa.treatments.view" },
+    { label: "Treatment Rooms", to: "/dashboard/spa/treatment-rooms", icon: "DoorOpen", section: "Business Units", roles: ["OWNER", "GM"], resource: "spa.treatmentRooms.view" },
+    { label: "Therapists", to: "/dashboard/spa/therapists", icon: "Users", section: "Business Units", roles: ["OWNER", "GM"], resource: "spa.therapists.view" },
+    { label: "Packages", to: "/dashboard/spa/packages", icon: "Boxes", section: "Business Units", roles: ["OWNER", "GM"], resource: "spa.packages.view" },
+    { label: "Settings", to: "/dashboard/spa/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
-  resources: [],
-  routers: [],
+  resources: [
+    { key: "spa.dashboard.view", label: "Spa — dashboard", tier: "view" },
+    { key: "spa.treatments.view", label: "Spa — treatments & categories (view)", tier: "view" },
+    { key: "spa.treatments.manage", label: "Spa — treatments & categories (manage)", tier: "manage" },
+    { key: "spa.treatmentRooms.view", label: "Spa — treatment rooms (view)", tier: "view" },
+    { key: "spa.treatmentRooms.manage", label: "Spa — treatment rooms (manage)", tier: "manage" },
+    { key: "spa.therapists.view", label: "Spa — therapists (view)", tier: "view" },
+    { key: "spa.therapists.manage", label: "Spa — therapists (manage)", tier: "manage" },
+    { key: "spa.packages.view", label: "Spa — packages (view)", tier: "view" },
+    { key: "spa.packages.manage", label: "Spa — packages (manage)", tier: "manage" },
+  ],
+  routers: [gateRouter("spa", spaRoutes), gateRouter("spa", spaTreatmentRoutes), gateRouter("spa", spaTherapistRoutes), gateRouter("spa", spaPackageRoutes)],
   customerPortal: [],
   subscription: { tier: "addon", requiresSubscription: true },
+  order: 5,
 };

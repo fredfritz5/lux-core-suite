@@ -39,10 +39,16 @@ export interface TenantSettings {
   enabledFacilityTypes: FacilityType[];
 }
 
+export type PropertyStatus = "ACTIVE" | "INACTIVE";
+
 export interface Property {
   id: string;
   tenantId: string;
   name: string;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  status: PropertyStatus;
   createdAt: string;
 }
 
@@ -733,7 +739,7 @@ export interface AutomationRule {
 
 // --- Media ---
 
-export type MediaCategory = "ROOM" | "FACILITY" | "GALLERY" | "PROFILE" | "HERO" | "OTHER" | "RESTAURANT_MENU_ITEM";
+export type MediaCategory = "ROOM" | "FACILITY" | "GALLERY" | "PROFILE" | "HERO" | "OTHER" | "RESTAURANT_MENU_ITEM" | "SPA_TREATMENT" | "SPA_THERAPIST" | "GYM_TRAINER" | "COFFEE_MENU_ITEM" | "BAR_DRINK" | "POOL_AREA" | "POOL_INSTRUCTOR" | "VEHICLE" | "DRIVER";
 
 export interface MediaAsset {
   id: string;

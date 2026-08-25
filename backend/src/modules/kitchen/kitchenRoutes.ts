@@ -16,12 +16,22 @@ import {
   markDelivered,
   cancelOrder,
   InvalidMenuItemOptionsError,
+  RoomPropertyMismatchError,
 } from "./kitchenService.js";
 import { InvalidKitchenOrderTransitionError } from "./kitchenOrderStateMachine.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 
+// attachPropertyContext is added per-route below (requireAuth,
+// attachPropertyContext, ...), never via a bare router.use() — this
+// router is mounted with no path prefix (app.use(kitchenRoutes) in
+// server.ts) alongside many others, so a path-unscoped .use() here would
+// run for every request that reaches this router, including ones meant
+// for unrelated routers mounted later (public routes included) — see
+// scopedGate.ts's header comment for the exact same landmine already
+// documented and avoided elsewhere in this codebase.
 const router = Router();
 
 function isNotFoundError(error: unknown): boolean {
@@ -31,9 +41,9 @@ function isNotFoundError(error: unknown): boolean {
 router.get(
   "/menu-items",
   requireAuth,
+  attachPropertyContext,
   asyncHandler(async (req, res) => {
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
-    res.json(await listMenuItems(req.auth!.tenantId, propertyId));
+    res.json(await listMenuItems(req.auth!.tenantId, req.propertyContext?.propertyId));
   }),
 );
 
@@ -47,6 +57,7 @@ const createMenuItemSchema = z.object({
 router.post(
   "/menu-items",
   requireAuth,
+  attachPropertyContext,
   requirePermission("kitchen_menu"),
   asyncHandler(async (req, res) => {
     const parsed = createMenuItemSchema.safeParse(req.body);
@@ -62,6 +73,7 @@ router.post(
 router.patch(
   "/menu-items/:id/availability",
   requireAuth,
+  attachPropertyContext,
   requirePermission("kitchen_manage"),
   asyncHandler(async (req, res) => {
     const parsed = z.object({ available: z.boolean() }).safeParse(req.body);
@@ -69,8 +81,16 @@ router.patch(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const menuItem = await setMenuItemAvailability(req.auth!.tenantId, req.params.id, parsed.data.available);
-    res.json(menuItem);
+    try {
+      const menuItem = await setMenuItemAvailability(req.auth!.tenantId, req.params.id, parsed.data.available, req.propertyContext?.propertyId);
+      res.json(menuItem);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Menu item not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -103,10 +123,19 @@ router.post(
 router.delete(
   "/menu-items/option-groups/:id",
   requireAuth,
+  attachPropertyContext,
   requirePermission("kitchen_menu"),
   asyncHandler(async (req, res) => {
-    await deleteMenuItemOptionGroup(req.auth!.tenantId, req.params.id);
-    res.status(204).end();
+    try {
+      await deleteMenuItemOptionGroup(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
+      res.status(204).end();
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Option group not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -134,19 +163,28 @@ router.post(
 router.delete(
   "/menu-items/options/:id",
   requireAuth,
+  attachPropertyContext,
   requirePermission("kitchen_menu"),
   asyncHandler(async (req, res) => {
-    await deleteMenuItemOption(req.auth!.tenantId, req.params.id);
-    res.status(204).end();
+    try {
+      await deleteMenuItemOption(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
+      res.status(204).end();
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Option not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
 router.get(
   "/kitchen-orders",
   requireAuth,
+  attachPropertyContext,
   asyncHandler(async (req, res) => {
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
-    res.json(await listKitchenOrders(req.auth!.tenantId, propertyId));
+    res.json(await listKitchenOrders(req.auth!.tenantId, req.propertyContext?.propertyId));
   }),
 );
 
@@ -169,6 +207,7 @@ const createKitchenOrderSchema = z.object({
 router.post(
   "/kitchen-orders",
   requireAuth,
+  attachPropertyContext,
   requirePermission("kitchen_orders"),
   asyncHandler(async (req, res) => {
     const parsed = createKitchenOrderSchema.safeParse(req.body);
@@ -184,22 +223,27 @@ router.post(
         res.status(400).json({ error: error.message });
         return;
       }
+      if (error instanceof RoomPropertyMismatchError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
       throw error;
     }
   }),
 );
 
-function registerTransitionRoute(path: string, transition: (tenantId: string, id: string) => Promise<unknown>) {
+function registerTransitionRoute(path: string, transition: (tenantId: string, id: string, contextPropertyId?: string) => Promise<unknown>) {
   router.patch(
     path,
     requireAuth,
+    attachPropertyContext,
     requirePermission("kitchen_manage"),
     asyncHandler(async (req, res) => {
       try {
-        const order = await transition(req.auth!.tenantId, req.params.id);
+        const order = await transition(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
         res.json(order);
       } catch (error) {
-        if (isNotFoundError(error)) {
+        if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
           res.status(404).json({ error: "Order not found" });
           return;
         }

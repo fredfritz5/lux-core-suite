@@ -5,9 +5,8 @@ import { toast } from "sonner";
 import { CalendarRange, Loader2, Plus, Trash2 } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
 import { MediaUploader } from "@/components/ops/MediaUploader";
-import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
-import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import {
   Dialog,
   DialogContent,
@@ -28,11 +27,7 @@ import type { Facility, FacilityPricingMode, FacilityType } from "@/lib/api/type
 
 export const Route = createFileRoute("/dashboard/facilities")({
   head: () => ({ meta: [{ title: "Facilities — Admin" }, { name: "robots", content: "noindex" }] }),
-  component: () => (
-    <PropertyProvider>
-      <FacilitiesPage />
-    </PropertyProvider>
-  ),
+  component: () => <FacilitiesPage />,
 });
 
 const FACILITY_TYPES: FacilityType[] = [
@@ -80,14 +75,13 @@ function FacilitiesPage() {
   );
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <CalendarRange className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Facilities</h1>
         </div>
         <div className="flex items-center gap-3">
-          <PropertySwitcher />
           {filterPropertyId && <NewFacilityDialog propertyId={filterPropertyId} onCreated={invalidate} />}
         </div>
       </div>

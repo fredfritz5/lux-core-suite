@@ -1,0 +1,67 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { CalendarRange, Loader2 } from "lucide-react";
+import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
+import { useRequireAuth } from "@/hooks/use-auth";
+import { usePropertyContext } from "@/hooks/use-property-context";
+import { useNavForRole } from "@/lib/role-nav";
+import { getConferenceEventsDashboard } from "@/lib/api/conferenceEvents";
+
+export const Route = createFileRoute("/dashboard/conference-events/")({
+  head: () => ({ meta: [{ title: "Conference & Events Dashboard — Admin" }, { name: "robots", content: "noindex" }] }),
+  component: ConferenceEventsDashboardPage,
+});
+
+function ConferenceEventsDashboardPage() {
+  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const { filterPropertyId } = usePropertyContext();
+  const stats = useQuery({
+    queryKey: ["conference-events", "dashboard", filterPropertyId],
+    queryFn: getConferenceEventsDashboard,
+    enabled: isReady,
+  });
+
+  if (isLoading || !isReady) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-subtle" />
+      </div>
+    );
+  }
+
+  const data = stats.data;
+
+  return (
+    <OpsShell brand="Hospitality" role={`Conference & Events · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+      <div className="flex items-center gap-3">
+        <CalendarRange className="h-5 w-5 text-primary" />
+        <h1 className="font-sans text-2xl font-semibold tracking-tight">Conference & Events Dashboard</h1>
+      </div>
+      <p className="mt-2 text-sm text-subtle">Your venues and their seating configurations, at a glance.</p>
+
+      {stats.isLoading || !data ? (
+        <div className="mt-16 grid h-48 place-items-center">
+          <Loader2 className="h-6 w-6 animate-spin text-subtle" />
+        </div>
+      ) : (
+        <>
+          <div className="mt-8 grid gap-4 md:grid-cols-3">
+            <StatCard label="Venues" value={String(data.venueCount)} tone="primary" />
+            <StatCard label="Seating configurations" value={String(data.seatingConfigurationCount)} tone="dark" />
+            <StatCard label="Total capacity" value={String(data.totalCapacity)} tone="dark" />
+          </div>
+
+          <div className="mt-8 grid gap-6 lg:grid-cols-2">
+            <Panel title="Get set up">
+              <div className="grid gap-3 p-6 text-sm">
+                <Link to="/dashboard/conference-events/venues" className="flex items-center gap-3 border border-hairline p-4 hover:bg-stone/60 transition">
+                  Add venues and their seating configurations
+                </Link>
+              </div>
+            </Panel>
+          </div>
+        </>
+      )}
+    </OpsShell>
+  );
+}

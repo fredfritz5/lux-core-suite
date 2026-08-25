@@ -66,6 +66,32 @@ export function listMyKitchenOrders() {
   return api.get<KitchenOrder[]>("/guest/kitchen-orders");
 }
 
+// --- Dining (Restaurant Business Unit) ---
+// Read-only guest view of the Restaurant's menu — Phase 1's guest-facing
+// extension point. No cart, no ordering: that's real integration work
+// (order placement, folio attribution) deliberately deferred past this
+// phase. Room Service (above) remains the only way a guest actually orders
+// food; this just lets them browse the restaurant's own menu.
+
+export interface GuestMenuItem {
+  id: string;
+  name: string;
+  description: string | null;
+  price: string;
+  imageUrl: string | null;
+}
+
+export interface GuestMenuCategory {
+  id: string;
+  name: string;
+  description: string | null;
+  items: GuestMenuItem[];
+}
+
+export function getMyRestaurantMenu() {
+  return api.get<GuestMenuCategory[]>("/guest/restaurant/menu");
+}
+
 // --- Laundry ---
 
 export function createMyLaundryRequest(input: { itemsDescription: string }) {

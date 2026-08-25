@@ -1,6 +1,7 @@
 import { MaintenanceCategory, MaintenancePriority, MaintenanceStatus, Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertValidMaintenanceTransition } from "./maintenanceStateMachine.js";
+import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 
 export async function listMaintenanceTasks(
   tenantId: string,
@@ -44,18 +45,20 @@ async function runTransition(
   taskId: string,
   to: MaintenanceStatus,
   extra: Prisma.MaintenanceTaskUncheckedUpdateInput = {},
+  contextPropertyId?: string,
 ) {
   const task = await tx.maintenanceTask.findUniqueOrThrow({ where: { id: taskId } });
+  assertPropertyContextMatch(task.propertyId, contextPropertyId);
   assertValidMaintenanceTransition(task.status, to);
   return tx.maintenanceTask.update({ where: { id: taskId }, data: { status: to, ...extra } });
 }
 
-export async function assignMaintenanceTask(tenantId: string, taskId: string, userId: string) {
-  return withTenant(tenantId, (tx) => runTransition(tx, taskId, "ASSIGNED", { assignedToUserId: userId }));
+export async function assignMaintenanceTask(tenantId: string, taskId: string, userId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, (tx) => runTransition(tx, taskId, "ASSIGNED", { assignedToUserId: userId }, contextPropertyId));
 }
 
-export async function startMaintenanceTask(tenantId: string, taskId: string) {
-  return withTenant(tenantId, (tx) => runTransition(tx, taskId, "IN_PROGRESS"));
+export async function startMaintenanceTask(tenantId: string, taskId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, (tx) => runTransition(tx, taskId, "IN_PROGRESS", {}, contextPropertyId));
 }
 
 // Completing a recurring task creates its own successor immediately,
@@ -68,13 +71,20 @@ export async function completeMaintenanceTask(
   tenantId: string,
   taskId: string,
   extra: { resolutionNotes?: string; cost?: number } = {},
+  contextPropertyId?: string,
 ) {
   return withTenant(tenantId, async (tx) => {
-    const task = await runTransition(tx, taskId, "COMPLETED", {
-      resolvedAt: new Date(),
-      resolutionNotes: extra.resolutionNotes,
-      cost: extra.cost,
-    });
+    const task = await runTransition(
+      tx,
+      taskId,
+      "COMPLETED",
+      {
+        resolvedAt: new Date(),
+        resolutionNotes: extra.resolutionNotes,
+        cost: extra.cost,
+      },
+      contextPropertyId,
+    );
 
     if (task.isRecurring && task.recurAfterDays) {
       const nextDueAt = new Date(Date.now() + task.recurAfterDays * 24 * 60 * 60 * 1000);
@@ -97,6 +107,6 @@ export async function completeMaintenanceTask(
   });
 }
 
-export async function cancelMaintenanceTask(tenantId: string, taskId: string) {
-  return withTenant(tenantId, (tx) => runTransition(tx, taskId, "CANCELLED"));
+export async function cancelMaintenanceTask(tenantId: string, taskId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, (tx) => runTransition(tx, taskId, "CANCELLED", {}, contextPropertyId));
 }

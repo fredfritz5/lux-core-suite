@@ -3,9 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { BarChart3, Loader2 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
-import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { useRequireAuth } from "@/hooks/use-auth";
-import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import { getDashboardReport } from "@/lib/api/reports";
 import { useNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
@@ -13,11 +12,7 @@ import type { DashboardReport } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/analytics")({
   head: () => ({ meta: [{ title: "Analytics — Admin" }, { name: "robots", content: "noindex" }] }),
-  component: () => (
-    <PropertyProvider>
-      <AnalyticsPage />
-    </PropertyProvider>
-  ),
+  component: () => <AnalyticsPage />,
 });
 
 const SOURCE_COLORS: Record<string, string> = {
@@ -51,13 +46,12 @@ function AnalyticsPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <BarChart3 className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Analytics</h1>
         </div>
-        <PropertySwitcher />
       </div>
       <p className="mt-2 text-sm text-subtle">
         Occupancy, rate and channel mix — computed live from your reservations and payments.

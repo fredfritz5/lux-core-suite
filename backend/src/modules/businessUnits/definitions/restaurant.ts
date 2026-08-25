@@ -20,12 +20,12 @@ export const restaurantBusinessUnit: BusinessUnitDefinition = {
   description: "Dining areas, tables, and menu management for organizations that run a restaurant — with or without Accommodation.",
   icon: "UtensilsCrossed",
   navigation: [
-    { label: "Dashboard", to: "/dashboard/restaurant", icon: "LayoutDashboard", section: "Operations", roles: ["OWNER", "GM"], resource: "restaurant.dashboard.view" },
-    { label: "Tables", to: "/dashboard/restaurant/tables", icon: "Table2", section: "Operations", roles: ["OWNER", "GM"], resource: "restaurant.tables.view" },
-    { label: "Dining Areas", to: "/dashboard/restaurant/dining-areas", icon: "LayoutGrid", section: "Operations", roles: ["OWNER", "GM"], resource: "restaurant.diningAreas.view" },
-    { label: "Menu", to: "/dashboard/restaurant/menu", icon: "UtensilsCrossed", section: "Operations", roles: ["OWNER", "GM"], resource: "restaurant.menu.view" },
-    { label: "Categories", to: "/dashboard/restaurant/menu-categories", icon: "Tags", section: "Operations", roles: ["OWNER", "GM"], resource: "restaurant.menu.view" },
-    { label: "Settings", to: "/dashboard/restaurant/settings", icon: "Settings", section: "Operations", roles: ["OWNER", "GM"], resource: "business_units_manage" },
+    { label: "Dashboard", to: "/dashboard/restaurant", icon: "LayoutDashboard", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.dashboard.view" },
+    { label: "Tables", to: "/dashboard/restaurant/tables", icon: "Table2", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.tables.view" },
+    { label: "Dining Areas", to: "/dashboard/restaurant/dining-areas", icon: "LayoutGrid", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.diningAreas.view" },
+    { label: "Menu", to: "/dashboard/restaurant/menu", icon: "UtensilsCrossed", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.menu.view" },
+    { label: "Categories", to: "/dashboard/restaurant/menu-categories", icon: "Tags", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.menu.view" },
+    { label: "Settings", to: "/dashboard/restaurant/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [
     { key: "restaurant.dashboard.view", label: "Restaurant — dashboard", tier: "view" },
@@ -47,4 +47,5 @@ export const restaurantBusinessUnit: BusinessUnitDefinition = {
     { label: "Dining", to: "/account/dining", icon: "UtensilsCrossed", requiredAccessLevel: "READONLY" },
   ],
   subscription: { tier: "addon", requiresSubscription: true },
+  order: 2,
 };

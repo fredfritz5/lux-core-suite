@@ -22,7 +22,8 @@ router.get(
   requireAuth,
   requirePermission("reports"),
   asyncHandler(async (req, res) => {
-    const report = await getOtaChannelReport(req.auth!.tenantId);
+    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
+    const report = await getOtaChannelReport(req.auth!.tenantId, propertyId);
     res.json(report);
   }),
 );

@@ -4,10 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CalendarCheck, Loader2, MoreHorizontal, Plus } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
-import { PropertySwitcher } from "@/components/ops/PropertySwitcher";
 import { GuestCredentialsDialog } from "@/components/ops/GuestCredentialsDialog";
 import { useRequireAuth } from "@/hooks/use-auth";
-import { PropertyProvider, usePropertyContext } from "@/hooks/use-property-context";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import {
   Dialog,
   DialogContent,
@@ -43,11 +42,7 @@ import type { Reservation, ReservationStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/reservations")({
   head: () => ({ meta: [{ title: "Reservations — Admin" }, { name: "robots", content: "noindex" }] }),
-  component: () => (
-    <PropertyProvider>
-      <ReservationsPage />
-    </PropertyProvider>
-  ),
+  component: () => <ReservationsPage />,
 });
 
 const STATUS_TONE: Record<ReservationStatus, string> = {
@@ -147,14 +142,13 @@ function ReservationsPage() {
   };
 
   return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <CalendarCheck className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Reservations</h1>
         </div>
         <div className="flex items-center gap-3">
-          <PropertySwitcher />
           <NewReservationDialog onCreated={invalidate} />
         </div>
       </div>
@@ -361,7 +355,7 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
         <div className="grid gap-4">
           {(properties.data?.length ?? 0) > 1 && (
             <div>
-              <Label>Property</Label>
+              <Label>Branch</Label>
               <Select value={propertyId} onValueChange={(v) => { setPropertyId(v); setRoomId(""); }}>
                 <SelectTrigger className="mt-1.5">
                   <SelectValue placeholder="Select property" />

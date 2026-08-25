@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Loader2, Plus, Table2, Trash2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
 import { listDiningAreas } from "@/lib/api/restaurant";
 import { createTable, deleteTable, listTables, setTableStatus } from "@/lib/api/restaurant";
@@ -28,8 +29,17 @@ const STATUS_TONE: Record<RestaurantTableStatus, string> = {
 function TablesPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
   const queryClient = useQueryClient();
-  const areas = useQuery({ queryKey: ["restaurant", "dining-areas"], queryFn: listDiningAreas, enabled: isReady });
-  const tables = useQuery({ queryKey: ["restaurant", "tables"], queryFn: () => listTables(), enabled: isReady });
+  const { filterPropertyId } = usePropertyContext();
+  const areas = useQuery({
+    queryKey: ["restaurant", "dining-areas", filterPropertyId],
+    queryFn: listDiningAreas,
+    enabled: isReady,
+  });
+  const tables = useQuery({
+    queryKey: ["restaurant", "tables", filterPropertyId],
+    queryFn: () => listTables(),
+    enabled: isReady,
+  });
 
   const [diningAreaId, setDiningAreaId] = useState("");
   const [name, setName] = useState("");
@@ -75,7 +85,7 @@ function TablesPage() {
 
   if (!areas.isLoading && areaRows.length === 0) {
     return (
-      <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={useNavForRole(user!.role)}>
+      <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
         <div className="flex items-center gap-3">
           <Table2 className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Tables</h1>
@@ -91,7 +101,7 @@ function TablesPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-center gap-3">
         <Table2 className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Tables</h1>

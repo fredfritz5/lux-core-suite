@@ -55,7 +55,7 @@ function OwnerPage() {
   const avgOccupancy = report.data?.occupancy ?? 0;
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={useNavForRole(user!.role)}>
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div>
           <div className="eyebrow !text-primary">Portfolio</div>
@@ -74,22 +74,22 @@ function OwnerPage() {
       ) : (
         <>
           <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Properties" value={String(properties.data?.length ?? 0)} tone="primary" />
+            <StatCard label="Branches" value={String(properties.data?.length ?? 0)} tone="primary" />
             <StatCard label="Rooms in inventory" value={String(totalRooms)} tone="dark" />
             <StatCard label="Blended occupancy" value={`${avgOccupancy}%`} tone="dark" />
             <StatCard label="Portfolio revenue" value={currency(totalRevenue, { compact: true })} tone="dark" />
           </div>
 
           <div className="mt-8">
-            <Panel title="Property performance">
+            <Panel title="Branch performance">
               {rows.length === 0 ? (
-                <p className="p-8 text-center text-sm text-subtle">No properties yet.</p>
+                <p className="p-8 text-center text-sm text-subtle">No branches yet.</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="text-left text-[10px] uppercase tracking-widest text-subtle border-b border-hairline">
-                        <th className="px-6 py-3">Property</th>
+                        <th className="px-6 py-3">Branch</th>
                         <th className="px-6 py-3">Rooms</th>
                         <th className="px-6 py-3">Occupancy</th>
                         <th className="px-6 py-3 text-right">Revenue collected</th>

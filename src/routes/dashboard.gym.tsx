@@ -1,37 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Dumbbell, Loader2 } from "lucide-react";
-import { OpsShell } from "@/components/ops/OpsShell";
-import { BusinessUnitPlaceholder } from "@/components/ops/BusinessUnitPlaceholder";
-import { useRequireAuth } from "@/hooks/use-auth";
-import { useNavForRole } from "@/lib/role-nav";
+import { createFileRoute, Outlet } from "@tanstack/react-router";
 
+// Pure layout route — matches dashboard.spa.tsx's exact precedent. Every
+// dashboard.gym.*.tsx file (dashboard.gym.index.tsx for the bare
+// "/dashboard/gym" dashboard, plus membership-plans/members/trainers/
+// fitness-areas/equipment/settings) nests under this route by filename
+// convention alone. Was a leaf page itself (the EPIC 1 placeholder) before
+// EPIC 4 Phase 1; now a layout, the same transformation Restaurant and Spa
+// went through.
 export const Route = createFileRoute("/dashboard/gym")({
-  head: () => ({ meta: [{ title: "Gym — Admin" }, { name: "robots", content: "noindex" }] }),
-  component: GymPage,
+  component: () => <Outlet />,
 });
-
-function GymPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
-
-  if (isLoading || !isReady) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-background">
-        <Loader2 className="h-6 w-6 animate-spin text-subtle" />
-      </div>
-    );
-  }
-
-  return (
-    <OpsShell brand="Hospitality" role={`Property Admin · ${user!.email}`} items={useNavForRole(user!.role)}>
-      <div className="flex items-center gap-3">
-        <Dumbbell className="h-5 w-5 text-primary" />
-        <h1 className="font-sans text-2xl font-semibold tracking-tight">Gym & Fitness</h1>
-      </div>
-      <BusinessUnitPlaceholder
-        icon={<Dumbbell className="h-6 w-6" />}
-        name="Gym & Fitness"
-        description="Memberships, classes, and trainers."
-      />
-    </OpsShell>
-  );
-}

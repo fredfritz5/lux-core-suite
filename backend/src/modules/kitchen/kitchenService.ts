@@ -2,8 +2,21 @@ import { KitchenOrderStatus } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { publishEvent } from "../../shared/events/outbox.js";
 import { assertValidKitchenOrderTransition } from "./kitchenOrderStateMachine.js";
+import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 
 export class InvalidMenuItemOptionsError extends Error {}
+
+// Phase D1.2 — same shape as reservationService.ts's RoomPropertyMismatchError:
+// a client-supplied propertyId/roomId pair that don't agree with each
+// other is an input error (400), distinct from PropertyMismatchError's
+// object-level "this record belongs to a different property than the one
+// you're currently operating in" (404) — the two aren't the same failure
+// and shouldn't share a status code.
+export class RoomPropertyMismatchError extends Error {
+  constructor(roomId: string, propertyId: string) {
+    super(`Room ${roomId} does not belong to property ${propertyId}`);
+  }
+}
 
 export async function listMenuItems(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, (tx) =>
@@ -22,10 +35,12 @@ export async function createMenuItem(
   return withTenant(tenantId, (tx) => tx.menuItem.create({ data: { tenantId, ...input } }));
 }
 
-export async function setMenuItemAvailability(tenantId: string, menuItemId: string, available: boolean) {
-  return withTenant(tenantId, (tx) =>
-    tx.menuItem.update({ where: { id: menuItemId }, data: { available } }),
-  );
+export async function setMenuItemAvailability(tenantId: string, menuItemId: string, available: boolean, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const menuItem = await tx.menuItem.findUniqueOrThrow({ where: { id: menuItemId }, select: { propertyId: true } });
+    assertPropertyContextMatch(menuItem.propertyId, contextPropertyId);
+    return tx.menuItem.update({ where: { id: menuItemId }, data: { available } });
+  });
 }
 
 export async function createMenuItemOptionGroup(
@@ -37,8 +52,10 @@ export async function createMenuItemOptionGroup(
   );
 }
 
-export async function deleteMenuItemOptionGroup(tenantId: string, groupId: string) {
+export async function deleteMenuItemOptionGroup(tenantId: string, groupId: string, contextPropertyId?: string) {
   return withTenant(tenantId, async (tx) => {
+    const group = await tx.menuItemOptionGroup.findUniqueOrThrow({ where: { id: groupId }, include: { menuItem: { select: { propertyId: true } } } });
+    assertPropertyContextMatch(group.menuItem.propertyId, contextPropertyId);
     await tx.menuItemOption.deleteMany({ where: { groupId } });
     return tx.menuItemOptionGroup.delete({ where: { id: groupId } });
   });
@@ -51,8 +68,15 @@ export async function createMenuItemOption(
   return withTenant(tenantId, (tx) => tx.menuItemOption.create({ data: { tenantId, ...input } }));
 }
 
-export async function deleteMenuItemOption(tenantId: string, optionId: string) {
-  return withTenant(tenantId, (tx) => tx.menuItemOption.delete({ where: { id: optionId } }));
+export async function deleteMenuItemOption(tenantId: string, optionId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const option = await tx.menuItemOption.findUniqueOrThrow({
+      where: { id: optionId },
+      include: { group: { include: { menuItem: { select: { propertyId: true } } } } },
+    });
+    assertPropertyContextMatch(option.group.menuItem.propertyId, contextPropertyId);
+    return tx.menuItemOption.delete({ where: { id: optionId } });
+  });
 }
 
 export async function listKitchenOrders(tenantId: string, propertyId?: string) {
@@ -75,6 +99,13 @@ interface CreateKitchenOrderInput {
 
 export async function createKitchenOrder(tenantId: string, input: CreateKitchenOrderInput) {
   return withTenant(tenantId, async (tx) => {
+    if (input.roomId) {
+      const room = await tx.room.findUniqueOrThrow({ where: { id: input.roomId }, select: { propertyId: true } });
+      if (room.propertyId !== input.propertyId) {
+        throw new RoomPropertyMismatchError(input.roomId, input.propertyId);
+      }
+    }
+
     // Attribute the charge to whichever stay is actually occupying this
     // room right now, so a checkout folio can find it directly later — no
     // reservationId at all if the room isn't currently checked in (a
@@ -145,9 +176,10 @@ export async function createKitchenOrder(tenantId: string, input: CreateKitchenO
   });
 }
 
-async function transitionKitchenOrder(tenantId: string, orderId: string, to: KitchenOrderStatus) {
+async function transitionKitchenOrder(tenantId: string, orderId: string, to: KitchenOrderStatus, contextPropertyId?: string) {
   return withTenant(tenantId, async (tx) => {
     const order = await tx.kitchenOrder.findUniqueOrThrow({ where: { id: orderId } });
+    assertPropertyContextMatch(order.propertyId, contextPropertyId);
     assertValidKitchenOrderTransition(order.status, to);
     const updated = await tx.kitchenOrder.update({ where: { id: orderId }, data: { status: to } });
 
@@ -164,14 +196,14 @@ async function transitionKitchenOrder(tenantId: string, orderId: string, to: Kit
   });
 }
 
-export const startPreparing = (tenantId: string, orderId: string) =>
-  transitionKitchenOrder(tenantId, orderId, "PREPARING");
+export const startPreparing = (tenantId: string, orderId: string, contextPropertyId?: string) =>
+  transitionKitchenOrder(tenantId, orderId, "PREPARING", contextPropertyId);
 
-export const markReady = (tenantId: string, orderId: string) =>
-  transitionKitchenOrder(tenantId, orderId, "READY");
+export const markReady = (tenantId: string, orderId: string, contextPropertyId?: string) =>
+  transitionKitchenOrder(tenantId, orderId, "READY", contextPropertyId);
 
-export const markDelivered = (tenantId: string, orderId: string) =>
-  transitionKitchenOrder(tenantId, orderId, "DELIVERED");
+export const markDelivered = (tenantId: string, orderId: string, contextPropertyId?: string) =>
+  transitionKitchenOrder(tenantId, orderId, "DELIVERED", contextPropertyId);
 
-export const cancelOrder = (tenantId: string, orderId: string) =>
-  transitionKitchenOrder(tenantId, orderId, "CANCELLED");
+export const cancelOrder = (tenantId: string, orderId: string, contextPropertyId?: string) =>
+  transitionKitchenOrder(tenantId, orderId, "CANCELLED", contextPropertyId);

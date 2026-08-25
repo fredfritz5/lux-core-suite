@@ -14,6 +14,16 @@ import {
   BusinessUnitNotFoundError,
   BusinessUnitAlreadyInstalledError,
 } from "../businessUnits/businessUnitService.js";
+import {
+  listPlans,
+  getSubscriptionForSuperAdmin,
+  listAllSubscriptionsForSuperAdmin,
+  changePlan,
+  setSubscriptionStatus,
+  DowngradeBlockedError,
+  SubscriptionPlanNotFoundError,
+  SubscriptionNotFoundError,
+} from "../subscriptions/subscriptionService.js";
 
 const router = Router();
 
@@ -117,8 +127,11 @@ router.patch(
 );
 
 // Shows the full registry plus which tenants have which unit installed and
-// its lifecycle status — concrete evidence that Business Units attach to
-// Organizations, not to Property.
+// its lifecycle status. Platform Consolidation Phase B: a unit can now be
+// installed tenant-wide (propertyId null) or scoped to one property
+// (propertyId set) — both still attach to the Organization row-wise, a
+// property-scoped install is just an additional filter on the same table,
+// not a different attachment point.
 router.get(
   "/super-admin/business-units",
   requireSuperAdmin,
@@ -129,10 +142,25 @@ router.get(
       tenantName: row.tenant.name,
       tenantSlug: row.tenant.slug,
       businessUnitId: row.businessUnitId,
+      propertyId: row.propertyId,
       status: row.status,
       installedAt: row.installedAt,
     }));
     res.json({ catalog, installations });
+  }),
+);
+
+// A tenant's properties, for the property-scoped-install dropdown below —
+// didn't exist before Phase B since Super Admin never needed to reason
+// about individual properties, only tenants.
+router.get(
+  "/super-admin/tenants/:tenantId/properties",
+  requireSuperAdmin,
+  asyncHandler(async (req, res) => {
+    const properties = await withTenant(req.params.tenantId, (tx) =>
+      tx.property.findMany({ where: { tenantId: req.params.tenantId }, orderBy: { createdAt: "asc" } }),
+    );
+    res.json(properties);
   }),
 );
 
@@ -143,12 +171,23 @@ router.get(
 // anywhere in this file: Super Admin controls the platform (which units
 // exist, who has what installed, at what status), Organization users
 // operate the business (what Front Desk/Reservations/etc. actually do).
+const superAdminInstallSchema = z.object({ propertyId: z.string().optional() });
+
 router.post(
   "/super-admin/tenants/:tenantId/business-units/:businessUnitId/install",
   requireSuperAdmin,
   asyncHandler(async (req, res) => {
+    const parsed = superAdminInstallSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
     try {
-      await installUnit(req.params.tenantId, req.params.businessUnitId);
+      // propertyId omitted = tenant-wide install (unchanged default);
+      // provided = scoped to exactly that property. See
+      // businessUnitService.ts's isBusinessUnitActive comment for the
+      // strict two-mode model this follows.
+      await installUnit(req.params.tenantId, req.params.businessUnitId, "ACTIVE", undefined, parsed.data.propertyId);
       res.status(201).json({ installed: true });
     } catch (error) {
       if (error instanceof BusinessUnitNotFoundError) {
@@ -164,7 +203,7 @@ router.post(
   }),
 );
 
-const superAdminSetStatusSchema = z.object({ status: z.enum(["ACTIVE", "SUSPENDED", "DISABLED"]) });
+const superAdminSetStatusSchema = z.object({ status: z.enum(["ACTIVE", "SUSPENDED", "DISABLED"]), propertyId: z.string().optional() });
 
 router.patch(
   "/super-admin/tenants/:tenantId/business-units/:businessUnitId",
@@ -176,7 +215,11 @@ router.patch(
       return;
     }
     try {
-      await setStatus(req.params.tenantId, req.params.businessUnitId, parsed.data.status);
+      // propertyId matters here: a tenant with both a tenant-wide and a
+      // property-scoped install of the same unit has two distinct rows —
+      // omitting propertyId would always target the tenant-wide one, even
+      // when the caller means to change the property-scoped row.
+      await setStatus(req.params.tenantId, req.params.businessUnitId, parsed.data.status, parsed.data.propertyId);
       res.json({ status: parsed.data.status });
     } catch (error) {
       if (error instanceof BusinessUnitNotFoundError) {
@@ -222,6 +265,93 @@ router.get(
     } catch (error) {
       if (error instanceof BusinessUnitNotFoundError) {
         res.status(404).json({ error: `No business unit registered with id "${req.params.businessUnitId}"` });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+// --- Subscription visibility/control (Subscription/Entitlement foundation) ---
+// Same cross-organization-lifecycle-control reasoning as the Business Unit
+// section above: reuses subscriptionService.ts's own functions, keyed by a
+// URL :tenantId instead of req.auth.tenantId, RLS-safe via withTenant
+// inside those functions.
+
+router.get(
+  "/super-admin/subscription-plans",
+  requireSuperAdmin,
+  asyncHandler(async (_req, res) => {
+    const plans = await listPlans();
+    res.json(plans);
+  }),
+);
+
+router.get(
+  "/super-admin/subscriptions",
+  requireSuperAdmin,
+  asyncHandler(async (_req, res) => {
+    const subscriptions = await listAllSubscriptionsForSuperAdmin();
+    res.json(subscriptions);
+  }),
+);
+
+router.get(
+  "/super-admin/tenants/:tenantId/subscription",
+  requireSuperAdmin,
+  asyncHandler(async (req, res) => {
+    const subscription = await getSubscriptionForSuperAdmin(req.params.tenantId);
+    res.json(subscription);
+  }),
+);
+
+const superAdminChangePlanSchema = z.object({ planId: z.string().min(1) });
+
+router.patch(
+  "/super-admin/tenants/:tenantId/subscription/plan",
+  requireSuperAdmin,
+  asyncHandler(async (req, res) => {
+    const parsed = superAdminChangePlanSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const result = await changePlan(req.params.tenantId, parsed.data.planId);
+      res.json(result);
+    } catch (error) {
+      if (error instanceof DowngradeBlockedError) {
+        res.status(409).json({ error: error.message, unitsRequiringDeselection: error.unitsRequiringDeselection });
+        return;
+      }
+      if (error instanceof SubscriptionPlanNotFoundError || error instanceof SubscriptionNotFoundError) {
+        res.status(404).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const superAdminSetSubscriptionStatusSchema = z.object({
+  status: z.enum(["TRIAL", "PENDING", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED", "EXPIRED"]),
+});
+
+router.patch(
+  "/super-admin/tenants/:tenantId/subscription/status",
+  requireSuperAdmin,
+  asyncHandler(async (req, res) => {
+    const parsed = superAdminSetSubscriptionStatusSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      await setSubscriptionStatus(req.params.tenantId, parsed.data.status);
+      res.json({ status: parsed.data.status });
+    } catch (error) {
+      if (error instanceof SubscriptionNotFoundError) {
+        res.status(404).json({ error: error.message });
         return;
       }
       throw error;

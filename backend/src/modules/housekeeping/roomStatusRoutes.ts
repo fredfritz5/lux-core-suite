@@ -15,6 +15,7 @@ import { InvalidRoomStatusTransitionError } from "./roomStatusStateMachine.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { PropertyMismatchError } from "../../shared/http/propertyContext.js";
 
 const router = Router();
 
@@ -24,7 +25,7 @@ function isNotFoundError(error: unknown): boolean {
 
 function registerTransitionRoute(
   path: string,
-  transition: (tenantId: string, roomId: string) => Promise<unknown>,
+  transition: (tenantId: string, roomId: string, contextPropertyId?: string) => Promise<unknown>,
 ) {
   router.patch(
     path,
@@ -32,10 +33,10 @@ function registerTransitionRoute(
     requirePermission("housekeeping"),
     asyncHandler(async (req, res) => {
       try {
-        const room = await transition(req.auth!.tenantId, req.params.id);
+        const room = await transition(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
         res.json(room);
       } catch (error) {
-        if (isNotFoundError(error)) {
+        if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
           res.status(404).json({ error: "Room not found" });
           return;
         }
@@ -72,10 +73,10 @@ router.patch(
       return;
     }
     try {
-      const room = await assignRoom(req.auth!.tenantId, req.params.id, parsed.data.userId);
+      const room = await assignRoom(req.auth!.tenantId, req.params.id, parsed.data.userId, req.propertyContext?.propertyId);
       res.json(room);
     } catch (error) {
-      if (isNotFoundError(error)) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Room not found" });
         return;
       }

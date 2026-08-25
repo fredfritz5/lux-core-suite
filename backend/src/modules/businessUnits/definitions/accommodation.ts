@@ -18,11 +18,10 @@ export const accommodationBusinessUnit: BusinessUnitDefinition = {
   description: "Rooms, reservations, front desk, and OTA channel sync for organizations that rent out physical rooms.",
   icon: "BedDouble",
   navigation: [
-    { label: "Front Desk", to: "/dashboard/frontdesk", icon: "IdCard", section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "reservations" },
-    { label: "Reservations", to: "/dashboard/reservations", icon: "CalendarCheck", section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "reservations" },
-    { label: "Rooms", to: "/dashboard/rooms", icon: "BedDouble", section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING"] },
-    { label: "Properties", to: "/dashboard/properties", icon: "Building2", section: "Property", roles: ["OWNER", "GM"], resource: "properties" },
-    { label: "OTA Channels", to: "/dashboard/channels", icon: "Radio", section: "Property", roles: ["OWNER", "GM"], resource: "channels" },
+    { label: "Front Desk", to: "/dashboard/frontdesk", icon: "IdCard", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "reservations" },
+    { label: "Reservations", to: "/dashboard/reservations", icon: "CalendarCheck", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "reservations" },
+    { label: "Rooms", to: "/dashboard/rooms", icon: "BedDouble", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING"] },
+    { label: "OTA Channels", to: "/dashboard/channels", icon: "Radio", section: "Business Units", roles: ["OWNER", "GM"], resource: "channels" },
   ],
   resources: [
     { key: "reservations", label: "Reservations", tier: "manage" },
@@ -43,4 +42,5 @@ export const accommodationBusinessUnit: BusinessUnitDefinition = {
     { label: "Your Room", to: "/account/room", icon: "DoorOpen", requiredAccessLevel: "FULL" },
   ],
   subscription: { tier: "core", requiresSubscription: false },
+  order: 1,
 };
