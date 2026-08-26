@@ -7,7 +7,15 @@ export function listStaffShifts(input: { propertyId?: string; date: string }) {
   return api.get<StaffShift[]>(`/staff-shifts?${params.toString()}`);
 }
 
-export function createStaffShift(input: { propertyId: string; userId: string; date: string; period: ShiftPeriod; note?: string }) {
+export function createStaffShift(input: {
+  propertyId: string;
+  userId: string;
+  date: string;
+  period: ShiftPeriod;
+  note?: string;
+  scheduledStart?: string;
+  scheduledEnd?: string;
+}) {
   return api.post<StaffShift>("/staff-shifts", input);
 }
 
@@ -17,4 +25,12 @@ export function markShiftAttendance(id: string, status: ShiftAttendanceStatus) {
 
 export function deleteStaffShift(id: string) {
   return api.delete<void>(`/staff-shifts/${id}`);
+}
+
+export function clockIn(id: string) {
+  return api.patch<StaffShift>(`/staff-shifts/${id}/clock-in`, {});
+}
+
+export function clockOut(id: string) {
+  return api.patch<StaffShift>(`/staff-shifts/${id}/clock-out`, {});
 }

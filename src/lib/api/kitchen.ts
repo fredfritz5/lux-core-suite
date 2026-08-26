@@ -51,3 +51,7 @@ export const startPreparing = (id: string) => transition(id, "start-preparing");
 export const markReady = (id: string) => transition(id, "mark-ready");
 export const markDelivered = (id: string) => transition(id, "mark-delivered");
 export const cancelOrder = (id: string) => transition(id, "cancel");
+
+export function assignKitchenOrder(id: string, assignedToUserId: string | null) {
+  return api.patch<KitchenOrder>(`/kitchen-orders/${id}/assign`, { assignedToUserId });
+}

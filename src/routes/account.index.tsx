@@ -204,9 +204,24 @@ function GuestPage() {
               {PORTAL_ICON_MAP[section.icon] ?? null} {section.label}
             </Link>
           ))}
+          {/* Phase D3 — Room Service is Kitchen/Restaurant data specifically,
+              and Restaurant is a real, separately-installable Business Unit
+              (it can be suspended/disabled independent of Accommodation), so
+              this link now checks businessUnits.data the same way
+              unitPortalSections above does — not just accessLevel — so a
+              guest at a property where Restaurant isn't active never sees a
+              link that would 400 when clicked. Laundry/Housekeeping/
+              Concierge/Facilities stay gated on accessLevel alone: they're
+              Accommodation-native guest-service categories (GuestServiceRequest,
+              the guest-facing LaundryRequest system, and the generic
+              cross-Business-Unit Facility booking model), not separately
+              installable Business Units with their own active/inactive
+              state to check against. */}
+          {accessLevel === "FULL" && businessUnits.data?.some((u) => u.id === "restaurant") && (
+            <Link to="/account/room-service" className="btn-ghost text-xs"><UtensilsCrossed className="h-3.5 w-3.5" /> Room Service</Link>
+          )}
           {accessLevel === "FULL" && (
             <>
-              <Link to="/account/room-service" className="btn-ghost text-xs"><UtensilsCrossed className="h-3.5 w-3.5" /> Room Service</Link>
               <Link to="/account/laundry" className="btn-ghost text-xs"><Shirt className="h-3.5 w-3.5" /> Laundry</Link>
               <Link to="/account/housekeeping" className="btn-ghost text-xs"><Sparkles className="h-3.5 w-3.5" /> Housekeeping</Link>
               <Link to="/account/concierge" className="btn-ghost text-xs"><ConciergeBell className="h-3.5 w-3.5" /> Concierge</Link>

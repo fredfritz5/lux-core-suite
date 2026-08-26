@@ -13,3 +13,7 @@ export function listGuestServiceRequests(category?: GuestServiceCategory) {
 export function updateGuestServiceRequestStatus(id: string, status: GuestServiceRequestStatus) {
   return api.patch<GuestServiceRequest>(`/guest-service-requests/${id}/status`, { status });
 }
+
+export function assignGuestServiceRequest(id: string, assignedToUserId: string | null) {
+  return api.patch<GuestServiceRequest>(`/guest-service-requests/${id}/assign`, { assignedToUserId });
+}

@@ -83,7 +83,11 @@ export async function listKitchenOrders(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, (tx) =>
     tx.kitchenOrder.findMany({
       where: propertyId ? { propertyId } : undefined,
-      include: { room: true, items: { include: { menuItem: true, options: true } } },
+      include: {
+        room: true,
+        items: { include: { menuItem: true, options: true } },
+        assignedToUser: { select: { id: true, email: true } },
+      },
       orderBy: { createdAt: "desc" },
     }),
   );
@@ -207,3 +211,18 @@ export const markDelivered = (tenantId: string, orderId: string, contextProperty
 
 export const cancelOrder = (tenantId: string, orderId: string, contextPropertyId?: string) =>
   transitionKitchenOrder(tenantId, orderId, "CANCELLED", contextPropertyId);
+
+// Phase D3 — optional work-allocation, same as
+// guestServiceRequestService.ts's assignGuestServiceRequest.
+// `assignedToUserId: null` explicitly un-assigns it back to the queue.
+export async function assignKitchenOrder(tenantId: string, orderId: string, assignedToUserId: string | null, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const order = await tx.kitchenOrder.findUniqueOrThrow({ where: { id: orderId }, select: { propertyId: true } });
+    assertPropertyContextMatch(order.propertyId, contextPropertyId);
+    return tx.kitchenOrder.update({
+      where: { id: orderId },
+      data: { assignedToUserId },
+      include: { assignedToUser: { select: { id: true, email: true } } },
+    });
+  });
+}

@@ -53,7 +53,7 @@ function NewPropertyForm({ onCreated }: { onCreated: () => void }) {
     mutationFn: () =>
       createProperty({ name, address: address || undefined, phone: phone || undefined, email: email || undefined }),
     onSuccess: () => {
-      toast.success("Property created");
+      toast.success("Branch created");
       setName("");
       setAddress("");
       setPhone("");
@@ -261,7 +261,7 @@ function PropertyCard({
   const toggleStatus = useMutation({
     mutationFn: () => updateProperty(propertyId, { status: property.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" }),
     onSuccess: () => {
-      toast.success(property.status === "ACTIVE" ? "Property marked inactive" : "Property reactivated");
+      toast.success(property.status === "ACTIVE" ? "Branch marked inactive" : "Branch reactivated");
       queryClient.invalidateQueries({ queryKey: ["properties"] });
     },
     onError: () => toast.error("Could not update the property's status."),

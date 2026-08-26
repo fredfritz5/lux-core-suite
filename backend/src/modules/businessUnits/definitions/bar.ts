@@ -1,5 +1,6 @@
 import barRoutes from "../../bar/barRoutes.js";
 import barDrinkRoutes from "../../bar/barDrinkRoutes.js";
+import barOrderRoutes from "../../bar/barOrderRoutes.js";
 import { gateRouter } from "../businessUnitMiddleware.js";
 import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 
@@ -24,15 +25,19 @@ import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 // enforcement logic itself (nothing to enforce against yet — no ordering
 // flow exists this phase).
 //
-// No bar POS/tabs, inventory/recipes, or Guest Portal exposure yet — all
-// later phases (2-5). customerPortal stays empty this phase.
+// Phase D3 — Orders is the Master POS pattern-setter (see
+// barOrderService.ts's header comment): a real transaction/payment
+// capability, not just catalog management. Still no Guest Portal
+// exposure — customerPortal stays empty; a bar tab is a staff-run POS
+// concept, not something D3 extends to guests this phase.
 export const barBusinessUnit: BusinessUnitDefinition = {
   id: "bar",
   name: "Bar & Lounge",
-  description: "Areas, tables, seats, and drinks for organizations that run a bar or lounge — with or without Accommodation.",
+  description: "Areas, tables, seats, drinks, and orders for organizations that run a bar or lounge — with or without Accommodation.",
   icon: "Martini",
   navigation: [
     { label: "Dashboard", to: "/dashboard/bar", icon: "LayoutDashboard", section: "Business Units", roles: ["OWNER", "GM"], resource: "bar.dashboard.view" },
+    { label: "Orders", to: "/dashboard/bar/orders", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM"], resource: "bar.orders.view" },
     { label: "Areas", to: "/dashboard/bar/areas", icon: "DoorOpen", section: "Business Units", roles: ["OWNER", "GM"], resource: "bar.areas.view" },
     { label: "Seating", to: "/dashboard/bar/seating", icon: "Armchair", section: "Business Units", roles: ["OWNER", "GM"], resource: "bar.seating.view" },
     { label: "Drinks", to: "/dashboard/bar/drinks", icon: "Martini", section: "Business Units", roles: ["OWNER", "GM"], resource: "bar.drinks.view" },
@@ -47,8 +52,10 @@ export const barBusinessUnit: BusinessUnitDefinition = {
     { key: "bar.seating.manage", label: "Bar — seating (manage)", tier: "manage" },
     { key: "bar.drinks.view", label: "Bar — drinks (view)", tier: "view" },
     { key: "bar.drinks.manage", label: "Bar — drinks (manage)", tier: "manage" },
+    { key: "bar.orders.view", label: "Bar — orders (view)", tier: "view" },
+    { key: "bar.orders.manage", label: "Bar — orders (manage)", tier: "manage" },
   ],
-  routers: [gateRouter("bar", barRoutes), gateRouter("bar", barDrinkRoutes)],
+  routers: [gateRouter("bar", barRoutes), gateRouter("bar", barDrinkRoutes), gateRouter("bar", barOrderRoutes)],
   customerPortal: [],
   subscription: { tier: "addon", requiresSubscription: true },
   order: 3,

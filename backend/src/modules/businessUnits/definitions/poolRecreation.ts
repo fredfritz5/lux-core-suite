@@ -2,6 +2,7 @@ import poolAreaRoutes from "../../poolRecreation/poolAreaRoutes.js";
 import poolActivityRoutes from "../../poolRecreation/poolActivityRoutes.js";
 import poolInstructorRoutes from "../../poolRecreation/poolInstructorRoutes.js";
 import poolRentalRoutes from "../../poolRecreation/poolRentalRoutes.js";
+import poolBookingRoutes from "../../poolRecreation/poolBookingRoutes.js";
 import { gateRouter } from "../businessUnitMiddleware.js";
 import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 
@@ -47,6 +48,7 @@ export const poolRecreationBusinessUnit: BusinessUnitDefinition = {
     { label: "Activities", to: "/dashboard/pool-recreation/activities", icon: "CalendarRange", section: "Business Units", roles: ["OWNER", "GM"], resource: "poolRecreation.activities.view" },
     { label: "Instructors", to: "/dashboard/pool-recreation/instructors", icon: "Users", section: "Business Units", roles: ["OWNER", "GM"], resource: "poolRecreation.instructors.view" },
     { label: "Rentals", to: "/dashboard/pool-recreation/rentals", icon: "Armchair", section: "Business Units", roles: ["OWNER", "GM"], resource: "poolRecreation.rentals.view" },
+    { label: "Bookings", to: "/dashboard/pool-recreation/bookings", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM"], resource: "poolRecreation.bookings.view" },
     { label: "Settings", to: "/dashboard/pool-recreation/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [
@@ -59,12 +61,15 @@ export const poolRecreationBusinessUnit: BusinessUnitDefinition = {
     { key: "poolRecreation.instructors.manage", label: "Pool & Recreation — instructors (manage)", tier: "manage" },
     { key: "poolRecreation.rentals.view", label: "Pool & Recreation — rentals (view)", tier: "view" },
     { key: "poolRecreation.rentals.manage", label: "Pool & Recreation — rentals (manage)", tier: "manage" },
+    { key: "poolRecreation.bookings.view", label: "Pool & Recreation — bookings (view)", tier: "view" },
+    { key: "poolRecreation.bookings.manage", label: "Pool & Recreation — bookings (manage)", tier: "manage" },
   ],
   routers: [
     gateRouter("pool_recreation", poolAreaRoutes),
     gateRouter("pool_recreation", poolActivityRoutes),
     gateRouter("pool_recreation", poolInstructorRoutes),
     gateRouter("pool_recreation", poolRentalRoutes),
+    gateRouter("pool_recreation", poolBookingRoutes),
   ],
   customerPortal: [],
   subscription: { tier: "addon", requiresSubscription: true },

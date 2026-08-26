@@ -33,6 +33,7 @@ import guestRequestsRoutes from "./modules/guestRequests/guestRequestsRoutes.js"
 import lostFoundRoutes from "./modules/lostFound/lostFoundRoutes.js";
 import inventoryRoutes from "./modules/inventory/inventoryRoutes.js";
 import staffShiftRoutes from "./modules/staffShifts/staffShiftRoutes.js";
+import leaveRoutes from "./modules/leave/leaveRoutes.js";
 import automationRoutes from "./modules/automation/automationRoutes.js";
 import aiRoutes from "./modules/ai/aiRoutes.js";
 import businessUnitRoutes from "./modules/businessUnits/businessUnitRoutes.js";
@@ -159,6 +160,7 @@ async function main() {
   app.use(lostFoundRoutes);
   app.use(inventoryRoutes);
   app.use(staffShiftRoutes);
+  app.use(leaveRoutes);
   app.use(automationRoutes);
   app.use(aiRoutes);
   app.use(roleRoutes);

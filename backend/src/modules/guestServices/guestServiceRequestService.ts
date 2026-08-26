@@ -50,7 +50,7 @@ export async function listGuestServiceRequests(
   return withTenant(tenantId, (tx) =>
     tx.guestServiceRequest.findMany({
       where: { category: filters.category, propertyId: filters.propertyId },
-      include: { room: true, guest: true },
+      include: { room: true, guest: true, assignedToUser: { select: { id: true, email: true } } },
       orderBy: { createdAt: "desc" },
     }),
   );
@@ -66,5 +66,25 @@ export async function updateGuestServiceRequestStatus(
     const request = await tx.guestServiceRequest.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
     assertPropertyContextMatch(request.propertyId, contextPropertyId);
     return tx.guestServiceRequest.update({ where: { id }, data: { status } });
+  });
+}
+
+// Phase D3 — optional work-allocation: hand this request to a specific
+// staff member instead of leaving it in the shared department queue.
+// `assignedToUserId: null` explicitly un-assigns it back to the queue.
+export async function assignGuestServiceRequest(
+  tenantId: string,
+  id: string,
+  assignedToUserId: string | null,
+  contextPropertyId?: string,
+) {
+  return withTenant(tenantId, async (tx) => {
+    const request = await tx.guestServiceRequest.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
+    assertPropertyContextMatch(request.propertyId, contextPropertyId);
+    return tx.guestServiceRequest.update({
+      where: { id },
+      data: { assignedToUserId },
+      include: { assignedToUser: { select: { id: true, email: true } } },
+    });
   });
 }

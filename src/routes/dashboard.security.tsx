@@ -72,7 +72,7 @@ function SecurityPage() {
           <NewLogDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["security-logs"] })} />
         </div>
       </div>
-      <p className="mt-2 text-sm text-subtle">Visitor log, incidents and patrol notes for your property.</p>
+      <p className="mt-2 text-sm text-subtle">Visitor log, incidents and patrol notes for your branch.</p>
 
       <div className="mt-8 grid gap-4 md:grid-cols-3">
         <StatCard label="Total entries" value={String(all.length)} tone="primary" />

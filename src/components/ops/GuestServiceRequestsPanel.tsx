@@ -3,8 +3,11 @@ import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { Panel } from "@/components/ops/OpsShell";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { listGuestServiceRequests, updateGuestServiceRequestStatus } from "@/lib/api/guest-services";
+import { assignGuestServiceRequest, listGuestServiceRequests, updateGuestServiceRequestStatus } from "@/lib/api/guest-services";
+import { listStaff } from "@/lib/api/tenants";
 import type { GuestServiceCategory, GuestServiceRequestStatus } from "@/lib/api/types";
+
+const UNASSIGNED = "UNASSIGNED";
 
 const STATUS_OPTIONS: GuestServiceRequestStatus[] = ["REQUESTED", "IN_PROGRESS", "COMPLETED", "CANCELLED"];
 
@@ -23,6 +26,7 @@ export function GuestServiceRequestsPanel({
     queryKey: ["guest-service-requests", category],
     queryFn: () => listGuestServiceRequests(category),
   });
+  const staff = useQuery({ queryKey: ["staff"], queryFn: () => listStaff() });
 
   const updateStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: GuestServiceRequestStatus }) =>
@@ -31,7 +35,15 @@ export function GuestServiceRequestsPanel({
     onError: () => toast.error("Could not update that request."),
   });
 
+  const assign = useMutation({
+    mutationFn: ({ id, assignedToUserId }: { id: string; assignedToUserId: string | null }) =>
+      assignGuestServiceRequest(id, assignedToUserId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["guest-service-requests", category] }),
+    onError: () => toast.error("Could not assign that request."),
+  });
+
   const requestsData = requests.data ?? [];
+  const staffData = staff.data ?? [];
 
   return (
     <Panel title={`Guest requests · ${requestsData.length}`}>
@@ -52,21 +64,41 @@ export function GuestServiceRequestsPanel({
                 </div>
                 {r.details && <p className="mt-1 text-xs text-subtle">{r.details}</p>}
               </div>
-              <Select
-                value={r.status}
-                onValueChange={(v) => updateStatus.mutate({ id: r.id, status: v as GuestServiceRequestStatus })}
-              >
-                <SelectTrigger className="w-36 shrink-0 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {STATUS_OPTIONS.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {s.replace(/_/g, " ")}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="flex shrink-0 items-center gap-2">
+                <Select
+                  value={r.assignedToUserId ?? UNASSIGNED}
+                  onValueChange={(v) =>
+                    assign.mutate({ id: r.id, assignedToUserId: v === UNASSIGNED ? null : v })
+                  }
+                >
+                  <SelectTrigger className="w-32 text-xs">
+                    <SelectValue placeholder="Unassigned" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+                    {staffData.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.fullName || s.email}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select
+                  value={r.status}
+                  onValueChange={(v) => updateStatus.mutate({ id: r.id, status: v as GuestServiceRequestStatus })}
+                >
+                  <SelectTrigger className="w-36 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {STATUS_OPTIONS.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {s.replace(/_/g, " ")}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           ))}
         </div>

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { createExpense, getAccountingSummary, getRevenueByDepartment, listExpenses } from "./accountingService.js";
+import { generateRevenueByDepartmentWorkbook } from "./reportExportService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
@@ -57,6 +58,18 @@ router.get(
   requirePermission("accounting"),
   asyncHandler(async (req, res) => {
     res.json(await getRevenueByDepartment(req.auth!.tenantId, propertyIdFilter(req)));
+  }),
+);
+
+router.get(
+  "/accounting/revenue-by-department/export",
+  requireAuth,
+  requirePermission("accounting"),
+  asyncHandler(async (req, res) => {
+    const workbook = await generateRevenueByDepartmentWorkbook(req.auth!.tenantId, propertyIdFilter(req));
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", 'attachment; filename="revenue-by-department.xlsx"');
+    res.send(workbook);
   }),
 );
 

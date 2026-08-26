@@ -2,6 +2,7 @@ import spaRoutes from "../../spa/spaRoutes.js";
 import spaTreatmentRoutes from "../../spa/spaTreatmentRoutes.js";
 import spaTherapistRoutes from "../../spa/spaTherapistRoutes.js";
 import spaPackageRoutes from "../../spa/spaPackageRoutes.js";
+import spaAppointmentRoutes from "../../spa/spaAppointmentRoutes.js";
 import { gateRouter } from "../businessUnitMiddleware.js";
 import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 
@@ -30,6 +31,7 @@ export const spaBusinessUnit: BusinessUnitDefinition = {
     { label: "Treatment Rooms", to: "/dashboard/spa/treatment-rooms", icon: "DoorOpen", section: "Business Units", roles: ["OWNER", "GM"], resource: "spa.treatmentRooms.view" },
     { label: "Therapists", to: "/dashboard/spa/therapists", icon: "Users", section: "Business Units", roles: ["OWNER", "GM"], resource: "spa.therapists.view" },
     { label: "Packages", to: "/dashboard/spa/packages", icon: "Boxes", section: "Business Units", roles: ["OWNER", "GM"], resource: "spa.packages.view" },
+    { label: "Appointments", to: "/dashboard/spa/appointments", icon: "CalendarCheck", section: "Business Units", roles: ["OWNER", "GM"], resource: "spa.appointments.view" },
     { label: "Settings", to: "/dashboard/spa/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [
@@ -42,8 +44,16 @@ export const spaBusinessUnit: BusinessUnitDefinition = {
     { key: "spa.therapists.manage", label: "Spa — therapists (manage)", tier: "manage" },
     { key: "spa.packages.view", label: "Spa — packages (view)", tier: "view" },
     { key: "spa.packages.manage", label: "Spa — packages (manage)", tier: "manage" },
+    { key: "spa.appointments.view", label: "Spa — appointments (view)", tier: "view" },
+    { key: "spa.appointments.manage", label: "Spa — appointments (manage)", tier: "manage" },
   ],
-  routers: [gateRouter("spa", spaRoutes), gateRouter("spa", spaTreatmentRoutes), gateRouter("spa", spaTherapistRoutes), gateRouter("spa", spaPackageRoutes)],
+  routers: [
+    gateRouter("spa", spaRoutes),
+    gateRouter("spa", spaTreatmentRoutes),
+    gateRouter("spa", spaTherapistRoutes),
+    gateRouter("spa", spaPackageRoutes),
+    gateRouter("spa", spaAppointmentRoutes),
+  ],
   customerPortal: [],
   subscription: { tier: "addon", requiresSubscription: true },
   order: 5,

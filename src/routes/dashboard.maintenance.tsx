@@ -75,7 +75,7 @@ function MaintenancePage() {
     queryFn: () => listMaintenanceTasks({ propertyId: filterPropertyId }),
     enabled: isReady,
   });
-  const staff = useQuery({ queryKey: ["staff"], queryFn: listStaff, enabled: isReady && canManage });
+  const staff = useQuery({ queryKey: ["staff"], queryFn: () => listStaff(), enabled: isReady && canManage });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["maintenance-tasks"] });
   const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
@@ -109,7 +109,7 @@ function MaintenancePage() {
           <NewTaskDialog onCreated={invalidate} />
         </div>
       </div>
-      <p className="mt-2 text-sm text-subtle">Every reported issue, room-specific or property-wide, tracked to resolution.</p>
+      <p className="mt-2 text-sm text-subtle">Every reported issue, room-specific or branch-wide, tracked to resolution.</p>
 
       {tasks.isLoading ? (
         <div className="mt-16 grid h-64 place-items-center">
@@ -173,7 +173,7 @@ function TaskCard({
   return (
     <div className="border border-hairline p-3">
       <div className="flex items-start justify-between gap-2">
-        <div className="text-sm font-semibold">{task.room?.label ? `Room ${task.room.label}` : "Property-wide"}</div>
+        <div className="text-sm font-semibold">{task.room?.label ? `Room ${task.room.label}` : "Branch-wide"}</div>
         <span className={`shrink-0 px-1.5 py-0.5 text-[9px] uppercase tracking-wide font-medium ${PRIORITY_TONE[task.priority]}`}>
           {task.priority}
         </span>
@@ -356,7 +356,7 @@ function NewTaskDialog({ onCreated }: { onCreated: () => void }) {
             </Select>
           </div>
           <div>
-            <Label>Room (leave blank for a property-wide issue)</Label>
+            <Label>Room (leave blank for a branch-wide issue)</Label>
             <Select value={roomId} onValueChange={setRoomId}>
               <SelectTrigger className="mt-1.5">
                 <SelectValue placeholder="No specific room" />

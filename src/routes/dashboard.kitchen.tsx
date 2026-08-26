@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
+  assignKitchenOrder,
   cancelOrder,
   createKitchenOrder,
   createMenuItem,
@@ -33,10 +34,12 @@ import {
   setMenuItemAvailability,
   startPreparing,
 } from "@/lib/api/kitchen";
-import { listProperties, listRooms } from "@/lib/api/tenants";
+import { listProperties, listRooms, listStaff } from "@/lib/api/tenants";
 import { currency } from "@/lib/format";
 import { useNavForRole } from "@/lib/role-nav";
 import type { KitchenOrderStatus, MenuItem, MenuItemCategory } from "@/lib/api/types";
+
+const UNASSIGNED = "UNASSIGNED";
 
 export const Route = createFileRoute("/dashboard/kitchen")({
   head: () => ({ meta: [{ title: "Kitchen — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
@@ -65,6 +68,7 @@ function KitchenPage() {
     queryFn: () => listMenuItems(filterPropertyId),
     enabled: isReady,
   });
+  const staff = useQuery({ queryKey: ["staff"], queryFn: () => listStaff(), enabled: isReady });
 
   const invalidateOrders = () => queryClient.invalidateQueries({ queryKey: ["kitchen-orders"] });
   const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
@@ -73,6 +77,12 @@ function KitchenPage() {
   const doMarkReady = useMutation({ mutationFn: markReady, onSuccess: invalidateOrders, onError });
   const doMarkDelivered = useMutation({ mutationFn: markDelivered, onSuccess: invalidateOrders, onError });
   const doCancel = useMutation({ mutationFn: cancelOrder, onSuccess: invalidateOrders, onError });
+  const doAssign = useMutation({
+    mutationFn: ({ id, assignedToUserId }: { id: string; assignedToUserId: string | null }) =>
+      assignKitchenOrder(id, assignedToUserId),
+    onSuccess: invalidateOrders,
+    onError,
+  });
 
   const toggleAvailability = useMutation({
     mutationFn: ({ id, available }: { id: string; available: boolean }) => setMenuItemAvailability(id, available),
@@ -134,6 +144,22 @@ function KitchenPage() {
                           );
                         })}
                       </ul>
+                      <Select
+                        value={o.assignedToUserId ?? UNASSIGNED}
+                        onValueChange={(v) => doAssign.mutate({ id: o.id, assignedToUserId: v === UNASSIGNED ? null : v })}
+                      >
+                        <SelectTrigger className="mt-2 h-7 text-[11px]">
+                          <SelectValue placeholder="Unassigned" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+                          {(staff.data ?? []).map((s) => (
+                            <SelectItem key={s.id} value={s.id}>
+                              {s.fullName || s.email}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         {col.key === "PENDING" && (
                           <button onClick={() => doStartPreparing.mutate(o.id)} className="btn-ghost text-[11px] px-2 py-1">

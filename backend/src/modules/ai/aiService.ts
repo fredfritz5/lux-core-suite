@@ -34,9 +34,15 @@ export async function generateDailyOpsSummary(tenantId: string, propertyId?: str
           where: { ...propertyFilter, status: "CHECKED_IN", checkOut: { gte: today, lt: tomorrow } },
         }),
         tx.reservation.count({ where: { ...propertyFilter, status: "CHECKED_IN" } }),
+        // Phase D3 — filters on Payment's own propertyId column directly
+        // (every payment has one now), not through the reservation
+        // relation, which is null for every non-reservation payment (Bar,
+        // Coffee Shop, Spa, and 5 more units) and would silently drop
+        // their revenue from a property-scoped daily ops summary — same
+        // fix as accountingService.getAccountingSummary.
         tx.payment.aggregate({
           _sum: { amount: true },
-          where: { status: "COMPLETED", createdAt: { gte: today }, ...(propertyId ? { reservation: { propertyId } } : {}) },
+          where: { status: "COMPLETED", createdAt: { gte: today }, ...propertyFilter },
         }),
         tx.inventoryItem.findMany({
           where: { ...propertyFilter },

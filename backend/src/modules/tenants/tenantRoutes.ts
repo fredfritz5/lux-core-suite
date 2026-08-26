@@ -283,7 +283,35 @@ const createStaffSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8),
   role: z.string().min(1),
+  // Phase D3 — staff profile fields, all optional at creation time (a
+  // manager can create the login first and fill the rest in later via
+  // PATCH /staff/:id, same as how a Property's address/phone/email are
+  // all optional at creation).
+  fullName: z.string().min(1).optional(),
+  employeeNumber: z.string().min(1).optional(),
+  jobTitle: z.string().min(1).optional(),
+  phone: z.string().min(1).optional(),
+  hireDate: z.coerce.date().optional(),
+  managerId: z.string().min(1).optional(),
+  primaryPropertyId: z.string().min(1).optional(),
+  primaryBusinessUnitId: z.string().min(1).optional(),
 });
+
+const staffSelect = {
+  id: true,
+  email: true,
+  role: true,
+  createdAt: true,
+  fullName: true,
+  employeeNumber: true,
+  jobTitle: true,
+  phone: true,
+  hireDate: true,
+  employmentStatus: true,
+  managerId: true,
+  primaryPropertyId: true,
+  primaryBusinessUnitId: true,
+} as const;
 
 // Users has no RLS policy (login must look up an email before any tenant
 // context exists — see prisma/schema.prisma), so every query here filters
@@ -315,11 +343,12 @@ router.post(
     }
 
     const passwordHash = await bcrypt.hash(parsed.data.password, 10);
+    const { email, password: _password, role: roleKey, ...profile } = parsed.data;
 
     try {
       const user = await prisma.user.create({
-        data: { tenantId, email: parsed.data.email, passwordHash, role: parsed.data.role },
-        select: { id: true, email: true, role: true, createdAt: true },
+        data: { tenantId, email, passwordHash, role: roleKey, ...profile },
+        select: staffSelect,
       });
       res.status(201).json(user);
     } catch (error) {
@@ -338,12 +367,82 @@ router.get(
   requirePermission("staff"),
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
+    // Phase D3 — optional ?propertyId= filters to staff primarily based
+    // at that branch, same query-param convention used everywhere else
+    // in this codebase; omitted returns every staff account tenant-wide,
+    // unchanged from before this field existed.
+    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
     const staff = await prisma.user.findMany({
-      where: { tenantId },
-      select: { id: true, email: true, role: true, createdAt: true },
+      where: { tenantId, primaryPropertyId: propertyId },
+      select: staffSelect,
       orderBy: { createdAt: "asc" },
     });
     res.json(staff);
+  }),
+);
+
+// Phase D3 — general profile edit, deliberately separate from email/
+// password/role, which stay untouched here (no route changes any of
+// those three today — email/role changes would need their own
+// deliberate handling around uniqueness/permission re-seeding that's out
+// of scope for this pass, and password reset already has its own flow
+// elsewhere).
+const updateStaffSchema = z.object({
+  fullName: z.string().min(1).optional(),
+  employeeNumber: z.string().min(1).optional(),
+  jobTitle: z.string().min(1).optional(),
+  phone: z.string().min(1).optional(),
+  hireDate: z.coerce.date().optional(),
+  managerId: z.string().min(1).nullable().optional(),
+  primaryPropertyId: z.string().min(1).nullable().optional(),
+  primaryBusinessUnitId: z.string().min(1).nullable().optional(),
+});
+
+router.patch(
+  "/staff/:id",
+  requireAuth,
+  requirePermission("staff"),
+  asyncHandler(async (req, res) => {
+    const parsed = updateStaffSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    const tenantId = req.auth!.tenantId;
+    const existing = await prisma.user.findFirst({ where: { id: req.params.id, tenantId }, select: { id: true } });
+    if (!existing) {
+      res.status(404).json({ error: "Staff member not found" });
+      return;
+    }
+    const user = await prisma.user.update({ where: { id: req.params.id }, data: parsed.data, select: staffSelect });
+    res.json(user);
+  }),
+);
+
+const updateStaffStatusSchema = z.object({ employmentStatus: z.enum(["ACTIVE", "ON_LEAVE", "TERMINATED"]) });
+
+router.patch(
+  "/staff/:id/status",
+  requireAuth,
+  requirePermission("staff"),
+  asyncHandler(async (req, res) => {
+    const parsed = updateStaffStatusSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    const tenantId = req.auth!.tenantId;
+    const existing = await prisma.user.findFirst({ where: { id: req.params.id, tenantId }, select: { id: true } });
+    if (!existing) {
+      res.status(404).json({ error: "Staff member not found" });
+      return;
+    }
+    const user = await prisma.user.update({
+      where: { id: req.params.id },
+      data: { employmentStatus: parsed.data.employmentStatus },
+      select: staffSelect,
+    });
+    res.json(user);
   }),
 );
 

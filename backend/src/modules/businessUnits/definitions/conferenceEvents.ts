@@ -1,4 +1,5 @@
 import conferenceEventsRoutes from "../../conferenceEvents/conferenceEventsRoutes.js";
+import conferenceBookingRoutes from "../../conferenceEvents/conferenceBookingRoutes.js";
 import { gateRouter } from "../businessUnitMiddleware.js";
 import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 
@@ -25,14 +26,17 @@ export const conferenceEventsBusinessUnit: BusinessUnitDefinition = {
   navigation: [
     { label: "Dashboard", to: "/dashboard/conference-events", icon: "LayoutDashboard", section: "Business Units", roles: ["OWNER", "GM"], resource: "conferenceEvents.dashboard.view" },
     { label: "Venues", to: "/dashboard/conference-events/venues", icon: "CalendarRange", section: "Business Units", roles: ["OWNER", "GM"], resource: "conferenceEvents.venues.view" },
+    { label: "Bookings", to: "/dashboard/conference-events/bookings", icon: "CalendarCheck", section: "Business Units", roles: ["OWNER", "GM"], resource: "conferenceEvents.bookings.view" },
     { label: "Settings", to: "/dashboard/conference-events/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [
     { key: "conferenceEvents.dashboard.view", label: "Conference & Events — dashboard", tier: "view" },
     { key: "conferenceEvents.venues.view", label: "Conference & Events — venues (view)", tier: "view" },
     { key: "conferenceEvents.venues.manage", label: "Conference & Events — venues (manage)", tier: "manage" },
+    { key: "conferenceEvents.bookings.view", label: "Conference & Events — bookings (view)", tier: "view" },
+    { key: "conferenceEvents.bookings.manage", label: "Conference & Events — bookings (manage)", tier: "manage" },
   ],
-  routers: [gateRouter("conference_events", conferenceEventsRoutes)],
+  routers: [gateRouter("conference_events", conferenceEventsRoutes), gateRouter("conference_events", conferenceBookingRoutes)],
   customerPortal: [],
   subscription: { tier: "addon", requiresSubscription: true },
   order: 7,

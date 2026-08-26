@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CalendarClock, ChevronLeft, ChevronRight, Loader2, Plus, X } from "lucide-react";
+import { CalendarClock, ChevronLeft, ChevronRight, LogIn, LogOut, Loader2, Plus, X } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
@@ -15,8 +15,16 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { createStaffShift, deleteStaffShift, listStaffShifts, markShiftAttendance } from "@/lib/api/staffShifts";
+import {
+  clockIn,
+  clockOut,
+  createStaffShift,
+  deleteStaffShift,
+  listStaffShifts,
+  markShiftAttendance,
+} from "@/lib/api/staffShifts";
 import { listProperties, listStaff } from "@/lib/api/tenants";
 import { useNavForRole } from "@/lib/role-nav";
 import { roleLabel } from "@/lib/format";
@@ -38,7 +46,15 @@ const ATTENDANCE_TONE: Record<ShiftAttendanceStatus, string> = {
   PRESENT: "bg-primary text-primary-foreground",
   LATE: "bg-primary/15 text-primary",
   ABSENT: "bg-destructive/15 text-destructive",
+  ON_LEAVE: "bg-stone text-subtle",
+  EARLY_DEPARTURE: "bg-primary/15 text-primary",
+  OVERTIME: "bg-primary/15 text-primary",
 };
+
+function formatTime(iso: string | null) {
+  if (!iso) return null;
+  return new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -71,6 +87,8 @@ function StaffPage() {
     onError,
   });
   const doDelete = useMutation({ mutationFn: deleteStaffShift, onSuccess: invalidate, onError });
+  const doClockIn = useMutation({ mutationFn: clockIn, onSuccess: invalidate, onError });
+  const doClockOut = useMutation({ mutationFn: clockOut, onSuccess: invalidate, onError });
 
   if (isLoading || !isReady) {
     return (
@@ -133,6 +151,8 @@ function StaffPage() {
                       shift={shift}
                       onMark={(status) => doMarkAttendance.mutate({ id: shift.id, status })}
                       onRemove={() => doDelete.mutate(shift.id)}
+                      onClockIn={() => doClockIn.mutate(shift.id)}
+                      onClockOut={() => doClockOut.mutate(shift.id)}
                     />
                   ))}
                   {items.length === 0 && (
@@ -152,11 +172,16 @@ function ShiftCard({
   shift,
   onMark,
   onRemove,
+  onClockIn,
+  onClockOut,
 }: {
   shift: StaffShift;
   onMark: (status: ShiftAttendanceStatus) => void;
   onRemove: () => void;
+  onClockIn: () => void;
+  onClockOut: () => void;
 }) {
+  const scheduled = shift.scheduledStart || shift.scheduledEnd;
   return (
     <div className="border border-hairline p-3">
       <div className="flex items-start justify-between gap-2">
@@ -169,7 +194,42 @@ function ShiftCard({
         </button>
       </div>
       {shift.note && <p className="mt-1.5 text-[11px] text-subtle">{shift.note}</p>}
+      {scheduled && (
+        <p className="mt-1.5 text-[11px] text-subtle tabular-nums">
+          Scheduled {formatTime(shift.scheduledStart)} – {formatTime(shift.scheduledEnd)}
+        </p>
+      )}
+      <div className="mt-1.5 text-[11px] text-subtle tabular-nums">
+        {shift.actualClockIn ? (
+          <span>
+            In {formatTime(shift.actualClockIn)}
+            {shift.lateMinutes ? ` (${shift.lateMinutes}m late)` : ""}
+          </span>
+        ) : null}
+        {shift.actualClockIn && !shift.actualClockOut ? " · " : null}
+        {shift.actualClockOut ? (
+          <span>
+            Out {formatTime(shift.actualClockOut)}
+            {shift.overtimeMinutes ? ` (${shift.overtimeMinutes}m OT)` : ""}
+          </span>
+        ) : null}
+      </div>
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        {!shift.actualClockIn ? (
+          <button
+            onClick={onClockIn}
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px] uppercase tracking-wide font-medium bg-primary text-primary-foreground"
+          >
+            <LogIn className="h-3 w-3" /> Clock in
+          </button>
+        ) : !shift.actualClockOut ? (
+          <button
+            onClick={onClockOut}
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px] uppercase tracking-wide font-medium bg-hairline text-foreground hover:bg-primary/15"
+          >
+            <LogOut className="h-3 w-3" /> Clock out
+          </button>
+        ) : null}
         {(["PRESENT", "LATE", "ABSENT"] as ShiftAttendanceStatus[]).map((status) => (
           <button
             key={status}
@@ -192,13 +252,24 @@ function NewShiftDialog({ date, onCreated }: { date: string; onCreated: () => vo
   const [userId, setUserId] = useState("");
   const [period, setPeriod] = useState<ShiftPeriod>("MORNING");
   const [note, setNote] = useState("");
+  const [scheduledStart, setScheduledStart] = useState("");
+  const [scheduledEnd, setScheduledEnd] = useState("");
   const { filterPropertyId } = usePropertyContext();
 
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: open });
-  const staff = useQuery({ queryKey: ["staff"], queryFn: listStaff, enabled: open });
+  const staff = useQuery({ queryKey: ["staff"], queryFn: () => listStaff(), enabled: open });
 
   const create = useMutation({
-    mutationFn: () => createStaffShift({ propertyId, userId, date, period, note: note.trim() || undefined }),
+    mutationFn: () =>
+      createStaffShift({
+        propertyId,
+        userId,
+        date,
+        period,
+        note: note.trim() || undefined,
+        scheduledStart: scheduledStart ? new Date(`${date}T${scheduledStart}:00`).toISOString() : undefined,
+        scheduledEnd: scheduledEnd ? new Date(`${date}T${scheduledEnd}:00`).toISOString() : undefined,
+      }),
     onSuccess: () => {
       toast.success("Shift scheduled");
       onCreated();
@@ -207,6 +278,8 @@ function NewShiftDialog({ date, onCreated }: { date: string; onCreated: () => vo
       setUserId("");
       setPeriod("MORNING");
       setNote("");
+      setScheduledStart("");
+      setScheduledEnd("");
     },
     onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not schedule this shift."),
   });
@@ -284,6 +357,17 @@ function NewShiftDialog({ date, onCreated }: { date: string; onCreated: () => vo
               </SelectContent>
             </Select>
           </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>Scheduled start (optional)</Label>
+              <Input type="time" className="mt-1.5" value={scheduledStart} onChange={(e) => setScheduledStart(e.target.value)} />
+            </div>
+            <div>
+              <Label>Scheduled end (optional)</Label>
+              <Input type="time" className="mt-1.5" value={scheduledEnd} onChange={(e) => setScheduledEnd(e.target.value)} />
+            </div>
+          </div>
+          <p className="-mt-2.5 text-[11px] text-subtle">Set these to enable real clock-in/out lateness and overtime tracking for this shift.</p>
           <div>
             <Label>Note (optional)</Label>
             <Textarea className="mt-1.5" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />

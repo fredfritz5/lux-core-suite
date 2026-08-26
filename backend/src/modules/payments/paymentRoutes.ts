@@ -7,18 +7,33 @@ import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { toSafeGuest } from "../guests/guestService.js";
+import { attachPropertyContext } from "../../shared/http/propertyContext.js";
 
 const router = Router();
 
 router.get(
   "/payments",
   requireAuth,
+  attachPropertyContext,
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
+    // Phase D3 — propertyId now lives directly on Payment (every
+    // payment has one), so this filters on the payment's own column
+    // rather than through the reservation relation. That relation is
+    // now optional too (a Bar order payment has no reservation at all),
+    // so it's included only when present rather than assumed.
+    //
+    // Fixed alongside the D3 workforce/POS pass: this route was reading
+    // only the raw ?propertyId= query string and never ran
+    // attachPropertyContext, so it ignored the x-property-id header
+    // every other list route in the app honors — a Front Desk/Accounting
+    // user with a branch selected in the switcher was silently seeing
+    // every branch's payments, not just their own. req.propertyContext
+    // already resolves query/body/header in the right precedence order.
+    const propertyId = req.propertyContext?.propertyId;
     const payments = await withTenant(tenantId, (tx) =>
       tx.payment.findMany({
-        where: propertyId ? { reservation: { propertyId } } : undefined,
+        where: propertyId ? { propertyId } : undefined,
         include: { reservation: { include: { guest: true, room: true } } },
         orderBy: { createdAt: "desc" },
       }),
@@ -26,7 +41,7 @@ router.get(
     res.json(
       payments.map((p) => ({
         ...p,
-        reservation: { ...p.reservation, guest: toSafeGuest(p.reservation.guest) },
+        reservation: p.reservation ? { ...p.reservation, guest: toSafeGuest(p.reservation.guest) } : null,
       })),
     );
   }),

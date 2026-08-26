@@ -299,11 +299,22 @@ export interface Payment {
   reservation?: Reservation;
 }
 
+export type EmploymentStatus = "ACTIVE" | "ON_LEAVE" | "TERMINATED";
+
 export interface StaffUser {
   id: string;
   email: string;
   role: UserRole;
   createdAt: string;
+  fullName: string | null;
+  employeeNumber: string | null;
+  jobTitle: string | null;
+  phone: string | null;
+  hireDate: string | null;
+  employmentStatus: EmploymentStatus | null;
+  managerId: string | null;
+  primaryPropertyId: string | null;
+  primaryBusinessUnitId: string | null;
 }
 
 export interface StaffActivityLogEntry {
@@ -400,9 +411,11 @@ export interface KitchenOrder {
   guestName: string;
   status: KitchenOrderStatus;
   notes: string | null;
+  assignedToUserId: string | null;
   createdAt: string;
   room?: Room;
   items?: KitchenOrderItem[];
+  assignedToUser?: { id: string; email: string } | null;
 }
 
 // --- Laundry ---
@@ -486,6 +499,13 @@ export interface RevenueByDepartment {
   kitchen: number;
   laundry: number;
   facilities: number;
+  bar: number;
+  coffeeShop: number;
+  spa: number;
+  conferenceEvents: number;
+  poolRecreation: number;
+  transportation: number;
+  gym: number;
   total: number;
 }
 
@@ -597,9 +617,11 @@ export interface GuestServiceRequest {
   type: string;
   details: string | null;
   status: GuestServiceRequestStatus;
+  assignedToUserId: string | null;
   createdAt: string;
   room?: Room;
   guest?: Guest;
+  assignedToUser?: { id: string; email: string } | null;
 }
 
 // --- Maintenance ---
@@ -711,7 +733,14 @@ export interface InventoryMovement {
 }
 
 export type ShiftPeriod = "MORNING" | "AFTERNOON" | "NIGHT";
-export type ShiftAttendanceStatus = "SCHEDULED" | "PRESENT" | "ABSENT" | "LATE";
+export type ShiftAttendanceStatus =
+  | "SCHEDULED"
+  | "PRESENT"
+  | "ABSENT"
+  | "LATE"
+  | "ON_LEAVE"
+  | "EARLY_DEPARTURE"
+  | "OVERTIME";
 
 export interface StaffShift {
   id: string;
@@ -722,8 +751,34 @@ export interface StaffShift {
   period: ShiftPeriod;
   status: ShiftAttendanceStatus;
   note: string | null;
+  scheduledStart: string | null;
+  scheduledEnd: string | null;
+  actualClockIn: string | null;
+  actualClockOut: string | null;
+  lateMinutes: number | null;
+  overtimeMinutes: number | null;
   createdAt: string;
   user?: { id: string; email: string; role: UserRole };
+}
+
+export type LeaveType = "ANNUAL" | "SICK" | "UNPAID" | "OTHER";
+export type LeaveStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+export interface LeaveRequest {
+  id: string;
+  tenantId: string;
+  propertyId: string;
+  userId: string;
+  type: LeaveType;
+  startDate: string;
+  endDate: string;
+  reason: string | null;
+  status: LeaveStatus;
+  approvedByUserId: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+  user?: { id: string; email: string; fullName: string | null };
+  approvedBy?: { id: string; email: string; fullName: string | null } | null;
 }
 
 export interface AutomationRule {

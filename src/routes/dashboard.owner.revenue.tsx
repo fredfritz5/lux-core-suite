@@ -58,7 +58,7 @@ function OwnerRevenuePage() {
         <BarChart3 className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Revenue</h1>
       </div>
-      <p className="mt-2 text-sm text-subtle">Portfolio-wide collections, computed live from every property's payments.</p>
+      <p className="mt-2 text-sm text-subtle">Portfolio-wide collections, computed live from every branch's payments.</p>
 
       {busy ? (
         <div className="mt-16 grid h-64 place-items-center">
@@ -109,15 +109,15 @@ function OwnerRevenuePage() {
           </div>
 
           <div className="mt-8">
-            <Panel title="Revenue by property">
+            <Panel title="Revenue by branch">
               {byProperty.length === 0 ? (
-                <p className="p-8 text-center text-sm text-subtle">No properties yet.</p>
+                <p className="p-8 text-center text-sm text-subtle">No branches yet.</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="text-left text-[10px] uppercase tracking-widest text-subtle border-b border-hairline">
-                        <th className="px-6 py-3">Property</th>
+                        <th className="px-6 py-3">Branch</th>
                         <th className="px-6 py-3 text-right">Transactions</th>
                         <th className="px-6 py-3 text-right">Pending</th>
                         <th className="px-6 py-3 text-right">Collected</th>

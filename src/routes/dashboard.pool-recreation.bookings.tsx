@@ -1,0 +1,254 @@
+import { useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Loader2, Plus, Receipt, Trash2, X } from "lucide-react";
+import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { useRequireAuth } from "@/hooks/use-auth";
+import { usePropertyContext } from "@/hooks/use-property-context";
+import { useNavForRole } from "@/lib/role-nav";
+import { listActivities } from "@/lib/api/poolActivities";
+import { listCabanas } from "@/lib/api/poolRentals";
+import {
+  listBookings,
+  createBooking,
+  completeBooking,
+  cancelBooking,
+  payBooking,
+  type PoolBooking,
+  type PoolBookingItemKind,
+  type PoolBookingStatus,
+} from "@/lib/api/poolBookings";
+import { currency } from "@/lib/format";
+import { ApiError } from "@/lib/api/client";
+
+export const Route = createFileRoute("/dashboard/pool-recreation/bookings")({
+  head: () => ({ meta: [{ title: "Bookings — Pool & Recreation" }, { name: "robots", content: "noindex" }] }),
+  component: PoolBookingsPage,
+});
+
+const STATUS_LABEL: Record<PoolBookingStatus, string> = {
+  OPEN: "Open",
+  COMPLETED: "Completed",
+  PAID: "Paid",
+  CANCELLED: "Cancelled",
+};
+
+const STATUS_TONE: Record<PoolBookingStatus, string> = {
+  OPEN: "bg-subtle/20 text-subtle",
+  COMPLETED: "bg-blue-500/15 text-blue-600",
+  PAID: "bg-primary text-primary-foreground",
+  CANCELLED: "bg-destructive/15 text-destructive",
+};
+
+function bookingTotal(booking: PoolBooking) {
+  return booking.items.reduce((sum, item) => sum + Number(item.unitPrice) * item.quantity, 0);
+}
+
+type CartLine = { kind: PoolBookingItemKind; id: string; name: string; unitPrice: number; quantity: number };
+
+function PoolBookingsPage() {
+  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const queryClient = useQueryClient();
+  const { filterPropertyId } = usePropertyContext();
+
+  const activities = useQuery({ queryKey: ["pool-recreation", "activities", filterPropertyId], queryFn: () => listActivities(), enabled: isReady });
+  const cabanas = useQuery({ queryKey: ["pool-recreation", "cabanas", filterPropertyId], queryFn: () => listCabanas(), enabled: isReady });
+  const bookings = useQuery({ queryKey: ["pool-recreation", "bookings", filterPropertyId], queryFn: listBookings, enabled: isReady });
+
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["pool-recreation", "bookings"] });
+  const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
+
+  const [guestName, setGuestName] = useState("");
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [kindToAdd, setKindToAdd] = useState<PoolBookingItemKind>("ACTIVITY");
+  const [itemToAdd, setItemToAdd] = useState("");
+
+  const create = useMutation({
+    mutationFn: () =>
+      createBooking({
+        guestName: guestName || undefined,
+        items: cart.map((c) => ({
+          kind: c.kind,
+          activityId: c.kind === "ACTIVITY" ? c.id : undefined,
+          cabanaId: c.kind === "CABANA" ? c.id : undefined,
+          quantity: c.quantity,
+        })),
+      }),
+    onSuccess: () => {
+      toast.success("Booking created");
+      setGuestName("");
+      setCart([]);
+      invalidate();
+    },
+    onError,
+  });
+
+  const complete = useMutation({ mutationFn: completeBooking, onSuccess: invalidate, onError });
+  const cancel = useMutation({ mutationFn: cancelBooking, onSuccess: invalidate, onError });
+  const pay = useMutation({
+    mutationFn: ({ id, method }: { id: string; method: "CASH" | "CARD" }) => payBooking(id, method),
+    onSuccess: () => {
+      toast.success("Payment recorded");
+      invalidate();
+    },
+    onError,
+  });
+
+  if (isLoading || !isReady) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-subtle" />
+      </div>
+    );
+  }
+
+  const activityRows = (activities.data ?? []).filter((a) => a.isAvailable);
+  const cabanaRows = cabanas.data ?? [];
+  const bookingRows = bookings.data ?? [];
+  const optionsForKind = kindToAdd === "ACTIVITY" ? activityRows : cabanaRows;
+  const cartTotal = cart.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
+
+  const addToCart = () => {
+    if (!itemToAdd) return;
+    const source = kindToAdd === "ACTIVITY" ? activityRows : cabanaRows;
+    const item = source.find((i) => i.id === itemToAdd);
+    if (!item) return;
+    setCart((prev) => [...prev, { kind: kindToAdd, id: item.id, name: item.name, unitPrice: Number(item.price), quantity: 1 }]);
+    setItemToAdd("");
+  };
+  const removeFromCart = (index: number) => setCart((prev) => prev.filter((_, i) => i !== index));
+
+  return (
+    <OpsShell brand="Hospitality" role={`Pool & Recreation · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+      <div className="flex items-center gap-3">
+        <Receipt className="h-5 w-5 text-primary" />
+        <h1 className="font-sans text-2xl font-semibold tracking-tight">Bookings</h1>
+      </div>
+      <p className="mt-2 text-sm text-subtle">
+        Sell activity access and cabana rentals, settle with cash or card — works whether or not this property runs Accommodation.
+      </p>
+
+      <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
+        <Panel title="New booking">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (cart.length === 0) return;
+              create.mutate();
+            }}
+            className="grid gap-4 p-6"
+          >
+            <label className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Guest name (optional)</span>
+              <input value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Walk-in" className="border border-hairline bg-background px-3 py-2" />
+            </label>
+
+            <div>
+              <span className="text-sm text-subtle">Items</span>
+              <div className="mt-1.5 flex items-center gap-2">
+                <select
+                  value={kindToAdd}
+                  onChange={(e) => {
+                    setKindToAdd(e.target.value as PoolBookingItemKind);
+                    setItemToAdd("");
+                  }}
+                  className="border border-hairline bg-background px-2 py-2 text-sm"
+                >
+                  <option value="ACTIVITY">Activity</option>
+                  <option value="CABANA">Cabana</option>
+                </select>
+                <select value={itemToAdd} onChange={(e) => setItemToAdd(e.target.value)} className="flex-1 border border-hairline bg-background px-3 py-2 text-sm">
+                  <option value="">Select…</option>
+                  {optionsForKind.map((i) => (
+                    <option key={i.id} value={i.id}>
+                      {i.name} — {currency(Number(i.price))}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" onClick={addToCart} disabled={!itemToAdd} className="btn-ghost text-xs disabled:opacity-40">
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+              {cart.length > 0 && (
+                <div className="mt-3 grid gap-1.5">
+                  {cart.map((line, index) => (
+                    <div key={index} className="flex items-center justify-between text-xs">
+                      <span>
+                        {line.kind === "ACTIVITY" ? "Activity" : "Cabana"}: {line.name}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-subtle">{currency(line.unitPrice * line.quantity)}</span>
+                        <button type="button" onClick={() => removeFromCart(index)} className="text-subtle hover:text-destructive">
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  <div className="mt-1 flex items-center justify-between border-t border-hairline pt-1.5 text-xs font-semibold">
+                    <span>Total</span>
+                    <span>{currency(cartTotal)}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <button type="submit" disabled={create.isPending || cart.length === 0} className="btn-primary justify-center disabled:opacity-50">
+              {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Create booking
+            </button>
+          </form>
+        </Panel>
+
+        <Panel title="Bookings">
+          {bookings.isLoading ? (
+            <div className="grid h-32 place-items-center">
+              <Loader2 className="h-5 w-5 animate-spin text-subtle" />
+            </div>
+          ) : bookingRows.length === 0 ? (
+            <p className="p-8 text-center text-sm text-subtle">No bookings yet.</p>
+          ) : (
+            <div className="divide-y divide-hairline">
+              {bookingRows.map((b) => (
+                <div key={b.id} className="p-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <div className="font-medium">{b.guestName ?? "Walk-in"}</div>
+                      <div className="text-[11px] text-subtle">
+                        {b.items.map((i) => `${i.quantity}× ${i.activity?.name ?? i.cabana?.name ?? "Item"}`).join(", ")} · {currency(bookingTotal(b))}
+                      </div>
+                    </div>
+                    <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[b.status]}`}>
+                      {STATUS_LABEL[b.status]}
+                    </span>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {b.status === "OPEN" && (
+                      <button onClick={() => complete.mutate(b.id)} className="btn-ghost text-xs">
+                        Mark completed
+                      </button>
+                    )}
+                    {b.status === "COMPLETED" && (
+                      <>
+                        <button onClick={() => pay.mutate({ id: b.id, method: "CASH" })} disabled={pay.isPending} className="btn-primary text-xs disabled:opacity-50">
+                          Pay cash
+                        </button>
+                        <button onClick={() => pay.mutate({ id: b.id, method: "CARD" })} disabled={pay.isPending} className="btn-ghost text-xs disabled:opacity-50">
+                          Pay card
+                        </button>
+                      </>
+                    )}
+                    {(b.status === "OPEN" || b.status === "COMPLETED") && (
+                      <button onClick={() => cancel.mutate(b.id)} className="text-subtle hover:text-destructive">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
+      </div>
+    </OpsShell>
+  );
+}

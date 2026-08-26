@@ -1,0 +1,124 @@
+import { ConferenceBookingStatus } from "@prisma/client";
+import { withTenant } from "../../shared/db/tenantContext.js";
+import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
+import { assertValidConferenceBookingTransition } from "./conferenceBookingStateMachine.js";
+import { recordGenericPayment } from "../payments/paymentService.js";
+
+// Phase D3 — Conference & Events' own Order model: a venue booking, not
+// a cart (see schema.prisma's ConferenceBooking comment). Unlike every
+// other unit, price is never a catalog snapshot — ConferenceVenue has no
+// price field, so quotedPrice is staff-entered at booking time.
+
+export class VenuePropertyMismatchError extends Error {
+  constructor(propertyId: string) {
+    super(`The selected venue or seating configuration does not belong to property ${propertyId}`);
+  }
+}
+
+export class SeatingConfigurationVenueMismatchError extends Error {
+  constructor() {
+    super("That seating configuration does not belong to the selected venue.");
+  }
+}
+
+export class BookingNotCompletedForPaymentError extends Error {
+  constructor() {
+    super("Only a COMPLETED booking can be paid.");
+  }
+}
+
+export function listBookings(tenantId: string, propertyId?: string) {
+  return withTenant(tenantId, (tx) =>
+    tx.conferenceBooking.findMany({
+      where: propertyId ? { propertyId } : undefined,
+      include: {
+        venue: { select: { id: true, name: true } },
+        seatingConfiguration: { select: { id: true, name: true } },
+      },
+      orderBy: { startTime: "desc" },
+    }),
+  );
+}
+
+interface CreateConferenceBookingInput {
+  venueId: string;
+  seatingConfigurationId?: string;
+  clientName: string;
+  staffId?: string;
+  startTime: string;
+  endTime: string;
+  quotedPrice: number;
+  notes?: string;
+}
+
+export async function createBooking(tenantId: string, propertyId: string, input: CreateConferenceBookingInput) {
+  return withTenant(tenantId, async (tx) => {
+    const venue = await tx.conferenceVenue.findUniqueOrThrow({ where: { id: input.venueId }, select: { propertyId: true } });
+    if (venue.propertyId !== propertyId) throw new VenuePropertyMismatchError(propertyId);
+
+    if (input.seatingConfigurationId) {
+      const config = await tx.conferenceSeatingConfiguration.findUniqueOrThrow({
+        where: { id: input.seatingConfigurationId },
+        select: { propertyId: true, venueId: true },
+      });
+      if (config.propertyId !== propertyId) throw new VenuePropertyMismatchError(propertyId);
+      if (config.venueId !== input.venueId) throw new SeatingConfigurationVenueMismatchError();
+    }
+
+    return tx.conferenceBooking.create({
+      data: {
+        tenantId,
+        propertyId,
+        venueId: input.venueId,
+        seatingConfigurationId: input.seatingConfigurationId,
+        clientName: input.clientName,
+        staffId: input.staffId,
+        startTime: new Date(input.startTime),
+        endTime: new Date(input.endTime),
+        quotedPrice: input.quotedPrice,
+        notes: input.notes,
+      },
+      include: { venue: true, seatingConfiguration: true },
+    });
+  });
+}
+
+async function transitionBooking(tenantId: string, bookingId: string, to: ConferenceBookingStatus, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const booking = await tx.conferenceBooking.findUniqueOrThrow({ where: { id: bookingId } });
+    assertPropertyContextMatch(booking.propertyId, contextPropertyId);
+    assertValidConferenceBookingTransition(booking.status, to);
+    return tx.conferenceBooking.update({ where: { id: bookingId }, data: { status: to } });
+  });
+}
+
+export const confirmBooking = (tenantId: string, bookingId: string, contextPropertyId?: string) =>
+  transitionBooking(tenantId, bookingId, "CONFIRMED", contextPropertyId);
+
+export const startBooking = (tenantId: string, bookingId: string, contextPropertyId?: string) =>
+  transitionBooking(tenantId, bookingId, "IN_PROGRESS", contextPropertyId);
+
+export const completeBooking = (tenantId: string, bookingId: string, contextPropertyId?: string) =>
+  transitionBooking(tenantId, bookingId, "COMPLETED", contextPropertyId);
+
+export const cancelBooking = (tenantId: string, bookingId: string, contextPropertyId?: string) =>
+  transitionBooking(tenantId, bookingId, "CANCELLED", contextPropertyId);
+
+export async function payBooking(tenantId: string, bookingId: string, input: { method: "CASH" | "CARD" }, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const booking = await tx.conferenceBooking.findUniqueOrThrow({ where: { id: bookingId } });
+    assertPropertyContextMatch(booking.propertyId, contextPropertyId);
+    if (booking.status !== "COMPLETED") throw new BookingNotCompletedForPaymentError();
+
+    await recordGenericPayment(tenantId, {
+      propertyId: booking.propertyId,
+      businessUnitId: "conference_events",
+      amount: Number(booking.quotedPrice),
+      method: input.method,
+      referenceType: "conference_booking",
+      referenceId: booking.id,
+    });
+
+    return tx.conferenceBooking.update({ where: { id: bookingId }, data: { status: "PAID" } });
+  });
+}

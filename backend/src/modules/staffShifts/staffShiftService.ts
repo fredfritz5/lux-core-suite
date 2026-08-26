@@ -15,11 +15,31 @@ export async function listStaffShifts(tenantId: string, filters: { propertyId?: 
 
 export async function createStaffShift(
   tenantId: string,
-  input: { propertyId: string; userId: string; date: string; period: ShiftPeriod; note?: string },
+  input: {
+    propertyId: string;
+    userId: string;
+    date: string;
+    period: ShiftPeriod;
+    note?: string;
+    // Phase D3 — both optional. A manager who only needs a period-based
+    // schedule (the original behavior) can leave these unset entirely;
+    // setting them is what unlocks real clock-in/out timekeeping below.
+    scheduledStart?: string;
+    scheduledEnd?: string;
+  },
 ) {
   return withTenant(tenantId, (tx) =>
     tx.staffShift.create({
-      data: { tenantId, propertyId: input.propertyId, userId: input.userId, date: new Date(input.date), period: input.period, note: input.note },
+      data: {
+        tenantId,
+        propertyId: input.propertyId,
+        userId: input.userId,
+        date: new Date(input.date),
+        period: input.period,
+        note: input.note,
+        scheduledStart: input.scheduledStart ? new Date(input.scheduledStart) : undefined,
+        scheduledEnd: input.scheduledEnd ? new Date(input.scheduledEnd) : undefined,
+      },
     }),
   );
 }
@@ -50,6 +70,60 @@ export async function markShiftAttendance(tenantId: string, shiftId: string, sta
     }
 
     return shift;
+  });
+}
+
+// Phase D3 — real attendance, layered onto the existing shift record
+// rather than a disconnected parallel table (see StaffShift's schema
+// comment). Both functions are idempotent-ish in intent but not
+// idempotent in fact — clocking in twice overwrites the first
+// actualClockIn, matching how a manager correcting a mistaken punch
+// should work (no separate "undo" concept needed, same philosophy as
+// markShiftAttendance above).
+export async function clockIn(tenantId: string, shiftId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const shift = await tx.staffShift.findUniqueOrThrow({ where: { id: shiftId } });
+    assertPropertyContextMatch(shift.propertyId, contextPropertyId);
+
+    const now = new Date();
+    let lateMinutes: number | null = null;
+    let status: ShiftAttendanceStatus = "PRESENT";
+    if (shift.scheduledStart && now > shift.scheduledStart) {
+      lateMinutes = Math.round((now.getTime() - shift.scheduledStart.getTime()) / 60000);
+      status = "LATE";
+    }
+
+    return tx.staffShift.update({
+      where: { id: shiftId },
+      data: { actualClockIn: now, lateMinutes, status },
+    });
+  });
+}
+
+export async function clockOut(tenantId: string, shiftId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const shift = await tx.staffShift.findUniqueOrThrow({ where: { id: shiftId } });
+    assertPropertyContextMatch(shift.propertyId, contextPropertyId);
+
+    const now = new Date();
+    let overtimeMinutes: number | null = null;
+    // Only overrides status for an early departure or genuine overtime —
+    // otherwise leaves whatever clockIn already set (PRESENT/LATE) alone,
+    // since clocking out on time isn't itself a status-worthy event.
+    let status: ShiftAttendanceStatus = shift.status;
+    if (shift.scheduledEnd) {
+      if (now < shift.scheduledEnd) {
+        status = "EARLY_DEPARTURE";
+      } else {
+        overtimeMinutes = Math.round((now.getTime() - shift.scheduledEnd.getTime()) / 60000);
+        if (overtimeMinutes > 0) status = "OVERTIME";
+      }
+    }
+
+    return tx.staffShift.update({
+      where: { id: shiftId },
+      data: { actualClockOut: now, overtimeMinutes, status },
+    });
   });
 }
 

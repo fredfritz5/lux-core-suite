@@ -1,6 +1,7 @@
 import type { GymMembershipStatus } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
+import { recordGenericPayment } from "../payments/paymentService.js";
 
 export class ParentPropertyMismatchError extends Error {}
 
@@ -101,5 +102,49 @@ export async function changeMembershipStatus(tenantId: string, id: string, statu
       throw new InvalidMembershipTransitionError(member.status, status);
     }
     return tx.gymMember.update({ where: { id }, data: { status } });
+  });
+}
+
+// Phase D3 — Gym's own "Order": unlike Bar/Coffee Shop/Spa/Conference/
+// Pool/Transportation, Gym gets no new order/booking table. GymMember is
+// already the domain-shaped transaction record a gym actually sells — a
+// membership, not a cart or an appointment — so the Master POS proof
+// point here is a real membership sale that creates the member row and
+// records payment through the same shared, generalized Payment model
+// (businessUnitId: "gym", referenceType: "gym_membership") in one step,
+// rather than inventing a parallel model that would just duplicate
+// GymMember's own fields.
+export async function sellMembership(
+  tenantId: string,
+  propertyId: string,
+  input: { planId: string; fullName: string; email?: string; phone?: string; startDate: string; endDate: string; method: "CASH" | "CARD" },
+) {
+  return withTenant(tenantId, async (tx) => {
+    const plan = await tx.gymMembershipPlan.findUniqueOrThrow({ where: { id: input.planId }, select: { propertyId: true, price: true } });
+    if (plan.propertyId !== propertyId) throw new ParentPropertyMismatchError();
+
+    const member = await tx.gymMember.create({
+      data: {
+        tenantId,
+        propertyId,
+        planId: input.planId,
+        fullName: input.fullName,
+        email: input.email,
+        phone: input.phone,
+        startDate: new Date(input.startDate),
+        endDate: new Date(input.endDate),
+      },
+    });
+
+    await recordGenericPayment(tenantId, {
+      propertyId,
+      businessUnitId: "gym",
+      amount: Number(plan.price),
+      method: input.method,
+      referenceType: "gym_membership",
+      referenceId: member.id,
+    });
+
+    return member;
   });
 }

@@ -2,6 +2,7 @@ import transportationVehicleRoutes from "../../transportation/transportationVehi
 import transportationDriverRoutes from "../../transportation/transportationDriverRoutes.js";
 import transportationServiceRoutes from "../../transportation/transportationServiceRoutes.js";
 import transportationLocationRoutes from "../../transportation/transportationLocationRoutes.js";
+import transferBookingRoutes from "../../transportation/transferBookingRoutes.js";
 import { gateRouter } from "../businessUnitMiddleware.js";
 import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 
@@ -46,6 +47,7 @@ export const transportationBusinessUnit: BusinessUnitDefinition = {
     { label: "Service Categories", to: "/dashboard/transportation/service-categories", icon: "Tags", section: "Business Units", roles: ["OWNER", "GM"], resource: "transportation.services.view" },
     { label: "Services", to: "/dashboard/transportation/services", icon: "Route", section: "Business Units", roles: ["OWNER", "GM"], resource: "transportation.services.view" },
     { label: "Locations", to: "/dashboard/transportation/locations", icon: "MapPin", section: "Business Units", roles: ["OWNER", "GM"], resource: "transportation.locations.view" },
+    { label: "Bookings", to: "/dashboard/transportation/bookings", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM"], resource: "transportation.bookings.view" },
     { label: "Settings", to: "/dashboard/transportation/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [
@@ -58,12 +60,15 @@ export const transportationBusinessUnit: BusinessUnitDefinition = {
     { key: "transportation.services.manage", label: "Transportation — services (manage)", tier: "manage" },
     { key: "transportation.locations.view", label: "Transportation — locations (view)", tier: "view" },
     { key: "transportation.locations.manage", label: "Transportation — locations (manage)", tier: "manage" },
+    { key: "transportation.bookings.view", label: "Transportation — bookings (view)", tier: "view" },
+    { key: "transportation.bookings.manage", label: "Transportation — bookings (manage)", tier: "manage" },
   ],
   routers: [
     gateRouter("transportation", transportationVehicleRoutes),
     gateRouter("transportation", transportationDriverRoutes),
     gateRouter("transportation", transportationServiceRoutes),
     gateRouter("transportation", transportationLocationRoutes),
+    gateRouter("transportation", transferBookingRoutes),
   ],
   customerPortal: [],
   subscription: { tier: "addon", requiresSubscription: true },

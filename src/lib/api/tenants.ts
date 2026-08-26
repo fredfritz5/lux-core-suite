@@ -115,10 +115,42 @@ export function createRoomsBulk(input: {
   return api.post<Room[]>("/rooms/bulk", input);
 }
 
-export function listStaff() {
-  return api.get<StaffUser[]>("/staff");
+export function listStaff(propertyId?: string) {
+  return api.get<StaffUser[]>(propertyId ? `/staff?propertyId=${propertyId}` : "/staff");
 }
 
-export function createStaff(input: { email: string; password: string; role: UserRole }) {
+export function createStaff(input: {
+  email: string;
+  password: string;
+  role: UserRole;
+  fullName?: string;
+  employeeNumber?: string;
+  jobTitle?: string;
+  phone?: string;
+  hireDate?: string;
+  managerId?: string;
+  primaryPropertyId?: string;
+  primaryBusinessUnitId?: string;
+}) {
   return api.post<StaffUser>("/staff", input);
+}
+
+export function updateStaff(
+  id: string,
+  input: Partial<{
+    fullName: string;
+    employeeNumber: string;
+    jobTitle: string;
+    phone: string;
+    hireDate: string;
+    managerId: string | null;
+    primaryPropertyId: string | null;
+    primaryBusinessUnitId: string | null;
+  }>,
+) {
+  return api.patch<StaffUser>(`/staff/${id}`, input);
+}
+
+export function updateStaffStatus(id: string, employmentStatus: "ACTIVE" | "ON_LEAVE" | "TERMINATED") {
+  return api.patch<StaffUser>(`/staff/${id}/status`, { employmentStatus });
 }

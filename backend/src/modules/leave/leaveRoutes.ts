@@ -1,0 +1,90 @@
+import { Router } from "express";
+import { z } from "zod";
+import { Prisma, LeaveStatus, LeaveType } from "@prisma/client";
+import { asyncHandler } from "../../shared/http/asyncHandler.js";
+import { requireAuth } from "../auth/authMiddleware.js";
+import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { attachPropertyContext, resolvePropertyOrRespond, PropertyMismatchError } from "../../shared/http/propertyContext.js";
+import { listLeaveRequests, createLeaveRequest, decideLeaveRequest, LeaveRequestAlreadyDecidedError } from "./leaveService.js";
+
+const router = Router();
+
+function isNotFoundError(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
+}
+
+router.get(
+  "/leave-requests",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("staff"),
+  asyncHandler(async (req, res) => {
+    const userId = typeof req.query.userId === "string" ? req.query.userId : undefined;
+    const status = typeof req.query.status === "string" ? (req.query.status as LeaveStatus) : undefined;
+    const requests = await listLeaveRequests(req.auth!.tenantId, { propertyId: req.propertyContext?.propertyId, userId, status });
+    res.json(requests);
+  }),
+);
+
+const createLeaveRequestSchema = z.object({
+  userId: z.string().min(1),
+  type: z.nativeEnum(LeaveType),
+  startDate: z.string(),
+  endDate: z.string(),
+  reason: z.string().optional(),
+});
+
+router.post(
+  "/leave-requests",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("staff"),
+  asyncHandler(async (req, res) => {
+    const parsed = createLeaveRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    const propertyId = await resolvePropertyOrRespond(req, res);
+    if (!propertyId) return;
+    const request = await createLeaveRequest(req.auth!.tenantId, { propertyId, ...parsed.data });
+    res.status(201).json(request);
+  }),
+);
+
+const decideLeaveRequestSchema = z.object({ status: z.enum(["APPROVED", "REJECTED"]) });
+
+router.patch(
+  "/leave-requests/:id/decide",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("staff"),
+  asyncHandler(async (req, res) => {
+    const parsed = decideLeaveRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const request = await decideLeaveRequest(
+        req.auth!.tenantId,
+        req.params.id,
+        { status: parsed.data.status, approvedByUserId: req.auth!.userId },
+        req.propertyContext?.propertyId,
+      );
+      res.json(request);
+    } catch (error) {
+      if (error instanceof LeaveRequestAlreadyDecidedError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Leave request not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+export default router;

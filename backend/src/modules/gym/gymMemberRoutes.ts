@@ -11,6 +11,7 @@ import {
   updateMember,
   deleteMember,
   changeMembershipStatus,
+  sellMembership,
   InvalidMembershipTransitionError,
   ParentPropertyMismatchError,
 } from "./gymMemberService.js";
@@ -56,6 +57,42 @@ router.post(
     if (!propertyId) return;
     try {
       const member = await createMember(req.auth!.tenantId, propertyId, parsed.data);
+      res.status(201).json(member);
+    } catch (error) {
+      if (error instanceof ParentPropertyMismatchError) {
+        res.status(400).json({ error: "That plan does not belong to the current property." });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const sellMembershipSchema = z.object({
+  planId: z.string().min(1),
+  fullName: z.string().min(1),
+  email: z.string().email().optional(),
+  phone: z.string().optional(),
+  startDate: z.string().min(1),
+  endDate: z.string().min(1),
+  method: z.enum(["CASH", "CARD"]),
+});
+
+router.post(
+  "/gym/members/sell",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("gym.members.manage"),
+  asyncHandler(async (req, res) => {
+    const parsed = sellMembershipSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    const propertyId = await resolvePropertyOrRespond(req, res);
+    if (!propertyId) return;
+    try {
+      const member = await sellMembership(req.auth!.tenantId, propertyId, parsed.data);
       res.status(201).json(member);
     } catch (error) {
       if (error instanceof ParentPropertyMismatchError) {

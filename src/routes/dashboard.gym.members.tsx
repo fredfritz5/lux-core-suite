@@ -8,7 +8,7 @@ import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
 import { listPlans } from "@/lib/api/gym";
-import { createMember, deleteMember, listMembers, changeMembershipStatus } from "@/lib/api/gymMembers";
+import { deleteMember, listMembers, changeMembershipStatus, sellMembership } from "@/lib/api/gymMembers";
 import type { GymMembershipStatus } from "@/lib/api/gym";
 import { formatDate } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
@@ -64,14 +64,21 @@ function MembersPage() {
   const [phone, setPhone] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [method, setMethod] = useState<"CASH" | "CARD">("CASH");
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["gym", "members"] });
   const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
 
+  // Phase D3 — this is Gym's Master POS proof point: selling a
+  // membership creates the member row AND records payment through the
+  // shared, generalized Payment model in one step (see
+  // gymMemberService.sellMembership) — no separate "order" model needed
+  // since GymMember is already the domain-shaped transaction record a
+  // gym actually sells.
   const create = useMutation({
-    mutationFn: () => createMember({ planId, fullName, email: email || undefined, phone: phone || undefined, startDate, endDate }),
+    mutationFn: () => sellMembership({ planId, fullName, email: email || undefined, phone: phone || undefined, startDate, endDate, method }),
     onSuccess: () => {
-      toast.success("Member added");
+      toast.success("Membership sold");
       setFullName("");
       setEmail("");
       setPhone("");
@@ -174,12 +181,19 @@ function MembersPage() {
                 <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="border border-hairline bg-background px-3 py-2" />
               </label>
             </div>
+            <label className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Payment method</span>
+              <select value={method} onChange={(e) => setMethod(e.target.value as "CASH" | "CARD")} className="border border-hairline bg-background px-3 py-2">
+                <option value="CASH">Cash</option>
+                <option value="CARD">Card</option>
+              </select>
+            </label>
             <button
               type="submit"
               disabled={create.isPending || !planId || !fullName.trim() || !startDate || !endDate}
               className="btn-primary justify-center disabled:opacity-50"
             >
-              {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add member
+              {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Sell membership
             </button>
           </form>
         </Panel>

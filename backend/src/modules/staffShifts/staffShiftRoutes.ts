@@ -6,6 +6,8 @@ import {
   createStaffShift,
   markShiftAttendance,
   deleteStaffShift,
+  clockIn,
+  clockOut,
 } from "./staffShiftService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
@@ -40,6 +42,8 @@ const createSchema = z.object({
   date: z.string(),
   period: z.nativeEnum(ShiftPeriod),
   note: z.string().optional(),
+  scheduledStart: z.string().optional(),
+  scheduledEnd: z.string().optional(),
 });
 
 router.post(
@@ -79,6 +83,44 @@ router.patch(
     }
     try {
       const shift = await markShiftAttendance(req.auth!.tenantId, req.params.id, parsed.data.status, req.propertyContext?.propertyId);
+      res.json(shift);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Shift not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.patch(
+  "/staff-shifts/:id/clock-in",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("staff"),
+  asyncHandler(async (req, res) => {
+    try {
+      const shift = await clockIn(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
+      res.json(shift);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Shift not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.patch(
+  "/staff-shifts/:id/clock-out",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("staff"),
+  asyncHandler(async (req, res) => {
+    try {
+      const shift = await clockOut(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
       res.json(shift);
     } catch (error) {
       if (isNotFoundError(error) || error instanceof PropertyMismatchError) {

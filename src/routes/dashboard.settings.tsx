@@ -35,7 +35,7 @@ function SettingsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
   const queryClient = useQueryClient();
 
-  const staff = useQuery({ queryKey: ["staff"], queryFn: listStaff, enabled: isReady });
+  const staff = useQuery({ queryKey: ["staff"], queryFn: () => listStaff(), enabled: isReady });
   const tenant = useQuery({ queryKey: ["tenants", "me"], queryFn: getMyTenant, enabled: isReady });
 
   if (isLoading || !isReady) {
@@ -55,7 +55,7 @@ function SettingsPage() {
         </div>
         <NewStaffDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["staff"] })} />
       </div>
-      <p className="mt-2 text-sm text-subtle">Staff accounts and access across your properties.</p>
+      <p className="mt-2 text-sm text-subtle">Staff accounts and access across your branches.</p>
 
       <div className="mt-8">
         <Panel title="Guest site">

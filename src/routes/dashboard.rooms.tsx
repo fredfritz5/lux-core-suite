@@ -69,7 +69,7 @@ function RoomsPage() {
               <Loader2 className="h-6 w-6 animate-spin text-subtle" />
             </div>
           ) : all.length === 0 ? (
-            <p className="p-6 text-sm text-subtle">No rooms set up yet — add them from Properties.</p>
+            <p className="p-6 text-sm text-subtle">No rooms set up yet — add them from Branches.</p>
           ) : (
             <div className="p-6 grid grid-cols-6 md:grid-cols-10 gap-2">
               {all.map((r) => (

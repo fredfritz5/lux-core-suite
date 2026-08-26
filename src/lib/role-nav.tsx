@@ -6,6 +6,7 @@ import {
   Building2,
   CalendarCheck,
   CalendarClock,
+  CalendarOff,
   CalendarRange,
   ChefHat,
   ClipboardList,
@@ -114,6 +115,7 @@ const ICON_MAP: Record<string, React.ReactNode> = {
   Truck: <Truck className="h-4 w-4" />,
   Route: <Route className="h-4 w-4" />,
   MapPin: <MapPin className="h-4 w-4" />,
+  Receipt: <Receipt className="h-4 w-4" />,
 };
 
 // The order sections appear in the sidebar. Static entries and
@@ -148,7 +150,7 @@ const ALL_STAFF: UserRole[] = [
 const NAV: NavEntry[] = [
   // Portfolio — cross-property rollups, Owner only.
   { label: "Portfolio", to: "/dashboard/owner", icon: <Gauge className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
-  { label: "Portfolio Properties", to: "/dashboard/owner/properties", icon: <Building2 className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
+  { label: "Portfolio Branches", to: "/dashboard/owner/properties", icon: <Building2 className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
   { label: "Revenue", to: "/dashboard/owner/revenue", icon: <BarChart3 className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
   { label: "Forecast", to: "/dashboard/owner/forecast", icon: <PiggyBank className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
   { label: "Portfolio Analytics", to: "/dashboard/owner/analytics", icon: <BarChart3 className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
@@ -174,6 +176,7 @@ const NAV: NavEntry[] = [
   { label: "Concierge", to: "/dashboard/concierge", icon: <ConciergeBell className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "concierge" },
   { label: "Guests", to: "/dashboard/guests", icon: <Users className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK"] },
   { label: "Staff", to: "/dashboard/staff", icon: <CalendarClock className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM"], resource: "staff" },
+  { label: "Leave", to: "/dashboard/staff-leave", icon: <CalendarOff className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM"], resource: "staff" },
 
   // Property — setup and inventory, Owner/GM only. Properties itself is
   // platform-level (a physical location, not an Accommodation-specific

@@ -107,6 +107,13 @@ function AccountingPage() {
                     ["Kitchen", byDepartment.data.kitchen],
                     ["Laundry", byDepartment.data.laundry],
                     ["Facilities", byDepartment.data.facilities],
+                    ["Bar", byDepartment.data.bar],
+                    ["Coffee Shop", byDepartment.data.coffeeShop],
+                    ["Spa", byDepartment.data.spa],
+                    ["Conference & Events", byDepartment.data.conferenceEvents],
+                    ["Pool & Recreation", byDepartment.data.poolRecreation],
+                    ["Transportation", byDepartment.data.transportation],
+                    ["Gym", byDepartment.data.gym],
                   ] as const
                 ).map(([label, amount]) => (
                   <div key={label} className="bg-card p-5">

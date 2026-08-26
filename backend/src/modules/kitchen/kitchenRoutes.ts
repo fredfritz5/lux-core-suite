@@ -15,6 +15,7 @@ import {
   markReady,
   markDelivered,
   cancelOrder,
+  assignKitchenOrder,
   InvalidMenuItemOptionsError,
   RoomPropertyMismatchError,
 } from "./kitchenService.js";
@@ -261,5 +262,31 @@ registerTransitionRoute("/kitchen-orders/:id/start-preparing", startPreparing);
 registerTransitionRoute("/kitchen-orders/:id/mark-ready", markReady);
 registerTransitionRoute("/kitchen-orders/:id/mark-delivered", markDelivered);
 registerTransitionRoute("/kitchen-orders/:id/cancel", cancelOrder);
+
+const assignKitchenOrderSchema = z.object({ assignedToUserId: z.string().min(1).nullable() });
+
+router.patch(
+  "/kitchen-orders/:id/assign",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("kitchen_manage"),
+  asyncHandler(async (req, res) => {
+    const parsed = assignKitchenOrderSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const order = await assignKitchenOrder(req.auth!.tenantId, req.params.id, parsed.data.assignedToUserId, req.propertyContext?.propertyId);
+      res.json(order);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Order not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
 
 export default router;

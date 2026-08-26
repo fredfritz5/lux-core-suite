@@ -87,7 +87,7 @@ function HousekeepingPage() {
     queryFn: () => listReservations(filterPropertyId),
     enabled: isReady,
   });
-  const staff = useQuery({ queryKey: ["staff"], queryFn: listStaff, enabled: isReady && canAssign });
+  const staff = useQuery({ queryKey: ["staff"], queryFn: () => listStaff(), enabled: isReady && canAssign });
   const housekeepers = (staff.data ?? []).filter((s) => s.role === "HOUSEKEEPING");
   const activity = useQuery({
     queryKey: ["staff-activity", filterPropertyId],

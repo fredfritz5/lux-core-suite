@@ -94,7 +94,7 @@ function SubscriptionPage() {
       <div className="mt-8 grid gap-6">
         <Panel title={`Active here · ${active.length}`}>
           {active.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">Nothing active at this property yet.</p>
+            <p className="p-8 text-center text-sm text-subtle">Nothing active at this branch yet.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {active.map((unit) => (

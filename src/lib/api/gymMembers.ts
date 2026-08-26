@@ -36,3 +36,15 @@ export function deleteMember(id: string) {
 export function changeMembershipStatus(id: string, status: GymMembershipStatus) {
   return api.patch<GymMember>(`/gym/members/${id}/status`, { status });
 }
+
+export function sellMembership(input: {
+  planId: string;
+  fullName: string;
+  email?: string;
+  phone?: string;
+  startDate: string;
+  endDate: string;
+  method: "CASH" | "CARD";
+}) {
+  return api.post<GymMember>("/gym/members/sell", input);
+}

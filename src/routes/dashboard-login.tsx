@@ -90,7 +90,7 @@ function StaffLogin() {
           </form>
 
           <div className="mt-10 pt-6 border-t border-hairline text-sm text-subtle flex flex-wrap gap-4">
-            <Link to="/portal" className="link-underline">New property? Create an account</Link>
+            <Link to="/portal" className="link-underline">New business? Create an account</Link>
             <Link to="/" className="link-underline ml-auto">← Public site</Link>
           </div>
         </div>
