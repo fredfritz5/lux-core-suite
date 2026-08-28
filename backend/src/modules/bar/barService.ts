@@ -187,16 +187,21 @@ export async function getDashboardStats(tenantId: string, propertyId?: string) {
       tx.barOrder.findMany({ where: { tenantId, propertyId, createdAt: { gte: today } }, select: { status: true } }),
       tx.barOrderItem.findMany({
         where: { tenantId, barOrder: { tenantId, propertyId, createdAt: { gte: today }, status: { notIn: ["CANCELLED", "VOIDED"] } } },
-        select: { quantity: true, drink: { select: { name: true } } },
+        select: { quantity: true, drink: { select: { name: true } }, comboName: true },
       }),
     ]);
 
     const orderStatusCountsToday: Record<string, number> = { OPEN: 0, PREPARING: 0, SERVED: 0, PAID: 0, VOIDED: 0, CANCELLED: 0 };
     for (const o of ordersToday) orderStatusCountsToday[o.status] = (orderStatusCountsToday[o.status] ?? 0) + 1;
 
+    // EPIC 1 gap-closure — a combo line has no drink relation (see
+    // BarOrderItem's own schema comment), named from its own snapshot
+    // comboName instead, same convention as Restaurant's topItemsToday.
     const quantityByName = new Map<string, number>();
     for (const line of topDrinkLines) {
-      quantityByName.set(line.drink.name, (quantityByName.get(line.drink.name) ?? 0) + line.quantity);
+      const name = line.drink?.name ?? line.comboName;
+      if (!name) continue;
+      quantityByName.set(name, (quantityByName.get(name) ?? 0) + line.quantity);
     }
     const topDrinksToday = [...quantityByName.entries()]
       .map(([name, quantity]) => ({ name, quantity }))

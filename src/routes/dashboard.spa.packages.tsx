@@ -17,6 +17,7 @@ import {
   type SpaPackage,
 } from "@/lib/api/spaPackages";
 import { listTreatments } from "@/lib/api/spaTreatments";
+import { listPackagePurchases, sellPackage } from "@/lib/api/spaAppointments";
 import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
 
@@ -40,12 +41,39 @@ function PackagesPage() {
     queryFn: () => listTreatments(),
     enabled: isReady,
   });
+  const purchases = useQuery({
+    queryKey: ["spa", "package-purchases", filterPropertyId],
+    queryFn: listPackagePurchases,
+    enabled: isReady,
+  });
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
+  const [sellPackageId, setSellPackageId] = useState("");
+  const [sellGuestName, setSellGuestName] = useState("");
+  const [sellGuestPhone, setSellGuestPhone] = useState("");
+  const [sellMethod, setSellMethod] = useState<"CASH" | "CARD">("CASH");
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["spa", "packages"] });
   const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
+
+  const sell = useMutation({
+    mutationFn: () =>
+      sellPackage({
+        packageId: sellPackageId,
+        guestName: sellGuestName || undefined,
+        guestPhone: sellGuestPhone || undefined,
+        method: sellMethod,
+      }),
+    onSuccess: () => {
+      toast.success("Package sold");
+      setSellPackageId("");
+      setSellGuestName("");
+      setSellGuestPhone("");
+      queryClient.invalidateQueries({ queryKey: ["spa", "package-purchases"] });
+    },
+    onError,
+  });
 
   const create = useMutation({
     mutationFn: () => createPackage({ name, description: description || undefined, price: Number(price) }),
@@ -137,6 +165,73 @@ function PackagesPage() {
                   onDelete={() => remove.mutate(pkg.id)}
                   invalidate={invalidate}
                 />
+              ))}
+            </div>
+          )}
+        </Panel>
+      </div>
+
+      <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
+        <Panel title="Sell a package">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!sellPackageId) return;
+              sell.mutate();
+            }}
+            className="grid gap-4 p-6"
+          >
+            <label className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Package</span>
+              <select value={sellPackageId} onChange={(e) => setSellPackageId(e.target.value)} className="border border-hairline bg-background px-3 py-2">
+                <option value="">Select a package…</option>
+                {rows.filter((p) => p.isActive).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} — {currency(Number(p.price))}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Guest name (optional)</span>
+              <input value={sellGuestName} onChange={(e) => setSellGuestName(e.target.value)} className="border border-hairline bg-background px-3 py-2" />
+            </label>
+            <label className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Guest phone (optional — links to guest record)</span>
+              <input value={sellGuestPhone} onChange={(e) => setSellGuestPhone(e.target.value)} placeholder="254..." className="border border-hairline bg-background px-3 py-2" />
+            </label>
+            <label className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Payment method</span>
+              <select value={sellMethod} onChange={(e) => setSellMethod(e.target.value as "CASH" | "CARD")} className="border border-hairline bg-background px-3 py-2">
+                <option value="CASH">Cash</option>
+                <option value="CARD">Card</option>
+              </select>
+            </label>
+            <button type="submit" disabled={sell.isPending || !sellPackageId} className="btn-primary justify-center disabled:opacity-50">
+              {sell.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Record sale
+            </button>
+          </form>
+        </Panel>
+
+        <Panel title="Package sales">
+          {purchases.isLoading ? (
+            <div className="grid h-32 place-items-center">
+              <Loader2 className="h-5 w-5 animate-spin text-subtle" />
+            </div>
+          ) : (purchases.data ?? []).length === 0 ? (
+            <p className="p-8 text-center text-sm text-subtle">No packages sold yet.</p>
+          ) : (
+            <div className="divide-y divide-hairline">
+              {(purchases.data ?? []).map((p) => (
+                <div key={p.id} className="flex items-center justify-between gap-4 p-4">
+                  <div>
+                    <div className="font-medium">{p.package?.name ?? "Package"} — {p.guestName ?? p.guest?.name ?? "Walk-in"}</div>
+                    <div className="text-[11px] text-subtle">
+                      {new Date(p.purchasedAt).toLocaleString()} · {p.redemptionsRemaining} redemption{p.redemptionsRemaining === 1 ? "" : "s"} remaining
+                    </div>
+                  </div>
+                  <span className="font-medium tabular-nums">{currency(Number(p.package?.price ?? 0))}</span>
+                </div>
               ))}
             </div>
           )}

@@ -10,6 +10,26 @@ export interface BarDrinkCategory {
   _count?: { drinks: number };
 }
 
+export interface BarModifier {
+  id: string;
+  groupId: string;
+  name: string;
+  priceDelta: string;
+  isActive: boolean;
+  displayOrder: number;
+}
+
+export interface BarModifierGroup {
+  id: string;
+  name: string;
+  minSelect: number;
+  maxSelect: number;
+  isActive: boolean;
+  displayOrder: number;
+  modifiers: BarModifier[];
+  _count?: { drinkLinks: number };
+}
+
 export interface BarDrink {
   id: string;
   categoryId: string;
@@ -23,6 +43,8 @@ export interface BarDrink {
   createdAt: string;
   imageUrl: string | null;
   category?: { id: string; name: string };
+  // EPIC 1 gap-closure — which modifier groups apply to this drink.
+  modifierLinks?: { modifierGroup: BarModifierGroup }[];
 }
 
 export function listDrinkCategories() {

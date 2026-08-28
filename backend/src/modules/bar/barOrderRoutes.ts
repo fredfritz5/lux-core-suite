@@ -3,7 +3,7 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
-import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { requirePermission, requireAnyPermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, resolvePropertyOrRespond, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 import { env } from "../../config/env.js";
 import {
@@ -18,8 +18,17 @@ import {
   voidBarOrder,
   splitBarOrder,
   getBarOrderBalancePublic,
+  holdBarOrder,
+  resumeBarOrder,
+  voidBarOrderItem,
+  mergeBarOrders,
+  transferBarOrderTable,
   TableOrSeatPropertyMismatchError,
   InvalidDrinkVariantError,
+  InvalidBarModifierError,
+  InvalidBarComboSelectionError,
+  BarComboPropertyMismatchError,
+  RoomPropertyMismatchError,
   OrderNotOpenForPaymentError,
   OrderNotOpenError,
   OrderNotVoidableError,
@@ -29,6 +38,11 @@ import {
   MpesaPhoneRequiredError,
   DiscountExceedsSubtotalError,
   DiscountAfterPaymentError,
+  OrderNotHoldableError,
+  OrderNotOnHoldError,
+  OrderItemAlreadyVoidedError,
+  OrderNotMergeableError,
+  OrderNotTransferableError,
 } from "./barOrderService.js";
 import { InvalidBarOrderTransitionError } from "./barOrderStateMachine.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
@@ -51,14 +65,18 @@ router.get(
 );
 
 const barOrderItemLineSchema = z.object({
-  drinkId: z.string().min(1),
+  drinkId: z.string().min(1).optional(),
+  comboId: z.string().min(1).optional(),
   variantId: z.string().optional(),
+  modifierIds: z.array(z.string().min(1)).optional(),
+  comboSelections: z.array(z.object({ choiceGroupId: z.string().min(1), itemId: z.string().min(1) })).optional(),
   quantity: z.coerce.number().int().positive(),
 });
 
 const createBarOrderSchema = z.object({
   tableId: z.string().min(1).optional(),
   seatId: z.string().min(1).optional(),
+  roomId: z.string().min(1).optional(),
   guestName: z.string().optional(),
   guestPhone: z.string().min(1).optional(),
   notes: z.string().optional(),
@@ -83,7 +101,14 @@ router.post(
       const order = await createBarOrder(req.auth!.tenantId, propertyId, { ...parsed.data, staffId });
       res.status(201).json(order);
     } catch (error) {
-      if (error instanceof TableOrSeatPropertyMismatchError || error instanceof InvalidDrinkVariantError) {
+      if (
+        error instanceof TableOrSeatPropertyMismatchError ||
+        error instanceof InvalidDrinkVariantError ||
+        error instanceof InvalidBarModifierError ||
+        error instanceof InvalidBarComboSelectionError ||
+        error instanceof BarComboPropertyMismatchError ||
+        error instanceof RoomPropertyMismatchError
+      ) {
         res.status(400).json({ error: error.message });
         return;
       }
@@ -111,7 +136,14 @@ router.post(
       const order = await addItemsToBarOrder(req.auth!.tenantId, req.params.id, parsed.data.items, req.propertyContext?.propertyId);
       res.json(order);
     } catch (error) {
-      if (error instanceof TableOrSeatPropertyMismatchError || error instanceof InvalidDrinkVariantError) {
+      if (
+        error instanceof TableOrSeatPropertyMismatchError ||
+        error instanceof InvalidDrinkVariantError ||
+        error instanceof InvalidBarModifierError ||
+        error instanceof InvalidBarComboSelectionError ||
+        error instanceof BarComboPropertyMismatchError ||
+        error instanceof RoomPropertyMismatchError
+      ) {
         res.status(400).json({ error: error.message });
         return;
       }
@@ -181,7 +213,7 @@ router.patch(
   "/bar/orders/:id/discount",
   requireAuth,
   attachPropertyContext,
-  requirePermission("bar.orders.manage"),
+  requireAnyPermission("bar.orders.manage", "bar.pos.discount"),
   asyncHandler(async (req, res) => {
     const parsed = applyDiscountSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -256,7 +288,7 @@ router.patch(
   "/bar/orders/:id/void",
   requireAuth,
   attachPropertyContext,
-  requirePermission("bar.orders.manage"),
+  requireAnyPermission("bar.orders.manage", "bar.pos.void"),
   asyncHandler(async (req, res) => {
     const parsed = voidBarOrderSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
@@ -299,6 +331,150 @@ router.patch(
       res.json(result);
     } catch (error) {
       if (error instanceof OrderNotSplittableError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Bar order not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const holdBarOrderSchema = z.object({ reason: z.string().optional() });
+
+router.patch(
+  "/bar/orders/:id/hold",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("bar.orders.view"),
+  asyncHandler(async (req, res) => {
+    const parsed = holdBarOrderSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const order = await holdBarOrder(req.auth!.tenantId, req.params.id, parsed.data.reason, req.propertyContext?.propertyId);
+      res.json(order);
+    } catch (error) {
+      if (error instanceof OrderNotHoldableError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Bar order not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.patch(
+  "/bar/orders/:id/resume",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("bar.orders.view"),
+  asyncHandler(async (req, res) => {
+    try {
+      const order = await resumeBarOrder(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
+      res.json(order);
+    } catch (error) {
+      if (error instanceof OrderNotOnHoldError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Bar order not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const voidBarOrderItemSchema = z.object({ reason: z.string().optional() });
+
+router.patch(
+  "/bar/orders/:id/items/:itemId/void",
+  requireAuth,
+  attachPropertyContext,
+  requireAnyPermission("bar.orders.manage", "bar.pos.void"),
+  asyncHandler(async (req, res) => {
+    const parsed = voidBarOrderItemSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const voidedByStaffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
+      const item = await voidBarOrderItem(req.auth!.tenantId, req.params.id, req.params.itemId, { ...parsed.data, voidedByStaffId }, req.propertyContext?.propertyId);
+      res.json(item);
+    } catch (error) {
+      if (error instanceof OrderItemAlreadyVoidedError || error instanceof DiscountAfterPaymentError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Bar order or line not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const mergeBarOrdersSchema = z.object({ targetOrderId: z.string().min(1) });
+
+router.patch(
+  "/bar/orders/:id/merge",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("bar.orders.manage"),
+  asyncHandler(async (req, res) => {
+    const parsed = mergeBarOrdersSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const order = await mergeBarOrders(req.auth!.tenantId, req.params.id, parsed.data.targetOrderId, req.propertyContext?.propertyId);
+      res.json(order);
+    } catch (error) {
+      if (error instanceof OrderNotMergeableError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Bar order not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const transferBarOrderTableSchema = z.object({ tableId: z.string().min(1) });
+
+router.patch(
+  "/bar/orders/:id/transfer-table",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("bar.orders.manage"),
+  asyncHandler(async (req, res) => {
+    const parsed = transferBarOrderTableSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const order = await transferBarOrderTable(req.auth!.tenantId, req.params.id, parsed.data.tableId, req.propertyContext?.propertyId);
+      res.json(order);
+    } catch (error) {
+      if (error instanceof OrderNotTransferableError || error instanceof TableOrSeatPropertyMismatchError) {
         res.status(409).json({ error: error.message });
         return;
       }

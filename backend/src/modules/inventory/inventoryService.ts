@@ -5,11 +5,11 @@ import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js
 
 export async function listInventoryItems(
   tenantId: string,
-  filters: { propertyId?: string; category?: InventoryCategory } = {},
+  filters: { propertyId?: string; category?: InventoryCategory; businessUnitId?: string } = {},
 ) {
   return withTenant(tenantId, (tx) =>
     tx.inventoryItem.findMany({
-      where: { propertyId: filters.propertyId, category: filters.category },
+      where: { propertyId: filters.propertyId, category: filters.category, businessUnitId: filters.businessUnitId },
       include: { supplier: true },
       orderBy: { name: "asc" },
     }),
@@ -26,6 +26,7 @@ export async function createInventoryItem(
     parLevel?: number;
     reorderQuantity?: number;
     supplierId?: string;
+    businessUnitId?: string;
   },
 ) {
   return withTenant(tenantId, (tx) => tx.inventoryItem.create({ data: { tenantId, ...input } }));
@@ -41,6 +42,27 @@ export async function listInventoryMovements(tenantId: string, itemId: string, c
       orderBy: { createdAt: "desc" },
     });
   });
+}
+
+// EPIC 1 gap-closure — the "Stock Movements" view: every RECEIVED/
+// CONSUMED/ADJUSTED/WASTAGE row across every item owned by one Business
+// Unit at one property, newest first. This is what makes stock increases
+// and decreases actually visible per BU on their own Inventory page,
+// instead of only reachable one item at a time via listInventoryMovements.
+export async function listInventoryMovementsForBusinessUnit(
+  tenantId: string,
+  filters: { businessUnitId: string; propertyId?: string },
+) {
+  return withTenant(tenantId, (tx) =>
+    tx.inventoryMovement.findMany({
+      where: {
+        item: { businessUnitId: filters.businessUnitId, propertyId: filters.propertyId },
+      },
+      include: { recordedBy: { select: { id: true, email: true } }, item: { select: { id: true, name: true, unit: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+    }),
+  );
 }
 
 // The one place currentQuantity ever changes — every mutation below goes

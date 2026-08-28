@@ -6,6 +6,7 @@ import { recordGenericPayment, initiateGenericMpesaPayment } from "../payments/p
 import { registerOrderSettlementHandler } from "../payments/orderSettlementRegistry.js";
 import { recordMovement } from "../inventory/inventoryService.js";
 import { findOrCreateGuest } from "../guests/guestService.js";
+import { resolveItemNameAndPrice } from "../pricing/polymorphicItem.js";
 
 // Coffee Shop/Cafeteria operational-completeness pass — brings
 // CoffeeShopOrder up to the same POS-lifecycle depth Bar/Kitchen already
@@ -43,12 +44,15 @@ export function listCoffeeShopOrders(tenantId: string, propertyId?: string) {
       include: {
         counter: { select: { id: true, name: true } },
         seatingArea: { select: { id: true, name: true } },
+        room: { select: { id: true, label: true } },
         guest: { select: { id: true, name: true, phone: true } },
         staff: { select: { id: true, fullName: true } },
         items: {
           include: {
             menuItem: { select: { id: true, name: true } },
+            combo: { select: { id: true, name: true } },
             modifiers: true,
+            comboSelections: true,
             consumptions: { where: { reversedAt: null } },
           },
         },
@@ -58,24 +62,75 @@ export function listCoffeeShopOrders(tenantId: string, propertyId?: string) {
   );
 }
 
+// EPIC 1 gap-closure — exactly one of menuItemId/comboId per line, same
+// convention as CreateKitchenOrderItemInput/BarOrderItemInput.
 interface CoffeeShopOrderItemInput {
-  menuItemId: string;
+  menuItemId?: string;
+  comboId?: string;
   variantId?: string;
   quantity: number;
   modifierIds?: string[];
+  comboSelections?: { choiceGroupId: string; itemId: string }[];
+}
+
+export class InvalidComboSelectionError extends Error {}
+export class ComboPropertyMismatchError extends Error {
+  constructor(comboId: string, propertyId: string) {
+    super(`Combo ${comboId} does not belong to property ${propertyId}`);
+  }
+}
+
+// Mirrors kitchenService.buildComboLine/barOrderService.buildBarComboLine
+// exactly — see either's own comment for the choice-group resolution
+// logic.
+async function buildCoffeeShopComboLine(tx: Prisma.TransactionClient, tenantId: string, orderPropertyId: string, item: CoffeeShopOrderItemInput) {
+  const combo = await tx.combo.findUniqueOrThrow({ where: { id: item.comboId! }, include: { components: true } });
+  if (combo.propertyId !== orderPropertyId) throw new ComboPropertyMismatchError(item.comboId!, orderPropertyId);
+
+  const fixed = combo.components.filter((c) => !c.choiceGroupId);
+  const choiceGroupIds = [...new Set(combo.components.filter((c) => c.choiceGroupId).map((c) => c.choiceGroupId!))];
+
+  const resolvedComponents = [...fixed];
+  for (const groupId of choiceGroupIds) {
+    const alternatives = combo.components.filter((c) => c.choiceGroupId === groupId);
+    const selection = (item.comboSelections ?? []).find((s) => s.choiceGroupId === groupId);
+    if (!selection) throw new InvalidComboSelectionError(`"${combo.name}" requires a selection for one of its choice groups.`);
+    const chosen = alternatives.find((a) => a.itemId === selection.itemId);
+    if (!chosen) throw new InvalidComboSelectionError(`"${selection.itemId}" is not a valid choice for "${combo.name}".`);
+    resolvedComponents.push(chosen);
+  }
+
+  const comboSelections = await Promise.all(
+    resolvedComponents.map(async (c) => {
+      const { name } = await resolveItemNameAndPrice(tx, c.itemType, c.itemId);
+      const variant = c.variantId ? await tx.itemVariant.findUnique({ where: { id: c.variantId }, select: { name: true } }) : null;
+      return { tenantId, itemType: c.itemType, itemId: c.itemId, itemName: name, variantId: c.variantId, variantName: variant?.name, quantity: c.quantity };
+    }),
+  );
+
+  return {
+    tenantId,
+    comboId: combo.id,
+    comboName: combo.name,
+    quantity: item.quantity,
+    unitPrice: combo.price,
+    comboSelections: { create: comboSelections },
+  };
 }
 
 // Recipe-driven consumption (RecipeIngredient itemType
 // "coffee_shop_menu_item" — the first call site to actually use this
 // itemType) — same choke point/audit-ledger pattern as Bar/Kitchen.
+// Combo lines (menuItemId null) are skipped, same as Kitchen/Bar.
 async function consumeRecipeIngredientsForCoffeeShopOrderItems(
   tx: Prisma.TransactionClient,
   tenantId: string,
   propertyId: string,
   coffeeShopOrderId: string,
-  items: { id: string; menuItemId: string; quantity: number }[],
+  items: { id: string; menuItemId: string | null; quantity: number }[],
 ) {
   for (const item of items) {
+    if (!item.menuItemId) continue;
     const recipe = await tx.recipeIngredient.findMany({ where: { tenantId, itemType: "coffee_shop_menu_item", itemId: item.menuItemId } });
     for (const line of recipe) {
       const quantityConsumed = Number(line.quantityPerUnit) * item.quantity;
@@ -85,7 +140,7 @@ async function consumeRecipeIngredientsForCoffeeShopOrderItems(
         line.inventoryItemId,
         "CONSUMED",
         -quantityConsumed,
-        { department: "OTHER", note: "Recipe consumption — Coffee Shop Order" },
+        { department: "COFFEE_SHOP", note: "Recipe consumption — Coffee Shop Order" },
         propertyId,
       );
       await tx.coffeeShopOrderItemConsumption.create({
@@ -129,8 +184,15 @@ async function resolveCoffeeShopOrderItemsData(
 ) {
   return Promise.all(
     items.map(async (item) => {
+      if (Boolean(item.menuItemId) === Boolean(item.comboId)) {
+        throw new InvalidModifierSelectionError("Each order line must be exactly one menu item or one combo, not both or neither.");
+      }
+      if (item.comboId) {
+        return buildCoffeeShopComboLine(tx, tenantId, propertyId, item);
+      }
+
       const menuItem = await tx.coffeeShopMenuItem.findUniqueOrThrow({
-        where: { id: item.menuItemId },
+        where: { id: item.menuItemId! },
         include: { modifierLinks: { include: { modifierGroup: { include: { modifiers: true } } } } },
       });
       if (menuItem.propertyId !== propertyId) throw new CounterOrSeatingAreaPropertyMismatchError(propertyId);
@@ -178,15 +240,28 @@ async function resolveCoffeeShopOrderItemsData(
   );
 }
 
+export class RoomPropertyMismatchError extends Error {
+  constructor(roomId: string, propertyId: string) {
+    super(`Room ${roomId} does not belong to property ${propertyId}`);
+  }
+}
+
 interface CreateCoffeeShopOrderInput {
   counterId?: string;
   seatingAreaId?: string;
+  // EPIC 1 gap-closure — room charge, mirroring createKitchenOrder's
+  // roomId param exactly.
+  roomId?: string;
   guestName?: string;
   guestPhone?: string;
   staffId?: string;
   notes?: string;
   items: CoffeeShopOrderItemInput[];
 }
+
+const coffeeShopOrderInclude = {
+  items: { include: { menuItem: true, combo: true, modifiers: true, comboSelections: true } },
+} as const;
 
 export async function createCoffeeShopOrder(tenantId: string, propertyId: string, input: CreateCoffeeShopOrderInput) {
   return withTenant(tenantId, async (tx) => {
@@ -198,6 +273,24 @@ export async function createCoffeeShopOrder(tenantId: string, propertyId: string
       const seatingArea = await tx.coffeeShopSeatingArea.findUniqueOrThrow({ where: { id: input.seatingAreaId }, select: { propertyId: true } });
       if (seatingArea.propertyId !== propertyId) throw new CounterOrSeatingAreaPropertyMismatchError(propertyId);
     }
+    if (input.roomId) {
+      const room = await tx.room.findUniqueOrThrow({ where: { id: input.roomId }, select: { propertyId: true } });
+      if (room.propertyId !== propertyId) throw new RoomPropertyMismatchError(input.roomId, propertyId);
+    }
+
+    const currentStay = input.roomId
+      ? await tx.reservation.findFirst({ where: { roomId: input.roomId, status: "CHECKED_IN" }, orderBy: { checkIn: "desc" } })
+      : null;
+
+    // EPIC 1 gap-closure — a sequential pickup ticket number, reset every
+    // day per property: count of today's orders at this property, plus
+    // one. A simple count-based counter, not a DB sequence — matches the
+    // codebase's existing lightweight-counter style; a rare double-count
+    // under very high concurrency is an acceptable tradeoff for a display
+    // number, not a financial or uniqueness-critical value.
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const todaysOrderCount = await tx.coffeeShopOrder.count({ where: { tenantId, propertyId, createdAt: { gte: startOfToday } } });
 
     const guest = input.guestPhone ? await findOrCreateGuest(tx, tenantId, { name: input.guestName ?? "Guest", phone: input.guestPhone }) : null;
     const itemsData = await resolveCoffeeShopOrderItemsData(tx, tenantId, propertyId, input.items);
@@ -208,13 +301,16 @@ export async function createCoffeeShopOrder(tenantId: string, propertyId: string
         propertyId,
         counterId: input.counterId,
         seatingAreaId: input.seatingAreaId,
+        roomId: input.roomId,
+        reservationId: currentStay?.id,
+        queueNumber: todaysOrderCount + 1,
         guestName: input.guestName,
         guestId: guest?.id,
         staffId: input.staffId,
         notes: input.notes,
         items: { create: itemsData },
       },
-      include: { items: { include: { menuItem: true, modifiers: true } } },
+      include: coffeeShopOrderInclude,
     });
 
     await consumeRecipeIngredientsForCoffeeShopOrderItems(
@@ -259,7 +355,7 @@ export async function addItemsToCoffeeShopOrder(
     const updated = await tx.coffeeShopOrder.update({
       where: { id: orderId },
       data: { items: { create: itemsData }, status: wasServed ? "PREPARING" : order.status },
-      include: { items: { include: { menuItem: true, modifiers: true } } },
+      include: coffeeShopOrderInclude,
     });
 
     const newItems = updated.items.filter((i) => !existingItemIds.has(i.id));
@@ -312,7 +408,10 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 // none (Coffee Shop has no settings-page equivalent yet).
 async function getCoffeeShopOrderBalance(tx: Prisma.TransactionClient, tenantId: string, orderId: string) {
   const order = await tx.coffeeShopOrder.findUniqueOrThrow({ where: { id: orderId }, include: { items: { include: { modifiers: true } } } });
+  // EPIC 1 gap-closure — a voided line contributes nothing, same as
+  // getKitchenOrderBalance/getBarOrderBalance.
   const subtotal = order.items.reduce((sum, item) => {
+    if (item.voidedAt) return sum;
     const modifiersTotal = item.modifiers.reduce((s, m) => s + Number(m.priceDelta), 0);
     return sum + (Number(item.unitPrice) + modifiersTotal) * item.quantity;
   }, 0);
@@ -396,7 +495,10 @@ export async function payCoffeeShopOrder(
   const { order, subtotal, discountAmount, totalDue, balance, amountToCharge } = await withTenant(tenantId, async (tx) => {
     const result = await getCoffeeShopOrderBalance(tx, tenantId, orderId);
     assertPropertyContextMatch(result.order.propertyId, contextPropertyId);
-    if (result.order.status !== "SERVED") throw new OrderNotOpenForPaymentError();
+    // EPIC 1 gap-closure — a room-linked order is settled through the
+    // room folio at checkout, never paid directly here (same rule
+    // payKitchenOrder/payBarOrder already enforce).
+    if (result.order.status !== "SERVED" || result.order.reservationId) throw new OrderNotOpenForPaymentError();
     if (result.balance <= 0) throw new OrderAlreadySettledError();
     const requested = input.amount !== undefined ? round2(input.amount) : result.balance;
     if (requested <= 0) throw new InvalidPaymentAmountError();
@@ -538,5 +640,121 @@ export async function splitCoffeeShopOrder(tenantId: string, orderId: string, it
     ]);
 
     return { original: updatedOriginal, split: updatedNew };
+  });
+}
+
+export class OrderNotHoldableError extends Error {
+  constructor() {
+    super("Only a newly-opened order (not yet sent for preparation) can be put on hold.");
+  }
+}
+export class OrderNotOnHoldError extends Error {
+  constructor() {
+    super("This order isn't on hold.");
+  }
+}
+
+// Mirrors kitchenService.holdOrder/resumeOrder and
+// barOrderService.holdBarOrder/resumeBarOrder exactly.
+export async function holdCoffeeShopOrder(tenantId: string, orderId: string, reason: string | undefined, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const order = await tx.coffeeShopOrder.findUniqueOrThrow({ where: { id: orderId } });
+    assertPropertyContextMatch(order.propertyId, contextPropertyId);
+    if (order.status !== "OPEN" || order.isOnHold) throw new OrderNotHoldableError();
+    return tx.coffeeShopOrder.update({ where: { id: orderId }, data: { isOnHold: true, holdReason: reason, heldAt: new Date() } });
+  });
+}
+
+export async function resumeCoffeeShopOrder(tenantId: string, orderId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const order = await tx.coffeeShopOrder.findUniqueOrThrow({ where: { id: orderId } });
+    assertPropertyContextMatch(order.propertyId, contextPropertyId);
+    if (!order.isOnHold) throw new OrderNotOnHoldError();
+    return tx.coffeeShopOrder.update({ where: { id: orderId }, data: { isOnHold: false, holdReason: null } });
+  });
+}
+
+export class OrderItemAlreadyVoidedError extends Error {
+  constructor() {
+    super("This line is already voided.");
+  }
+}
+
+// Mirrors kitchenService.voidOrderItem/barOrderService.voidBarOrderItem
+// exactly.
+export async function voidCoffeeShopOrderItem(
+  tenantId: string,
+  orderId: string,
+  itemId: string,
+  input: { reason?: string; voidedByStaffId?: string },
+  contextPropertyId?: string,
+) {
+  return withTenant(tenantId, async (tx) => {
+    const { order, totalPaid } = await getCoffeeShopOrderBalance(tx, tenantId, orderId);
+    assertPropertyContextMatch(order.propertyId, contextPropertyId);
+    if (totalPaid > 0) throw new DiscountAfterPaymentError();
+    const item = order.items.find((i) => i.id === itemId);
+    if (!item || item.voidedAt) throw new OrderItemAlreadyVoidedError();
+
+    const updated = await tx.coffeeShopOrderItem.update({
+      where: { id: itemId },
+      data: { voidedAt: new Date(), voidedByStaffId: input.voidedByStaffId, voidReason: input.reason },
+    });
+
+    const consumptions = await tx.coffeeShopOrderItemConsumption.findMany({ where: { tenantId, coffeeShopOrderItemId: itemId, reversedAt: null } });
+    for (const c of consumptions) {
+      await recordMovement(tx, tenantId, c.inventoryItemId, "ADJUSTED", Number(c.quantity), { note: `Reversed: Coffee Shop Order line ${itemId} voided` }, order.propertyId);
+      await tx.coffeeShopOrderItemConsumption.update({ where: { id: c.id }, data: { reversedAt: new Date() } });
+    }
+
+    return updated;
+  });
+}
+
+export class OrderNotMergeableError extends Error {
+  constructor() {
+    super("Only two open orders (not paid, voided, or cancelled) at the same property can be merged.");
+  }
+}
+
+// Mirrors kitchenService.mergeOrders/barOrderService.mergeBarOrders
+// exactly.
+export async function mergeCoffeeShopOrders(tenantId: string, sourceOrderId: string, targetOrderId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const [source, target] = await Promise.all([
+      tx.coffeeShopOrder.findUniqueOrThrow({ where: { id: sourceOrderId } }),
+      tx.coffeeShopOrder.findUniqueOrThrow({ where: { id: targetOrderId } }),
+    ]);
+    assertPropertyContextMatch(source.propertyId, contextPropertyId);
+    assertPropertyContextMatch(target.propertyId, contextPropertyId);
+    const closedStatuses: CoffeeShopOrderStatus[] = ["PAID", "VOIDED", "CANCELLED"];
+    if (source.id === target.id || source.propertyId !== target.propertyId || closedStatuses.includes(source.status) || closedStatuses.includes(target.status)) {
+      throw new OrderNotMergeableError();
+    }
+
+    await tx.coffeeShopOrderItem.updateMany({ where: { coffeeShopOrderId: sourceOrderId }, data: { coffeeShopOrderId: targetOrderId } });
+    await tx.coffeeShopOrderItemConsumption.updateMany({ where: { coffeeShopOrderId: sourceOrderId }, data: { coffeeShopOrderId: targetOrderId } });
+    await tx.coffeeShopOrder.update({ where: { id: sourceOrderId }, data: { status: "CANCELLED", mergedIntoOrderId: targetOrderId } });
+
+    return tx.coffeeShopOrder.findUniqueOrThrow({ where: { id: targetOrderId }, include: coffeeShopOrderInclude });
+  });
+}
+
+export class OrderNotTransferableError extends Error {
+  constructor() {
+    super("Only an open order (not paid, voided, or cancelled) can be moved to a different counter.");
+  }
+}
+
+// Mirrors barOrderService.transferBarOrderTable — reassigning which
+// counter an order is being picked up/prepared at.
+export async function transferCoffeeShopOrderCounter(tenantId: string, orderId: string, counterId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const order = await tx.coffeeShopOrder.findUniqueOrThrow({ where: { id: orderId } });
+    assertPropertyContextMatch(order.propertyId, contextPropertyId);
+    if (["PAID", "VOIDED", "CANCELLED"].includes(order.status)) throw new OrderNotTransferableError();
+    const counter = await tx.coffeeShopCounter.findUniqueOrThrow({ where: { id: counterId }, select: { propertyId: true } });
+    if (counter.propertyId !== order.propertyId) throw new CounterOrSeatingAreaPropertyMismatchError(order.propertyId);
+    return tx.coffeeShopOrder.update({ where: { id: orderId }, data: { counterId } });
   });
 }

@@ -35,6 +35,7 @@ export const coffeeShopBusinessUnit: BusinessUnitDefinition = {
     { label: "Menu", to: "/dashboard/coffee-shop/menu", icon: "Coffee", section: "Business Units", roles: ["OWNER", "GM"], resource: "coffeeShop.menu.view" },
     { label: "Categories", to: "/dashboard/coffee-shop/menu-categories", icon: "Tags", section: "Business Units", roles: ["OWNER", "GM"], resource: "coffeeShop.menu.view" },
     { label: "Modifiers", to: "/dashboard/coffee-shop/modifiers", icon: "ListChecks", section: "Business Units", roles: ["OWNER", "GM"], resource: "coffeeShop.modifiers.view" },
+    { label: "Reports", to: "/dashboard/coffee-shop/reports", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
     { label: "Settings", to: "/dashboard/coffee-shop/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [

@@ -21,6 +21,7 @@ import {
   adjustStock,
   createInventoryItem,
   listInventoryItems,
+  listInventoryMovementsForBusinessUnit,
   receiveStock,
   recordConsumption,
   recordWastage,
@@ -29,7 +30,25 @@ import { listSuppliers, createPurchaseOrder } from "@/lib/api/suppliers";
 import { listProperties } from "@/lib/api/tenants";
 import { getMyPermissions } from "@/lib/api/permissions";
 import { useNavForRole } from "@/lib/role-nav";
-import type { InventoryCategory, InventoryDepartment, InventoryItem } from "@/lib/api/types";
+import type { InventoryCategory, InventoryDepartment, InventoryItem, InventoryMovement } from "@/lib/api/types";
+
+// EPIC 1 gap-closure — the small set of Business Units that currently
+// stock/consume inventory. Not the full BU registry (only these three
+// F&B units + Spa track consumables today) — extend as more units adopt
+// InventoryItem.businessUnitId.
+const BUSINESS_UNIT_LABELS: Record<string, string> = {
+  restaurant: "Restaurant",
+  bar: "Bar & Lounge",
+  coffee_shop: "Coffee Shop",
+  spa: "Spa & Wellness",
+};
+
+const MOVEMENT_TYPE_LABELS: Record<InventoryMovement["type"], string> = {
+  RECEIVED: "Received",
+  CONSUMED: "Consumed",
+  ADJUSTED: "Adjusted",
+  WASTAGE: "Wastage",
+};
 
 export const Route = createFileRoute("/dashboard/inventory")({
   head: () => ({ meta: [{ title: "Inventory — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
@@ -50,6 +69,8 @@ const DEPARTMENT_LABELS: Record<InventoryDepartment, string> = {
   KITCHEN: "Kitchen",
   LAUNDRY: "Laundry",
   FRONT_DESK: "Front Desk",
+  BAR: "Bar",
+  COFFEE_SHOP: "Coffee Shop",
   OTHER: "Other",
 };
 
@@ -62,14 +83,24 @@ function InventoryPage() {
   const navItems = useNavForRole(user?.role ?? "OWNER");
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
+  const [businessUnitFilter, setBusinessUnitFilter] = useState<string>("");
 
   const permissions = useQuery({ queryKey: ["my-permissions"], queryFn: getMyPermissions, enabled: isReady });
   const canManage = (permissions.data?.resources ?? []).includes("inventory_manage") || user?.role === "OWNER";
 
   const items = useQuery({
-    queryKey: ["inventory-items", filterPropertyId],
-    queryFn: () => listInventoryItems({ propertyId: filterPropertyId }),
+    queryKey: ["inventory-items", filterPropertyId, businessUnitFilter],
+    queryFn: () => listInventoryItems({ propertyId: filterPropertyId, businessUnitId: businessUnitFilter || undefined }),
     enabled: isReady,
+  });
+
+  // EPIC 1 gap-closure — only fetched once a Business Unit is actually
+  // selected: "every movement across every stocked item" with no filter
+  // isn't a meaningful view, it's just noise.
+  const movements = useQuery({
+    queryKey: ["inventory-movements", businessUnitFilter],
+    queryFn: () => listInventoryMovementsForBusinessUnit(businessUnitFilter),
+    enabled: isReady && !!businessUnitFilter,
   });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["inventory-items"] });
@@ -99,6 +130,19 @@ function InventoryPage() {
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Inventory</h1>
         </div>
         <div className="flex items-center gap-3">
+          <Select value={businessUnitFilter || "ALL"} onValueChange={(v) => setBusinessUnitFilter(v === "ALL" ? "" : v)}>
+            <SelectTrigger className="w-44">
+              <SelectValue placeholder="All business units" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All business units</SelectItem>
+              {Object.entries(BUSINESS_UNIT_LABELS).map(([id, label]) => (
+                <SelectItem key={id} value={id}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           {canManage && <NewItemDialog onCreated={invalidate} />}
         </div>
       </div>
@@ -134,7 +178,52 @@ function InventoryPage() {
           )}
         </Panel>
       </div>
+
+      {businessUnitFilter && (
+        <div className="mt-8">
+          <Panel title={`Stock movements · ${BUSINESS_UNIT_LABELS[businessUnitFilter] ?? businessUnitFilter}`}>
+            {movements.isLoading ? (
+              <div className="grid h-32 place-items-center">
+                <Loader2 className="h-6 w-6 animate-spin text-subtle" />
+              </div>
+            ) : (movements.data ?? []).length === 0 ? (
+              <p className="p-6 text-sm text-subtle">No stock movements logged for this business unit yet.</p>
+            ) : (
+              <div className="divide-y divide-hairline">
+                {(movements.data ?? []).map((m) => (
+                  <MovementRow key={m.id} movement={m} />
+                ))}
+              </div>
+            )}
+          </Panel>
+        </div>
+      )}
     </OpsShell>
+  );
+}
+
+function MovementRow({ movement }: { movement: InventoryMovement }) {
+  const qty = Number(movement.quantity);
+  const increased = qty > 0;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+      <div className="min-w-0">
+        <div className="text-sm font-medium">{movement.item?.name ?? "Item"}</div>
+        <div className="mt-0.5 text-[11px] text-subtle">
+          {MOVEMENT_TYPE_LABELS[movement.type]}
+          {movement.department && ` · ${DEPARTMENT_LABELS[movement.department]}`}
+          {movement.note && ` · ${movement.note}`}
+          {movement.recordedBy?.email && ` · ${movement.recordedBy.email}`}
+        </div>
+      </div>
+      <div className="flex items-center gap-4">
+        <div className={`text-sm font-semibold tabular-nums ${increased ? "text-foreground" : "text-destructive"}`}>
+          {increased ? "+" : ""}
+          {qty.toLocaleString()} {movement.item?.unit ?? ""}
+        </div>
+        <div className="text-[10px] text-subtle">{new Date(movement.createdAt).toLocaleString()}</div>
+      </div>
+    </div>
   );
 }
 
@@ -163,7 +252,8 @@ function ItemRow({
           {low && <span className="px-1.5 py-0.5 text-[9px] uppercase tracking-wide font-medium bg-destructive/15 text-destructive">Below par</span>}
         </div>
         <div className="mt-0.5 text-[11px] text-subtle">
-          {CATEGORY_LABELS[item.category]} · {item.supplier?.name ?? "No supplier set"}
+          {CATEGORY_LABELS[item.category]}
+          {item.businessUnitId && ` · ${BUSINESS_UNIT_LABELS[item.businessUnitId] ?? item.businessUnitId}`} · {item.supplier?.name ?? "No supplier set"}
         </div>
       </div>
 
@@ -436,6 +526,7 @@ function NewItemDialog({ onCreated }: { onCreated: () => void }) {
   const [parLevel, setParLevel] = useState("");
   const [reorderQuantity, setReorderQuantity] = useState("");
   const [supplierId, setSupplierId] = useState("");
+  const [businessUnitId, setBusinessUnitId] = useState("");
   const { filterPropertyId } = usePropertyContext();
 
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: open });
@@ -451,6 +542,7 @@ function NewItemDialog({ onCreated }: { onCreated: () => void }) {
         parLevel: parLevel.trim() ? Number(parLevel) : undefined,
         reorderQuantity: reorderQuantity.trim() ? Number(reorderQuantity) : undefined,
         supplierId: supplierId || undefined,
+        businessUnitId: businessUnitId || undefined,
       }),
     onSuccess: () => {
       toast.success("Item added");
@@ -462,6 +554,7 @@ function NewItemDialog({ onCreated }: { onCreated: () => void }) {
       setReorderQuantity("");
       setSupplierId("");
       setCategory("OTHER");
+      setBusinessUnitId("");
     },
     onError: () => toast.error("Could not add this item."),
   });
@@ -540,20 +633,37 @@ function NewItemDialog({ onCreated }: { onCreated: () => void }) {
               <Input className="mt-1.5" type="number" min={0} value={reorderQuantity} onChange={(e) => setReorderQuantity(e.target.value)} />
             </div>
           </div>
-          <div>
-            <Label>Supplier (optional)</Label>
-            <Select value={supplierId} onValueChange={setSupplierId}>
-              <SelectTrigger className="mt-1.5">
-                <SelectValue placeholder="No supplier set" />
-              </SelectTrigger>
-              <SelectContent>
-                {(suppliers.data ?? []).map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    {s.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label>Supplier (optional)</Label>
+              <Select value={supplierId} onValueChange={setSupplierId}>
+                <SelectTrigger className="mt-1.5">
+                  <SelectValue placeholder="No supplier set" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(suppliers.data ?? []).map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Business unit (optional)</Label>
+              <Select value={businessUnitId} onValueChange={setBusinessUnitId}>
+                <SelectTrigger className="mt-1.5">
+                  <SelectValue placeholder="Shared / ungrouped" />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(BUSINESS_UNIT_LABELS).map(([id, label]) => (
+                    <SelectItem key={id} value={id}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add item"}

@@ -12,9 +12,11 @@ import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 // spaPackageService.ts is tenantId-only, no propertyId, no dependency on
 // Accommodation.
 //
-// No appointment/booking engine yet (that's Phase 2) — therapists carry a
-// weekly availability *template* only (master data, not a live calendar).
-// customerPortal stays empty this phase — no Guest Portal integration.
+// EPIC 1 gap-closure — appointments are now a real live-calendar booking
+// engine (double-booking prevention via Postgres EXCLUDE constraints,
+// full BOOKED..PAID lifecycle, guest linkage, package purchases, retail
+// sales) and the Guest Portal integration below is real (guest/spa/*
+// routes in guestPortalRoutes.ts, gated the same way as every other BU).
 //
 // Not to be confused with the pre-existing, unrelated FacilityType.SPA /
 // Facility / FacilityBooking system (propertyId-scoped, guest-bookable) —
@@ -32,6 +34,8 @@ export const spaBusinessUnit: BusinessUnitDefinition = {
     { label: "Therapists", to: "/dashboard/spa/therapists", icon: "Users", section: "Business Units", roles: ["OWNER", "GM"], resource: "spa.therapists.view" },
     { label: "Packages", to: "/dashboard/spa/packages", icon: "Boxes", section: "Business Units", roles: ["OWNER", "GM"], resource: "spa.packages.view" },
     { label: "Appointments", to: "/dashboard/spa/appointments", icon: "CalendarCheck", section: "Business Units", roles: ["OWNER", "GM"], resource: "spa.appointments.view" },
+    { label: "Retail Sales", to: "/dashboard/spa/retail-sales", icon: "ShoppingBag", section: "Business Units", roles: ["OWNER", "GM"], resource: "spa.retail.view" },
+    { label: "Reports", to: "/dashboard/spa/reports", icon: "BarChart3", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
     { label: "Settings", to: "/dashboard/spa/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [
@@ -46,6 +50,8 @@ export const spaBusinessUnit: BusinessUnitDefinition = {
     { key: "spa.packages.manage", label: "Spa — packages (manage)", tier: "manage" },
     { key: "spa.appointments.view", label: "Spa — appointments (view)", tier: "view" },
     { key: "spa.appointments.manage", label: "Spa — appointments (manage)", tier: "manage" },
+    { key: "spa.retail.view", label: "Spa — retail sales (view)", tier: "view" },
+    { key: "spa.retail.manage", label: "Spa — retail sales (manage)", tier: "manage" },
   ],
   routers: [
     gateRouter("spa", spaRoutes),

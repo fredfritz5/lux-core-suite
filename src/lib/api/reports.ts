@@ -4,3 +4,74 @@ import type { DashboardReport } from "./types";
 export function getDashboardReport(propertyId?: string) {
   return api.get<DashboardReport>(propertyId ? `/reports/dashboard?propertyId=${propertyId}` : "/reports/dashboard");
 }
+
+// EPIC 1 gap-closure — Restaurant's first dedicated report.
+export interface RestaurantSalesReport {
+  from: string;
+  to: string;
+  totalSales: number;
+  totalDiscounts: number;
+  totalRefunds: number;
+  ordersCount: number;
+  activeOrdersCount: number;
+  cancelledCount: number;
+  voidedCount: number;
+  voidedLineCount: number;
+  averageOrderValue: number;
+  paymentMethods: { method: string; amount: number }[];
+  topItems: { name: string; amount: number }[];
+  salesByCategory: { name: string; amount: number }[];
+  salesByTable: { label: string; amount: number; orders: number }[];
+}
+
+export function getRestaurantSalesReport(input: { from: string; to: string }) {
+  const params = new URLSearchParams({ from: input.from, to: input.to });
+  return api.get<RestaurantSalesReport>(`/reports/restaurant/sales?${params.toString()}`);
+}
+
+// EPIC 1 gap-closure — Bar's first dedicated report, same shape as
+// Restaurant's.
+export type BarSalesReport = RestaurantSalesReport;
+
+export function getBarSalesReport(input: { from: string; to: string }) {
+  const params = new URLSearchParams({ from: input.from, to: input.to });
+  return api.get<BarSalesReport>(`/reports/bar/sales?${params.toString()}`);
+}
+
+// EPIC 1 gap-closure — Coffee Shop's first dedicated report, same shape.
+export type CoffeeShopSalesReport = RestaurantSalesReport;
+
+export function getCoffeeShopSalesReport(input: { from: string; to: string }) {
+  const params = new URLSearchParams({ from: input.from, to: input.to });
+  return api.get<CoffeeShopSalesReport>(`/reports/coffee-shop/sales?${params.toString()}`);
+}
+
+// EPIC 1 gap-closure — Spa's first dedicated report. Different shape from
+// the cart-based BUs above: Spa has three transaction types (appointment,
+// package purchase, retail sale), not one order type, so it's its own
+// interface rather than reusing RestaurantSalesReport's shape.
+export interface SpaSalesReport {
+  from: string;
+  to: string;
+  totalSales: number;
+  totalDiscounts: number;
+  totalRefunds: number;
+  appointmentsCount: number;
+  paidAppointmentsCount: number;
+  cancelledCount: number;
+  noShowCount: number;
+  voidedCount: number;
+  packagesSoldCount: number;
+  retailSalesCount: number;
+  averageAppointmentValue: number;
+  paymentMethods: { method: string; amount: number }[];
+  salesByTreatment: { name: string; amount: number }[];
+  salesByTherapist: { name: string; amount: number }[];
+  salesByPackage: { name: string; amount: number; count: number }[];
+  salesByProduct: { name: string; amount: number; quantity: number }[];
+}
+
+export function getSpaSalesReport(input: { from: string; to: string }) {
+  const params = new URLSearchParams({ from: input.from, to: input.to });
+  return api.get<SpaSalesReport>(`/reports/spa/sales?${params.toString()}`);
+}

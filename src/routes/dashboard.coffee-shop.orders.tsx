@@ -23,6 +23,10 @@ import {
   payCoffeeShopOrder,
   voidCoffeeShopOrder,
   splitCoffeeShopOrder,
+  voidCoffeeShopOrderItem,
+  holdCoffeeShopOrder,
+  resumeCoffeeShopOrder,
+  mergeCoffeeShopOrders,
   type CoffeeShopOrder,
   type CoffeeShopOrderStatus,
   type CreateCoffeeShopOrderItemInput,
@@ -30,6 +34,7 @@ import {
 import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/dashboard/coffee-shop/orders")({
   head: () => ({ meta: [{ title: "Orders — Coffee Shop" }, { name: "robots", content: "noindex" }] }),
@@ -56,6 +61,7 @@ const STATUS_TONE: Record<CoffeeShopOrderStatus, string> = {
 
 function orderTotal(order: CoffeeShopOrder) {
   return order.items.reduce((sum, item) => {
+    if (item.voidedAt) return sum;
     const modifiersTotal = item.modifiers.reduce((s, m) => s + Number(m.priceDelta), 0);
     return sum + (Number(item.unitPrice) + modifiersTotal) * item.quantity;
   }, 0);
@@ -334,6 +340,7 @@ function CoffeeShopOrdersPage() {
                   key={order.id}
                   order={order}
                   menuItems={itemRows}
+                  mergeCandidates={orderRows.filter((c) => c.id !== order.id && !["PAID", "VOIDED", "CANCELLED"].includes(c.status))}
                   onStartPreparing={() => startPreparing.mutate(order.id)}
                   onMarkServed={() => markServed.mutate(order.id)}
                   onCancel={() => cancel.mutate(order.id)}
@@ -351,6 +358,7 @@ function CoffeeShopOrdersPage() {
 function CoffeeShopOrderRow({
   order,
   menuItems,
+  mergeCandidates,
   onStartPreparing,
   onMarkServed,
   onCancel,
@@ -358,6 +366,7 @@ function CoffeeShopOrderRow({
 }: {
   order: CoffeeShopOrder;
   menuItems: { id: string; name: string; price: string }[];
+  mergeCandidates: CoffeeShopOrder[];
   onStartPreparing: () => void;
   onMarkServed: () => void;
   onCancel: () => void;
@@ -376,9 +385,20 @@ function CoffeeShopOrderRow({
   const [itemToAdd, setItemToAdd] = useState("");
   const [splitMode, setSplitMode] = useState(false);
   const [splitItemIds, setSplitItemIds] = useState<string[]>([]);
+  const [holdOpen, setHoldOpen] = useState(false);
+  const [holdReason, setHoldReasonState] = useState("");
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [mergeTargetId, setMergeTargetId] = useState("");
 
   const balance = useQuery({ queryKey: ["coffee-shop-order-balance", order.id], queryFn: () => getCoffeeShopOrderBalance(order.id), enabled: payable });
-  const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
+  // Refetch on error, not just success — a 409 usually means the order's
+  // real state moved out from under this card (e.g. voided elsewhere);
+  // without this the card keeps showing a now-invalid action that just
+  // 409s again on every retry.
+  const onError = (error: unknown) => {
+    toast.error(error instanceof ApiError ? error.message : "That action failed.");
+    onChanged();
+  };
   const refreshBalance = () => balance.refetch();
 
   const applyDiscount = useMutation({
@@ -447,6 +467,47 @@ function CoffeeShopOrderRow({
     onError,
   });
 
+  const doHold = useMutation({
+    mutationFn: () => holdCoffeeShopOrder(order.id, { reason: holdReason || undefined }),
+    onSuccess: () => {
+      toast.success("Order put on hold");
+      setHoldOpen(false);
+      setHoldReasonState("");
+      onChanged();
+    },
+    onError,
+  });
+
+  const doResume = useMutation({
+    mutationFn: () => resumeCoffeeShopOrder(order.id),
+    onSuccess: () => {
+      toast.success("Order resumed");
+      onChanged();
+    },
+    onError,
+  });
+
+  const doVoidItem = useMutation({
+    mutationFn: (itemId: string) => voidCoffeeShopOrderItem(order.id, itemId, {}),
+    onSuccess: () => {
+      toast.success("Line voided");
+      onChanged();
+      refreshBalance();
+    },
+    onError,
+  });
+
+  const doMerge = useMutation({
+    mutationFn: () => mergeCoffeeShopOrders(order.id, mergeTargetId),
+    onSuccess: () => {
+      toast.success("Order merged");
+      setMergeOpen(false);
+      setMergeTargetId("");
+      onChanged();
+    },
+    onError,
+  });
+
   const due = balance.data?.balance;
   const isOpenTab = order.status === "OPEN" || order.status === "PREPARING" || order.status === "SERVED";
 
@@ -455,16 +516,37 @@ function CoffeeShopOrderRow({
       <div className="flex items-center justify-between gap-4">
         <div>
           <div className="font-medium">
+            {order.queueNumber && <span className="mr-1.5 text-primary">#{order.queueNumber}</span>}
             {order.counter?.name ?? order.guestName ?? "Walk-in"}
             {order.guestId && <span className="ml-1.5 text-[10px] font-normal text-primary">· known guest</span>}
+            {order.isOnHold && <span className="ml-1.5 px-1.5 py-0.5 text-[9px] uppercase tracking-wide font-medium bg-destructive/15 text-destructive">On hold</span>}
           </div>
-          <div className="text-[11px] text-subtle">
-            {order.items.map((i) => `${i.quantity}× ${i.menuItem?.name ?? "Item"}${i.variantName ? ` (${i.variantName})` : ""}`).join(", ")} ·{" "}
-            {currency(orderTotal(order))}
-          </div>
+          <div className="mt-0.5 text-[11px] text-subtle">Total: {currency(orderTotal(order))}</div>
         </div>
         <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[order.status]}`}>{STATUS_LABEL[order.status]}</span>
       </div>
+
+      {(() => {
+        const canVoidLines = !["PAID", "VOIDED", "CANCELLED"].includes(order.status) && !(payable && (balance.data?.totalPaid ?? 0) > 0);
+        return (
+          <ul className="mt-1.5 space-y-0.5 text-[11px] text-subtle">
+            {order.items.map((item) => (
+              <li key={item.id} className={`flex items-center justify-between gap-1.5 ${item.voidedAt ? "line-through opacity-50" : ""}`}>
+                <span>
+                  {item.quantity}× {item.comboId ? item.comboName : item.menuItem?.name ?? "Item"}
+                  {item.variantName && ` (${item.variantName})`}
+                  {(item.modifiers ?? []).length > 0 && ` (${item.modifiers.map((m) => m.name).join(", ")})`}
+                </span>
+                {canVoidLines && !item.voidedAt && (
+                  <button onClick={() => doVoidItem.mutate(item.id)} className="shrink-0 text-destructive hover:underline">
+                    void
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        );
+      })()}
 
       {payable && due !== undefined && (
         <div className="mt-2 flex items-center justify-between text-[11px]">
@@ -561,8 +643,52 @@ function CoffeeShopOrderRow({
         </div>
       )}
 
+      {holdOpen && (
+        <div className="mt-2 flex items-center gap-1.5">
+          <Input placeholder="Reason (optional)" className="h-7 text-[11px]" value={holdReason} onChange={(e) => setHoldReasonState(e.target.value)} />
+          <button onClick={() => doHold.mutate()} disabled={doHold.isPending} className="btn-primary shrink-0 text-[11px] px-2 py-1 disabled:opacity-50">
+            Confirm hold
+          </button>
+        </div>
+      )}
+
+      {mergeOpen && (
+        <div className="mt-2 flex items-center gap-1.5">
+          <Select value={mergeTargetId} onValueChange={setMergeTargetId}>
+            <SelectTrigger className="h-7 text-[11px]">
+              <SelectValue placeholder="Merge into which order?" />
+            </SelectTrigger>
+            <SelectContent>
+              {mergeCandidates.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.counter?.name ?? c.guestName ?? "Walk-in"}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <button onClick={() => doMerge.mutate()} disabled={!mergeTargetId || doMerge.isPending} className="btn-primary shrink-0 text-[11px] px-2 py-1 disabled:opacity-50">
+            Merge
+          </button>
+        </div>
+      )}
+
       <div className="mt-3 flex flex-wrap gap-1.5">
-        {order.status === "OPEN" && (
+        {order.status === "OPEN" && !order.isOnHold && (
+          <button onClick={() => setHoldOpen((v) => !v)} className={holdOpen ? "btn-primary text-[11px] px-2 py-1" : "btn-ghost text-[11px] px-2 py-1"}>
+            Hold
+          </button>
+        )}
+        {order.status === "OPEN" && order.isOnHold && (
+          <button onClick={() => doResume.mutate()} disabled={doResume.isPending} className="btn-primary text-[11px] px-2 py-1 disabled:opacity-50">
+            Resume
+          </button>
+        )}
+        {isOpenTab && mergeCandidates.length > 0 && (
+          <button onClick={() => setMergeOpen((v) => !v)} className={mergeOpen ? "btn-primary text-[11px] px-2 py-1" : "btn-ghost text-[11px] px-2 py-1"}>
+            Merge
+          </button>
+        )}
+        {order.status === "OPEN" && !order.isOnHold && (
           <button onClick={onStartPreparing} className="btn-ghost text-[11px] px-2 py-1">
             Start preparing
           </button>

@@ -14,8 +14,10 @@ import {
   listTherapists,
   updateTherapist,
   setTherapistAvailability,
+  linkTherapistToStaff,
   type SpaTherapist,
 } from "@/lib/api/spaTherapists";
+import { listStaff } from "@/lib/api/staff";
 import { ApiError } from "@/lib/api/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
@@ -34,6 +36,11 @@ function TherapistsPage() {
   const therapists = useQuery({
     queryKey: ["spa", "therapists", filterPropertyId],
     queryFn: listTherapists,
+    enabled: isReady,
+  });
+  const staff = useQuery({
+    queryKey: ["staff", filterPropertyId],
+    queryFn: () => listStaff(filterPropertyId),
     enabled: isReady,
   });
   const [name, setName] = useState("");
@@ -75,6 +82,14 @@ function TherapistsPage() {
     },
     onError,
   });
+  const linkStaff = useMutation({
+    mutationFn: ({ id, staffId }: { id: string; staffId: string | null }) => linkTherapistToStaff(id, staffId),
+    onSuccess: () => {
+      toast.success("Staff link updated");
+      invalidate();
+    },
+    onError,
+  });
 
   if (isLoading || !isReady) {
     return (
@@ -85,6 +100,7 @@ function TherapistsPage() {
   }
 
   const rows = therapists.data ?? [];
+  const staffRows = staff.data ?? [];
 
   return (
     <OpsShell brand="Hospitality" role={`Spa · ${user!.email}`} items={navItems} propertySwitcher>
@@ -149,6 +165,21 @@ function TherapistsPage() {
                         ))}
                       </div>
                     )}
+                    <label className="mt-2 flex items-center gap-2 text-[11px] text-subtle">
+                      <span>Staff record:</span>
+                      <select
+                        value={therapist.staffId ?? ""}
+                        onChange={(e) => linkStaff.mutate({ id: therapist.id, staffId: e.target.value || null })}
+                        className="border border-hairline bg-background px-1.5 py-0.5"
+                      >
+                        <option value="">Not linked (no login/workforce tracking)</option>
+                        {staffRows.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.fullName}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                   </div>
                   <div className="flex items-center gap-2">
                     <Dialog>

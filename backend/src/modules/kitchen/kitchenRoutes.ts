@@ -21,6 +21,14 @@ import {
   payKitchenOrder,
   applyKitchenOrderDiscount,
   voidKitchenOrder,
+  voidOrderItem,
+  OrderItemAlreadyVoidedError,
+  holdOrder,
+  resumeOrder,
+  OrderNotHoldableError,
+  OrderNotOnHoldError,
+  mergeOrders,
+  OrderNotMergeableError,
   getOrderBalance,
   assignKitchenOrder,
   transferKitchenOrderTable,
@@ -52,7 +60,7 @@ import { InvalidKitchenOrderTransitionError } from "./kitchenOrderStateMachine.j
 import { listKitchenStations, createKitchenStation, updateKitchenStation, deleteKitchenStation } from "./kitchenStationService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
-import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { requirePermission, requireAnyPermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, resolvePropertyOrRespond, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
 
@@ -467,7 +475,7 @@ router.patch(
   "/kitchen-orders/:id/discount",
   requireAuth,
   attachPropertyContext,
-  requirePermission("kitchen_manage"),
+  requireAnyPermission("kitchen_manage", "restaurant.pos.discount"),
   asyncHandler(async (req, res) => {
     const parsed = applyDiscountSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -590,7 +598,7 @@ router.patch(
   "/kitchen-orders/:id/void",
   requireAuth,
   attachPropertyContext,
-  requirePermission("kitchen_manage"),
+  requireAnyPermission("kitchen_manage", "restaurant.pos.void"),
   asyncHandler(async (req, res) => {
     const parsed = voidKitchenOrderSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
@@ -603,6 +611,120 @@ router.patch(
       res.json(order);
     } catch (error) {
       if (error instanceof OrderNotVoidableError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Order not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const voidOrderItemSchema = z.object({ reason: z.string().optional() });
+
+router.patch(
+  "/kitchen-orders/:id/items/:itemId/void",
+  requireAuth,
+  attachPropertyContext,
+  requireAnyPermission("kitchen_manage", "restaurant.pos.void"),
+  asyncHandler(async (req, res) => {
+    const parsed = voidOrderItemSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const voidedByStaffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
+      const item = await voidOrderItem(req.auth!.tenantId, req.params.id, req.params.itemId, { ...parsed.data, voidedByStaffId }, req.propertyContext?.propertyId);
+      res.json(item);
+    } catch (error) {
+      if (error instanceof OrderItemAlreadyVoidedError || error instanceof DiscountAfterPaymentError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Order or line not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const holdOrderSchema = z.object({ reason: z.string().optional() });
+
+router.patch(
+  "/kitchen-orders/:id/hold",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("kitchen_orders"),
+  asyncHandler(async (req, res) => {
+    const parsed = holdOrderSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const order = await holdOrder(req.auth!.tenantId, req.params.id, parsed.data.reason, req.propertyContext?.propertyId);
+      res.json(order);
+    } catch (error) {
+      if (error instanceof OrderNotHoldableError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Order not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.patch(
+  "/kitchen-orders/:id/resume",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("kitchen_orders"),
+  asyncHandler(async (req, res) => {
+    try {
+      const order = await resumeOrder(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
+      res.json(order);
+    } catch (error) {
+      if (error instanceof OrderNotOnHoldError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Order not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const mergeOrdersSchema = z.object({ targetOrderId: z.string().min(1) });
+
+router.patch(
+  "/kitchen-orders/:id/merge",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("kitchen_manage"),
+  asyncHandler(async (req, res) => {
+    const parsed = mergeOrdersSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const order = await mergeOrders(req.auth!.tenantId, req.params.id, parsed.data.targetOrderId, req.propertyContext?.propertyId);
+      res.json(order);
+    } catch (error) {
+      if (error instanceof OrderNotMergeableError) {
         res.status(409).json({ error: error.message });
         return;
       }

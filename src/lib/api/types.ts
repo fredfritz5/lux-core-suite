@@ -420,6 +420,12 @@ export interface MenuItem {
   name: string;
   description: string | null;
   price: string;
+  // EPIC 1 gap-closure — base-level fields; an item WITH variants still
+  // lets each variant override these individually.
+  sku: string | null;
+  costPrice: string | null;
+  prepTimeMinutes: number | null;
+  dietaryTags: string[];
   isActive: boolean;
   available: boolean;
   isGuestVisible: boolean;
@@ -461,6 +467,11 @@ export interface KitchenOrderItem {
   stationName: string | null;
   quantity: number;
   unitPrice: string;
+  // EPIC 1 gap-closure — a voided LINE, distinct from voiding the whole
+  // order (KitchenOrder.voidedAt below).
+  voidedAt: string | null;
+  voidedByStaffId: string | null;
+  voidReason: string | null;
   menuItem?: MenuItem | null;
   options?: KitchenOrderItemOption[];
   comboSelections?: KitchenOrderItemComboSelection[];
@@ -474,6 +485,7 @@ export interface KitchenOrder {
   propertyId: string;
   roomId: string | null;
   restaurantTableId: string | null;
+  reservationId: string | null;
   guestName: string;
   // Restaurant Business Unit Program, Phase 12.
   guestId: string | null;
@@ -486,6 +498,12 @@ export interface KitchenOrder {
   discountedByStaffId: string | null;
   voidReason: string | null;
   voidedByStaffId: string | null;
+  // EPIC 1 gap-closure — a layered "parked" flag, not a status value; see
+  // backend schema.prisma's own comment on KitchenOrder.isOnHold.
+  isOnHold: boolean;
+  holdReason: string | null;
+  heldAt: string | null;
+  mergedIntoOrderId: string | null;
   takenByStaffId: string | null;
   assignedToStaffId: string | null;
   createdAt: string;
@@ -789,7 +807,7 @@ export interface LostFoundItem {
 
 export type InventoryCategory = "LINENS" | "TOILETRIES" | "CLEANING_SUPPLIES" | "FOOD_BEVERAGE" | "OFFICE_SUPPLIES" | "OTHER";
 export type InventoryMovementType = "RECEIVED" | "CONSUMED" | "ADJUSTED" | "WASTAGE";
-export type InventoryDepartment = "HOUSEKEEPING" | "KITCHEN" | "LAUNDRY" | "FRONT_DESK" | "OTHER";
+export type InventoryDepartment = "HOUSEKEEPING" | "KITCHEN" | "LAUNDRY" | "FRONT_DESK" | "BAR" | "COFFEE_SHOP" | "OTHER";
 
 export interface InventoryItem {
   id: string;
@@ -802,6 +820,10 @@ export interface InventoryItem {
   parLevel: string;
   reorderQuantity: string | null;
   supplierId: string | null;
+  // EPIC 1 gap-closure — which Business Unit owns this stock item
+  // ("restaurant"/"bar"/"coffee_shop"/etc.), null for pre-existing/
+  // ungrouped stock (Housekeeping/Laundry/Front Desk).
+  businessUnitId: string | null;
   createdAt: string;
   supplier?: Supplier | null;
 }
@@ -817,6 +839,7 @@ export interface InventoryMovement {
   recordedByUserId: string | null;
   createdAt: string;
   recordedBy?: { id: string; email: string } | null;
+  item?: { id: string; name: string; unit: string };
 }
 
 export type ShiftPeriod = "MORNING" | "AFTERNOON" | "NIGHT";

@@ -8,7 +8,7 @@ import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
 import { listAreas, listTables, listSeats } from "@/lib/api/bar";
-import { listDrinks } from "@/lib/api/barDrinks";
+import { listDrinks, type BarDrink } from "@/lib/api/barDrinks";
 import { listItemVariants } from "@/lib/api/pricing";
 import {
   listBarOrders,
@@ -22,10 +22,16 @@ import {
   payBarOrder,
   voidBarOrder,
   splitBarOrder,
+  voidBarOrderItem,
+  holdBarOrder,
+  resumeBarOrder,
+  mergeBarOrders,
   type BarOrder,
   type BarOrderStatus,
   type CreateBarOrderItemInput,
 } from "@/lib/api/barOrders";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
 import { Input } from "@/components/ui/input";
@@ -54,7 +60,11 @@ const STATUS_TONE: Record<BarOrderStatus, string> = {
 };
 
 function orderTotal(order: BarOrder) {
-  return order.items.reduce((sum, item) => sum + Number(item.unitPrice) * item.quantity, 0);
+  return order.items.reduce((sum, item) => {
+    if (item.voidedAt) return sum;
+    const modifiersTotal = (item.modifiers ?? []).reduce((s, m) => s + Number(m.priceDelta), 0);
+    return sum + (Number(item.unitPrice) + modifiersTotal) * item.quantity;
+  }, 0);
 }
 
 function BarOrdersPage() {
@@ -65,6 +75,7 @@ function BarOrdersPage() {
 
   const areas = useQuery({ queryKey: ["bar", "areas", filterPropertyId], queryFn: listAreas, enabled: isReady });
   const tables = useQuery({ queryKey: ["bar", "tables", filterPropertyId], queryFn: () => listTables(), enabled: isReady });
+  const seats = useQuery({ queryKey: ["bar", "seats", filterPropertyId], queryFn: () => listSeats(), enabled: isReady });
   const drinks = useQuery({ queryKey: ["bar", "drinks", "", filterPropertyId], queryFn: () => listDrinks(), enabled: isReady });
   const orders = useQuery({ queryKey: ["bar", "orders", filterPropertyId], queryFn: listBarOrders, enabled: isReady });
 
@@ -72,11 +83,13 @@ function BarOrdersPage() {
   const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
 
   const [tableId, setTableId] = useState("");
+  const [seatId, setSeatId] = useState("");
   const [guestName, setGuestName] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
-  const [cart, setCart] = useState<{ key: string; drinkId: string; variantId?: string; name: string; quantity: number; unitPrice: number }[]>([]);
+  const [cart, setCart] = useState<{ key: string; drinkId: string; variantId?: string; modifierIds: string[]; name: string; quantity: number; unitPrice: number }[]>([]);
   const [drinkToAdd, setDrinkToAdd] = useState("");
   const [variantToAdd, setVariantToAdd] = useState("");
+  const [modifiersToAdd, setModifiersToAdd] = useState<string[]>([]);
 
   const variantsForDrink = useQuery({
     queryKey: ["item-variants", "bar_drink", drinkToAdd],
@@ -88,13 +101,15 @@ function BarOrdersPage() {
     mutationFn: () =>
       createBarOrder({
         tableId: tableId || undefined,
+        seatId: seatId || undefined,
         guestName: guestName || undefined,
         guestPhone: guestPhone || undefined,
-        items: cart.map((c) => ({ drinkId: c.drinkId, variantId: c.variantId, quantity: c.quantity })),
+        items: cart.map((c) => ({ drinkId: c.drinkId, variantId: c.variantId, modifierIds: c.modifierIds.length > 0 ? c.modifierIds : undefined, quantity: c.quantity })),
       }),
     onSuccess: () => {
       toast.success("Order created");
       setTableId("");
+      setSeatId("");
       setGuestName("");
       setGuestPhone("");
       setCart([]);
@@ -117,20 +132,32 @@ function BarOrdersPage() {
 
   const areaRows = areas.data ?? [];
   const tableRows = tables.data ?? [];
+  const seatRows = seats.data ?? [];
   const drinkRows = drinks.data ?? [];
   const orderRows = orders.data ?? [];
   const variantRows = variantsForDrink.data ?? [];
+
+const selectedDrink = drinkRows.find((d) => d.id === drinkToAdd);
+  const modifierGroupsForSelectedDrink = (selectedDrink?.modifierLinks ?? []).map((l) => l.modifierGroup);
 
   const addToCart = () => {
     if (!drinkToAdd) return;
     const drink = drinkRows.find((d) => d.id === drinkToAdd);
     if (!drink) return;
     const variant = variantRows.find((v) => v.id === variantToAdd);
-    const unitPrice = variant ? Number(variant.priceOverride) : Number(drink.price);
-    const name = variant ? `${drink.name} (${variant.name})` : drink.name;
-    setCart((prev) => [...prev, { key: `${drinkToAdd}-${variantToAdd}-${Date.now()}`, drinkId: drinkToAdd, variantId: variantToAdd || undefined, name, quantity: 1, unitPrice }]);
+    const allModifiers = modifierGroupsForSelectedDrink.flatMap((g) => g.modifiers);
+    const selectedModifiers = allModifiers.filter((m) => modifiersToAdd.includes(m.id));
+    const modifiersTotal = selectedModifiers.reduce((sum, m) => sum + Number(m.priceDelta), 0);
+    const unitPrice = (variant ? Number(variant.priceOverride) : Number(drink.price)) + modifiersTotal;
+    const modNames = selectedModifiers.map((m) => m.name).join(", ");
+    const name = [drink.name, variant?.name, modNames].filter(Boolean).join(" — ");
+    setCart((prev) => [
+      ...prev,
+      { key: `${drinkToAdd}-${variantToAdd}-${Date.now()}`, drinkId: drinkToAdd, variantId: variantToAdd || undefined, modifierIds: modifiersToAdd, name, quantity: 1, unitPrice },
+    ]);
     setDrinkToAdd("");
     setVariantToAdd("");
+    setModifiersToAdd([]);
   };
   const removeFromCart = (key: string) => setCart((prev) => prev.filter((i) => i.key !== key));
   const cartTotal = cart.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
@@ -155,20 +182,36 @@ function BarOrdersPage() {
             }}
             className="grid gap-4 p-6"
           >
-            <label className="grid gap-1.5 text-sm">
-              <span className="text-subtle">Table (optional)</span>
-              <select value={tableId} onChange={(e) => setTableId(e.target.value)} className="border border-hairline bg-background px-3 py-2">
-                <option value="">Walk-in / no table</option>
-                {tableRows.map((t) => {
-                  const area = areaRows.find((a) => a.id === t.areaId);
-                  return (
-                    <option key={t.id} value={t.id}>
-                      {area ? `${area.name} — ${t.name}` : t.name}
-                    </option>
-                  );
-                })}
-              </select>
-            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="grid gap-1.5 text-sm">
+                <span className="text-subtle">Table (optional)</span>
+                <select value={tableId} onChange={(e) => setTableId(e.target.value)} className="border border-hairline bg-background px-3 py-2">
+                  <option value="">No table</option>
+                  {tableRows.map((t) => {
+                    const area = areaRows.find((a) => a.id === t.areaId);
+                    return (
+                      <option key={t.id} value={t.id}>
+                        {area ? `${area.name} — ${t.name}` : t.name}
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
+              <label className="grid gap-1.5 text-sm">
+                <span className="text-subtle">Seat (optional)</span>
+                <select value={seatId} onChange={(e) => setSeatId(e.target.value)} className="border border-hairline bg-background px-3 py-2">
+                  <option value="">No seat</option>
+                  {seatRows.map((s) => {
+                    const area = areaRows.find((a) => a.id === s.areaId);
+                    return (
+                      <option key={s.id} value={s.id}>
+                        {area ? `${area.name} — ${s.name}` : s.name}
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <label className="grid gap-1.5 text-sm">
                 <span className="text-subtle">Guest name</span>
@@ -211,6 +254,25 @@ function BarOrdersPage() {
                     </option>
                   ))}
                 </select>
+              )}
+              {drinkToAdd && modifierGroupsForSelectedDrink.length > 0 && (
+                <div className="mt-1.5 grid gap-1.5 border border-hairline p-2">
+                  {modifierGroupsForSelectedDrink.map((group) => (
+                    <div key={group.id}>
+                      <div className="text-[10px] uppercase tracking-wide text-subtle">{group.name}</div>
+                      {group.modifiers.map((m) => (
+                        <label key={m.id} className="flex items-center gap-1.5 text-xs">
+                          <Checkbox
+                            checked={modifiersToAdd.includes(m.id)}
+                            onCheckedChange={(v) => setModifiersToAdd((prev) => (v ? [...prev, m.id] : prev.filter((id) => id !== m.id)))}
+                          />
+                          {m.name}
+                          {Number(m.priceDelta) > 0 && ` (+${currency(Number(m.priceDelta))})`}
+                        </label>
+                      ))}
+                    </div>
+                  ))}
+                </div>
               )}
               {cart.length > 0 && (
                 <div className="mt-3 grid gap-1.5">
@@ -255,6 +317,7 @@ function BarOrdersPage() {
                   key={order.id}
                   order={order}
                   drinks={drinkRows}
+                  mergeCandidates={orderRows.filter((c) => c.id !== order.id && !["PAID", "VOIDED", "CANCELLED"].includes(c.status))}
                   onStartPreparing={() => startPreparing.mutate(order.id)}
                   onMarkServed={() => markServed.mutate(order.id)}
                   onCancel={() => cancel.mutate(order.id)}
@@ -272,13 +335,15 @@ function BarOrdersPage() {
 function BarOrderRow({
   order,
   drinks,
+  mergeCandidates,
   onStartPreparing,
   onMarkServed,
   onCancel,
   onChanged,
 }: {
   order: BarOrder;
-  drinks: { id: string; name: string; price: string }[];
+  drinks: BarDrink[];
+  mergeCandidates: BarOrder[];
   onStartPreparing: () => void;
   onMarkServed: () => void;
   onCancel: () => void;
@@ -297,9 +362,20 @@ function BarOrderRow({
   const [drinkToAdd, setDrinkToAdd] = useState("");
   const [splitMode, setSplitMode] = useState(false);
   const [splitItemIds, setSplitItemIds] = useState<string[]>([]);
+  const [holdOpen, setHoldOpen] = useState(false);
+  const [holdReason, setHoldReasonState] = useState("");
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [mergeTargetId, setMergeTargetId] = useState("");
 
   const balance = useQuery({ queryKey: ["bar-order-balance", order.id], queryFn: () => getBarOrderBalance(order.id), enabled: payable });
-  const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
+  // Refetch on error, not just success — a 409 usually means the order's
+  // real state moved out from under this card (e.g. voided elsewhere);
+  // without this the card keeps showing a now-invalid action that just
+  // 409s again on every retry.
+  const onError = (error: unknown) => {
+    toast.error(error instanceof ApiError ? error.message : "That action failed.");
+    onChanged();
+  };
   const refreshBalance = () => balance.refetch();
 
   const applyDiscount = useMutation({
@@ -368,6 +444,47 @@ function BarOrderRow({
     onError,
   });
 
+  const doHold = useMutation({
+    mutationFn: () => holdBarOrder(order.id, { reason: holdReason || undefined }),
+    onSuccess: () => {
+      toast.success("Tab put on hold");
+      setHoldOpen(false);
+      setHoldReasonState("");
+      onChanged();
+    },
+    onError,
+  });
+
+  const doResume = useMutation({
+    mutationFn: () => resumeBarOrder(order.id),
+    onSuccess: () => {
+      toast.success("Tab resumed");
+      onChanged();
+    },
+    onError,
+  });
+
+  const doVoidItem = useMutation({
+    mutationFn: (itemId: string) => voidBarOrderItem(order.id, itemId, {}),
+    onSuccess: () => {
+      toast.success("Line voided");
+      onChanged();
+      refreshBalance();
+    },
+    onError,
+  });
+
+  const doMerge = useMutation({
+    mutationFn: () => mergeBarOrders(order.id, mergeTargetId),
+    onSuccess: () => {
+      toast.success("Tab merged");
+      setMergeOpen(false);
+      setMergeTargetId("");
+      onChanged();
+    },
+    onError,
+  });
+
   const due = balance.data?.balance;
   const isOpenTab = order.status === "OPEN" || order.status === "PREPARING" || order.status === "SERVED";
 
@@ -378,13 +495,34 @@ function BarOrderRow({
           <div className="font-medium">
             {order.table?.name ?? order.guestName ?? "Walk-in"}
             {order.guestId && <span className="ml-1.5 text-[10px] font-normal text-primary">· known guest</span>}
+            {order.isOnHold && <span className="ml-1.5 px-1.5 py-0.5 text-[9px] uppercase tracking-wide font-medium bg-destructive/15 text-destructive">On hold</span>}
           </div>
-          <div className="text-[11px] text-subtle">
-            {order.items.map((i) => `${i.quantity}× ${i.drink?.name ?? "Drink"}${i.variantName ? ` (${i.variantName})` : ""}`).join(", ")} · {currency(orderTotal(order))}
-          </div>
+          <div className="mt-0.5 text-[11px] text-subtle">Total: {currency(orderTotal(order))}</div>
         </div>
         <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[order.status]}`}>{STATUS_LABEL[order.status]}</span>
       </div>
+
+      {(() => {
+        const canVoidLines = !["PAID", "VOIDED", "CANCELLED"].includes(order.status) && !(payable && (balance.data?.totalPaid ?? 0) > 0);
+        return (
+          <ul className="mt-1.5 space-y-0.5 text-[11px] text-subtle">
+            {order.items.map((item) => (
+              <li key={item.id} className={`flex items-center justify-between gap-1.5 ${item.voidedAt ? "line-through opacity-50" : ""}`}>
+                <span>
+                  {item.quantity}× {item.comboId ? item.comboName : item.drink?.name ?? "Drink"}
+                  {item.variantName && ` (${item.variantName})`}
+                  {(item.modifiers ?? []).length > 0 && ` (${(item.modifiers ?? []).map((m) => m.name).join(", ")})`}
+                </span>
+                {canVoidLines && !item.voidedAt && (
+                  <button onClick={() => doVoidItem.mutate(item.id)} className="shrink-0 text-destructive hover:underline">
+                    void
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        );
+      })()}
 
       {payable && due !== undefined && (
         <div className="mt-2 flex items-center justify-between text-[11px]">
@@ -481,8 +619,52 @@ function BarOrderRow({
         </div>
       )}
 
+      {holdOpen && (
+        <div className="mt-2 flex items-center gap-1.5">
+          <Input placeholder="Reason (optional)" className="h-7 text-[11px]" value={holdReason} onChange={(e) => setHoldReasonState(e.target.value)} />
+          <button onClick={() => doHold.mutate()} disabled={doHold.isPending} className="btn-primary shrink-0 text-[11px] px-2 py-1 disabled:opacity-50">
+            Confirm hold
+          </button>
+        </div>
+      )}
+
+      {mergeOpen && (
+        <div className="mt-2 flex items-center gap-1.5">
+          <Select value={mergeTargetId} onValueChange={setMergeTargetId}>
+            <SelectTrigger className="h-7 text-[11px]">
+              <SelectValue placeholder="Merge into which tab?" />
+            </SelectTrigger>
+            <SelectContent>
+              {mergeCandidates.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.table?.name ?? c.guestName ?? "Walk-in"}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <button onClick={() => doMerge.mutate()} disabled={!mergeTargetId || doMerge.isPending} className="btn-primary shrink-0 text-[11px] px-2 py-1 disabled:opacity-50">
+            Merge
+          </button>
+        </div>
+      )}
+
       <div className="mt-3 flex flex-wrap gap-1.5">
-        {order.status === "OPEN" && (
+        {order.status === "OPEN" && !order.isOnHold && (
+          <button onClick={() => setHoldOpen((v) => !v)} className={holdOpen ? "btn-primary text-[11px] px-2 py-1" : "btn-ghost text-[11px] px-2 py-1"}>
+            Hold
+          </button>
+        )}
+        {order.status === "OPEN" && order.isOnHold && (
+          <button onClick={() => doResume.mutate()} disabled={doResume.isPending} className="btn-primary text-[11px] px-2 py-1 disabled:opacity-50">
+            Resume
+          </button>
+        )}
+        {isOpenTab && mergeCandidates.length > 0 && (
+          <button onClick={() => setMergeOpen((v) => !v)} className={mergeOpen ? "btn-primary text-[11px] px-2 py-1" : "btn-ghost text-[11px] px-2 py-1"}>
+            Merge
+          </button>
+        )}
+        {order.status === "OPEN" && !order.isOnHold && (
           <button onClick={onStartPreparing} className="btn-ghost text-[11px] px-2 py-1">
             Start preparing
           </button>

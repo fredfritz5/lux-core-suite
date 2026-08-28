@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../../shared/db/prisma.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { getRole } from "../roles/roleService.js";
+import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 
 // Phase D3.1 (Business Unit Operational Completeness Program) — Staff is
 // the real workforce entity; User is login access, now optional and
@@ -84,12 +85,25 @@ interface UpdateStaffInput {
   responsibilities?: string[];
 }
 
-export function updateStaff(tenantId: string, id: string, input: UpdateStaffInput) {
-  return withTenant(tenantId, (tx) => tx.staff.update({ where: { id }, data: input, include: staffInclude }));
+export async function updateStaff(tenantId: string, id: string, input: UpdateStaffInput, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const existing = await tx.staff.findUniqueOrThrow({ where: { id }, select: { primaryPropertyId: true } });
+    assertPropertyContextMatch(existing.primaryPropertyId, contextPropertyId);
+    return tx.staff.update({ where: { id }, data: input, include: staffInclude });
+  });
 }
 
-export function updateStaffStatus(tenantId: string, id: string, employmentStatus: "ACTIVE" | "ON_LEAVE" | "TERMINATED") {
-  return withTenant(tenantId, (tx) => tx.staff.update({ where: { id }, data: { employmentStatus }, include: staffInclude }));
+export async function updateStaffStatus(
+  tenantId: string,
+  id: string,
+  employmentStatus: "ACTIVE" | "ON_LEAVE" | "TERMINATED",
+  contextPropertyId?: string,
+) {
+  return withTenant(tenantId, async (tx) => {
+    const existing = await tx.staff.findUniqueOrThrow({ where: { id }, select: { primaryPropertyId: true } });
+    assertPropertyContextMatch(existing.primaryPropertyId, contextPropertyId);
+    return tx.staff.update({ where: { id }, data: { employmentStatus }, include: staffInclude });
+  });
 }
 
 // Grants system access to an existing Staff record — creates the User,
@@ -102,10 +116,12 @@ export async function grantSystemAccess(
   tenantId: string,
   staffId: string,
   input: { email: string; password: string; role: string },
+  contextPropertyId?: string,
 ) {
   const staff = await withTenant(tenantId, (tx) =>
-    tx.staff.findUniqueOrThrow({ where: { id: staffId }, select: { id: true, userId: true, fullName: true } }),
+    tx.staff.findUniqueOrThrow({ where: { id: staffId }, select: { id: true, userId: true, fullName: true, primaryPropertyId: true } }),
   );
+  assertPropertyContextMatch(staff.primaryPropertyId, contextPropertyId);
   if (staff.userId) throw new StaffAlreadyHasAccountError();
 
   const role = await getRole(tenantId, input.role);

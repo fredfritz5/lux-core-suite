@@ -598,6 +598,87 @@ export async function cancelOrder(tenantId: string, orderId: string, contextProp
   });
 }
 
+export class OrderNotHoldableError extends Error {
+  constructor() {
+    super("Only a newly-taken order (not yet sent to the kitchen) can be put on hold.");
+  }
+}
+
+export class OrderNotOnHoldError extends Error {
+  constructor() {
+    super("This order isn't on hold.");
+  }
+}
+
+// EPIC 1 gap-closure — parks a ticket a waiter has started building but
+// isn't ready to send to the kitchen yet (e.g. the guest is still
+// deciding). Deliberately narrow: only reachable from PENDING, the state
+// an order is in immediately after createKitchenOrder and before
+// startPreparing has been called — an order the kitchen has already
+// started on can't be "held" without confusing whoever's cooking it.
+// isOnHold is a layered flag, not a status transition (see schema.prisma),
+// so status itself never changes here.
+export async function holdOrder(tenantId: string, orderId: string, reason: string | undefined, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const order = await tx.kitchenOrder.findUniqueOrThrow({ where: { id: orderId } });
+    assertPropertyContextMatch(order.propertyId, contextPropertyId);
+    if (order.status !== "PENDING" || order.isOnHold) {
+      throw new OrderNotHoldableError();
+    }
+    return tx.kitchenOrder.update({ where: { id: orderId }, data: { isOnHold: true, holdReason: reason, heldAt: new Date() } });
+  });
+}
+
+export async function resumeOrder(tenantId: string, orderId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const order = await tx.kitchenOrder.findUniqueOrThrow({ where: { id: orderId } });
+    assertPropertyContextMatch(order.propertyId, contextPropertyId);
+    if (!order.isOnHold) {
+      throw new OrderNotOnHoldError();
+    }
+    return tx.kitchenOrder.update({ where: { id: orderId }, data: { isOnHold: false, holdReason: null } });
+  });
+}
+
+export class OrderNotMergeableError extends Error {
+  constructor() {
+    super("Only two open orders (not paid, voided, or cancelled) at the same property can be merged.");
+  }
+}
+
+// EPIC 1 gap-closure — folds sourceOrderId's line items into
+// targetOrderId (e.g. two tables' parties decide to pay together), then
+// closes the source out as CANCELLED with zero items of its own —
+// mergedIntoOrderId is purely an audit trail pointing at where they went.
+// Reassigning KitchenOrderItem rows directly (rather than re-creating
+// them) preserves every line's own price snapshot, options, combo
+// selections, and ingredient-consumption records untouched — the merge
+// changes only which order a line belongs to, nothing about what was
+// actually ordered or its stock impact.
+export async function mergeOrders(tenantId: string, sourceOrderId: string, targetOrderId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const [source, target] = await Promise.all([
+      tx.kitchenOrder.findUniqueOrThrow({ where: { id: sourceOrderId } }),
+      tx.kitchenOrder.findUniqueOrThrow({ where: { id: targetOrderId } }),
+    ]);
+    assertPropertyContextMatch(source.propertyId, contextPropertyId);
+    assertPropertyContextMatch(target.propertyId, contextPropertyId);
+    const closedStatuses: KitchenOrderStatus[] = ["PAID", "VOIDED", "CANCELLED"];
+    if (source.id === target.id || source.propertyId !== target.propertyId || closedStatuses.includes(source.status) || closedStatuses.includes(target.status)) {
+      throw new OrderNotMergeableError();
+    }
+
+    await tx.kitchenOrderItem.updateMany({ where: { kitchenOrderId: sourceOrderId }, data: { kitchenOrderId: targetOrderId } });
+    await tx.kitchenOrderItemConsumption.updateMany({ where: { kitchenOrderId: sourceOrderId }, data: { kitchenOrderId: targetOrderId } });
+    await tx.kitchenOrder.update({ where: { id: sourceOrderId }, data: { status: "CANCELLED", mergedIntoOrderId: targetOrderId } });
+
+    return tx.kitchenOrder.findUniqueOrThrow({
+      where: { id: targetOrderId },
+      include: { items: { include: { menuItem: true, options: true, combo: true, comboSelections: true } } },
+    });
+  });
+}
+
 // Phase D2 (Restaurant/Kitchen unification) — settles a walk-in/dine-in
 // order directly through the generalized Payment model, the same "Master
 // POS" pattern barOrderService.payBarOrder established. Deliberately
@@ -661,7 +742,10 @@ async function getKitchenOrderBalance(tx: Prisma.TransactionClient, tenantId: st
   // convention as folioService.getReservationFolio and
   // coffeeShopOrderService.payCoffeeShopOrder, both of which already
   // included option/modifier deltas correctly.
+  // EPIC 1 gap-closure — a voided line contributes nothing, same as if it
+  // were never ordered at all.
   const subtotal = order.items.reduce((sum, item) => {
+    if (item.voidedAt) return sum;
     const optionsTotal = item.options.reduce((s, o) => s + Number(o.priceDelta), 0);
     return sum + (Number(item.unitPrice) + optionsTotal) * item.quantity;
   }, 0);
@@ -1024,6 +1108,50 @@ export async function voidKitchenOrder(
       data: { status: "VOIDED", voidReason: input.reason, voidedByStaffId: input.voidedByStaffId, voidedAt: new Date() },
     });
     await reverseRecipeConsumptionForOrder(tx, tenantId, orderId, order.propertyId, `Reversed: Kitchen Order ${orderId} voided`);
+    return updated;
+  });
+}
+
+export class OrderItemAlreadyVoidedError extends Error {
+  constructor() {
+    super("This line is already voided.");
+  }
+}
+
+// EPIC 1 gap-closure — voids ONE line on an order (a guest changes their
+// mind about one item, a kitchen mistake), distinct from voiding the
+// whole order. Restricted to before the order's first payment, same rule
+// applyKitchenOrderDiscount already enforces — reconciling a per-line
+// void against a partially-paid split bill has no obvious single right
+// answer, so it's simply not attempted here.
+export async function voidOrderItem(
+  tenantId: string,
+  orderId: string,
+  itemId: string,
+  input: { reason?: string; voidedByStaffId?: string },
+  contextPropertyId?: string,
+) {
+  return withTenant(tenantId, async (tx) => {
+    const { order, totalPaid } = await getKitchenOrderBalance(tx, tenantId, orderId);
+    assertPropertyContextMatch(order.propertyId, contextPropertyId);
+    if (totalPaid > 0) {
+      throw new DiscountAfterPaymentError();
+    }
+    const item = order.items.find((i) => i.id === itemId);
+    if (!item) throw new OrderItemAlreadyVoidedError();
+    if (item.voidedAt) throw new OrderItemAlreadyVoidedError();
+
+    const updated = await tx.kitchenOrderItem.update({
+      where: { id: itemId },
+      data: { voidedAt: new Date(), voidedByStaffId: input.voidedByStaffId, voidReason: input.reason },
+    });
+
+    const consumptions = await tx.kitchenOrderItemConsumption.findMany({ where: { tenantId, kitchenOrderItemId: itemId, reversedAt: null } });
+    for (const c of consumptions) {
+      await recordMovement(tx, tenantId, c.inventoryItemId, "ADJUSTED", Number(c.quantity), { note: `Reversed: Kitchen Order line ${itemId} voided` }, order.propertyId);
+      await tx.kitchenOrderItemConsumption.update({ where: { id: c.id }, data: { reversedAt: new Date() } });
+    }
+
     return updated;
   });
 }

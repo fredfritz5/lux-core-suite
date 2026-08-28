@@ -1,8 +1,10 @@
-import { SpaAppointmentStatus } from "@prisma/client";
+import { SpaAppointmentStatus, type Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { assertValidSpaAppointmentTransition } from "./spaAppointmentStateMachine.js";
 import { recordGenericPayment } from "../payments/paymentService.js";
+import { findOrCreateGuest } from "../guests/guestService.js";
+import { recordMovement } from "../inventory/inventoryService.js";
 
 // Phase D3 — Spa's own Order model: a single scheduled appointment, not
 // a cart (see schema.prisma's SpaAppointment comment).
@@ -19,6 +21,25 @@ export class AppointmentNotCompletedForPaymentError extends Error {
   }
 }
 
+// EPIC 1 gap-closure — Postgres's own no_overlapping_therapist_appointments/
+// no_overlapping_room_appointments EXCLUDE constraints are the real
+// guarantee (see schema.prisma), but a raw constraint-violation error is
+// unhelpful to show a user — catch it and translate to a clear message.
+export class AppointmentOverlapError extends Error {
+  constructor() {
+    super("This therapist or room is already booked for an overlapping time.");
+  }
+}
+
+// A Postgres EXCLUDE constraint violation (code 23P01) surfaces through
+// Prisma as an untyped PrismaClientUnknownRequestError — there is no
+// `.code`/`.meta` to check (that's only populated for errors Prisma itself
+// recognizes, like P2002 unique violations). The constraint name and "23P01"
+// only show up in the raw error message text, so that's what we match on.
+function isOverlapConstraintError(error: unknown): boolean {
+  return error instanceof Error && /no_overlapping_(therapist|room)_appointments/.test(error.message);
+}
+
 export function listAppointments(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, (tx) =>
     tx.spaAppointment.findMany({
@@ -27,6 +48,8 @@ export function listAppointments(tenantId: string, propertyId?: string) {
         treatment: { select: { id: true, name: true } },
         therapist: { select: { id: true, name: true } },
         room: { select: { id: true, name: true } },
+        guest: { select: { id: true, name: true, phone: true } },
+        staff: { select: { id: true, fullName: true } },
       },
       orderBy: { startTime: "desc" },
     }),
@@ -38,14 +61,20 @@ interface CreateSpaAppointmentInput {
   therapistId?: string;
   roomId?: string;
   guestName?: string;
+  guestPhone?: string;
+  // Set directly by the guest portal (the caller already knows its own
+  // guest identity from the session) — bypasses the phone-based
+  // findOrCreateGuest lookup staff-facing bookings use.
+  guestId?: string;
   staffId?: string;
   startTime: string;
   notes?: string;
+  specialRequests?: string;
 }
 
 export async function createSpaAppointment(tenantId: string, propertyId: string, input: CreateSpaAppointmentInput) {
   return withTenant(tenantId, async (tx) => {
-    const treatment = await tx.spaTreatment.findUniqueOrThrow({ where: { id: input.treatmentId }, select: { propertyId: true, price: true } });
+    const treatment = await tx.spaTreatment.findUniqueOrThrow({ where: { id: input.treatmentId }, select: { propertyId: true, price: true, durationMinutes: true } });
     if (treatment.propertyId !== propertyId) throw new TherapistOrRoomPropertyMismatchError(propertyId);
 
     if (input.therapistId) {
@@ -57,23 +86,37 @@ export async function createSpaAppointment(tenantId: string, propertyId: string,
       if (room.propertyId !== propertyId) throw new TherapistOrRoomPropertyMismatchError(propertyId);
     }
 
-    return tx.spaAppointment.create({
-      data: {
-        tenantId,
-        propertyId,
-        treatmentId: input.treatmentId,
-        therapistId: input.therapistId,
-        roomId: input.roomId,
-        guestName: input.guestName,
-        staffId: input.staffId,
-        startTime: new Date(input.startTime),
-        // Price snapshot at booking time, same convention as every other
-        // unit's line-item price snapshot.
-        price: treatment.price,
-        notes: input.notes,
-      },
-      include: { treatment: true, therapist: true, room: true },
-    });
+    const guestId = input.guestId ?? (input.guestPhone ? (await findOrCreateGuest(tx, tenantId, { name: input.guestName ?? "Guest", phone: input.guestPhone })).id : undefined);
+    const startTime = new Date(input.startTime);
+    // EPIC 1 gap-closure — a real stored end time, required by the
+    // double-booking exclusion constraints (see schema.prisma).
+    const endsAt = new Date(startTime.getTime() + treatment.durationMinutes * 60000);
+
+    try {
+      return await tx.spaAppointment.create({
+        data: {
+          tenantId,
+          propertyId,
+          treatmentId: input.treatmentId,
+          therapistId: input.therapistId,
+          roomId: input.roomId,
+          guestName: input.guestName,
+          guestId,
+          staffId: input.staffId,
+          startTime,
+          endsAt,
+          // Price snapshot at booking time, same convention as every other
+          // unit's line-item price snapshot.
+          price: treatment.price,
+          notes: input.notes,
+          specialRequests: input.specialRequests,
+        },
+        include: { treatment: true, therapist: true, room: true, guest: true },
+      });
+    } catch (error) {
+      if (isOverlapConstraintError(error)) throw new AppointmentOverlapError();
+      throw error;
+    }
   });
 }
 
@@ -85,6 +128,12 @@ async function transitionAppointment(tenantId: string, appointmentId: string, to
     return tx.spaAppointment.update({ where: { id: appointmentId }, data: { status: to } });
   });
 }
+
+export const confirmAppointment = (tenantId: string, appointmentId: string, contextPropertyId?: string) =>
+  transitionAppointment(tenantId, appointmentId, "CONFIRMED", contextPropertyId);
+
+export const checkInAppointment = (tenantId: string, appointmentId: string, contextPropertyId?: string) =>
+  transitionAppointment(tenantId, appointmentId, "CHECKED_IN", contextPropertyId);
 
 export const startAppointment = (tenantId: string, appointmentId: string, contextPropertyId?: string) =>
   transitionAppointment(tenantId, appointmentId, "IN_PROGRESS", contextPropertyId);
@@ -117,5 +166,169 @@ export async function payAppointment(tenantId: string, appointmentId: string, in
     });
 
     return tx.spaAppointment.update({ where: { id: appointmentId }, data: { status: "PAID" } });
+  });
+}
+
+export class AppointmentNotVoidableError extends Error {
+  constructor() {
+    super("Only a paid appointment can be voided.");
+  }
+}
+
+// EPIC 1 gap-closure — a reversal after payment, distinct from
+// CANCELLED (struck before any payment) — same convention as
+// voidKitchenOrder/voidBarOrder: refunds the COMPLETED payment tied to
+// this appointment.
+export async function voidAppointment(tenantId: string, appointmentId: string, input: { reason?: string; voidedByStaffId?: string }, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const appointment = await tx.spaAppointment.findUniqueOrThrow({ where: { id: appointmentId } });
+    assertPropertyContextMatch(appointment.propertyId, contextPropertyId);
+    if (appointment.status !== "PAID") throw new AppointmentNotVoidableError();
+
+    const payments = await tx.payment.findMany({ where: { referenceType: "spa_appointment", referenceId: appointmentId, status: "COMPLETED" } });
+    for (const payment of payments) {
+      await tx.payment.update({
+        where: { id: payment.id },
+        data: { status: "REFUNDED", refundReason: input.reason ?? "Appointment voided", refundedByStaffId: input.voidedByStaffId, refundedAt: new Date() },
+      });
+    }
+
+    return tx.spaAppointment.update({
+      where: { id: appointmentId },
+      data: { status: "CANCELLED", voidReason: input.reason, voidedByStaffId: input.voidedByStaffId, voidedAt: new Date() },
+    });
+  });
+}
+
+// --- Package purchases ---
+
+export function listPackagePurchases(tenantId: string, propertyId?: string) {
+  return withTenant(tenantId, (tx) =>
+    tx.spaPackagePurchase.findMany({
+      where: propertyId ? { propertyId } : undefined,
+      include: { package: { select: { id: true, name: true, price: true } }, guest: { select: { id: true, name: true } } },
+      orderBy: { purchasedAt: "desc" },
+    }),
+  );
+}
+
+export class PackagePropertyMismatchError extends Error {
+  constructor(propertyId: string) {
+    super(`The selected package does not belong to property ${propertyId}`);
+  }
+}
+
+interface SellPackageInput {
+  packageId: string;
+  guestName?: string;
+  guestPhone?: string;
+  staffId?: string;
+  method: "CASH" | "CARD";
+  expiresAt?: string;
+}
+
+// EPIC 1 gap-closure — a real POS transaction distinct from booking an
+// appointment: a guest buys a package once (e.g. "5x 60-min Massage"),
+// redeemed against future appointments via redeemPackageForAppointment.
+export async function sellPackage(tenantId: string, propertyId: string, input: SellPackageInput) {
+  return withTenant(tenantId, async (tx) => {
+    const pkg = await tx.spaPackage.findUniqueOrThrow({ where: { id: input.packageId }, include: { items: true } });
+    if (pkg.propertyId !== propertyId) throw new PackagePropertyMismatchError(propertyId);
+
+    const guest = input.guestPhone ? await findOrCreateGuest(tx, tenantId, { name: input.guestName ?? "Guest", phone: input.guestPhone }) : null;
+    const totalRedemptions = pkg.items.reduce((sum, item) => sum + item.quantity, 0);
+
+    const purchase = await tx.spaPackagePurchase.create({
+      data: {
+        tenantId,
+        propertyId,
+        packageId: pkg.id,
+        guestName: input.guestName,
+        guestId: guest?.id,
+        staffId: input.staffId,
+        redemptionsRemaining: totalRedemptions,
+        expiresAt: input.expiresAt ? new Date(input.expiresAt) : undefined,
+      },
+      include: { package: true, guest: true },
+    });
+
+    await recordGenericPayment(tenantId, {
+      propertyId,
+      businessUnitId: "spa",
+      amount: Number(pkg.price),
+      method: input.method,
+      referenceType: "spa_package_purchase",
+      referenceId: purchase.id,
+    });
+
+    return purchase;
+  });
+}
+
+// --- Retail sales ---
+
+export function listRetailSales(tenantId: string, propertyId?: string) {
+  return withTenant(tenantId, (tx) =>
+    tx.spaRetailSale.findMany({
+      where: propertyId ? { propertyId } : undefined,
+      include: { inventoryItem: { select: { id: true, name: true, unit: true } }, guest: { select: { id: true, name: true } } },
+      orderBy: { createdAt: "desc" },
+    }),
+  );
+}
+
+export class RetailItemPropertyMismatchError extends Error {
+  constructor(propertyId: string) {
+    super(`The selected product does not belong to property ${propertyId}`);
+  }
+}
+
+interface SellRetailInput {
+  inventoryItemId: string;
+  quantity: number;
+  guestName?: string;
+  guestPhone?: string;
+  staffId?: string;
+  method: "CASH" | "CARD";
+  unitPrice: number;
+}
+
+// EPIC 1 gap-closure — a retail product sale (oils, creams, gift sets),
+// distinct from a treatment/appointment sale. Decrements the shared
+// Inventory ledger, same choke point (recordMovement) Bar/Coffee Shop
+// recipe consumption already uses.
+export async function sellRetailProduct(tenantId: string, propertyId: string, input: SellRetailInput) {
+  return withTenant(tenantId, async (tx: Prisma.TransactionClient) => {
+    const item = await tx.inventoryItem.findUniqueOrThrow({ where: { id: input.inventoryItemId }, select: { propertyId: true } });
+    if (item.propertyId !== propertyId) throw new RetailItemPropertyMismatchError(propertyId);
+
+    const guest = input.guestPhone ? await findOrCreateGuest(tx, tenantId, { name: input.guestName ?? "Guest", phone: input.guestPhone }) : null;
+
+    await recordMovement(tx, tenantId, input.inventoryItemId, "CONSUMED", -Math.abs(input.quantity), { department: "SPA", note: "Spa retail sale" }, propertyId);
+
+    const sale = await tx.spaRetailSale.create({
+      data: {
+        tenantId,
+        propertyId,
+        inventoryItemId: input.inventoryItemId,
+        quantity: input.quantity,
+        unitPrice: input.unitPrice,
+        guestName: input.guestName,
+        guestId: guest?.id,
+        staffId: input.staffId,
+      },
+      include: { inventoryItem: true, guest: true },
+    });
+
+    await recordGenericPayment(tenantId, {
+      propertyId,
+      businessUnitId: "spa",
+      amount: input.unitPrice * input.quantity,
+      method: input.method,
+      referenceType: "spa_retail_sale",
+      referenceId: sale.id,
+    });
+
+    return sale;
   });
 }

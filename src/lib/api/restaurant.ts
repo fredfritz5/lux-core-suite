@@ -44,6 +44,8 @@ export interface RestaurantDashboardStats {
   reservationsTodayCount: number;
   lowStockIngredientCount: number;
   topItemsToday: { name: string; quantity: number }[];
+  // EPIC 1 gap-closure — clocked in and not yet clocked out today.
+  staffWorkingCount: number;
 }
 
 export function getRestaurantDashboard() {

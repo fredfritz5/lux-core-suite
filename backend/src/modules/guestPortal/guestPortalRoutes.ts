@@ -13,7 +13,18 @@ import { InvalidStatusTransitionError } from "../reservations/reservationStateMa
 import { createFacilityBooking, FacilityNotAvailableError } from "../facilities/facilityService.js";
 import { FacilityLockError } from "../../shared/redis/roomLock.js";
 import { listMenuItems, createKitchenOrder, InvalidMenuItemOptionsError } from "../kitchen/kitchenService.js";
+import { listDrinks } from "../bar/barDrinkService.js";
+import { createBarOrder, InvalidDrinkVariantError, InvalidBarModifierError, InvalidBarComboSelectionError } from "../bar/barOrderService.js";
+import { listMenuItems as listCoffeeShopMenuItems } from "../coffeeShop/coffeeShopMenuService.js";
+import {
+  createCoffeeShopOrder,
+  InvalidMenuItemVariantError as InvalidCoffeeShopVariantError,
+  InvalidModifierSelectionError as InvalidCoffeeShopModifierError,
+  InvalidComboSelectionError as InvalidCoffeeShopComboSelectionError,
+} from "../coffeeShop/coffeeShopOrderService.js";
 import { createLaundryRequest } from "../laundry/laundryService.js";
+import { listTreatments } from "../spa/spaTreatmentService.js";
+import { createSpaAppointment, TherapistOrRoomPropertyMismatchError, AppointmentOverlapError } from "../spa/spaAppointmentService.js";
 import {
   createGuestServiceRequest,
   listMyGuestServiceRequests,
@@ -348,6 +359,296 @@ router.get(
       }),
     );
     res.json(orders);
+  }),
+);
+
+// ---------------------------------------------------------------------
+// Bar — EPIC 1 gap-closure. Same reuse pattern as Room Service above:
+// createBarOrder already existed for staff (Stage 2's roomId/
+// reservationId room-charge addition), this just supplies it with the
+// guest's own active room/stay instead of a staff-provided one. Gated on
+// requireGuestBusinessUnitActive("bar") — a guest at a property with no
+// Bar installed/active never reaches this.
+// ---------------------------------------------------------------------
+
+router.get(
+  "/guest/bar/drinks",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("bar"),
+  asyncHandler(async (req, res) => {
+    try {
+      const drinks = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        return listDrinks(req.guestAuth!.tenantId, undefined, reservation.propertyId);
+      });
+      // Bar has no isGuestVisible flag of its own (unlike MenuItem) — a
+      // guest sees exactly what staff can currently sell: active and
+      // available.
+      const guestVisible = drinks.filter((d) => d.isActive && d.isAvailable);
+      res.json(guestVisible);
+    } catch (error) {
+      if (error instanceof NoActiveStayError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const createGuestBarOrderSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        drinkId: z.string(),
+        variantId: z.string().optional(),
+        modifierIds: z.array(z.string()).optional(),
+        quantity: z.number().int().positive(),
+      }),
+    )
+    .min(1),
+  notes: z.string().optional(),
+});
+
+router.post(
+  "/guest/bar/orders",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("bar"),
+  asyncHandler(async (req, res) => {
+    const parsed = createGuestBarOrderSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const order = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        const guest = await tx.guest.findUniqueOrThrow({ where: { id: req.guestAuth!.guestId } });
+        return createBarOrder(req.guestAuth!.tenantId, reservation.propertyId, {
+          roomId: reservation.roomId,
+          guestName: guest.name,
+          notes: parsed.data.notes,
+          items: parsed.data.items,
+        });
+      });
+      res.status(201).json(order);
+    } catch (error) {
+      if (
+        error instanceof NoActiveStayError ||
+        error instanceof InvalidDrinkVariantError ||
+        error instanceof InvalidBarModifierError ||
+        error instanceof InvalidBarComboSelectionError
+      ) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.get(
+  "/guest/bar/orders",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("bar"),
+  asyncHandler(async (req, res) => {
+    const orders = await withTenant(req.guestAuth!.tenantId, (tx) =>
+      tx.barOrder.findMany({
+        where: { reservation: { guestId: req.guestAuth!.guestId } },
+        include: { items: { include: { drink: true, modifiers: true } } },
+        orderBy: { createdAt: "desc" },
+      }),
+    );
+    res.json(orders);
+  }),
+);
+
+// ---------------------------------------------------------------------
+// Coffee Shop — EPIC 1 gap-closure. Same reuse pattern as Bar/Room
+// Service above.
+// ---------------------------------------------------------------------
+
+router.get(
+  "/guest/coffee-shop/menu",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("coffee_shop"),
+  asyncHandler(async (req, res) => {
+    try {
+      const items = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        return listCoffeeShopMenuItems(req.guestAuth!.tenantId, undefined, reservation.propertyId);
+      });
+      const guestVisible = items.filter((item) => item.isActive && item.isAvailable);
+      res.json(guestVisible);
+    } catch (error) {
+      if (error instanceof NoActiveStayError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const createGuestCoffeeShopOrderSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        menuItemId: z.string(),
+        variantId: z.string().optional(),
+        modifierIds: z.array(z.string()).optional(),
+        quantity: z.number().int().positive(),
+      }),
+    )
+    .min(1),
+  notes: z.string().optional(),
+});
+
+router.post(
+  "/guest/coffee-shop/orders",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("coffee_shop"),
+  asyncHandler(async (req, res) => {
+    const parsed = createGuestCoffeeShopOrderSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const order = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        const guest = await tx.guest.findUniqueOrThrow({ where: { id: req.guestAuth!.guestId } });
+        return createCoffeeShopOrder(req.guestAuth!.tenantId, reservation.propertyId, {
+          roomId: reservation.roomId,
+          guestName: guest.name,
+          notes: parsed.data.notes,
+          items: parsed.data.items,
+        });
+      });
+      res.status(201).json(order);
+    } catch (error) {
+      if (
+        error instanceof NoActiveStayError ||
+        error instanceof InvalidCoffeeShopVariantError ||
+        error instanceof InvalidCoffeeShopModifierError ||
+        error instanceof InvalidCoffeeShopComboSelectionError
+      ) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.get(
+  "/guest/coffee-shop/orders",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("coffee_shop"),
+  asyncHandler(async (req, res) => {
+    const orders = await withTenant(req.guestAuth!.tenantId, (tx) =>
+      tx.coffeeShopOrder.findMany({
+        where: { reservation: { guestId: req.guestAuth!.guestId } },
+        include: { items: { include: { menuItem: true, modifiers: true } } },
+        orderBy: { createdAt: "desc" },
+      }),
+    );
+    res.json(orders);
+  }),
+);
+
+// ---------------------------------------------------------------------
+// Spa & Wellness — EPIC 1 gap-closure. Same reuse pattern as Bar/Coffee
+// Shop above, with one real difference: a spa booking doesn't collect
+// payment at booking time (createSpaAppointment doesn't take a method) —
+// the guest reserves a time slot, pays at the spa counter/on completion,
+// same as a staff-created walk-in booking. No roomId/room-charge wiring
+// here: SpaAppointment.roomId means the treatment room, not the guest's
+// hotel room — Spa has no room-charge integration (unlike Bar/Coffee
+// Shop/Kitchen), so this guest flow only ever creates a BOOKED
+// appointment against the guest's own identity.
+// ---------------------------------------------------------------------
+
+router.get(
+  "/guest/spa/treatments",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("spa"),
+  asyncHandler(async (req, res) => {
+    try {
+      const treatments = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        return listTreatments(req.guestAuth!.tenantId, undefined, reservation.propertyId);
+      });
+      const guestVisible = treatments.filter((t) => t.isActive);
+      res.json(guestVisible);
+    } catch (error) {
+      if (error instanceof NoActiveStayError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const createGuestSpaAppointmentSchema = z.object({
+  treatmentId: z.string().min(1),
+  therapistId: z.string().min(1).optional(),
+  startTime: z.string().min(1),
+  specialRequests: z.string().optional(),
+});
+
+router.post(
+  "/guest/spa/appointments",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("spa"),
+  asyncHandler(async (req, res) => {
+    const parsed = createGuestSpaAppointmentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const appointment = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        const guest = await tx.guest.findUniqueOrThrow({ where: { id: req.guestAuth!.guestId } });
+        return createSpaAppointment(req.guestAuth!.tenantId, reservation.propertyId, {
+          treatmentId: parsed.data.treatmentId,
+          therapistId: parsed.data.therapistId,
+          startTime: parsed.data.startTime,
+          specialRequests: parsed.data.specialRequests,
+          guestId: guest.id,
+          guestName: guest.name,
+        });
+      });
+      res.status(201).json(appointment);
+    } catch (error) {
+      if (error instanceof NoActiveStayError || error instanceof TherapistOrRoomPropertyMismatchError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      if (error instanceof AppointmentOverlapError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.get(
+  "/guest/spa/appointments",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("spa"),
+  asyncHandler(async (req, res) => {
+    const appointments = await withTenant(req.guestAuth!.tenantId, (tx) =>
+      tx.spaAppointment.findMany({
+        where: { guestId: req.guestAuth!.guestId },
+        include: { treatment: true, therapist: { select: { id: true, name: true } }, room: { select: { id: true, name: true } } },
+        orderBy: { startTime: "desc" },
+      }),
+    );
+    res.json(appointments);
   }),
 );
 

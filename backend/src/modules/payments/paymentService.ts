@@ -3,6 +3,7 @@ import { publishEvent } from "../../shared/events/outbox.js";
 import { initiateStkPush } from "./mpesaClient.js";
 import { toSafeGuest } from "../guests/guestService.js";
 import { settleReferencedOrderIfApplicable } from "./orderSettlementRegistry.js";
+import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 
 interface InitiateMpesaPaymentInput {
   tenantId: string;
@@ -240,9 +241,11 @@ export async function refundPayment(
   tenantId: string,
   paymentId: string,
   input: { reason?: string; refundedByStaffId?: string },
+  contextPropertyId?: string,
 ) {
   return withTenant(tenantId, async (tx) => {
     const payment = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
+    assertPropertyContextMatch(payment.propertyId, contextPropertyId);
     if (payment.status !== "COMPLETED") {
       throw new PaymentNotRefundableError();
     }

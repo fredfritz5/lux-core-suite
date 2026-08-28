@@ -8,13 +8,24 @@ import { attachPropertyContext, resolvePropertyOrRespond, PropertyMismatchError 
 import {
   listAppointments,
   createSpaAppointment,
+  confirmAppointment,
+  checkInAppointment,
   startAppointment,
   completeAppointment,
   cancelAppointment,
   markNoShow,
   payAppointment,
+  voidAppointment,
+  listPackagePurchases,
+  sellPackage,
+  listRetailSales,
+  sellRetailProduct,
   TherapistOrRoomPropertyMismatchError,
   AppointmentNotCompletedForPaymentError,
+  AppointmentNotVoidableError,
+  AppointmentOverlapError,
+  PackagePropertyMismatchError,
+  RetailItemPropertyMismatchError,
 } from "./spaAppointmentService.js";
 import { InvalidSpaAppointmentTransitionError } from "./spaAppointmentStateMachine.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
@@ -41,8 +52,10 @@ const createSchema = z.object({
   therapistId: z.string().min(1).optional(),
   roomId: z.string().min(1).optional(),
   guestName: z.string().optional(),
+  guestPhone: z.string().min(1).optional(),
   startTime: z.string().min(1),
   notes: z.string().optional(),
+  specialRequests: z.string().optional(),
 });
 
 router.post(
@@ -65,6 +78,10 @@ router.post(
     } catch (error) {
       if (error instanceof TherapistOrRoomPropertyMismatchError) {
         res.status(400).json({ error: "That treatment, therapist, or room does not belong to the current property." });
+        return;
+      }
+      if (error instanceof AppointmentOverlapError) {
+        res.status(409).json({ error: error.message });
         return;
       }
       throw error;
@@ -97,6 +114,8 @@ function transitionRoute(path: string, action: (tenantId: string, id: string, co
   );
 }
 
+transitionRoute("/spa/appointments/:id/confirm", confirmAppointment);
+transitionRoute("/spa/appointments/:id/check-in", checkInAppointment);
 transitionRoute("/spa/appointments/:id/start", startAppointment);
 transitionRoute("/spa/appointments/:id/complete", completeAppointment);
 transitionRoute("/spa/appointments/:id/cancel", cancelAppointment);
@@ -125,6 +144,132 @@ router.patch(
       }
       if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Appointment not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const voidSchema = z.object({ reason: z.string().optional() });
+
+router.patch(
+  "/spa/appointments/:id/void",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("spa.appointments.manage"),
+  asyncHandler(async (req, res) => {
+    const parsed = voidSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const voidedByStaffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
+      const appointment = await voidAppointment(req.auth!.tenantId, req.params.id, { ...parsed.data, voidedByStaffId }, req.propertyContext?.propertyId);
+      res.json(appointment);
+    } catch (error) {
+      if (error instanceof AppointmentNotVoidableError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Appointment not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+// --- Package purchases ---
+
+router.get(
+  "/spa/package-purchases",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("spa.packages.view"),
+  asyncHandler(async (req, res) => {
+    res.json(await listPackagePurchases(req.auth!.tenantId, req.propertyContext?.propertyId));
+  }),
+);
+
+const sellPackageSchema = z.object({
+  packageId: z.string().min(1),
+  guestName: z.string().optional(),
+  guestPhone: z.string().min(1).optional(),
+  method: z.enum(["CASH", "CARD"]),
+  expiresAt: z.string().optional(),
+});
+
+router.post(
+  "/spa/package-purchases",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("spa.packages.manage"),
+  asyncHandler(async (req, res) => {
+    const parsed = sellPackageSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    const propertyId = await resolvePropertyOrRespond(req, res);
+    if (!propertyId) return;
+    try {
+      const staffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
+      const purchase = await sellPackage(req.auth!.tenantId, propertyId, { ...parsed.data, staffId });
+      res.status(201).json(purchase);
+    } catch (error) {
+      if (error instanceof PackagePropertyMismatchError) {
+        res.status(400).json({ error: "That package does not belong to the current property." });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+// --- Retail sales ---
+
+router.get(
+  "/spa/retail-sales",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("spa.retail.view"),
+  asyncHandler(async (req, res) => {
+    res.json(await listRetailSales(req.auth!.tenantId, req.propertyContext?.propertyId));
+  }),
+);
+
+const sellRetailSchema = z.object({
+  inventoryItemId: z.string().min(1),
+  quantity: z.coerce.number().positive(),
+  unitPrice: z.coerce.number().positive(),
+  guestName: z.string().optional(),
+  guestPhone: z.string().min(1).optional(),
+  method: z.enum(["CASH", "CARD"]),
+});
+
+router.post(
+  "/spa/retail-sales",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("spa.retail.manage"),
+  asyncHandler(async (req, res) => {
+    const parsed = sellRetailSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    const propertyId = await resolvePropertyOrRespond(req, res);
+    if (!propertyId) return;
+    try {
+      const staffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
+      const sale = await sellRetailProduct(req.auth!.tenantId, propertyId, { ...parsed.data, staffId });
+      res.status(201).json(sale);
+    } catch (error) {
+      if (error instanceof RetailItemPropertyMismatchError) {
+        res.status(400).json({ error: "That product does not belong to the current property." });
         return;
       }
       throw error;

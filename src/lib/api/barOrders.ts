@@ -2,18 +2,44 @@ import { api } from "./client";
 
 // Bar & Lounge operational-completeness pass — brings Bar's client up to
 // the same POS-lifecycle depth Restaurant's Kitchen client already has
-// (split/partial payment, void, discount, tabs, split checks, M-Pesa).
+// (split/partial payment, void, discount, tabs, split checks, M-Pesa,
+// and now — EPIC 1 gap-closure — modifiers, combo ordering, per-line
+// void, hold/resume, merge, tab transfer, room charge).
 
 export type BarOrderStatus = "OPEN" | "PREPARING" | "SERVED" | "PAID" | "VOIDED" | "CANCELLED";
 
+export interface BarOrderItemModifier {
+  id: string;
+  name: string;
+  priceDelta: string;
+}
+
+export interface BarOrderItemComboSelection {
+  id: string;
+  itemType: string;
+  itemId: string;
+  itemName: string;
+  variantId: string | null;
+  variantName: string | null;
+  quantity: number;
+}
+
 export interface BarOrderItem {
   id: string;
-  drinkId: string;
+  drinkId: string | null;
+  comboId: string | null;
+  comboName: string | null;
   variantId: string | null;
   variantName: string | null;
   quantity: number;
   unitPrice: string;
-  drink?: { id: string; name: string };
+  voidedAt: string | null;
+  voidedByStaffId: string | null;
+  voidReason: string | null;
+  drink?: { id: string; name: string } | null;
+  combo?: { id: string; name: string } | null;
+  modifiers?: BarOrderItemModifier[];
+  comboSelections?: BarOrderItemComboSelection[];
 }
 
 export interface BarOrder {
@@ -21,6 +47,8 @@ export interface BarOrder {
   propertyId: string;
   tableId: string | null;
   seatId: string | null;
+  roomId: string | null;
+  reservationId: string | null;
   guestName: string | null;
   guestId: string | null;
   staffId: string | null;
@@ -29,9 +57,14 @@ export interface BarOrder {
   discountAmount: string;
   discountReason: string | null;
   voidReason: string | null;
+  isOnHold: boolean;
+  holdReason: string | null;
+  heldAt: string | null;
+  mergedIntoOrderId: string | null;
   createdAt: string;
   table?: { id: string; name: string } | null;
   seat?: { id: string; name: string } | null;
+  room?: { id: string; label: string } | null;
   guest?: { id: string; name: string; phone: string | null } | null;
   staff?: { id: string; fullName: string } | null;
   items: BarOrderItem[];
@@ -50,14 +83,18 @@ export function listBarOrders() {
 }
 
 export interface CreateBarOrderItemInput {
-  drinkId: string;
+  drinkId?: string;
+  comboId?: string;
   variantId?: string;
+  modifierIds?: string[];
+  comboSelections?: { choiceGroupId: string; itemId: string }[];
   quantity: number;
 }
 
 export function createBarOrder(input: {
   tableId?: string;
   seatId?: string;
+  roomId?: string;
   guestName?: string;
   guestPhone?: string;
   notes?: string;
@@ -107,4 +144,29 @@ export function voidBarOrder(id: string, input: { reason?: string }) {
 // Splitting one tab into two separate, independently-payable checks.
 export function splitBarOrder(id: string, itemIds: string[]) {
   return api.patch<{ original: BarOrder; split: BarOrder }>(`/bar/orders/${id}/split`, { itemIds });
+}
+
+// Voids ONE line, distinct from voiding the whole tab — only before the
+// tab's first payment.
+export function voidBarOrderItem(id: string, itemId: string, input: { reason?: string }) {
+  return api.patch<BarOrderItem>(`/bar/orders/${id}/items/${itemId}/void`, input);
+}
+
+// Parks a tab that's been opened but not yet sent to the bar. Only
+// reachable while the tab is still OPEN.
+export function holdBarOrder(id: string, input: { reason?: string }) {
+  return api.patch<BarOrder>(`/bar/orders/${id}/hold`, input);
+}
+export function resumeBarOrder(id: string) {
+  return api.patch<BarOrder>(`/bar/orders/${id}/resume`);
+}
+
+// Folds sourceOrderId's line items into targetOrderId; the source closes
+// out with zero items.
+export function mergeBarOrders(sourceOrderId: string, targetOrderId: string) {
+  return api.patch<BarOrder>(`/bar/orders/${sourceOrderId}/merge`, { targetOrderId });
+}
+
+export function transferBarOrderTable(id: string, tableId: string) {
+  return api.patch<BarOrder>(`/bar/orders/${id}/transfer-table`, { tableId });
 }

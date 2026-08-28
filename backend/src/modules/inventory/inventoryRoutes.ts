@@ -5,6 +5,7 @@ import {
   listInventoryItems,
   createInventoryItem,
   listInventoryMovements,
+  listInventoryMovementsForBusinessUnit,
   receiveStock,
   recordConsumption,
   recordWastage,
@@ -30,8 +31,32 @@ router.get(
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
     const category = typeof req.query.category === "string" ? (req.query.category as InventoryCategory) : undefined;
-    const items = await listInventoryItems(tenantId, { propertyId: req.propertyContext?.propertyId, category });
+    const businessUnitId = typeof req.query.businessUnitId === "string" ? req.query.businessUnitId : undefined;
+    const items = await listInventoryItems(tenantId, { propertyId: req.propertyContext?.propertyId, category, businessUnitId });
     res.json(items);
+  }),
+);
+
+// EPIC 1 gap-closure — the Stock Movements view: every increase/decrease
+// across a Business Unit's own stock, newest first. Mounted before the
+// :id/movements route below so "movements" as a literal segment isn't
+// swallowed by the :id param.
+router.get(
+  "/inventory-items/movements",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("inventory_report"),
+  asyncHandler(async (req, res) => {
+    const businessUnitId = typeof req.query.businessUnitId === "string" ? req.query.businessUnitId : undefined;
+    if (!businessUnitId) {
+      res.status(400).json({ error: "businessUnitId is required" });
+      return;
+    }
+    const movements = await listInventoryMovementsForBusinessUnit(req.auth!.tenantId, {
+      businessUnitId,
+      propertyId: req.propertyContext?.propertyId,
+    });
+    res.json(movements);
   }),
 );
 
@@ -43,6 +68,7 @@ const createSchema = z.object({
   parLevel: z.coerce.number().nonnegative().optional(),
   reorderQuantity: z.coerce.number().nonnegative().optional(),
   supplierId: z.string().optional(),
+  businessUnitId: z.string().optional(),
 });
 
 // Creating an item (and setting its par level) is a stocking decision —

@@ -119,3 +119,39 @@ export function transferKitchenOrderTable(id: string, restaurantTableId: string)
 export function reassignKitchenOrderServer(id: string, takenByStaffId: string | null) {
   return api.patch<KitchenOrder>(`/kitchen-orders/${id}/reassign-server`, { takenByStaffId });
 }
+
+// EPIC 1 gap-closure — a "tab": more items on an order that's already
+// open, instead of a whole new separate order for a second round.
+export function addItemsToKitchenOrder(id: string, items: CreateKitchenOrderInput["items"]) {
+  return api.post<KitchenOrder>(`/kitchen-orders/${id}/items`, { items });
+}
+
+// Moves the given line items onto a brand-new check, leaving the rest on
+// the original — "split bill." At least one item must stay behind, and
+// only an unpaid, undiscounted, non-room-service order can be split (see
+// backend kitchenService.splitKitchenOrder's own comment for why).
+export function splitKitchenOrder(id: string, itemIds: string[]) {
+  return api.patch<{ original: KitchenOrder; split: KitchenOrder }>(`/kitchen-orders/${id}/split`, { itemIds });
+}
+
+// Voids ONE line, distinct from voiding the whole order — only before
+// the order's first payment.
+export function voidOrderItem(id: string, itemId: string, input: { reason?: string }) {
+  return api.patch<KitchenOrder>(`/kitchen-orders/${id}/items/${itemId}/void`, input);
+}
+
+// Parks a ticket that's been started but not yet sent to the kitchen.
+// Only reachable while the order is still PENDING.
+export function holdOrder(id: string, input: { reason?: string }) {
+  return api.patch<KitchenOrder>(`/kitchen-orders/${id}/hold`, input);
+}
+
+export function resumeOrder(id: string) {
+  return api.patch<KitchenOrder>(`/kitchen-orders/${id}/resume`);
+}
+
+// Folds sourceOrderId's line items into targetOrderId (e.g. two tables'
+// parties decide to pay together); the source closes out with zero items.
+export function mergeOrders(sourceOrderId: string, targetOrderId: string) {
+  return api.patch<KitchenOrder>(`/kitchen-orders/${sourceOrderId}/merge`, { targetOrderId });
+}

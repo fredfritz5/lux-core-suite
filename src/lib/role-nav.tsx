@@ -23,6 +23,7 @@ import {
   ListChecks,
   MapPin,
   Martini,
+  Package,
   PackageSearch,
   PiggyBank,
   Radio,
@@ -31,6 +32,7 @@ import {
   Settings,
   ShieldAlert,
   Shirt,
+  ShoppingBag,
   Sparkles,
   Tags,
   Truck,
@@ -117,6 +119,10 @@ const ICON_MAP: Record<string, React.ReactNode> = {
   MapPin: <MapPin className="h-4 w-4" />,
   Receipt: <Receipt className="h-4 w-4" />,
   ClipboardList: <ClipboardList className="h-4 w-4" />,
+  ChefHat: <ChefHat className="h-4 w-4" />,
+  Package: <Package className="h-4 w-4" />,
+  ShoppingBag: <ShoppingBag className="h-4 w-4" />,
+  BarChart3: <BarChart3 className="h-4 w-4" />,
 };
 
 // The order sections appear in the sidebar. Static entries and
@@ -164,11 +170,12 @@ const NAV: NavEntry[] = [
   // Operations — the day-to-day, per-property work.
   { label: "Guest Requests", to: "/dashboard/guest-requests", icon: <Inbox className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "guest_requests_queue" },
   { label: "Housekeeping", to: "/dashboard/housekeeping", icon: <ClipboardList className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "HOUSEKEEPING"], resource: "housekeeping" },
-  // Label reads "Orders" — this is the real order-taking system (legacy
-  // MenuItem/KitchenOrder model), just mislabeled in nav before Phase C.
-  // Route/resource stay /dashboard/kitchen and kitchen_orders — nothing
-  // forces the URL to match the label, so no redirect is needed.
-  { label: "Orders", to: "/dashboard/kitchen", icon: <ChefHat className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "KITCHEN", "FRONT_DESK"], resource: "kitchen_orders" },
+  // EPIC 1 gap-closure — the POS/order-taking screen moved into
+  // Restaurant's own contributed nav group (see restaurant.ts's
+  // navigation array) so it's entitlement/installation-gated and
+  // actually discoverable from inside the Restaurant section, instead of
+  // living here as a static platform-level entry with no connection to
+  // whether Restaurant is even installed.
   { label: "Laundry", to: "/dashboard/laundry", icon: <Shirt className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "LAUNDRY", "FRONT_DESK"], resource: "laundry_request" },
   { label: "Security", to: "/dashboard/security", icon: <ShieldAlert className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "SECURITY"], resource: "security" },
   { label: "Maintenance", to: "/dashboard/maintenance", icon: <Wrench className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING", "SECURITY"], resource: "maintenance_report" },

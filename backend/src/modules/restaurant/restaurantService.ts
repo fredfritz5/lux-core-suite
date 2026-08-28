@@ -162,6 +162,7 @@ export async function getDashboardStats(tenantId: string, propertyId?: string) {
       reservationsTodayCount,
       foodBeverageInventoryItems,
       topItemLines,
+      staffWorkingCount,
     ] = await Promise.all([
       tx.restaurantDiningArea.count({ where: { tenantId, propertyId, isActive: true } }),
       tx.restaurantTable.findMany({ where: { tenantId, propertyId, isActive: true }, select: { status: true } }),
@@ -184,6 +185,12 @@ export async function getDashboardStats(tenantId: string, propertyId?: string) {
       tx.kitchenOrderItem.findMany({
         where: { tenantId, kitchenOrder: { tenantId, propertyId, createdAt: { gte: today }, status: { notIn: ["CANCELLED", "VOIDED"] } } },
         select: { quantity: true, menuItem: { select: { name: true } }, comboName: true },
+      }),
+      // EPIC 1 gap-closure — clocked in (actualClockIn set) and not yet
+      // clocked out today, same "currently working" signal
+      // staffShiftService's own clockIn/clockOut already establish.
+      tx.staffShift.count({
+        where: { tenantId, propertyId, date: today, actualClockIn: { not: null }, actualClockOut: null, staff: { primaryBusinessUnitId: "restaurant" } },
       }),
     ]);
 
@@ -241,6 +248,7 @@ export async function getDashboardStats(tenantId: string, propertyId?: string) {
       reservationsTodayCount,
       lowStockIngredientCount,
       topItemsToday,
+      staffWorkingCount,
     };
   });
 }

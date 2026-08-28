@@ -13,7 +13,7 @@ export async function listTherapists(tenantId: string, propertyId?: string) {
     tx.spaTherapist.findMany({
       where: { tenantId, propertyId },
       orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }],
-      include: { availability: { orderBy: { dayOfWeek: "asc" } } },
+      include: { availability: { orderBy: { dayOfWeek: "asc" } }, staff: { select: { id: true, fullName: true } } },
     }),
   );
 
@@ -55,6 +55,43 @@ export async function updateTherapist(
     const existing = await tx.spaTherapist.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
     assertPropertyContextMatch(existing.propertyId, contextPropertyId);
     return tx.spaTherapist.update({ where: { id }, data: input });
+  });
+}
+
+export class StaffPropertyMismatchError extends Error {
+  constructor(propertyId: string) {
+    super(`That staff member is not assigned to property ${propertyId}`);
+  }
+}
+
+// EPIC 1 gap-closure — the schema already carries SpaTherapist.staffId
+// (added so a therapist profile can optionally point at a real Staff
+// record, per the Staff-vs-User separation principle: a therapist doesn't
+// need a login to be scheduled, but linking to Staff is what lets their
+// shifts/attendance/leave be tracked as workforce data). This is the
+// service function that actually sets it — same validation pattern as
+// updateTherapist (property-scoped), plus a mismatch guard for staffId
+// itself. A staff member with no primaryPropertyId is tenant-wide (can
+// float across properties/BUs, per the "one employee, many BUs" mandate)
+// so is never rejected on that basis.
+export async function linkTherapistToStaff(
+  tenantId: string,
+  therapistId: string,
+  staffId: string | null,
+  contextPropertyId?: string,
+) {
+  return withTenant(tenantId, async (tx) => {
+    const therapist = await tx.spaTherapist.findUniqueOrThrow({ where: { id: therapistId }, select: { propertyId: true } });
+    assertPropertyContextMatch(therapist.propertyId, contextPropertyId);
+
+    if (staffId) {
+      const staff = await tx.staff.findUniqueOrThrow({ where: { id: staffId }, select: { primaryPropertyId: true } });
+      if (staff.primaryPropertyId && staff.primaryPropertyId !== therapist.propertyId) {
+        throw new StaffPropertyMismatchError(therapist.propertyId);
+      }
+    }
+
+    return tx.spaTherapist.update({ where: { id: therapistId }, data: { staffId } });
   });
 }
 

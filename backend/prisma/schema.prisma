@@ -106,9 +106,14 @@ model Tenant {
   barSeats                         BarSeat[]
   barDrinkCategories               BarDrinkCategory[]
   barDrinks                        BarDrink[]
+  barModifierGroups                BarModifierGroup[]
+  barModifiers                     BarModifier[]
+  barDrinkModifierGroups           BarDrinkModifierGroup[]
   barOrders                        BarOrder[]
   coffeeShopOrders                 CoffeeShopOrder[]
   spaAppointments                  SpaAppointment[]
+  spaPackagePurchases              SpaPackagePurchase[]
+  spaRetailSales                   SpaRetailSale[]
   conferenceBookings               ConferenceBooking[]
   poolBookings                     PoolBooking[]
   transferBookings                 TransferBooking[]
@@ -229,6 +234,9 @@ model Guest {
   promotionRedemptions PromotionRedemption[]
   barOrders            BarOrder[]
   coffeeShopOrders     CoffeeShopOrder[]
+  spaAppointments      SpaAppointment[]
+  spaPackagePurchases  SpaPackagePurchase[]
+  spaRetailSales       SpaRetailSale[]
 
   @@index([tenantId])
   @@map("guests")
@@ -406,6 +414,7 @@ model Staff {
   kitchenOrdersTaken           KitchenOrder[]        @relation("KitchenOrderTakenBy")
   kitchenOrdersDiscounted      KitchenOrder[]        @relation("KitchenOrderDiscountedBy")
   kitchenOrdersVoided          KitchenOrder[]        @relation("KitchenOrderVoidedBy")
+  kitchenOrderItemsVoided      KitchenOrderItem[]    @relation("KitchenOrderItemVoidedBy")
   paymentsDiscounted           Payment[]             @relation("PaymentDiscountedBy")
   paymentsRefunded             Payment[]             @relation("PaymentRefundedBy")
   maintenanceTasksReported     MaintenanceTask[]     @relation("MaintenanceReporter")
@@ -413,10 +422,16 @@ model Staff {
   barOrdersServed              BarOrder[]            @relation("BarOrderStaff")
   barOrdersDiscounted          BarOrder[]            @relation("BarOrderDiscountedBy")
   barOrdersVoided              BarOrder[]            @relation("BarOrderVoidedBy")
+  barOrderItemsVoided          BarOrderItem[]        @relation("BarOrderItemVoidedBy")
   coffeeShopOrdersDiscounted   CoffeeShopOrder[]     @relation("CoffeeShopOrderDiscountedBy")
   coffeeShopOrdersVoided       CoffeeShopOrder[]     @relation("CoffeeShopOrderVoidedBy")
+  coffeeShopOrderItemsVoided   CoffeeShopOrderItem[] @relation("CoffeeShopOrderItemVoidedBy")
   coffeeShopOrdersServed       CoffeeShopOrder[]     @relation("CoffeeShopOrderStaff")
   spaAppointmentsServed        SpaAppointment[]      @relation("SpaAppointmentStaff")
+  spaAppointmentsVoided        SpaAppointment[]      @relation("SpaAppointmentVoidedBy")
+  spaTherapistProfile          SpaTherapist?         @relation("SpaTherapistStaff")
+  spaPackagePurchasesSold      SpaPackagePurchase[]  @relation("SpaPackagePurchaseStaff")
+  spaRetailSalesSold           SpaRetailSale[]       @relation("SpaRetailSaleStaff")
   conferenceBookingsHandled    ConferenceBooking[]   @relation("ConferenceBookingStaff")
   poolBookingsServed           PoolBooking[]         @relation("PoolBookingStaff")
   transferBookingsHandled      TransferBooking[]     @relation("TransferBookingStaff")
@@ -562,9 +577,14 @@ model Property {
   barSeats                         BarSeat[]
   barDrinkCategories               BarDrinkCategory[]
   barDrinks                        BarDrink[]
+  barModifierGroups                BarModifierGroup[]
+  barModifiers                     BarModifier[]
+  barDrinkModifierGroups           BarDrinkModifierGroup[]
   barOrders                        BarOrder[]
   coffeeShopOrders                 CoffeeShopOrder[]
   spaAppointments                  SpaAppointment[]
+  spaPackagePurchases              SpaPackagePurchase[]
+  spaRetailSales                   SpaRetailSale[]
   conferenceBookings               ConferenceBooking[]
   poolBookings                     PoolBooking[]
   transferBookings                 TransferBooking[]
@@ -801,6 +821,8 @@ model Room {
   roomType             RoomType              @relation(fields: [roomTypeId], references: [id])
   reservations         Reservation[]
   kitchenOrders        KitchenOrder[]
+  barOrders            BarOrder[]
+  coffeeShopOrders     CoffeeShopOrder[]
   laundryRequests      LaundryRequest[]
   maintenanceTasks     MaintenanceTask[]
   lostFoundItems       LostFoundItem[]
@@ -879,6 +901,8 @@ model Reservation {
   channel              Channel?              @relation(fields: [channelId], references: [id])
   payments             Payment[]
   kitchenOrders        KitchenOrder[]
+  barOrders            BarOrder[]
+  coffeeShopOrders     CoffeeShopOrder[]
   laundryRequests      LaundryRequest[]
   guestServiceRequests GuestServiceRequest[]
 
@@ -1157,6 +1181,20 @@ model MenuItem {
   name           String
   description    String?
   price          Decimal  @db.Decimal(10, 2)
+  // EPIC 1 gap-closure — previously only ItemVariant carried sku/
+  // costOverride/prepTimeMinutes, so an item with no variants (the
+  // common case) had none of the three at all. Base-level fields here;
+  // an item WITH variants still lets each variant override sku/cost/prep
+  // time individually (ItemVariant's own fields), same layering already
+  // used for price (base price -> variant priceOverride).
+  sku             String?
+  costPrice       Decimal? @db.Decimal(10, 2)
+  prepTimeMinutes Int?
+  // Free-form, owner-defined tags (e.g. "vegetarian", "vegan", "gluten-free",
+  // "contains nuts") — deliberately not a fixed enum, same reasoning as
+  // MenuCategory being a real table: a hotel's actual dietary/allergen
+  // vocabulary shouldn't be hardcoded into the platform.
+  dietaryTags     String[] @default([])
   // In/out of the menu configuration entirely (an Owner archiving an item).
   isActive       Boolean  @default(true)
   // Day-to-day "we're out of this today" — operational, never removes the
@@ -1337,6 +1375,24 @@ model KitchenOrder {
   voidReason          String?
   voidedByStaffId     String?
   voidedAt            DateTime?
+  // EPIC 1 gap-closure — a held order stays exactly where it is in the
+  // status lifecycle (still PENDING, still whatever it was) while parked;
+  // this is a layered flag, not a KitchenOrderStatus value, the same way
+  // voidedAt/discountedAt already layer extra state onto the status enum
+  // rather than folding into it. Only ever set while status is PENDING —
+  // holdOrder/resumeOrder enforce that. listKitchenOrders callers that
+  // want "what actually needs kitchen attention right now" exclude
+  // isOnHold themselves (see dashboard.kitchen.tsx), same as they already
+  // filter by status client-side.
+  isOnHold            Boolean            @default(false)
+  holdReason          String?
+  heldAt              DateTime?
+  // EPIC 1 gap-closure — set when mergeOrders folds this order's items
+  // into another open order (a party asks to combine two tickets). The
+  // order itself ends up with zero items and status CANCELLED (it never
+  // became its own separate sale) — this field is purely an audit trail
+  // pointing at where the items actually went.
+  mergedIntoOrderId   String?
   // Phase D2 (Restaurant/Kitchen unification) — who actually took/placed
   // this order, resolved from the acting staff member at creation time via
   // resolveStaffIdForUser, same convention as BarOrder.staffId. Distinct
@@ -1408,10 +1464,19 @@ model KitchenOrderItem {
   // Combo.price/ItemVariant.priceOverride live, so a later price change
   // never silently re-prices a past order.
   unitPrice      Decimal @db.Decimal(10, 2)
+  // EPIC 1 gap-closure — a voided LINE, distinct from voiding the whole
+  // KitchenOrder (KitchenOrder.voidedAt). getKitchenOrderBalance excludes
+  // a voided line from subtotal entirely, same as it were never ordered;
+  // only allowed before the order's first payment, same restriction
+  // applyKitchenOrderDiscount already enforces.
+  voidedAt       DateTime?
+  voidedByStaffId String?
+  voidReason     String?
 
   kitchenOrder           KitchenOrder                     @relation(fields: [kitchenOrderId], references: [id])
   menuItem               MenuItem?                        @relation(fields: [menuItemId], references: [id])
   combo                  Combo?                           @relation(fields: [comboId], references: [id])
+  voidedByStaff          Staff?                           @relation("KitchenOrderItemVoidedBy", fields: [voidedByStaffId], references: [id])
   options                KitchenOrderItemOption[]
   comboSelections        KitchenOrderItemComboSelection[]
   ingredientConsumptions KitchenOrderItemConsumption[]
@@ -1530,10 +1595,12 @@ model Combo {
   displayOrder   Int      @default(0)
   createdAt      DateTime @default(now())
 
-  tenant     Tenant             @relation(fields: [tenantId], references: [id])
-  property   Property           @relation(fields: [propertyId], references: [id])
-  components ComboComponent[]
-  orderItems KitchenOrderItem[]
+  tenant                Tenant                       @relation(fields: [tenantId], references: [id])
+  property              Property                     @relation(fields: [propertyId], references: [id])
+  components            ComboComponent[]
+  orderItems            KitchenOrderItem[]
+  barOrderItems         BarOrderItem[]
+  coffeeShopOrderItems  CoffeeShopOrderItem[]
 
   @@index([tenantId, propertyId])
   @@map("combos")
@@ -1919,6 +1986,9 @@ enum InventoryDepartment {
   // inventory reporting undercount both.
   BAR
   COFFEE_SHOP
+  // EPIC 1 gap-closure — spa retail sales (sellRetailProduct) previously
+  // had no correct value either.
+  SPA
   OTHER
 }
 
@@ -1962,6 +2032,7 @@ model InventoryItem {
   consumptions           KitchenOrderItemConsumption[]
   barConsumptions        BarOrderItemConsumption[]
   coffeeShopConsumptions CoffeeShopOrderItemConsumption[]
+  spaRetailSales         SpaRetailSale[]
   purchaseOrders         PurchaseOrder[]
 
   @@index([tenantId])
@@ -2677,10 +2748,20 @@ model SpaTherapist {
   specialties  String[] @default([])
   isActive     Boolean  @default(true)
   displayOrder Int      @default(0)
+  // EPIC 1 gap-closure — links this display/scheduling record to the
+  // real platform workforce entity (employee number, employment status,
+  // shift assignment, attendance, leave — see Staff's own schema
+  // comment). Nullable+unique, same "login-optional, and even
+  // Staff-optional here" looseness as everywhere else: a therapist can
+  // exist as a pure display/booking record before HR gets around to
+  // creating their formal Staff record, but once linked, this is the
+  // real workforce identity behind the appointment.
+  staffId      String?  @unique
   createdAt    DateTime @default(now())
 
   tenant       Tenant                     @relation(fields: [tenantId], references: [id])
   property     Property                   @relation(fields: [propertyId], references: [id])
+  staff        Staff?                     @relation("SpaTherapistStaff", fields: [staffId], references: [id])
   availability SpaTherapistAvailability[]
   appointments SpaAppointment[]
 
@@ -2724,9 +2805,10 @@ model SpaPackage {
   displayOrder Int      @default(0)
   createdAt    DateTime @default(now())
 
-  tenant   Tenant           @relation(fields: [tenantId], references: [id])
-  property Property         @relation(fields: [propertyId], references: [id])
-  items    SpaPackageItem[]
+  tenant    Tenant               @relation(fields: [tenantId], references: [id])
+  property  Property             @relation(fields: [propertyId], references: [id])
+  items     SpaPackageItem[]
+  purchases SpaPackagePurchase[]
 
   @@index([tenantId, propertyId])
   @@map("spa_packages")
@@ -2760,8 +2842,15 @@ model SpaPackageItem {
 // scheduled booking that moves through its own lifecycle to payment.
 // price is a snapshot of SpaTreatment.price at booking time, same
 // convention as every other unit's line-item price snapshot.
+// EPIC 1 gap-closure — CONFIRMED and CHECKED_IN added so the lifecycle
+// actually distinguishes "booked, not yet reconfirmed" / "reconfirmed
+// ahead of the visit" / "physically here, waiting for the therapist"
+// from IN_PROGRESS (treatment actually underway) — previously BOOKED
+// jumped straight to IN_PROGRESS with no way to represent either step.
 enum SpaAppointmentStatus {
   BOOKED
+  CONFIRMED
+  CHECKED_IN
   IN_PROGRESS
   COMPLETED
   PAID
@@ -2777,22 +2866,101 @@ model SpaAppointment {
   therapistId String?
   roomId      String?
   guestName   String?
+  // EPIC 1 gap-closure — optional real customer identity, same
+  // convention as KitchenOrder.guestId/BarOrder.guestId (Phase 12):
+  // resolved via findOrCreateGuest when a phone number is given at
+  // booking time; a walk-in with no phone stays unlinked, exactly as
+  // before this field existed.
+  guestId     String?
   staffId     String?
   startTime   DateTime
+  // EPIC 1 gap-closure — a real stored end time (startTime +
+  // treatment.durationMinutes, snapshotted at booking time), required to
+  // make double-booking prevention possible: the exclusion constraint
+  // below needs a concrete range, not a value computed on read.
+  endsAt      DateTime
   status      SpaAppointmentStatus @default(BOOKED)
   price       Decimal              @db.Decimal(10, 2)
   notes       String?
+  // EPIC 1 gap-closure — distinct from `notes` (staff-facing operational
+  // note) so a guest's own ask ("please use unscented oil") isn't mixed
+  // in with e.g. "therapist ran 10 min over."
+  specialRequests String?
+  // EPIC 1 gap-closure — a reversal after the fact (a PAID appointment
+  // struck off, refunding the payment), distinct from CANCELLED (struck
+  // before any payment) — same convention as
+  // KitchenOrder.voidedAt/voidedByStaffId/voidReason.
+  voidedAt        DateTime?
+  voidedByStaffId String?
+  voidReason      String?
   createdAt   DateTime             @default(now())
 
-  tenant    Tenant            @relation(fields: [tenantId], references: [id])
-  property  Property          @relation(fields: [propertyId], references: [id])
-  treatment SpaTreatment      @relation(fields: [treatmentId], references: [id])
-  therapist SpaTherapist?     @relation(fields: [therapistId], references: [id])
-  room      SpaTreatmentRoom? @relation(fields: [roomId], references: [id])
-  staff     Staff?            @relation("SpaAppointmentStaff", fields: [staffId], references: [id])
+  tenant          Tenant            @relation(fields: [tenantId], references: [id])
+  property        Property          @relation(fields: [propertyId], references: [id])
+  treatment       SpaTreatment      @relation(fields: [treatmentId], references: [id])
+  therapist       SpaTherapist?     @relation(fields: [therapistId], references: [id])
+  room            SpaTreatmentRoom? @relation(fields: [roomId], references: [id])
+  staff           Staff?            @relation("SpaAppointmentStaff", fields: [staffId], references: [id])
+  guest           Guest?            @relation(fields: [guestId], references: [id])
+  voidedByStaff   Staff?            @relation("SpaAppointmentVoidedBy", fields: [voidedByStaffId], references: [id])
 
   @@index([tenantId, propertyId])
+  @@index([therapistId, startTime])
+  @@index([roomId, startTime])
   @@map("spa_appointments")
+}
+
+// EPIC 1 gap-closure — a guest/customer buys a package once (e.g. "5x
+// 60-min Massage"), then redeems its component treatments across future
+// appointments. Deliberately its own lightweight record rather than a
+// generic multi-item cart: a spa POS moment is "one thing sold," same
+// reasoning SpaAppointment itself is a single booking, not a cart line.
+model SpaPackagePurchase {
+  id                   String    @id @default(cuid())
+  tenantId             String
+  propertyId           String
+  packageId            String
+  guestName            String?
+  guestId              String?
+  staffId              String?
+  redemptionsRemaining Int
+  purchasedAt          DateTime  @default(now())
+  expiresAt            DateTime?
+
+  tenant   Tenant     @relation(fields: [tenantId], references: [id])
+  property Property   @relation(fields: [propertyId], references: [id])
+  package  SpaPackage @relation(fields: [packageId], references: [id])
+  guest    Guest?     @relation(fields: [guestId], references: [id])
+  staff    Staff?     @relation("SpaPackagePurchaseStaff", fields: [staffId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("spa_package_purchases")
+}
+
+// EPIC 1 gap-closure — retail product sale (oils, creams, gift sets),
+// distinct from a treatment/appointment sale. Decrements the shared
+// Inventory ledger (businessUnitId "spa") the same way Bar/Coffee Shop
+// recipe consumption does.
+model SpaRetailSale {
+  id              String   @id @default(cuid())
+  tenantId        String
+  propertyId      String
+  inventoryItemId String
+  quantity        Decimal  @db.Decimal(10, 2)
+  unitPrice       Decimal  @db.Decimal(10, 2)
+  guestName       String?
+  guestId         String?
+  staffId         String?
+  createdAt       DateTime @default(now())
+
+  tenant        Tenant        @relation(fields: [tenantId], references: [id])
+  property      Property      @relation(fields: [propertyId], references: [id])
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+  guest         Guest?        @relation(fields: [guestId], references: [id])
+  staff         Staff?        @relation("SpaRetailSaleStaff", fields: [staffId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("spa_retail_sales")
 }
 
 // --- Gym & Fitness Business Unit (EPIC 4 Phase 1) ---
@@ -3172,6 +3340,15 @@ model CoffeeShopOrder {
   propertyId          String
   counterId           String?
   seatingAreaId       String?
+  // EPIC 1 gap-closure — room charge, mirroring KitchenOrder.roomId/
+  // reservationId exactly (see that model's own comment).
+  roomId              String?
+  reservationId       String?
+  // EPIC 1 gap-closure — a sequential per-property-per-day pickup
+  // number ("Order #14"), assigned at creation time (see
+  // coffeeShopOrderService.createCoffeeShopOrder). Nullable so historical
+  // rows created before this existed stay valid.
+  queueNumber         Int?
   guestName           String?
   guestId             String?
   staffId             String?
@@ -3184,12 +3361,21 @@ model CoffeeShopOrder {
   voidReason          String?
   voidedByStaffId     String?
   voidedAt            DateTime?
+  // EPIC 1 gap-closure — same layered "parked" flag as
+  // KitchenOrder.isOnHold; mergedIntoOrderId mirrors
+  // KitchenOrder.mergedIntoOrderId's audit-trail role.
+  isOnHold            Boolean               @default(false)
+  holdReason          String?
+  heldAt              DateTime?
+  mergedIntoOrderId   String?
   createdAt           DateTime              @default(now())
 
   tenant                 Tenant                           @relation(fields: [tenantId], references: [id])
   property               Property                         @relation(fields: [propertyId], references: [id])
   counter                CoffeeShopCounter?               @relation(fields: [counterId], references: [id])
   seatingArea            CoffeeShopSeatingArea?           @relation(fields: [seatingAreaId], references: [id])
+  room                   Room?                            @relation(fields: [roomId], references: [id])
+  reservation            Reservation?                     @relation(fields: [reservationId], references: [id])
   guest                  Guest?                           @relation(fields: [guestId], references: [id])
   staff                  Staff?                           @relation("CoffeeShopOrderStaff", fields: [staffId], references: [id])
   discountedByStaff      Staff?                           @relation("CoffeeShopOrderDiscountedBy", fields: [discountedByStaffId], references: [id])
@@ -3205,21 +3391,53 @@ model CoffeeShopOrderItem {
   id                String  @id @default(cuid())
   tenantId          String
   coffeeShopOrderId String
-  menuItemId        String
+  // EPIC 1 gap-closure — exactly one of menuItemId/comboId per line, same
+  // convention as KitchenOrderItem.menuItemId/comboId.
+  menuItemId        String?
+  comboId           String?
+  comboName         String?
   variantId         String?
   variantName       String?
   quantity          Int     @default(1)
   // Price snapshot at order time, same convention as
   // KitchenOrderItem.unitPrice/BarOrderItem.unitPrice.
   unitPrice         Decimal @db.Decimal(10, 2)
+  // EPIC 1 gap-closure — a voided LINE, same convention as
+  // KitchenOrderItem.voidedAt/voidedByStaffId/voidReason.
+  voidedAt          DateTime?
+  voidedByStaffId   String?
+  voidReason        String?
 
-  order        CoffeeShopOrder                  @relation(fields: [coffeeShopOrderId], references: [id])
-  menuItem     CoffeeShopMenuItem               @relation(fields: [menuItemId], references: [id])
-  modifiers    CoffeeShopOrderItemModifier[]
-  consumptions CoffeeShopOrderItemConsumption[]
+  order           CoffeeShopOrder                       @relation(fields: [coffeeShopOrderId], references: [id])
+  menuItem        CoffeeShopMenuItem?                    @relation(fields: [menuItemId], references: [id])
+  combo           Combo?                                 @relation(fields: [comboId], references: [id])
+  voidedByStaff   Staff?                                 @relation("CoffeeShopOrderItemVoidedBy", fields: [voidedByStaffId], references: [id])
+  modifiers       CoffeeShopOrderItemModifier[]
+  comboSelections CoffeeShopOrderItemComboSelection[]
+  consumptions    CoffeeShopOrderItemConsumption[]
 
   @@index([tenantId])
   @@map("coffee_shop_order_items")
+}
+
+// Which real item (and variant, if any) fulfilled each slot of a combo
+// line — mirrors KitchenOrderItemComboSelection/BarOrderItemComboSelection
+// exactly.
+model CoffeeShopOrderItemComboSelection {
+  id                    String  @id @default(cuid())
+  tenantId              String
+  coffeeShopOrderItemId String
+  itemType              String
+  itemId                String
+  itemName              String
+  variantId             String?
+  variantName           String?
+  quantity              Int     @default(1)
+
+  orderItem CoffeeShopOrderItem @relation(fields: [coffeeShopOrderItemId], references: [id])
+
+  @@index([coffeeShopOrderItemId])
+  @@map("coffee_shop_order_item_combo_selections")
 }
 
 // The Coffee Shop counterpart of KitchenOrderItemConsumption/
@@ -3370,13 +3588,81 @@ model BarDrink {
   displayOrder Int      @default(0)
   createdAt    DateTime @default(now())
 
-  tenant     Tenant           @relation(fields: [tenantId], references: [id])
-  property   Property         @relation(fields: [propertyId], references: [id])
-  category   BarDrinkCategory @relation(fields: [categoryId], references: [id])
-  orderItems BarOrderItem[]
+  tenant        Tenant                    @relation(fields: [tenantId], references: [id])
+  property      Property                  @relation(fields: [propertyId], references: [id])
+  category      BarDrinkCategory          @relation(fields: [categoryId], references: [id])
+  orderItems    BarOrderItem[]
+  modifierLinks BarDrinkModifierGroup[]
 
   @@index([tenantId, propertyId])
   @@map("bar_drinks")
+}
+
+// EPIC 1 gap-closure — Bar's own reusable modifier-group library,
+// mirroring CoffeeShopModifierGroup/CoffeeShopModifier/
+// CoffeeShopMenuItemModifierGroup exactly (same shape, same reasoning) —
+// Bar previously had zero modifier infrastructure at all, unlike Coffee
+// Shop. Deliberately a separate model from Restaurant's
+// MenuItemOptionGroup (per-item, not reusable, a known and accepted
+// piece of debt — see that model's own schema comment) rather than
+// unifying all three F&B units onto one modifier system: that would be
+// a rewrite of Restaurant's already-working system, not a Bar gap-fix.
+model BarModifierGroup {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  minSelect    Int      @default(0)
+  maxSelect    Int      @default(1)
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant        Tenant                  @relation(fields: [tenantId], references: [id])
+  property      Property                @relation(fields: [propertyId], references: [id])
+  modifiers     BarModifier[]
+  drinkLinks    BarDrinkModifierGroup[]
+
+  @@index([tenantId, propertyId])
+  @@map("bar_modifier_groups")
+}
+
+model BarModifier {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  groupId      String
+  name         String
+  priceDelta   Decimal  @default(0) @db.Decimal(10, 2)
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant           @relation(fields: [tenantId], references: [id])
+  property Property         @relation(fields: [propertyId], references: [id])
+  group    BarModifierGroup @relation(fields: [groupId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("bar_modifiers")
+}
+
+// Many-to-many join: which modifier groups apply to which drinks.
+model BarDrinkModifierGroup {
+  id              String   @id @default(cuid())
+  tenantId        String
+  propertyId      String
+  drinkId         String
+  modifierGroupId String
+  createdAt       DateTime @default(now())
+
+  tenant        Tenant           @relation(fields: [tenantId], references: [id])
+  property      Property         @relation(fields: [propertyId], references: [id])
+  drink         BarDrink         @relation(fields: [drinkId], references: [id])
+  modifierGroup BarModifierGroup @relation(fields: [modifierGroupId], references: [id])
+
+  @@unique([drinkId, modifierGroupId])
+  @@index([tenantId, propertyId])
+  @@map("bar_drink_modifier_groups")
 }
 
 // --- Bar Orders (Phase D3) ---
@@ -3410,6 +3696,13 @@ model BarOrder {
   propertyId          String
   tableId             String?
   seatId              String?
+  // EPIC 1 gap-closure — room charge, mirroring KitchenOrder.roomId/
+  // reservationId exactly (see that model's own comment): roomId auto-
+  // resolves reservationId from whichever stay currently has that room
+  // checked in. A reservation-linked tab is never paid directly through
+  // payBarOrder — it rides the room folio, settled at checkout.
+  roomId              String?
+  reservationId       String?
   guestName           String?
   // Optional real customer identity, same convention as
   // KitchenOrder.guestId (Phase 12) — resolved via findOrCreateGuest
@@ -3429,12 +3722,21 @@ model BarOrder {
   voidReason          String?
   voidedByStaffId     String?
   voidedAt            DateTime?
+  // EPIC 1 gap-closure — same layered "parked" flag as
+  // KitchenOrder.isOnHold (see that model's own comment); mergedIntoOrderId
+  // mirrors KitchenOrder.mergedIntoOrderId's audit-trail role.
+  isOnHold            Boolean        @default(false)
+  holdReason          String?
+  heldAt              DateTime?
+  mergedIntoOrderId   String?
   createdAt           DateTime       @default(now())
 
   tenant                 Tenant                    @relation(fields: [tenantId], references: [id])
   property               Property                  @relation(fields: [propertyId], references: [id])
   table                  BarTable?                 @relation(fields: [tableId], references: [id])
   seat                   BarSeat?                  @relation(fields: [seatId], references: [id])
+  room                   Room?                     @relation(fields: [roomId], references: [id])
+  reservation            Reservation?              @relation(fields: [reservationId], references: [id])
   guest                  Guest?                    @relation(fields: [guestId], references: [id])
   staff                  Staff?                    @relation("BarOrderStaff", fields: [staffId], references: [id])
   discountedByStaff      Staff?                    @relation("BarOrderDiscountedBy", fields: [discountedByStaffId], references: [id])
@@ -3450,7 +3752,12 @@ model BarOrderItem {
   id          String  @id @default(cuid())
   tenantId    String
   barOrderId  String
-  drinkId     String
+  // EPIC 1 gap-closure — exactly one of drinkId/comboId is set per line,
+  // same convention as KitchenOrderItem.menuItemId/comboId (enforced in
+  // barOrderService.ts, not the DB — same reasoning as that model).
+  drinkId     String?
+  comboId     String?
+  comboName   String?
   // Which ItemVariant was poured (bottle/glass/shot/portion — see
   // ItemVariant's own schema comment, itemType "bar_drink"), if the
   // drink has variants; null means sold at its own flat price. Name is a
@@ -3462,13 +3769,54 @@ model BarOrderItem {
   // KitchenOrderItem.unitPrice â€” a later drink price change must never
   // rewrite the price on an order that's already in flight.
   unitPrice   Decimal @db.Decimal(10, 2)
+  // EPIC 1 gap-closure — a voided LINE, same convention as
+  // KitchenOrderItem.voidedAt/voidedByStaffId/voidReason.
+  voidedAt        DateTime?
+  voidedByStaffId String?
+  voidReason      String?
 
-  barOrder     BarOrder                  @relation(fields: [barOrderId], references: [id])
-  drink        BarDrink                  @relation(fields: [drinkId], references: [id])
-  consumptions BarOrderItemConsumption[]
+  barOrder        BarOrder                  @relation(fields: [barOrderId], references: [id])
+  drink           BarDrink?                 @relation(fields: [drinkId], references: [id])
+  combo           Combo?                    @relation(fields: [comboId], references: [id])
+  voidedByStaff    Staff?                    @relation("BarOrderItemVoidedBy", fields: [voidedByStaffId], references: [id])
+  consumptions    BarOrderItemConsumption[]
+  modifiers       BarOrderItemModifier[]
+  comboSelections BarOrderItemComboSelection[]
 
   @@index([barOrderId])
   @@map("bar_order_items")
+}
+
+model BarOrderItemModifier {
+  id             String  @id @default(cuid())
+  tenantId       String
+  barOrderItemId String
+  name           String
+  priceDelta     Decimal @db.Decimal(10, 2)
+
+  orderItem BarOrderItem @relation(fields: [barOrderItemId], references: [id])
+
+  @@index([tenantId])
+  @@map("bar_order_item_modifiers")
+}
+
+// Which real drink (and variant, if any) fulfilled each slot of a combo
+// line — mirrors KitchenOrderItemComboSelection exactly.
+model BarOrderItemComboSelection {
+  id             String  @id @default(cuid())
+  tenantId       String
+  barOrderItemId String
+  itemType       String
+  itemId         String
+  itemName       String
+  variantId      String?
+  variantName    String?
+  quantity       Int     @default(1)
+
+  orderItem BarOrderItem @relation(fields: [barOrderItemId], references: [id])
+
+  @@index([barOrderItemId])
+  @@map("bar_order_item_combo_selections")
 }
 
 // The Bar counterpart of KitchenOrderItemConsumption — see that model's

@@ -1,6 +1,7 @@
 import barRoutes from "../../bar/barRoutes.js";
 import barDrinkRoutes from "../../bar/barDrinkRoutes.js";
 import barOrderRoutes from "../../bar/barOrderRoutes.js";
+import barModifierRoutes from "../../bar/barModifierRoutes.js";
 import { gateRouter } from "../businessUnitMiddleware.js";
 import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 
@@ -42,6 +43,8 @@ export const barBusinessUnit: BusinessUnitDefinition = {
     { label: "Seating", to: "/dashboard/bar/seating", icon: "Armchair", section: "Business Units", roles: ["OWNER", "GM"], resource: "bar.seating.view" },
     { label: "Drinks", to: "/dashboard/bar/drinks", icon: "Martini", section: "Business Units", roles: ["OWNER", "GM"], resource: "bar.drinks.view" },
     { label: "Drink Categories", to: "/dashboard/bar/drink-categories", icon: "Tags", section: "Business Units", roles: ["OWNER", "GM"], resource: "bar.drinks.view" },
+    { label: "Modifiers", to: "/dashboard/bar/modifiers", icon: "ListChecks", section: "Business Units", roles: ["OWNER", "GM"], resource: "bar.modifiers.view" },
+    { label: "Reports", to: "/dashboard/bar/reports", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
     { label: "Settings", to: "/dashboard/bar/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [
@@ -52,10 +55,12 @@ export const barBusinessUnit: BusinessUnitDefinition = {
     { key: "bar.seating.manage", label: "Bar — seating (manage)", tier: "manage" },
     { key: "bar.drinks.view", label: "Bar — drinks (view)", tier: "view" },
     { key: "bar.drinks.manage", label: "Bar — drinks (manage)", tier: "manage" },
+    { key: "bar.modifiers.view", label: "Bar — modifiers (view)", tier: "view" },
+    { key: "bar.modifiers.manage", label: "Bar — modifiers (manage)", tier: "manage" },
     { key: "bar.orders.view", label: "Bar — orders (view)", tier: "view" },
     { key: "bar.orders.manage", label: "Bar — orders (manage)", tier: "manage" },
   ],
-  routers: [gateRouter("bar", barRoutes), gateRouter("bar", barDrinkRoutes), gateRouter("bar", barOrderRoutes)],
+  routers: [gateRouter("bar", barRoutes), gateRouter("bar", barDrinkRoutes), gateRouter("bar", barOrderRoutes), gateRouter("bar", barModifierRoutes)],
   customerPortal: [],
   subscription: { tier: "addon", requiresSubscription: true },
   order: 3,

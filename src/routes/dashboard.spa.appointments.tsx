@@ -13,11 +13,14 @@ import { listTreatmentRooms } from "@/lib/api/spa";
 import {
   listAppointments,
   createAppointment,
+  confirmAppointment,
+  checkInAppointment,
   startAppointment,
   completeAppointment,
   cancelAppointment,
   markNoShow,
   payAppointment,
+  voidAppointment,
   type SpaAppointmentStatus,
 } from "@/lib/api/spaAppointments";
 import { currency } from "@/lib/format";
@@ -30,6 +33,8 @@ export const Route = createFileRoute("/dashboard/spa/appointments")({
 
 const STATUS_LABEL: Record<SpaAppointmentStatus, string> = {
   BOOKED: "Booked",
+  CONFIRMED: "Confirmed",
+  CHECKED_IN: "Checked in",
   IN_PROGRESS: "In progress",
   COMPLETED: "Completed",
   PAID: "Paid",
@@ -39,6 +44,8 @@ const STATUS_LABEL: Record<SpaAppointmentStatus, string> = {
 
 const STATUS_TONE: Record<SpaAppointmentStatus, string> = {
   BOOKED: "bg-subtle/20 text-subtle",
+  CONFIRMED: "bg-sky-500/15 text-sky-600",
+  CHECKED_IN: "bg-violet-500/15 text-violet-600",
   IN_PROGRESS: "bg-amber-500/15 text-amber-600",
   COMPLETED: "bg-blue-500/15 text-blue-600",
   PAID: "bg-primary text-primary-foreground",
@@ -64,7 +71,9 @@ function SpaAppointmentsPage() {
   const [therapistId, setTherapistId] = useState("");
   const [roomId, setRoomId] = useState("");
   const [guestName, setGuestName] = useState("");
+  const [guestPhone, setGuestPhone] = useState("");
   const [startTime, setStartTime] = useState("");
+  const [specialRequests, setSpecialRequests] = useState("");
 
   const create = useMutation({
     mutationFn: () =>
@@ -73,7 +82,9 @@ function SpaAppointmentsPage() {
         therapistId: therapistId || undefined,
         roomId: roomId || undefined,
         guestName: guestName || undefined,
+        guestPhone: guestPhone || undefined,
         startTime: new Date(startTime).toISOString(),
+        specialRequests: specialRequests || undefined,
       }),
     onSuccess: () => {
       toast.success("Appointment booked");
@@ -81,12 +92,16 @@ function SpaAppointmentsPage() {
       setTherapistId("");
       setRoomId("");
       setGuestName("");
+      setGuestPhone("");
       setStartTime("");
+      setSpecialRequests("");
       invalidate();
     },
     onError,
   });
 
+  const confirm = useMutation({ mutationFn: confirmAppointment, onSuccess: invalidate, onError });
+  const checkIn = useMutation({ mutationFn: checkInAppointment, onSuccess: invalidate, onError });
   const start = useMutation({ mutationFn: startAppointment, onSuccess: invalidate, onError });
   const complete = useMutation({ mutationFn: completeAppointment, onSuccess: invalidate, onError });
   const cancel = useMutation({ mutationFn: cancelAppointment, onSuccess: invalidate, onError });
@@ -95,6 +110,14 @@ function SpaAppointmentsPage() {
     mutationFn: ({ id, method }: { id: string; method: "CASH" | "CARD" }) => payAppointment(id, method),
     onSuccess: () => {
       toast.success("Payment recorded");
+      invalidate();
+    },
+    onError,
+  });
+  const voidAppt = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) => voidAppointment(id, reason),
+    onSuccess: () => {
+      toast.success("Appointment voided and payment refunded");
       invalidate();
     },
     onError,
@@ -171,8 +194,16 @@ function SpaAppointmentsPage() {
               <input value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Walk-in" className="border border-hairline bg-background px-3 py-2" />
             </label>
             <label className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Guest phone (optional — links to guest record)</span>
+              <input value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} placeholder="254..." className="border border-hairline bg-background px-3 py-2" />
+            </label>
+            <label className="grid gap-1.5 text-sm">
               <span className="text-subtle">Start time</span>
               <input type="datetime-local" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="border border-hairline bg-background px-3 py-2" />
+            </label>
+            <label className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Special requests (optional)</span>
+              <input value={specialRequests} onChange={(e) => setSpecialRequests(e.target.value)} placeholder="Unscented oil, extra towels…" className="border border-hairline bg-background px-3 py-2" />
             </label>
 
             <button type="submit" disabled={create.isPending || !treatmentId || !startTime} className="btn-primary justify-center disabled:opacity-50">
@@ -194,10 +225,12 @@ function SpaAppointmentsPage() {
                 <div key={a.id} className="p-4">
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <div className="font-medium">{a.treatment?.name} — {a.guestName ?? "Walk-in"}</div>
+                      <div className="font-medium">{a.treatment?.name} — {a.guestName ?? a.guest?.name ?? "Walk-in"}</div>
                       <div className="text-[11px] text-subtle">
                         {new Date(a.startTime).toLocaleString()} {a.therapist ? `· ${a.therapist.name}` : ""} {a.room ? `· ${a.room.name}` : ""} · {currency(Number(a.price))}
                       </div>
+                      {a.specialRequests && <div className="mt-1 text-[11px] italic text-subtle">"{a.specialRequests}"</div>}
+                      {a.voidedAt && a.voidReason && <div className="mt-1 text-[11px] text-destructive">Voided: {a.voidReason}</div>}
                     </div>
                     <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[a.status]}`}>
                       {STATUS_LABEL[a.status]}
@@ -206,6 +239,12 @@ function SpaAppointmentsPage() {
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {a.status === "BOOKED" && (
                       <>
+                        <button onClick={() => confirm.mutate(a.id)} className="btn-ghost text-xs">
+                          Confirm
+                        </button>
+                        <button onClick={() => checkIn.mutate(a.id)} className="btn-ghost text-xs">
+                          Check in
+                        </button>
                         <button onClick={() => start.mutate(a.id)} className="btn-ghost text-xs">
                           Start
                         </button>
@@ -213,6 +252,24 @@ function SpaAppointmentsPage() {
                           No-show
                         </button>
                       </>
+                    )}
+                    {a.status === "CONFIRMED" && (
+                      <>
+                        <button onClick={() => checkIn.mutate(a.id)} className="btn-ghost text-xs">
+                          Check in
+                        </button>
+                        <button onClick={() => start.mutate(a.id)} className="btn-ghost text-xs">
+                          Start
+                        </button>
+                        <button onClick={() => noShow.mutate(a.id)} className="btn-ghost text-xs">
+                          No-show
+                        </button>
+                      </>
+                    )}
+                    {a.status === "CHECKED_IN" && (
+                      <button onClick={() => start.mutate(a.id)} className="btn-ghost text-xs">
+                        Start treatment
+                      </button>
                     )}
                     {a.status === "IN_PROGRESS" && (
                       <button onClick={() => complete.mutate(a.id)} className="btn-ghost text-xs">
@@ -229,7 +286,19 @@ function SpaAppointmentsPage() {
                         </button>
                       </>
                     )}
-                    {(a.status === "BOOKED" || a.status === "IN_PROGRESS") && (
+                    {a.status === "PAID" && (
+                      <button
+                        onClick={() => {
+                          const reason = window.prompt("Reason for voiding this paid appointment (refunds the payment):");
+                          if (reason !== null) voidAppt.mutate({ id: a.id, reason: reason || undefined });
+                        }}
+                        disabled={voidAppt.isPending}
+                        className="btn-ghost text-xs text-destructive disabled:opacity-50"
+                      >
+                        Void &amp; refund
+                      </button>
+                    )}
+                    {(a.status === "BOOKED" || a.status === "CONFIRMED" || a.status === "CHECKED_IN" || a.status === "IN_PROGRESS") && (
                       <button onClick={() => cancel.mutate(a.id)} className="text-subtle hover:text-destructive">
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

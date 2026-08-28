@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 import {
   listStaff,
   createStaff,
@@ -25,10 +26,10 @@ function isNotFoundError(error: unknown): boolean {
 router.get(
   "/staff",
   requireAuth,
+  attachPropertyContext,
   requirePermission("staff"),
   asyncHandler(async (req, res) => {
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
-    const staff = await listStaff(req.auth!.tenantId, propertyId);
+    const staff = await listStaff(req.auth!.tenantId, req.propertyContext?.propertyId);
     res.json(staff);
   }),
 );
@@ -52,6 +53,7 @@ const createStaffSchema = z.object({
 router.post(
   "/staff",
   requireAuth,
+  attachPropertyContext,
   requirePermission("staff"),
   asyncHandler(async (req, res) => {
     const parsed = createStaffSchema.safeParse(req.body);
@@ -80,6 +82,7 @@ const updateStaffSchema = z.object({
 router.patch(
   "/staff/:id",
   requireAuth,
+  attachPropertyContext,
   requirePermission("staff"),
   asyncHandler(async (req, res) => {
     const parsed = updateStaffSchema.safeParse(req.body);
@@ -88,10 +91,10 @@ router.patch(
       return;
     }
     try {
-      const staff = await updateStaff(req.auth!.tenantId, req.params.id, parsed.data);
+      const staff = await updateStaff(req.auth!.tenantId, req.params.id, parsed.data, req.propertyContext?.propertyId);
       res.json(staff);
     } catch (error) {
-      if (isNotFoundError(error)) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Staff member not found" });
         return;
       }
@@ -105,6 +108,7 @@ const updateStaffStatusSchema = z.object({ employmentStatus: z.enum(["ACTIVE", "
 router.patch(
   "/staff/:id/status",
   requireAuth,
+  attachPropertyContext,
   requirePermission("staff"),
   asyncHandler(async (req, res) => {
     const parsed = updateStaffStatusSchema.safeParse(req.body);
@@ -113,10 +117,10 @@ router.patch(
       return;
     }
     try {
-      const staff = await updateStaffStatus(req.auth!.tenantId, req.params.id, parsed.data.employmentStatus);
+      const staff = await updateStaffStatus(req.auth!.tenantId, req.params.id, parsed.data.employmentStatus, req.propertyContext?.propertyId);
       res.json(staff);
     } catch (error) {
-      if (isNotFoundError(error)) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Staff member not found" });
         return;
       }
@@ -137,6 +141,7 @@ const grantAccessSchema = z.object({
 router.post(
   "/staff/:id/grant-access",
   requireAuth,
+  attachPropertyContext,
   requirePermission("staff"),
   asyncHandler(async (req, res) => {
     const parsed = grantAccessSchema.safeParse(req.body);
@@ -145,7 +150,7 @@ router.post(
       return;
     }
     try {
-      const user = await grantSystemAccess(req.auth!.tenantId, req.params.id, parsed.data);
+      const user = await grantSystemAccess(req.auth!.tenantId, req.params.id, parsed.data, req.propertyContext?.propertyId);
       res.status(201).json(user);
     } catch (error) {
       if (error instanceof StaffAlreadyHasAccountError) {
@@ -160,7 +165,7 @@ router.post(
         res.status(409).json({ error: error.message });
         return;
       }
-      if (isNotFoundError(error)) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Staff member not found" });
         return;
       }

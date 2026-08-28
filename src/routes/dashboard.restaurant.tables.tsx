@@ -10,6 +10,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import { listDiningAreas } from "@/lib/api/restaurant";
 import { createTable, deleteTable, listTables, setTableStatus } from "@/lib/api/restaurant";
 import type { RestaurantTableStatus } from "@/lib/api/restaurant";
+import { listKitchenOrders } from "@/lib/api/kitchen";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/restaurant/tables")({
@@ -41,6 +42,19 @@ function TablesPage() {
     queryFn: () => listTables(),
     enabled: isReady,
   });
+  // EPIC 1 gap-closure — "current order" and "assigned waiter" on a
+  // table card: a table has no such field of its own, both are derived
+  // from whichever KitchenOrder is still open against it.
+  const orders = useQuery({
+    queryKey: ["kitchen-orders", filterPropertyId],
+    queryFn: () => listKitchenOrders(filterPropertyId),
+    enabled: isReady,
+  });
+  const activeOrderByTableId = new Map(
+    (orders.data ?? [])
+      .filter((o) => o.restaurantTableId && !["PAID", "VOIDED", "CANCELLED"].includes(o.status))
+      .map((o) => [o.restaurantTableId as string, o]),
+  );
 
   const [diningAreaId, setDiningAreaId] = useState("");
   const [name, setName] = useState("");
@@ -151,7 +165,9 @@ function TablesPage() {
                 <p className="p-6 text-sm text-subtle">No tables in this area yet.</p>
               ) : (
                 <div className="grid grid-cols-2 gap-3 p-6 sm:grid-cols-3">
-                  {areaTables.map((table) => (
+                  {areaTables.map((table) => {
+                    const activeOrder = activeOrderByTableId.get(table.id);
+                    return (
                     <div key={table.id} className="border border-hairline p-4">
                       <div className="flex items-center justify-between">
                         <div className="font-medium">{table.name}</div>
@@ -160,6 +176,18 @@ function TablesPage() {
                         </button>
                       </div>
                       <div className="text-[11px] text-subtle">Seats {table.capacity}</div>
+                      {activeOrder && (
+                        <div className="mt-1.5 border-l-2 border-primary/40 pl-2 text-[11px]">
+                          <div className="font-medium">{activeOrder.guestName}</div>
+                          <div className="text-subtle">
+                            {(activeOrder.items ?? []).length} item{(activeOrder.items ?? []).length === 1 ? "" : "s"} · {activeOrder.status.replace(/_/g, " ")}
+                            {activeOrder.isOnHold && " · on hold"}
+                          </div>
+                          <div className="text-subtle">
+                            Waiter: {activeOrder.takenByStaff?.fullName ?? "Unassigned"}
+                          </div>
+                        </div>
+                      )}
                       <select
                         value={table.status}
                         onChange={(e) => changeStatus.mutate({ id: table.id, status: e.target.value as RestaurantTableStatus })}
@@ -179,7 +207,8 @@ function TablesPage() {
                         <UtensilsCrossed className="h-3.5 w-3.5" /> Take order
                       </Link>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </Panel>

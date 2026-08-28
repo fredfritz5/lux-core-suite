@@ -90,11 +90,12 @@ function RestaurantDashboardPage() {
             </Link>
           )}
 
-          <div className="mt-6 grid gap-4 md:grid-cols-4">
+          <div className="mt-6 grid gap-4 md:grid-cols-5">
             <StatCard label="Revenue today" value={currency(data.revenueToday)} tone="primary" />
             <StatCard label="Orders today" value={String(data.ordersTodayCount)} sub={`${data.orderStatusCountsToday.PENDING + data.orderStatusCountsToday.PREPARING + data.orderStatusCountsToday.READY} active now`} tone="dark" />
             <StatCard label="Average order value" value={currency(data.averageOrderValueToday)} tone="dark" />
             <StatCard label="Reservations today" value={String(data.reservationsTodayCount)} tone="dark" />
+            <StatCard label="Staff working now" value={String(data.staffWorkingCount)} tone="dark" />
           </div>
 
           <div className="mt-8 grid gap-4 md:grid-cols-3">

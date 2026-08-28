@@ -60,7 +60,10 @@ export async function listDrinks(tenantId: string, categoryId?: string, property
     tx.barDrink.findMany({
       where: { tenantId, categoryId, propertyId },
       orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }],
-      include: { category: { select: { id: true, name: true } } },
+      // EPIC 1 gap-closure — modifierLinks lets the POS/guest-ordering UI
+      // know which modifier groups apply to this drink without a second
+      // round-trip, same convention as MenuItem.optionGroups.
+      include: { category: { select: { id: true, name: true } }, modifierLinks: { include: { modifierGroup: { include: { modifiers: true } } } } },
     }),
   );
 

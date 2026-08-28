@@ -77,6 +77,354 @@ export async function getOtaChannelReport(tenantId: string, propertyId?: string)
   });
 }
 
+// EPIC 1 gap-closure — Restaurant had no report functions at all beyond
+// the Overview dashboard's "today" widgets; this is the first real
+// Business-Unit-specific report in reportingService.ts, with a
+// caller-supplied date range (every existing report in this file uses a
+// fixed window instead). Computed from the same KitchenOrder/
+// KitchenOrderItem/Payment data every other Restaurant screen already
+// reads — nothing stored redundantly, same discipline as
+// restaurantService.getDashboardStats.
+export async function getRestaurantSalesReport(
+  tenantId: string,
+  filters: { propertyId?: string; from: Date; to: Date },
+) {
+  return withTenant(tenantId, async (tx) => {
+    const { propertyId, from, to } = filters;
+    const orderWhere = { tenantId, propertyId, createdAt: { gte: from, lt: to } };
+
+    const [orders, payments] = await Promise.all([
+      tx.kitchenOrder.findMany({
+        where: orderWhere,
+        include: {
+          items: { include: { menuItem: { select: { name: true, categoryId: true, category: { select: { name: true } } } } } },
+          restaurantTable: { select: { id: true, name: true } },
+        },
+      }),
+      tx.payment.findMany({
+        where: { tenantId, propertyId, businessUnitId: "restaurant", createdAt: { gte: from, lt: to }, status: { in: ["COMPLETED", "REFUNDED"] } },
+      }),
+    ]);
+
+    const completedPayments = payments.filter((p) => p.status === "COMPLETED");
+    const totalSales = completedPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const totalDiscounts = completedPayments.reduce((sum, p) => sum + Number(p.discountAmount), 0);
+    const totalRefunds = payments.filter((p) => p.status === "REFUNDED").reduce((sum, p) => sum + Number(p.amount), 0);
+
+    const paymentMethodTotals = new Map<string, number>();
+    for (const p of completedPayments) paymentMethodTotals.set(p.method, (paymentMethodTotals.get(p.method) ?? 0) + Number(p.amount));
+
+    const cancelledCount = orders.filter((o) => o.status === "CANCELLED").length;
+    const voidedCount = orders.filter((o) => o.status === "VOIDED").length;
+    const voidedLineCount = orders.reduce((sum, o) => sum + o.items.filter((i) => i.voidedAt).length, 0);
+    const activeOrders = orders.filter((o) => o.status !== "CANCELLED" && o.status !== "VOIDED");
+
+    const salesByCategory = new Map<string, number>();
+    const salesByItem = new Map<string, number>();
+    const salesByTable = new Map<string, { label: string; amount: number; orders: number }>();
+    for (const order of activeOrders) {
+      let orderTotal = 0;
+      for (const item of order.items) {
+        if (item.voidedAt) continue;
+        const lineTotal = Number(item.unitPrice) * item.quantity;
+        orderTotal += lineTotal;
+        const categoryName = item.menuItem?.category?.name ?? "Uncategorized";
+        salesByCategory.set(categoryName, (salesByCategory.get(categoryName) ?? 0) + lineTotal);
+        const itemName = item.menuItem?.name ?? item.comboName ?? "Item";
+        salesByItem.set(itemName, (salesByItem.get(itemName) ?? 0) + lineTotal);
+      }
+      if (order.restaurantTable) {
+        const existing = salesByTable.get(order.restaurantTable.id) ?? { label: order.restaurantTable.name, amount: 0, orders: 0 };
+        existing.amount += orderTotal;
+        existing.orders += 1;
+        salesByTable.set(order.restaurantTable.id, existing);
+      }
+    }
+
+    return {
+      from,
+      to,
+      totalSales: Math.round(totalSales * 100) / 100,
+      totalDiscounts: Math.round(totalDiscounts * 100) / 100,
+      totalRefunds: Math.round(totalRefunds * 100) / 100,
+      ordersCount: orders.length,
+      activeOrdersCount: activeOrders.length,
+      cancelledCount,
+      voidedCount,
+      voidedLineCount,
+      averageOrderValue: activeOrders.length > 0 ? Math.round((totalSales / activeOrders.length) * 100) / 100 : 0,
+      paymentMethods: [...paymentMethodTotals.entries()].map(([method, amount]) => ({ method, amount: Math.round(amount * 100) / 100 })),
+      topItems: [...salesByItem.entries()]
+        .map(([name, amount]) => ({ name, amount: Math.round(amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount)
+        .slice(0, 10),
+      salesByCategory: [...salesByCategory.entries()]
+        .map(([name, amount]) => ({ name, amount: Math.round(amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount),
+      salesByTable: [...salesByTable.values()]
+        .map((t) => ({ ...t, amount: Math.round(t.amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount),
+    };
+  });
+}
+
+// EPIC 1 gap-closure — Bar's first dedicated report, mirroring
+// getRestaurantSalesReport exactly (drink/category/table in place of
+// menu item/category/table).
+export async function getBarSalesReport(tenantId: string, filters: { propertyId?: string; from: Date; to: Date }) {
+  return withTenant(tenantId, async (tx) => {
+    const { propertyId, from, to } = filters;
+    const orderWhere = { tenantId, propertyId, createdAt: { gte: from, lt: to } };
+
+    const [orders, payments] = await Promise.all([
+      tx.barOrder.findMany({
+        where: orderWhere,
+        include: {
+          items: { include: { drink: { select: { name: true, categoryId: true, category: { select: { name: true } } } }, modifiers: true } },
+          table: { select: { id: true, name: true } },
+        },
+      }),
+      tx.payment.findMany({ where: { tenantId, propertyId, businessUnitId: "bar", createdAt: { gte: from, lt: to }, status: { in: ["COMPLETED", "REFUNDED"] } } }),
+    ]);
+
+    const completedPayments = payments.filter((p) => p.status === "COMPLETED");
+    const totalSales = completedPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const totalDiscounts = completedPayments.reduce((sum, p) => sum + Number(p.discountAmount), 0);
+    const totalRefunds = payments.filter((p) => p.status === "REFUNDED").reduce((sum, p) => sum + Number(p.amount), 0);
+
+    const paymentMethodTotals = new Map<string, number>();
+    for (const p of completedPayments) paymentMethodTotals.set(p.method, (paymentMethodTotals.get(p.method) ?? 0) + Number(p.amount));
+
+    const cancelledCount = orders.filter((o) => o.status === "CANCELLED").length;
+    const voidedCount = orders.filter((o) => o.status === "VOIDED").length;
+    const voidedLineCount = orders.reduce((sum, o) => sum + o.items.filter((i) => i.voidedAt).length, 0);
+    const activeOrders = orders.filter((o) => o.status !== "CANCELLED" && o.status !== "VOIDED");
+
+    const salesByCategory = new Map<string, number>();
+    const salesByDrink = new Map<string, number>();
+    const salesByTable = new Map<string, { label: string; amount: number; orders: number }>();
+    for (const order of activeOrders) {
+      let orderTotal = 0;
+      for (const item of order.items) {
+        if (item.voidedAt) continue;
+        const modifiersTotal = item.modifiers.reduce((s, m) => s + Number(m.priceDelta), 0);
+        const lineTotal = (Number(item.unitPrice) + modifiersTotal) * item.quantity;
+        orderTotal += lineTotal;
+        const categoryName = item.drink?.category?.name ?? "Uncategorized";
+        salesByCategory.set(categoryName, (salesByCategory.get(categoryName) ?? 0) + lineTotal);
+        const drinkName = item.drink?.name ?? item.comboName ?? "Item";
+        salesByDrink.set(drinkName, (salesByDrink.get(drinkName) ?? 0) + lineTotal);
+      }
+      if (order.table) {
+        const existing = salesByTable.get(order.table.id) ?? { label: order.table.name, amount: 0, orders: 0 };
+        existing.amount += orderTotal;
+        existing.orders += 1;
+        salesByTable.set(order.table.id, existing);
+      }
+    }
+
+    return {
+      from,
+      to,
+      totalSales: Math.round(totalSales * 100) / 100,
+      totalDiscounts: Math.round(totalDiscounts * 100) / 100,
+      totalRefunds: Math.round(totalRefunds * 100) / 100,
+      ordersCount: orders.length,
+      activeOrdersCount: activeOrders.length,
+      cancelledCount,
+      voidedCount,
+      voidedLineCount,
+      averageOrderValue: activeOrders.length > 0 ? Math.round((totalSales / activeOrders.length) * 100) / 100 : 0,
+      paymentMethods: [...paymentMethodTotals.entries()].map(([method, amount]) => ({ method, amount: Math.round(amount * 100) / 100 })),
+      topItems: [...salesByDrink.entries()]
+        .map(([name, amount]) => ({ name, amount: Math.round(amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount)
+        .slice(0, 10),
+      salesByCategory: [...salesByCategory.entries()]
+        .map(([name, amount]) => ({ name, amount: Math.round(amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount),
+      salesByTable: [...salesByTable.values()]
+        .map((t) => ({ ...t, amount: Math.round(t.amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount),
+    };
+  });
+}
+
+// EPIC 1 gap-closure — Coffee Shop's first dedicated report, mirroring
+// getBarSalesReport exactly (menu item/category/counter in place of
+// drink/category/table).
+export async function getCoffeeShopSalesReport(tenantId: string, filters: { propertyId?: string; from: Date; to: Date }) {
+  return withTenant(tenantId, async (tx) => {
+    const { propertyId, from, to } = filters;
+    const orderWhere = { tenantId, propertyId, createdAt: { gte: from, lt: to } };
+
+    const [orders, payments] = await Promise.all([
+      tx.coffeeShopOrder.findMany({
+        where: orderWhere,
+        include: {
+          items: { include: { menuItem: { select: { name: true, categoryId: true, category: { select: { name: true } } } }, modifiers: true } },
+          counter: { select: { id: true, name: true } },
+        },
+      }),
+      tx.payment.findMany({ where: { tenantId, propertyId, businessUnitId: "coffee_shop", createdAt: { gte: from, lt: to }, status: { in: ["COMPLETED", "REFUNDED"] } } }),
+    ]);
+
+    const completedPayments = payments.filter((p) => p.status === "COMPLETED");
+    const totalSales = completedPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const totalDiscounts = completedPayments.reduce((sum, p) => sum + Number(p.discountAmount), 0);
+    const totalRefunds = payments.filter((p) => p.status === "REFUNDED").reduce((sum, p) => sum + Number(p.amount), 0);
+
+    const paymentMethodTotals = new Map<string, number>();
+    for (const p of completedPayments) paymentMethodTotals.set(p.method, (paymentMethodTotals.get(p.method) ?? 0) + Number(p.amount));
+
+    const cancelledCount = orders.filter((o) => o.status === "CANCELLED").length;
+    const voidedCount = orders.filter((o) => o.status === "VOIDED").length;
+    const voidedLineCount = orders.reduce((sum, o) => sum + o.items.filter((i) => i.voidedAt).length, 0);
+    const activeOrders = orders.filter((o) => o.status !== "CANCELLED" && o.status !== "VOIDED");
+
+    const salesByCategory = new Map<string, number>();
+    const salesByItem = new Map<string, number>();
+    const salesByCounter = new Map<string, { label: string; amount: number; orders: number }>();
+    for (const order of activeOrders) {
+      let orderTotal = 0;
+      for (const item of order.items) {
+        if (item.voidedAt) continue;
+        const modifiersTotal = item.modifiers.reduce((s, m) => s + Number(m.priceDelta), 0);
+        const lineTotal = (Number(item.unitPrice) + modifiersTotal) * item.quantity;
+        orderTotal += lineTotal;
+        const categoryName = item.menuItem?.category?.name ?? "Uncategorized";
+        salesByCategory.set(categoryName, (salesByCategory.get(categoryName) ?? 0) + lineTotal);
+        const itemName = item.menuItem?.name ?? item.comboName ?? "Item";
+        salesByItem.set(itemName, (salesByItem.get(itemName) ?? 0) + lineTotal);
+      }
+      if (order.counter) {
+        const existing = salesByCounter.get(order.counter.id) ?? { label: order.counter.name, amount: 0, orders: 0 };
+        existing.amount += orderTotal;
+        existing.orders += 1;
+        salesByCounter.set(order.counter.id, existing);
+      }
+    }
+
+    return {
+      from,
+      to,
+      totalSales: Math.round(totalSales * 100) / 100,
+      totalDiscounts: Math.round(totalDiscounts * 100) / 100,
+      totalRefunds: Math.round(totalRefunds * 100) / 100,
+      ordersCount: orders.length,
+      activeOrdersCount: activeOrders.length,
+      cancelledCount,
+      voidedCount,
+      voidedLineCount,
+      averageOrderValue: activeOrders.length > 0 ? Math.round((totalSales / activeOrders.length) * 100) / 100 : 0,
+      paymentMethods: [...paymentMethodTotals.entries()].map(([method, amount]) => ({ method, amount: Math.round(amount * 100) / 100 })),
+      topItems: [...salesByItem.entries()]
+        .map(([name, amount]) => ({ name, amount: Math.round(amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount)
+        .slice(0, 10),
+      salesByCategory: [...salesByCategory.entries()]
+        .map(([name, amount]) => ({ name, amount: Math.round(amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount),
+      salesByTable: [...salesByCounter.values()]
+        .map((t) => ({ ...t, amount: Math.round(t.amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount),
+    };
+  });
+}
+
+// EPIC 1 gap-closure — Spa's first dedicated report. Unlike Restaurant/
+// Bar/Coffee Shop (one cart-shaped order type), Spa has three distinct
+// transaction shapes (appointment, package purchase, retail sale) that
+// only share the Payment table (referenceType/businessUnitId="spa") as
+// their common ground — so totals/paymentMethods/refunds are computed
+// from Payment directly, and the itemized breakdowns (by treatment,
+// therapist, package, product) are computed from each source table.
+export async function getSpaSalesReport(tenantId: string, filters: { propertyId?: string; from: Date; to: Date }) {
+  return withTenant(tenantId, async (tx) => {
+    const { propertyId, from, to } = filters;
+
+    const [payments, appointments, packagePurchases, retailSales] = await Promise.all([
+      tx.payment.findMany({ where: { tenantId, propertyId, businessUnitId: "spa", createdAt: { gte: from, lt: to }, status: { in: ["COMPLETED", "REFUNDED"] } } }),
+      tx.spaAppointment.findMany({
+        where: { tenantId, propertyId, createdAt: { gte: from, lt: to } },
+        include: { treatment: { select: { name: true } }, therapist: { select: { name: true } } },
+      }),
+      tx.spaPackagePurchase.findMany({ where: { tenantId, propertyId, purchasedAt: { gte: from, lt: to } }, include: { package: { select: { name: true, price: true } } } }),
+      tx.spaRetailSale.findMany({ where: { tenantId, propertyId, createdAt: { gte: from, lt: to } }, include: { inventoryItem: { select: { name: true } } } }),
+    ]);
+
+    const completedPayments = payments.filter((p) => p.status === "COMPLETED");
+    const totalSales = completedPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const totalDiscounts = completedPayments.reduce((sum, p) => sum + Number(p.discountAmount), 0);
+    const totalRefunds = payments.filter((p) => p.status === "REFUNDED").reduce((sum, p) => sum + Number(p.amount), 0);
+
+    const paymentMethodTotals = new Map<string, number>();
+    for (const p of completedPayments) paymentMethodTotals.set(p.method, (paymentMethodTotals.get(p.method) ?? 0) + Number(p.amount));
+
+    const paidAppointments = appointments.filter((a) => a.status === "PAID");
+    const cancelledCount = appointments.filter((a) => a.status === "CANCELLED" && !a.voidedAt).length;
+    const noShowCount = appointments.filter((a) => a.status === "NO_SHOW").length;
+    const voidedCount = appointments.filter((a) => a.voidedAt).length;
+
+    const salesByTreatment = new Map<string, number>();
+    const salesByTherapist = new Map<string, number>();
+    for (const appt of paidAppointments) {
+      const amount = Number(appt.price);
+      const treatmentName = appt.treatment?.name ?? "Treatment";
+      salesByTreatment.set(treatmentName, (salesByTreatment.get(treatmentName) ?? 0) + amount);
+      const therapistName = appt.therapist?.name ?? "Unassigned";
+      salesByTherapist.set(therapistName, (salesByTherapist.get(therapistName) ?? 0) + amount);
+    }
+
+    const salesByPackage = new Map<string, { amount: number; count: number }>();
+    for (const purchase of packagePurchases) {
+      const name = purchase.package?.name ?? "Package";
+      const existing = salesByPackage.get(name) ?? { amount: 0, count: 0 };
+      existing.amount += Number(purchase.package?.price ?? 0);
+      existing.count += 1;
+      salesByPackage.set(name, existing);
+    }
+
+    const salesByProduct = new Map<string, { amount: number; quantity: number }>();
+    for (const sale of retailSales) {
+      const name = sale.inventoryItem?.name ?? "Product";
+      const existing = salesByProduct.get(name) ?? { amount: 0, quantity: 0 };
+      existing.amount += Number(sale.unitPrice) * Number(sale.quantity);
+      existing.quantity += Number(sale.quantity);
+      salesByProduct.set(name, existing);
+    }
+
+    return {
+      from,
+      to,
+      totalSales: Math.round(totalSales * 100) / 100,
+      totalDiscounts: Math.round(totalDiscounts * 100) / 100,
+      totalRefunds: Math.round(totalRefunds * 100) / 100,
+      appointmentsCount: appointments.length,
+      paidAppointmentsCount: paidAppointments.length,
+      cancelledCount,
+      noShowCount,
+      voidedCount,
+      packagesSoldCount: packagePurchases.length,
+      retailSalesCount: retailSales.length,
+      averageAppointmentValue: paidAppointments.length > 0 ? Math.round((salesByTreatment.size > 0 ? [...salesByTreatment.values()].reduce((a, b) => a + b, 0) : 0) / paidAppointments.length * 100) / 100 : 0,
+      paymentMethods: [...paymentMethodTotals.entries()].map(([method, amount]) => ({ method, amount: Math.round(amount * 100) / 100 })),
+      salesByTreatment: [...salesByTreatment.entries()]
+        .map(([name, amount]) => ({ name, amount: Math.round(amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount),
+      salesByTherapist: [...salesByTherapist.entries()]
+        .map(([name, amount]) => ({ name, amount: Math.round(amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount),
+      salesByPackage: [...salesByPackage.entries()]
+        .map(([name, v]) => ({ name, amount: Math.round(v.amount * 100) / 100, count: v.count }))
+        .sort((a, b) => b.amount - a.amount),
+      salesByProduct: [...salesByProduct.entries()]
+        .map(([name, v]) => ({ name, amount: Math.round(v.amount * 100) / 100, quantity: v.quantity }))
+        .sort((a, b) => b.amount - a.amount),
+    };
+  });
+}
+
 export async function getDashboardReport(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, async (tx) => {
     const now = new Date();

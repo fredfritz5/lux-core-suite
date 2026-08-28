@@ -98,11 +98,14 @@ import { Route as DashboardSpaTreatmentRoomsRouteImport } from './routes/dashboa
 import { Route as DashboardSpaTreatmentCategoriesRouteImport } from './routes/dashboard.spa.treatment-categories'
 import { Route as DashboardSpaTherapistsRouteImport } from './routes/dashboard.spa.therapists'
 import { Route as DashboardSpaSettingsRouteImport } from './routes/dashboard.spa.settings'
+import { Route as DashboardSpaRetailSalesRouteImport } from './routes/dashboard.spa.retail-sales'
+import { Route as DashboardSpaReportsRouteImport } from './routes/dashboard.spa.reports'
 import { Route as DashboardSpaPackagesRouteImport } from './routes/dashboard.spa.packages'
 import { Route as DashboardSpaAppointmentsRouteImport } from './routes/dashboard.spa.appointments'
 import { Route as DashboardRestaurantTablesRouteImport } from './routes/dashboard.restaurant.tables'
 import { Route as DashboardRestaurantSettingsRouteImport } from './routes/dashboard.restaurant.settings'
 import { Route as DashboardRestaurantReservationsRouteImport } from './routes/dashboard.restaurant.reservations'
+import { Route as DashboardRestaurantReportsRouteImport } from './routes/dashboard.restaurant.reports'
 import { Route as DashboardRestaurantRecipesRouteImport } from './routes/dashboard.restaurant.recipes'
 import { Route as DashboardRestaurantPromotionsRouteImport } from './routes/dashboard.restaurant.promotions'
 import { Route as DashboardRestaurantMenuCategoriesRouteImport } from './routes/dashboard.restaurant.menu-categories'
@@ -135,6 +138,7 @@ import { Route as DashboardConferenceEventsSettingsRouteImport } from './routes/
 import { Route as DashboardConferenceEventsBookingsRouteImport } from './routes/dashboard.conference-events.bookings'
 import { Route as DashboardCoffeeShopSettingsRouteImport } from './routes/dashboard.coffee-shop.settings'
 import { Route as DashboardCoffeeShopSeatingAreasRouteImport } from './routes/dashboard.coffee-shop.seating-areas'
+import { Route as DashboardCoffeeShopReportsRouteImport } from './routes/dashboard.coffee-shop.reports'
 import { Route as DashboardCoffeeShopOrdersRouteImport } from './routes/dashboard.coffee-shop.orders'
 import { Route as DashboardCoffeeShopModifiersRouteImport } from './routes/dashboard.coffee-shop.modifiers'
 import { Route as DashboardCoffeeShopMenuCategoriesRouteImport } from './routes/dashboard.coffee-shop.menu-categories'
@@ -142,7 +146,9 @@ import { Route as DashboardCoffeeShopMenuRouteImport } from './routes/dashboard.
 import { Route as DashboardCoffeeShopCountersRouteImport } from './routes/dashboard.coffee-shop.counters'
 import { Route as DashboardBarSettingsRouteImport } from './routes/dashboard.bar.settings'
 import { Route as DashboardBarSeatingRouteImport } from './routes/dashboard.bar.seating'
+import { Route as DashboardBarReportsRouteImport } from './routes/dashboard.bar.reports'
 import { Route as DashboardBarOrdersRouteImport } from './routes/dashboard.bar.orders'
+import { Route as DashboardBarModifiersRouteImport } from './routes/dashboard.bar.modifiers'
 import { Route as DashboardBarDrinksRouteImport } from './routes/dashboard.bar.drinks'
 import { Route as DashboardBarDrinkCategoriesRouteImport } from './routes/dashboard.bar.drink-categories'
 import { Route as DashboardBarAreasRouteImport } from './routes/dashboard.bar.areas'
@@ -621,6 +627,16 @@ const DashboardSpaSettingsRoute = DashboardSpaSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => DashboardSpaRoute,
 } as any)
+const DashboardSpaRetailSalesRoute = DashboardSpaRetailSalesRouteImport.update({
+  id: '/retail-sales',
+  path: '/retail-sales',
+  getParentRoute: () => DashboardSpaRoute,
+} as any)
+const DashboardSpaReportsRoute = DashboardSpaReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => DashboardSpaRoute,
+} as any)
 const DashboardSpaPackagesRoute = DashboardSpaPackagesRouteImport.update({
   id: '/packages',
   path: '/packages',
@@ -648,6 +664,12 @@ const DashboardRestaurantReservationsRoute =
   DashboardRestaurantReservationsRouteImport.update({
     id: '/reservations',
     path: '/reservations',
+    getParentRoute: () => DashboardRestaurantRoute,
+  } as any)
+const DashboardRestaurantReportsRoute =
+  DashboardRestaurantReportsRouteImport.update({
+    id: '/reports',
+    path: '/reports',
     getParentRoute: () => DashboardRestaurantRoute,
   } as any)
 const DashboardRestaurantRecipesRoute =
@@ -833,6 +855,12 @@ const DashboardCoffeeShopSeatingAreasRoute =
     path: '/seating-areas',
     getParentRoute: () => DashboardCoffeeShopRoute,
   } as any)
+const DashboardCoffeeShopReportsRoute =
+  DashboardCoffeeShopReportsRouteImport.update({
+    id: '/reports',
+    path: '/reports',
+    getParentRoute: () => DashboardCoffeeShopRoute,
+  } as any)
 const DashboardCoffeeShopOrdersRoute =
   DashboardCoffeeShopOrdersRouteImport.update({
     id: '/orders',
@@ -872,9 +900,19 @@ const DashboardBarSeatingRoute = DashboardBarSeatingRouteImport.update({
   path: '/seating',
   getParentRoute: () => DashboardBarRoute,
 } as any)
+const DashboardBarReportsRoute = DashboardBarReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => DashboardBarRoute,
+} as any)
 const DashboardBarOrdersRoute = DashboardBarOrdersRouteImport.update({
   id: '/orders',
   path: '/orders',
+  getParentRoute: () => DashboardBarRoute,
+} as any)
+const DashboardBarModifiersRoute = DashboardBarModifiersRouteImport.update({
+  id: '/modifiers',
+  path: '/modifiers',
   getParentRoute: () => DashboardBarRoute,
 } as any)
 const DashboardBarDrinksRoute = DashboardBarDrinksRouteImport.update({
@@ -1039,7 +1077,9 @@ export interface FileRoutesByFullPath {
   '/dashboard/bar/areas': typeof DashboardBarAreasRoute
   '/dashboard/bar/drink-categories': typeof DashboardBarDrinkCategoriesRoute
   '/dashboard/bar/drinks': typeof DashboardBarDrinksRoute
+  '/dashboard/bar/modifiers': typeof DashboardBarModifiersRoute
   '/dashboard/bar/orders': typeof DashboardBarOrdersRoute
+  '/dashboard/bar/reports': typeof DashboardBarReportsRoute
   '/dashboard/bar/seating': typeof DashboardBarSeatingRoute
   '/dashboard/bar/settings': typeof DashboardBarSettingsRoute
   '/dashboard/coffee-shop/counters': typeof DashboardCoffeeShopCountersRoute
@@ -1047,6 +1087,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/coffee-shop/menu-categories': typeof DashboardCoffeeShopMenuCategoriesRoute
   '/dashboard/coffee-shop/modifiers': typeof DashboardCoffeeShopModifiersRoute
   '/dashboard/coffee-shop/orders': typeof DashboardCoffeeShopOrdersRoute
+  '/dashboard/coffee-shop/reports': typeof DashboardCoffeeShopReportsRoute
   '/dashboard/coffee-shop/seating-areas': typeof DashboardCoffeeShopSeatingAreasRoute
   '/dashboard/coffee-shop/settings': typeof DashboardCoffeeShopSettingsRoute
   '/dashboard/conference-events/bookings': typeof DashboardConferenceEventsBookingsRoute
@@ -1079,11 +1120,14 @@ export interface FileRoutesByFullPath {
   '/dashboard/restaurant/menu-categories': typeof DashboardRestaurantMenuCategoriesRoute
   '/dashboard/restaurant/promotions': typeof DashboardRestaurantPromotionsRoute
   '/dashboard/restaurant/recipes': typeof DashboardRestaurantRecipesRoute
+  '/dashboard/restaurant/reports': typeof DashboardRestaurantReportsRoute
   '/dashboard/restaurant/reservations': typeof DashboardRestaurantReservationsRoute
   '/dashboard/restaurant/settings': typeof DashboardRestaurantSettingsRoute
   '/dashboard/restaurant/tables': typeof DashboardRestaurantTablesRoute
   '/dashboard/spa/appointments': typeof DashboardSpaAppointmentsRoute
   '/dashboard/spa/packages': typeof DashboardSpaPackagesRoute
+  '/dashboard/spa/reports': typeof DashboardSpaReportsRoute
+  '/dashboard/spa/retail-sales': typeof DashboardSpaRetailSalesRoute
   '/dashboard/spa/settings': typeof DashboardSpaSettingsRoute
   '/dashboard/spa/therapists': typeof DashboardSpaTherapistsRoute
   '/dashboard/spa/treatment-categories': typeof DashboardSpaTreatmentCategoriesRoute
@@ -1176,7 +1220,9 @@ export interface FileRoutesByTo {
   '/dashboard/bar/areas': typeof DashboardBarAreasRoute
   '/dashboard/bar/drink-categories': typeof DashboardBarDrinkCategoriesRoute
   '/dashboard/bar/drinks': typeof DashboardBarDrinksRoute
+  '/dashboard/bar/modifiers': typeof DashboardBarModifiersRoute
   '/dashboard/bar/orders': typeof DashboardBarOrdersRoute
+  '/dashboard/bar/reports': typeof DashboardBarReportsRoute
   '/dashboard/bar/seating': typeof DashboardBarSeatingRoute
   '/dashboard/bar/settings': typeof DashboardBarSettingsRoute
   '/dashboard/coffee-shop/counters': typeof DashboardCoffeeShopCountersRoute
@@ -1184,6 +1230,7 @@ export interface FileRoutesByTo {
   '/dashboard/coffee-shop/menu-categories': typeof DashboardCoffeeShopMenuCategoriesRoute
   '/dashboard/coffee-shop/modifiers': typeof DashboardCoffeeShopModifiersRoute
   '/dashboard/coffee-shop/orders': typeof DashboardCoffeeShopOrdersRoute
+  '/dashboard/coffee-shop/reports': typeof DashboardCoffeeShopReportsRoute
   '/dashboard/coffee-shop/seating-areas': typeof DashboardCoffeeShopSeatingAreasRoute
   '/dashboard/coffee-shop/settings': typeof DashboardCoffeeShopSettingsRoute
   '/dashboard/conference-events/bookings': typeof DashboardConferenceEventsBookingsRoute
@@ -1216,11 +1263,14 @@ export interface FileRoutesByTo {
   '/dashboard/restaurant/menu-categories': typeof DashboardRestaurantMenuCategoriesRoute
   '/dashboard/restaurant/promotions': typeof DashboardRestaurantPromotionsRoute
   '/dashboard/restaurant/recipes': typeof DashboardRestaurantRecipesRoute
+  '/dashboard/restaurant/reports': typeof DashboardRestaurantReportsRoute
   '/dashboard/restaurant/reservations': typeof DashboardRestaurantReservationsRoute
   '/dashboard/restaurant/settings': typeof DashboardRestaurantSettingsRoute
   '/dashboard/restaurant/tables': typeof DashboardRestaurantTablesRoute
   '/dashboard/spa/appointments': typeof DashboardSpaAppointmentsRoute
   '/dashboard/spa/packages': typeof DashboardSpaPackagesRoute
+  '/dashboard/spa/reports': typeof DashboardSpaReportsRoute
+  '/dashboard/spa/retail-sales': typeof DashboardSpaRetailSalesRoute
   '/dashboard/spa/settings': typeof DashboardSpaSettingsRoute
   '/dashboard/spa/therapists': typeof DashboardSpaTherapistsRoute
   '/dashboard/spa/treatment-categories': typeof DashboardSpaTreatmentCategoriesRoute
@@ -1328,7 +1378,9 @@ export interface FileRoutesById {
   '/dashboard/bar/areas': typeof DashboardBarAreasRoute
   '/dashboard/bar/drink-categories': typeof DashboardBarDrinkCategoriesRoute
   '/dashboard/bar/drinks': typeof DashboardBarDrinksRoute
+  '/dashboard/bar/modifiers': typeof DashboardBarModifiersRoute
   '/dashboard/bar/orders': typeof DashboardBarOrdersRoute
+  '/dashboard/bar/reports': typeof DashboardBarReportsRoute
   '/dashboard/bar/seating': typeof DashboardBarSeatingRoute
   '/dashboard/bar/settings': typeof DashboardBarSettingsRoute
   '/dashboard/coffee-shop/counters': typeof DashboardCoffeeShopCountersRoute
@@ -1336,6 +1388,7 @@ export interface FileRoutesById {
   '/dashboard/coffee-shop/menu-categories': typeof DashboardCoffeeShopMenuCategoriesRoute
   '/dashboard/coffee-shop/modifiers': typeof DashboardCoffeeShopModifiersRoute
   '/dashboard/coffee-shop/orders': typeof DashboardCoffeeShopOrdersRoute
+  '/dashboard/coffee-shop/reports': typeof DashboardCoffeeShopReportsRoute
   '/dashboard/coffee-shop/seating-areas': typeof DashboardCoffeeShopSeatingAreasRoute
   '/dashboard/coffee-shop/settings': typeof DashboardCoffeeShopSettingsRoute
   '/dashboard/conference-events/bookings': typeof DashboardConferenceEventsBookingsRoute
@@ -1368,11 +1421,14 @@ export interface FileRoutesById {
   '/dashboard/restaurant/menu-categories': typeof DashboardRestaurantMenuCategoriesRoute
   '/dashboard/restaurant/promotions': typeof DashboardRestaurantPromotionsRoute
   '/dashboard/restaurant/recipes': typeof DashboardRestaurantRecipesRoute
+  '/dashboard/restaurant/reports': typeof DashboardRestaurantReportsRoute
   '/dashboard/restaurant/reservations': typeof DashboardRestaurantReservationsRoute
   '/dashboard/restaurant/settings': typeof DashboardRestaurantSettingsRoute
   '/dashboard/restaurant/tables': typeof DashboardRestaurantTablesRoute
   '/dashboard/spa/appointments': typeof DashboardSpaAppointmentsRoute
   '/dashboard/spa/packages': typeof DashboardSpaPackagesRoute
+  '/dashboard/spa/reports': typeof DashboardSpaReportsRoute
+  '/dashboard/spa/retail-sales': typeof DashboardSpaRetailSalesRoute
   '/dashboard/spa/settings': typeof DashboardSpaSettingsRoute
   '/dashboard/spa/therapists': typeof DashboardSpaTherapistsRoute
   '/dashboard/spa/treatment-categories': typeof DashboardSpaTreatmentCategoriesRoute
@@ -1481,7 +1537,9 @@ export interface FileRouteTypes {
     | '/dashboard/bar/areas'
     | '/dashboard/bar/drink-categories'
     | '/dashboard/bar/drinks'
+    | '/dashboard/bar/modifiers'
     | '/dashboard/bar/orders'
+    | '/dashboard/bar/reports'
     | '/dashboard/bar/seating'
     | '/dashboard/bar/settings'
     | '/dashboard/coffee-shop/counters'
@@ -1489,6 +1547,7 @@ export interface FileRouteTypes {
     | '/dashboard/coffee-shop/menu-categories'
     | '/dashboard/coffee-shop/modifiers'
     | '/dashboard/coffee-shop/orders'
+    | '/dashboard/coffee-shop/reports'
     | '/dashboard/coffee-shop/seating-areas'
     | '/dashboard/coffee-shop/settings'
     | '/dashboard/conference-events/bookings'
@@ -1521,11 +1580,14 @@ export interface FileRouteTypes {
     | '/dashboard/restaurant/menu-categories'
     | '/dashboard/restaurant/promotions'
     | '/dashboard/restaurant/recipes'
+    | '/dashboard/restaurant/reports'
     | '/dashboard/restaurant/reservations'
     | '/dashboard/restaurant/settings'
     | '/dashboard/restaurant/tables'
     | '/dashboard/spa/appointments'
     | '/dashboard/spa/packages'
+    | '/dashboard/spa/reports'
+    | '/dashboard/spa/retail-sales'
     | '/dashboard/spa/settings'
     | '/dashboard/spa/therapists'
     | '/dashboard/spa/treatment-categories'
@@ -1618,7 +1680,9 @@ export interface FileRouteTypes {
     | '/dashboard/bar/areas'
     | '/dashboard/bar/drink-categories'
     | '/dashboard/bar/drinks'
+    | '/dashboard/bar/modifiers'
     | '/dashboard/bar/orders'
+    | '/dashboard/bar/reports'
     | '/dashboard/bar/seating'
     | '/dashboard/bar/settings'
     | '/dashboard/coffee-shop/counters'
@@ -1626,6 +1690,7 @@ export interface FileRouteTypes {
     | '/dashboard/coffee-shop/menu-categories'
     | '/dashboard/coffee-shop/modifiers'
     | '/dashboard/coffee-shop/orders'
+    | '/dashboard/coffee-shop/reports'
     | '/dashboard/coffee-shop/seating-areas'
     | '/dashboard/coffee-shop/settings'
     | '/dashboard/conference-events/bookings'
@@ -1658,11 +1723,14 @@ export interface FileRouteTypes {
     | '/dashboard/restaurant/menu-categories'
     | '/dashboard/restaurant/promotions'
     | '/dashboard/restaurant/recipes'
+    | '/dashboard/restaurant/reports'
     | '/dashboard/restaurant/reservations'
     | '/dashboard/restaurant/settings'
     | '/dashboard/restaurant/tables'
     | '/dashboard/spa/appointments'
     | '/dashboard/spa/packages'
+    | '/dashboard/spa/reports'
+    | '/dashboard/spa/retail-sales'
     | '/dashboard/spa/settings'
     | '/dashboard/spa/therapists'
     | '/dashboard/spa/treatment-categories'
@@ -1769,7 +1837,9 @@ export interface FileRouteTypes {
     | '/dashboard/bar/areas'
     | '/dashboard/bar/drink-categories'
     | '/dashboard/bar/drinks'
+    | '/dashboard/bar/modifiers'
     | '/dashboard/bar/orders'
+    | '/dashboard/bar/reports'
     | '/dashboard/bar/seating'
     | '/dashboard/bar/settings'
     | '/dashboard/coffee-shop/counters'
@@ -1777,6 +1847,7 @@ export interface FileRouteTypes {
     | '/dashboard/coffee-shop/menu-categories'
     | '/dashboard/coffee-shop/modifiers'
     | '/dashboard/coffee-shop/orders'
+    | '/dashboard/coffee-shop/reports'
     | '/dashboard/coffee-shop/seating-areas'
     | '/dashboard/coffee-shop/settings'
     | '/dashboard/conference-events/bookings'
@@ -1809,11 +1880,14 @@ export interface FileRouteTypes {
     | '/dashboard/restaurant/menu-categories'
     | '/dashboard/restaurant/promotions'
     | '/dashboard/restaurant/recipes'
+    | '/dashboard/restaurant/reports'
     | '/dashboard/restaurant/reservations'
     | '/dashboard/restaurant/settings'
     | '/dashboard/restaurant/tables'
     | '/dashboard/spa/appointments'
     | '/dashboard/spa/packages'
+    | '/dashboard/spa/reports'
+    | '/dashboard/spa/retail-sales'
     | '/dashboard/spa/settings'
     | '/dashboard/spa/therapists'
     | '/dashboard/spa/treatment-categories'
@@ -2475,6 +2549,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardSpaSettingsRouteImport
       parentRoute: typeof DashboardSpaRoute
     }
+    '/dashboard/spa/retail-sales': {
+      id: '/dashboard/spa/retail-sales'
+      path: '/retail-sales'
+      fullPath: '/dashboard/spa/retail-sales'
+      preLoaderRoute: typeof DashboardSpaRetailSalesRouteImport
+      parentRoute: typeof DashboardSpaRoute
+    }
+    '/dashboard/spa/reports': {
+      id: '/dashboard/spa/reports'
+      path: '/reports'
+      fullPath: '/dashboard/spa/reports'
+      preLoaderRoute: typeof DashboardSpaReportsRouteImport
+      parentRoute: typeof DashboardSpaRoute
+    }
     '/dashboard/spa/packages': {
       id: '/dashboard/spa/packages'
       path: '/packages'
@@ -2508,6 +2596,13 @@ declare module '@tanstack/react-router' {
       path: '/reservations'
       fullPath: '/dashboard/restaurant/reservations'
       preLoaderRoute: typeof DashboardRestaurantReservationsRouteImport
+      parentRoute: typeof DashboardRestaurantRoute
+    }
+    '/dashboard/restaurant/reports': {
+      id: '/dashboard/restaurant/reports'
+      path: '/reports'
+      fullPath: '/dashboard/restaurant/reports'
+      preLoaderRoute: typeof DashboardRestaurantReportsRouteImport
       parentRoute: typeof DashboardRestaurantRoute
     }
     '/dashboard/restaurant/recipes': {
@@ -2734,6 +2829,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardCoffeeShopSeatingAreasRouteImport
       parentRoute: typeof DashboardCoffeeShopRoute
     }
+    '/dashboard/coffee-shop/reports': {
+      id: '/dashboard/coffee-shop/reports'
+      path: '/reports'
+      fullPath: '/dashboard/coffee-shop/reports'
+      preLoaderRoute: typeof DashboardCoffeeShopReportsRouteImport
+      parentRoute: typeof DashboardCoffeeShopRoute
+    }
     '/dashboard/coffee-shop/orders': {
       id: '/dashboard/coffee-shop/orders'
       path: '/orders'
@@ -2783,11 +2885,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardBarSeatingRouteImport
       parentRoute: typeof DashboardBarRoute
     }
+    '/dashboard/bar/reports': {
+      id: '/dashboard/bar/reports'
+      path: '/reports'
+      fullPath: '/dashboard/bar/reports'
+      preLoaderRoute: typeof DashboardBarReportsRouteImport
+      parentRoute: typeof DashboardBarRoute
+    }
     '/dashboard/bar/orders': {
       id: '/dashboard/bar/orders'
       path: '/orders'
       fullPath: '/dashboard/bar/orders'
       preLoaderRoute: typeof DashboardBarOrdersRouteImport
+      parentRoute: typeof DashboardBarRoute
+    }
+    '/dashboard/bar/modifiers': {
+      id: '/dashboard/bar/modifiers'
+      path: '/modifiers'
+      fullPath: '/dashboard/bar/modifiers'
+      preLoaderRoute: typeof DashboardBarModifiersRouteImport
       parentRoute: typeof DashboardBarRoute
     }
     '/dashboard/bar/drinks': {
@@ -2939,7 +3055,9 @@ interface DashboardBarRouteChildren {
   DashboardBarAreasRoute: typeof DashboardBarAreasRoute
   DashboardBarDrinkCategoriesRoute: typeof DashboardBarDrinkCategoriesRoute
   DashboardBarDrinksRoute: typeof DashboardBarDrinksRoute
+  DashboardBarModifiersRoute: typeof DashboardBarModifiersRoute
   DashboardBarOrdersRoute: typeof DashboardBarOrdersRoute
+  DashboardBarReportsRoute: typeof DashboardBarReportsRoute
   DashboardBarSeatingRoute: typeof DashboardBarSeatingRoute
   DashboardBarSettingsRoute: typeof DashboardBarSettingsRoute
   DashboardBarIndexRoute: typeof DashboardBarIndexRoute
@@ -2949,7 +3067,9 @@ const DashboardBarRouteChildren: DashboardBarRouteChildren = {
   DashboardBarAreasRoute: DashboardBarAreasRoute,
   DashboardBarDrinkCategoriesRoute: DashboardBarDrinkCategoriesRoute,
   DashboardBarDrinksRoute: DashboardBarDrinksRoute,
+  DashboardBarModifiersRoute: DashboardBarModifiersRoute,
   DashboardBarOrdersRoute: DashboardBarOrdersRoute,
+  DashboardBarReportsRoute: DashboardBarReportsRoute,
   DashboardBarSeatingRoute: DashboardBarSeatingRoute,
   DashboardBarSettingsRoute: DashboardBarSettingsRoute,
   DashboardBarIndexRoute: DashboardBarIndexRoute,
@@ -2965,6 +3085,7 @@ interface DashboardCoffeeShopRouteChildren {
   DashboardCoffeeShopMenuCategoriesRoute: typeof DashboardCoffeeShopMenuCategoriesRoute
   DashboardCoffeeShopModifiersRoute: typeof DashboardCoffeeShopModifiersRoute
   DashboardCoffeeShopOrdersRoute: typeof DashboardCoffeeShopOrdersRoute
+  DashboardCoffeeShopReportsRoute: typeof DashboardCoffeeShopReportsRoute
   DashboardCoffeeShopSeatingAreasRoute: typeof DashboardCoffeeShopSeatingAreasRoute
   DashboardCoffeeShopSettingsRoute: typeof DashboardCoffeeShopSettingsRoute
   DashboardCoffeeShopIndexRoute: typeof DashboardCoffeeShopIndexRoute
@@ -2977,6 +3098,7 @@ const DashboardCoffeeShopRouteChildren: DashboardCoffeeShopRouteChildren = {
     DashboardCoffeeShopMenuCategoriesRoute,
   DashboardCoffeeShopModifiersRoute: DashboardCoffeeShopModifiersRoute,
   DashboardCoffeeShopOrdersRoute: DashboardCoffeeShopOrdersRoute,
+  DashboardCoffeeShopReportsRoute: DashboardCoffeeShopReportsRoute,
   DashboardCoffeeShopSeatingAreasRoute: DashboardCoffeeShopSeatingAreasRoute,
   DashboardCoffeeShopSettingsRoute: DashboardCoffeeShopSettingsRoute,
   DashboardCoffeeShopIndexRoute: DashboardCoffeeShopIndexRoute,
@@ -3114,6 +3236,7 @@ interface DashboardRestaurantRouteChildren {
   DashboardRestaurantMenuCategoriesRoute: typeof DashboardRestaurantMenuCategoriesRoute
   DashboardRestaurantPromotionsRoute: typeof DashboardRestaurantPromotionsRoute
   DashboardRestaurantRecipesRoute: typeof DashboardRestaurantRecipesRoute
+  DashboardRestaurantReportsRoute: typeof DashboardRestaurantReportsRoute
   DashboardRestaurantReservationsRoute: typeof DashboardRestaurantReservationsRoute
   DashboardRestaurantSettingsRoute: typeof DashboardRestaurantSettingsRoute
   DashboardRestaurantTablesRoute: typeof DashboardRestaurantTablesRoute
@@ -3128,6 +3251,7 @@ const DashboardRestaurantRouteChildren: DashboardRestaurantRouteChildren = {
     DashboardRestaurantMenuCategoriesRoute,
   DashboardRestaurantPromotionsRoute: DashboardRestaurantPromotionsRoute,
   DashboardRestaurantRecipesRoute: DashboardRestaurantRecipesRoute,
+  DashboardRestaurantReportsRoute: DashboardRestaurantReportsRoute,
   DashboardRestaurantReservationsRoute: DashboardRestaurantReservationsRoute,
   DashboardRestaurantSettingsRoute: DashboardRestaurantSettingsRoute,
   DashboardRestaurantTablesRoute: DashboardRestaurantTablesRoute,
@@ -3140,6 +3264,8 @@ const DashboardRestaurantRouteWithChildren =
 interface DashboardSpaRouteChildren {
   DashboardSpaAppointmentsRoute: typeof DashboardSpaAppointmentsRoute
   DashboardSpaPackagesRoute: typeof DashboardSpaPackagesRoute
+  DashboardSpaReportsRoute: typeof DashboardSpaReportsRoute
+  DashboardSpaRetailSalesRoute: typeof DashboardSpaRetailSalesRoute
   DashboardSpaSettingsRoute: typeof DashboardSpaSettingsRoute
   DashboardSpaTherapistsRoute: typeof DashboardSpaTherapistsRoute
   DashboardSpaTreatmentCategoriesRoute: typeof DashboardSpaTreatmentCategoriesRoute
@@ -3151,6 +3277,8 @@ interface DashboardSpaRouteChildren {
 const DashboardSpaRouteChildren: DashboardSpaRouteChildren = {
   DashboardSpaAppointmentsRoute: DashboardSpaAppointmentsRoute,
   DashboardSpaPackagesRoute: DashboardSpaPackagesRoute,
+  DashboardSpaReportsRoute: DashboardSpaReportsRoute,
+  DashboardSpaRetailSalesRoute: DashboardSpaRetailSalesRoute,
   DashboardSpaSettingsRoute: DashboardSpaSettingsRoute,
   DashboardSpaTherapistsRoute: DashboardSpaTherapistsRoute,
   DashboardSpaTreatmentCategoriesRoute: DashboardSpaTreatmentCategoriesRoute,

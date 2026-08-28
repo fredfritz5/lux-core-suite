@@ -23,6 +23,15 @@ export const restaurantBusinessUnit: BusinessUnitDefinition = {
   icon: "UtensilsCrossed",
   navigation: [
     { label: "Dashboard", to: "/dashboard/restaurant", icon: "LayoutDashboard", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.dashboard.view" },
+    // EPIC 1 gap-closure — the POS/order-taking screen used to be a
+    // separate, static, platform-level nav entry (role-nav.tsx's own
+    // NAV array) rather than living inside Restaurant's own contributed
+    // group, so a tenant with Restaurant installed had no visible link
+    // to it from here. Reuses the exact same route/resource
+    // (/dashboard/kitchen, "kitchen_orders") FRONT_DESK/KITCHEN's
+    // existing role defaults already grant — moving where it's
+    // *discoverable* from, not changing who can reach it.
+    { label: "Orders (POS)", to: "/dashboard/kitchen", icon: "ChefHat", section: "Business Units", roles: ["OWNER", "GM", "KITCHEN", "FRONT_DESK"], resource: "kitchen_orders" },
     { label: "Tables", to: "/dashboard/restaurant/tables", icon: "Table2", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.tables.view" },
     { label: "Dining Areas", to: "/dashboard/restaurant/dining-areas", icon: "LayoutGrid", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.diningAreas.view" },
     { label: "Menu", to: "/dashboard/restaurant/menu", icon: "UtensilsCrossed", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.menu.view" },
@@ -31,6 +40,7 @@ export const restaurantBusinessUnit: BusinessUnitDefinition = {
     { label: "Recipes", to: "/dashboard/restaurant/recipes", icon: "ClipboardList", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.recipes.view" },
     { label: "Reservations", to: "/dashboard/restaurant/reservations", icon: "CalendarCheck", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.reservations.view" },
     { label: "Promotions", to: "/dashboard/restaurant/promotions", icon: "Tags", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.promotions.view" },
+    { label: "Reports", to: "/dashboard/restaurant/reports", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
     { label: "Settings", to: "/dashboard/restaurant/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [

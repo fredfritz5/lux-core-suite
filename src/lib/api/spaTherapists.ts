@@ -17,6 +17,8 @@ export interface SpaTherapist {
   createdAt: string;
   imageUrl: string | null;
   availability: SpaTherapistAvailability[];
+  staffId: string | null;
+  staff?: { id: string; fullName: string } | null;
 }
 
 export function listTherapists() {
@@ -36,4 +38,7 @@ export function deleteTherapist(id: string) {
 }
 export function setTherapistAvailability(id: string, days: { dayOfWeek: number; startTime: string; endTime: string }[]) {
   return api.put<SpaTherapistAvailability[]>(`/spa/therapists/${id}/availability`, { days });
+}
+export function linkTherapistToStaff(id: string, staffId: string | null) {
+  return api.patch<SpaTherapist>(`/spa/therapists/${id}/staff`, { staffId });
 }

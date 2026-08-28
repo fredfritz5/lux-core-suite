@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
+  addItemsToKitchenOrder,
   applyKitchenOrderDiscount,
   applyPromoCode,
   assignKitchenOrder,
@@ -29,16 +30,21 @@ import {
   deleteMenuItemOption,
   deleteMenuItemOptionGroup,
   getKitchenOrderBalance,
+  holdOrder,
   listKitchenOrders,
   listMenuItems,
   markDelivered,
   markReady,
+  mergeOrders,
   payKitchenOrder,
   reassignKitchenOrderServer,
+  resumeOrder,
   setMenuItemAvailability,
+  splitKitchenOrder,
   startPreparing,
   transferKitchenOrderTable,
   voidKitchenOrder,
+  voidOrderItem,
 } from "@/lib/api/kitchen";
 import { listKitchenStations } from "@/lib/api/restaurantMenu";
 import { listTableReservations } from "@/lib/api/restaurantReservations";
@@ -200,8 +206,10 @@ function KitchenPage() {
                       order={o}
                       payable={col.key === "DELIVERED" && !o.roomId}
                       staff={staff.data ?? []}
+                      menuItems={menuItems.data ?? []}
+                      mergeCandidates={all.filter((c) => c.id !== o.id && !["PAID", "VOIDED", "CANCELLED"].includes(c.status))}
                       onAssign={(assignedToStaffId) => doAssign.mutate({ id: o.id, assignedToStaffId })}
-                      onStartPreparing={col.key === "PENDING" ? () => doStartPreparing.mutate(o.id) : undefined}
+                      onStartPreparing={col.key === "PENDING" && !o.isOnHold ? () => doStartPreparing.mutate(o.id) : undefined}
                       onMarkReady={col.key === "PREPARING" ? () => doMarkReady.mutate(o.id) : undefined}
                       onMarkDelivered={col.key === "READY" ? () => doMarkDelivered.mutate(o.id) : undefined}
                       onCancel={col.key === "PENDING" || col.key === "PREPARING" ? () => doCancel.mutate(o.id) : undefined}
@@ -284,6 +292,8 @@ function OrderCard({
   order,
   payable,
   staff,
+  menuItems,
+  mergeCandidates,
   onAssign,
   onStartPreparing,
   onMarkReady,
@@ -294,6 +304,8 @@ function OrderCard({
   order: KitchenOrder;
   payable: boolean;
   staff: { id: string; fullName: string }[];
+  menuItems: MenuItem[];
+  mergeCandidates: KitchenOrder[];
   onAssign: (staffId: string | null) => void;
   onStartPreparing?: () => void;
   onMarkReady?: () => void;
@@ -310,6 +322,15 @@ function OrderCard({
   const [mpesaPhone, setMpesaPhone] = useState("");
   const [voidOpen, setVoidOpen] = useState(false);
   const [voidReason, setVoidReason] = useState("");
+  const [holdOpen, setHoldOpen] = useState(false);
+  const [holdReason, setHoldReasonState] = useState("");
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [splitItemIds, setSplitItemIds] = useState<string[]>([]);
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [mergeTargetId, setMergeTargetId] = useState("");
+  const [addItemOpen, setAddItemOpen] = useState(false);
+  const [addItemMenuItemId, setAddItemMenuItemId] = useState("");
+  const [addItemQty, setAddItemQty] = useState("1");
   const queryClient = useQueryClient();
 
   const balance = useQuery({
@@ -318,7 +339,15 @@ function OrderCard({
     enabled: payable,
   });
 
-  const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
+  // Refetching on error (not just on success) matters here: a 409 usually
+  // means the order's real state moved out from under this card (e.g.
+  // voided from another tab/device) — without this, the card keeps
+  // showing a now-invalid action (like "Pay") that will just 409 again on
+  // every retry, since nothing ever told the UI the order changed.
+  const onError = (error: unknown) => {
+    toast.error(error instanceof ApiError ? error.message : "That action failed.");
+    onChanged();
+  };
   const refreshBalance = () => balance.refetch();
 
   const applyDiscount = useMutation({
@@ -379,6 +408,70 @@ function OrderCard({
     onError,
   });
 
+  const doHold = useMutation({
+    mutationFn: () => holdOrder(order.id, { reason: holdReason || undefined }),
+    onSuccess: () => {
+      toast.success("Order put on hold");
+      setHoldOpen(false);
+      setHoldReasonState("");
+      onChanged();
+    },
+    onError,
+  });
+
+  const doResume = useMutation({
+    mutationFn: () => resumeOrder(order.id),
+    onSuccess: () => {
+      toast.success("Order resumed");
+      onChanged();
+    },
+    onError,
+  });
+
+  const doVoidItem = useMutation({
+    mutationFn: (itemId: string) => voidOrderItem(order.id, itemId, {}),
+    onSuccess: () => {
+      toast.success("Line voided");
+      onChanged();
+      refreshBalance();
+    },
+    onError,
+  });
+
+  const doSplit = useMutation({
+    mutationFn: () => splitKitchenOrder(order.id, splitItemIds),
+    onSuccess: () => {
+      toast.success("Split into a new check");
+      setSplitOpen(false);
+      setSplitItemIds([]);
+      onChanged();
+    },
+    onError,
+  });
+
+  const doMerge = useMutation({
+    mutationFn: () => mergeOrders(order.id, mergeTargetId),
+    onSuccess: () => {
+      toast.success("Order merged");
+      setMergeOpen(false);
+      setMergeTargetId("");
+      onChanged();
+    },
+    onError,
+  });
+
+  const doAddItem = useMutation({
+    mutationFn: () => addItemsToKitchenOrder(order.id, [{ menuItemId: addItemMenuItemId, quantity: Number(addItemQty) || 1 }]),
+    onSuccess: () => {
+      toast.success("Item added");
+      setAddItemOpen(false);
+      setAddItemMenuItemId("");
+      setAddItemQty("1");
+      onChanged();
+    },
+    onError,
+  });
+
   // Restaurant Business Unit Program, Phase 4 (table operations) — a
   // dine-in party moving tables mid-service, or a shift handoff changing
   // who's serving this ticket. Both stay live only for orders still in
@@ -416,28 +509,55 @@ function OrderCard({
       <div className="text-[10px] uppercase tracking-wide text-subtle">{order.orderType.replace("_", " ")}</div>
       {order.room && <div className="text-[11px] text-subtle">Room {order.room.label} · billed to folio</div>}
       {order.restaurantTable && <div className="text-[11px] text-subtle">Table {order.restaurantTable.name}</div>}
-      <ul className="mt-2 space-y-0.5 text-[11px] text-subtle">
-        {(order.items ?? []).map((item) => {
-          if (item.comboId) {
-            const parts = (item.comboSelections ?? []).map((s) => s.itemName).join(", ");
-            return (
-              <li key={item.id}>
-                {item.quantity}× {item.comboName}
-                {parts && <span> ({parts})</span>}
-              </li>
-            );
-          }
-          const opts = (item.options ?? []).map((op) => op.name).join(", ");
-          return (
-            <li key={item.id}>
-              {item.quantity}× {item.menuItem?.name}
-              {item.variantName && <span> ({item.variantName})</span>}
-              {opts && <span> ({opts})</span>}
-              {item.stationName && <span className="ml-1 text-primary/80">· {item.stationName}</span>}
-            </li>
-          );
-        })}
-      </ul>
+      {order.isOnHold && (
+        <div className="mt-1 inline-block px-1.5 py-0.5 text-[9px] uppercase tracking-wide font-medium bg-destructive/15 text-destructive">
+          On hold{order.holdReason ? ` — ${order.holdReason}` : ""}
+        </div>
+      )}
+      {/* EPIC 1 gap-closure — per-line void: only before the order's first
+          payment, same restriction the backend enforces (see
+          kitchenService.voidOrderItem's own comment). */}
+      {(() => {
+        const canVoidLines = !["PAID", "VOIDED", "CANCELLED"].includes(order.status) && !(payable && (balance.data?.totalPaid ?? 0) > 0);
+        return (
+          <ul className="mt-2 space-y-0.5 text-[11px] text-subtle">
+            {(order.items ?? []).map((item) => {
+              if (item.comboId) {
+                const parts = (item.comboSelections ?? []).map((s) => s.itemName).join(", ");
+                return (
+                  <li key={item.id} className={`flex items-center justify-between gap-1.5 ${item.voidedAt ? "line-through opacity-50" : ""}`}>
+                    <span>
+                      {item.quantity}× {item.comboName}
+                      {parts && <span> ({parts})</span>}
+                    </span>
+                    {canVoidLines && !item.voidedAt && (
+                      <button onClick={() => doVoidItem.mutate(item.id)} className="shrink-0 text-destructive hover:underline" title="Void this line">
+                        void
+                      </button>
+                    )}
+                  </li>
+                );
+              }
+              const opts = (item.options ?? []).map((op) => op.name).join(", ");
+              return (
+                <li key={item.id} className={`flex items-center justify-between gap-1.5 ${item.voidedAt ? "line-through opacity-50" : ""}`}>
+                  <span>
+                    {item.quantity}× {item.menuItem?.name}
+                    {item.variantName && <span> ({item.variantName})</span>}
+                    {opts && <span> ({opts})</span>}
+                    {item.stationName && <span className="ml-1 text-primary/80">· {item.stationName}</span>}
+                  </span>
+                  {canVoidLines && !item.voidedAt && (
+                    <button onClick={() => doVoidItem.mutate(item.id)} className="shrink-0 text-destructive hover:underline" title="Void this line">
+                      void
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        );
+      })()}
       <Select value={order.assignedToStaffId ?? UNASSIGNED} onValueChange={(v) => onAssign(v === UNASSIGNED ? null : v)}>
         <SelectTrigger className="mt-2 h-7 text-[11px]">
           <SelectValue placeholder={UNASSIGNED_LABEL} />
@@ -578,7 +698,118 @@ function OrderCard({
         </div>
       )}
 
+      {holdOpen && (
+        <div className="mt-2 flex items-center gap-1.5">
+          <Input
+            placeholder="Reason (optional)"
+            className="h-7 text-[11px]"
+            value={holdReason}
+            onChange={(e) => setHoldReasonState(e.target.value)}
+          />
+          <button onClick={() => doHold.mutate()} disabled={doHold.isPending} className="btn-primary shrink-0 text-[11px] px-2 py-1 disabled:opacity-50">
+            Confirm hold
+          </button>
+        </div>
+      )}
+
+      {splitOpen && (
+        <div className="mt-2 space-y-1">
+          {(order.items ?? []).filter((i) => !i.voidedAt).map((item) => (
+            <label key={item.id} className="flex items-center gap-1.5 text-[11px]">
+              <Checkbox
+                checked={splitItemIds.includes(item.id)}
+                onCheckedChange={(v) =>
+                  setSplitItemIds((prev) => (v ? [...prev, item.id] : prev.filter((id) => id !== item.id)))
+                }
+              />
+              {item.quantity}× {item.comboId ? item.comboName : item.menuItem?.name}
+            </label>
+          ))}
+          <button
+            onClick={() => doSplit.mutate()}
+            disabled={splitItemIds.length === 0 || doSplit.isPending}
+            className="btn-primary text-[11px] px-2 py-1 disabled:opacity-50"
+          >
+            Move selected to a new check
+          </button>
+        </div>
+      )}
+
+      {mergeOpen && (
+        <div className="mt-2 flex items-center gap-1.5">
+          <Select value={mergeTargetId} onValueChange={setMergeTargetId}>
+            <SelectTrigger className="h-7 text-[11px]">
+              <SelectValue placeholder="Merge into which order?" />
+            </SelectTrigger>
+            <SelectContent>
+              {mergeCandidates.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.guestName} ({c.orderType.replace("_", " ")})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <button
+            onClick={() => doMerge.mutate()}
+            disabled={!mergeTargetId || doMerge.isPending}
+            className="btn-primary shrink-0 text-[11px] px-2 py-1 disabled:opacity-50"
+          >
+            Merge
+          </button>
+        </div>
+      )}
+
+      {addItemOpen && (
+        <div className="mt-2 grid grid-cols-3 gap-1.5">
+          <Select value={addItemMenuItemId} onValueChange={setAddItemMenuItemId}>
+            <SelectTrigger className="col-span-2 h-7 text-[11px]">
+              <SelectValue placeholder="Item" />
+            </SelectTrigger>
+            <SelectContent>
+              {menuItems.map((m) => (
+                <SelectItem key={m.id} value={m.id}>
+                  {m.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Input type="number" min={1} className="h-7 text-[11px]" value={addItemQty} onChange={(e) => setAddItemQty(e.target.value)} />
+          <button
+            onClick={() => doAddItem.mutate()}
+            disabled={!addItemMenuItemId || doAddItem.isPending}
+            className="btn-primary col-span-3 text-[11px] px-2 py-1 disabled:opacity-50"
+          >
+            Add to order
+          </button>
+        </div>
+      )}
+
       <div className="mt-3 flex flex-wrap gap-1.5">
+        {order.status === "PENDING" && !order.isOnHold && (
+          <button onClick={() => setHoldOpen((v) => !v)} className={holdOpen ? "btn-primary text-[11px] px-2 py-1" : "btn-ghost text-[11px] px-2 py-1"}>
+            Hold
+          </button>
+        )}
+        {order.status === "PENDING" && order.isOnHold && (
+          <button onClick={() => doResume.mutate()} disabled={doResume.isPending} className="btn-primary text-[11px] px-2 py-1 disabled:opacity-50">
+            Resume
+          </button>
+        )}
+        {!["PAID", "VOIDED", "CANCELLED"].includes(order.status) && (
+          <button onClick={() => setAddItemOpen((v) => !v)} className={addItemOpen ? "btn-primary text-[11px] px-2 py-1" : "btn-ghost text-[11px] px-2 py-1"}>
+            Add item
+          </button>
+        )}
+        {!["PAID", "VOIDED", "CANCELLED"].includes(order.status) && !order.reservationId && Number(order.discountAmount) === 0 && (order.items ?? []).length > 1 && (
+          <button onClick={() => setSplitOpen((v) => !v)} className={splitOpen ? "btn-primary text-[11px] px-2 py-1" : "btn-ghost text-[11px] px-2 py-1"}>
+            Split
+          </button>
+        )}
+        {!["PAID", "VOIDED", "CANCELLED"].includes(order.status) && mergeCandidates.length > 0 && (
+          <button onClick={() => setMergeOpen((v) => !v)} className={mergeOpen ? "btn-primary text-[11px] px-2 py-1" : "btn-ghost text-[11px] px-2 py-1"}>
+            Merge
+          </button>
+        )}
         {onStartPreparing && (
           <button onClick={onStartPreparing} className="btn-ghost text-[11px] px-2 py-1">
             Start preparing

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
-import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { requirePermission, requireAnyPermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, resolvePropertyOrRespond, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 import { env } from "../../config/env.js";
 import {
@@ -18,9 +18,17 @@ import {
   voidCoffeeShopOrder,
   splitCoffeeShopOrder,
   getCoffeeShopOrderBalancePublic,
+  holdCoffeeShopOrder,
+  resumeCoffeeShopOrder,
+  voidCoffeeShopOrderItem,
+  mergeCoffeeShopOrders,
+  transferCoffeeShopOrderCounter,
   CounterOrSeatingAreaPropertyMismatchError,
   InvalidModifierSelectionError,
   InvalidMenuItemVariantError,
+  InvalidComboSelectionError,
+  ComboPropertyMismatchError,
+  RoomPropertyMismatchError,
   OrderNotOpenForPaymentError,
   OrderNotOpenError,
   OrderNotVoidableError,
@@ -30,6 +38,11 @@ import {
   MpesaPhoneRequiredError,
   DiscountExceedsSubtotalError,
   DiscountAfterPaymentError,
+  OrderNotHoldableError,
+  OrderNotOnHoldError,
+  OrderItemAlreadyVoidedError,
+  OrderNotMergeableError,
+  OrderNotTransferableError,
 } from "./coffeeShopOrderService.js";
 import { InvalidCoffeeShopOrderTransitionError } from "./coffeeShopOrderStateMachine.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
@@ -52,15 +65,18 @@ router.get(
 );
 
 const coffeeShopOrderItemLineSchema = z.object({
-  menuItemId: z.string().min(1),
+  menuItemId: z.string().min(1).optional(),
+  comboId: z.string().min(1).optional(),
   variantId: z.string().optional(),
   quantity: z.coerce.number().int().positive(),
   modifierIds: z.array(z.string().min(1)).optional(),
+  comboSelections: z.array(z.object({ choiceGroupId: z.string().min(1), itemId: z.string().min(1) })).optional(),
 });
 
 const createCoffeeShopOrderSchema = z.object({
   counterId: z.string().min(1).optional(),
   seatingAreaId: z.string().min(1).optional(),
+  roomId: z.string().min(1).optional(),
   guestName: z.string().optional(),
   guestPhone: z.string().min(1).optional(),
   notes: z.string().optional(),
@@ -85,11 +101,14 @@ router.post(
       const order = await createCoffeeShopOrder(req.auth!.tenantId, propertyId, { ...parsed.data, staffId });
       res.status(201).json(order);
     } catch (error) {
-      if (error instanceof CounterOrSeatingAreaPropertyMismatchError || error instanceof InvalidMenuItemVariantError) {
-        res.status(400).json({ error: error.message });
-        return;
-      }
-      if (error instanceof InvalidModifierSelectionError) {
+      if (
+        error instanceof CounterOrSeatingAreaPropertyMismatchError ||
+        error instanceof InvalidMenuItemVariantError ||
+        error instanceof InvalidModifierSelectionError ||
+        error instanceof InvalidComboSelectionError ||
+        error instanceof ComboPropertyMismatchError ||
+        error instanceof RoomPropertyMismatchError
+      ) {
         res.status(400).json({ error: error.message });
         return;
       }
@@ -117,11 +136,14 @@ router.post(
       const order = await addItemsToCoffeeShopOrder(req.auth!.tenantId, req.params.id, parsed.data.items, req.propertyContext?.propertyId);
       res.json(order);
     } catch (error) {
-      if (error instanceof CounterOrSeatingAreaPropertyMismatchError || error instanceof InvalidMenuItemVariantError) {
-        res.status(400).json({ error: error.message });
-        return;
-      }
-      if (error instanceof InvalidModifierSelectionError) {
+      if (
+        error instanceof CounterOrSeatingAreaPropertyMismatchError ||
+        error instanceof InvalidMenuItemVariantError ||
+        error instanceof InvalidModifierSelectionError ||
+        error instanceof InvalidComboSelectionError ||
+        error instanceof ComboPropertyMismatchError ||
+        error instanceof RoomPropertyMismatchError
+      ) {
         res.status(400).json({ error: error.message });
         return;
       }
@@ -191,7 +213,7 @@ router.patch(
   "/coffee-shop/orders/:id/discount",
   requireAuth,
   attachPropertyContext,
-  requirePermission("coffeeShop.orders.manage"),
+  requireAnyPermission("coffeeShop.orders.manage", "coffeeShop.pos.discount"),
   asyncHandler(async (req, res) => {
     const parsed = applyDiscountSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -271,7 +293,7 @@ router.patch(
   "/coffee-shop/orders/:id/void",
   requireAuth,
   attachPropertyContext,
-  requirePermission("coffeeShop.orders.manage"),
+  requireAnyPermission("coffeeShop.orders.manage", "coffeeShop.pos.void"),
   asyncHandler(async (req, res) => {
     const parsed = voidCoffeeShopOrderSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
@@ -314,6 +336,150 @@ router.patch(
       res.json(result);
     } catch (error) {
       if (error instanceof OrderNotSplittableError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Coffee shop order not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const holdCoffeeShopOrderSchema = z.object({ reason: z.string().optional() });
+
+router.patch(
+  "/coffee-shop/orders/:id/hold",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("coffeeShop.orders.view"),
+  asyncHandler(async (req, res) => {
+    const parsed = holdCoffeeShopOrderSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const order = await holdCoffeeShopOrder(req.auth!.tenantId, req.params.id, parsed.data.reason, req.propertyContext?.propertyId);
+      res.json(order);
+    } catch (error) {
+      if (error instanceof OrderNotHoldableError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Coffee shop order not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.patch(
+  "/coffee-shop/orders/:id/resume",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("coffeeShop.orders.view"),
+  asyncHandler(async (req, res) => {
+    try {
+      const order = await resumeCoffeeShopOrder(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
+      res.json(order);
+    } catch (error) {
+      if (error instanceof OrderNotOnHoldError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Coffee shop order not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const voidCoffeeShopOrderItemSchema = z.object({ reason: z.string().optional() });
+
+router.patch(
+  "/coffee-shop/orders/:id/items/:itemId/void",
+  requireAuth,
+  attachPropertyContext,
+  requireAnyPermission("coffeeShop.orders.manage", "coffeeShop.pos.void"),
+  asyncHandler(async (req, res) => {
+    const parsed = voidCoffeeShopOrderItemSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const voidedByStaffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
+      const item = await voidCoffeeShopOrderItem(req.auth!.tenantId, req.params.id, req.params.itemId, { ...parsed.data, voidedByStaffId }, req.propertyContext?.propertyId);
+      res.json(item);
+    } catch (error) {
+      if (error instanceof OrderItemAlreadyVoidedError || error instanceof DiscountAfterPaymentError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Coffee shop order or line not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const mergeCoffeeShopOrdersSchema = z.object({ targetOrderId: z.string().min(1) });
+
+router.patch(
+  "/coffee-shop/orders/:id/merge",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("coffeeShop.orders.manage"),
+  asyncHandler(async (req, res) => {
+    const parsed = mergeCoffeeShopOrdersSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const order = await mergeCoffeeShopOrders(req.auth!.tenantId, req.params.id, parsed.data.targetOrderId, req.propertyContext?.propertyId);
+      res.json(order);
+    } catch (error) {
+      if (error instanceof OrderNotMergeableError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Coffee shop order not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const transferCoffeeShopOrderCounterSchema = z.object({ counterId: z.string().min(1) });
+
+router.patch(
+  "/coffee-shop/orders/:id/transfer-counter",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("coffeeShop.orders.manage"),
+  asyncHandler(async (req, res) => {
+    const parsed = transferCoffeeShopOrderCounterSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const order = await transferCoffeeShopOrderCounter(req.auth!.tenantId, req.params.id, parsed.data.counterId, req.propertyContext?.propertyId);
+      res.json(order);
+    } catch (error) {
+      if (error instanceof OrderNotTransferableError || error instanceof CounterOrSeatingAreaPropertyMismatchError) {
         res.status(409).json({ error: error.message });
         return;
       }

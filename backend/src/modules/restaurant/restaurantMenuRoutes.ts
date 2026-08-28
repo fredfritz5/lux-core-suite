@@ -140,6 +140,10 @@ const createMenuItemSchema = z.object({
   description: z.string().optional(),
   price: z.coerce.number().positive(),
   displayOrder: z.coerce.number().int().optional(),
+  sku: z.string().min(1).optional(),
+  costPrice: z.coerce.number().nonnegative().optional(),
+  prepTimeMinutes: z.coerce.number().int().nonnegative().optional(),
+  dietaryTags: z.array(z.string()).optional(),
 });
 
 router.post(
@@ -178,6 +182,10 @@ const updateMenuItemSchema = z.object({
   isActive: z.boolean().optional(),
   available: z.boolean().optional(),
   isGuestVisible: z.boolean().optional(),
+  sku: z.string().min(1).nullable().optional(),
+  costPrice: z.coerce.number().nonnegative().nullable().optional(),
+  prepTimeMinutes: z.coerce.number().int().nonnegative().nullable().optional(),
+  dietaryTags: z.array(z.string()).optional(),
 });
 
 router.patch(

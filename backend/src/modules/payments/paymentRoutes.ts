@@ -1,17 +1,25 @@
 import { Router } from "express";
 import { z } from "zod";
 import { env } from "../../config/env.js";
+import { Prisma } from "@prisma/client";
 import {
   initiateMpesaPayment,
   recordCashPayment,
   handleMpesaCallback,
   listPaymentsForMasterPos,
   getPaymentTotalsByBusinessUnit,
+  refundPayment,
+  PaymentNotRefundableError,
 } from "./paymentService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
-import { requirePermission } from "../permissions/permissionMiddleware.js";
-import { attachPropertyContext } from "../../shared/http/propertyContext.js";
+import { requirePermission, requireAnyPermission } from "../permissions/permissionMiddleware.js";
+import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
+import { resolveStaffIdForUser } from "../staff/staffService.js";
+
+function isNotFoundError(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
+}
 
 const router = Router();
 
@@ -52,6 +60,41 @@ router.get(
     const propertyId = req.propertyContext?.propertyId;
     const totals = await getPaymentTotalsByBusinessUnit(req.auth!.tenantId, { propertyId, from, to });
     res.json(totals);
+  }),
+);
+
+const refundPaymentSchema = z.object({ reason: z.string().optional() });
+
+// EPIC 1 gap-closure — a standalone refund, distinct from a void's
+// automatic full-refund of every COMPLETED payment on an order. Operates
+// directly on the shared Payment model, so it's usable by Restaurant,
+// Bar, and Coffee Shop alike without a per-BU refund endpoint each.
+router.patch(
+  "/payments/:id/refund",
+  requireAuth,
+  attachPropertyContext,
+  requireAnyPermission("payments", "restaurant.pos.refund", "bar.pos.refund", "coffeeShop.pos.refund"),
+  asyncHandler(async (req, res) => {
+    const parsed = refundPaymentSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const refundedByStaffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
+      const payment = await refundPayment(req.auth!.tenantId, req.params.id, { ...parsed.data, refundedByStaffId }, req.propertyContext?.propertyId);
+      res.json(payment);
+    } catch (error) {
+      if (error instanceof PaymentNotRefundableError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Payment not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 

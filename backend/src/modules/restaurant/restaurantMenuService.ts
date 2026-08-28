@@ -85,7 +85,18 @@ export async function listMenuItems(tenantId: string, categoryId?: string, prope
 export function createMenuItem(
   tenantId: string,
   propertyId: string,
-  input: { categoryId: string; stationId?: string; name: string; description?: string; price: number; displayOrder?: number },
+  input: {
+    categoryId: string;
+    stationId?: string;
+    name: string;
+    description?: string;
+    price: number;
+    displayOrder?: number;
+    sku?: string;
+    costPrice?: number;
+    prepTimeMinutes?: number;
+    dietaryTags?: string[];
+  },
 ) {
   return withTenant(tenantId, async (tx) => {
     const category = await tx.menuCategory.findUniqueOrThrow({ where: { id: input.categoryId }, select: { propertyId: true } });
@@ -100,6 +111,10 @@ export function createMenuItem(
         description: input.description,
         price: input.price,
         displayOrder: input.displayOrder ?? 0,
+        sku: input.sku,
+        costPrice: input.costPrice,
+        prepTimeMinutes: input.prepTimeMinutes,
+        dietaryTags: input.dietaryTags ?? [],
       },
     });
   });
@@ -121,6 +136,10 @@ export async function updateMenuItem(
     // see MenuItem's schema comment).
     available?: boolean;
     isGuestVisible?: boolean;
+    sku?: string | null;
+    costPrice?: number | null;
+    prepTimeMinutes?: number | null;
+    dietaryTags?: string[];
   },
   contextPropertyId?: string,
 ) {
