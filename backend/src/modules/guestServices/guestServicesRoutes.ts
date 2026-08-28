@@ -58,7 +58,7 @@ router.patch(
   }),
 );
 
-const assignSchema = z.object({ assignedToUserId: z.string().min(1).nullable() });
+const assignSchema = z.object({ assignedToStaffId: z.string().min(1).nullable() });
 
 router.patch(
   "/guest-service-requests/:id/assign",
@@ -75,7 +75,7 @@ router.patch(
       const updated = await assignGuestServiceRequest(
         req.auth!.tenantId,
         req.params.id,
-        parsed.data.assignedToUserId,
+        parsed.data.assignedToStaffId,
         req.propertyContext?.propertyId,
       );
       res.json(updated);

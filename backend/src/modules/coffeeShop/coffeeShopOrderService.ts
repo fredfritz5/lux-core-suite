@@ -1,15 +1,20 @@
-import { CoffeeShopOrderStatus } from "@prisma/client";
+import { CoffeeShopOrderStatus, type Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { assertValidCoffeeShopOrderTransition } from "./coffeeShopOrderStateMachine.js";
-import { recordGenericPayment } from "../payments/paymentService.js";
+import { recordGenericPayment, initiateGenericMpesaPayment } from "../payments/paymentService.js";
+import { registerOrderSettlementHandler } from "../payments/orderSettlementRegistry.js";
+import { recordMovement } from "../inventory/inventoryService.js";
+import { findOrCreateGuest } from "../guests/guestService.js";
 
-// Phase D3 — Coffee Shop's own Order model, replicating the Bar Orders
-// pattern (see barOrderService.ts's comment) rather than Kitchen's order
-// shape (counter/walk-up service, not room-delivered), but reusing
-// Kitchen's modifier-selection validation (minSelect/maxSelect against
-// CoffeeShopMenuItemModifierGroup) since Coffee Shop's modifier system is
-// structurally identical to Kitchen's option groups.
+// Coffee Shop/Cafeteria operational-completeness pass — brings
+// CoffeeShopOrder up to the same POS-lifecycle depth Bar/Kitchen already
+// have (split/partial payment, void+auto-refund, order-level discount,
+// recipe-driven inventory consumption, variants, tabs, split checks,
+// M-Pesa), mirroring barOrderService.ts function-for-function, while
+// preserving Coffee Shop's own real modifier-group validation
+// (minSelect/maxSelect against CoffeeShopMenuItemModifierGroup) that Bar
+// has no equivalent of.
 
 export class CounterOrSeatingAreaPropertyMismatchError extends Error {
   constructor(propertyId: string) {
@@ -18,6 +23,12 @@ export class CounterOrSeatingAreaPropertyMismatchError extends Error {
 }
 
 export class InvalidModifierSelectionError extends Error {}
+
+export class InvalidMenuItemVariantError extends Error {
+  constructor(name: string) {
+    super(`That variant doesn't belong to "${name}".`);
+  }
+}
 
 export class OrderNotOpenForPaymentError extends Error {
   constructor() {
@@ -32,9 +43,137 @@ export function listCoffeeShopOrders(tenantId: string, propertyId?: string) {
       include: {
         counter: { select: { id: true, name: true } },
         seatingArea: { select: { id: true, name: true } },
-        items: { include: { menuItem: { select: { id: true, name: true } }, modifiers: true } },
+        guest: { select: { id: true, name: true, phone: true } },
+        staff: { select: { id: true, fullName: true } },
+        items: {
+          include: {
+            menuItem: { select: { id: true, name: true } },
+            modifiers: true,
+            consumptions: { where: { reversedAt: null } },
+          },
+        },
       },
       orderBy: { createdAt: "desc" },
+    }),
+  );
+}
+
+interface CoffeeShopOrderItemInput {
+  menuItemId: string;
+  variantId?: string;
+  quantity: number;
+  modifierIds?: string[];
+}
+
+// Recipe-driven consumption (RecipeIngredient itemType
+// "coffee_shop_menu_item" — the first call site to actually use this
+// itemType) — same choke point/audit-ledger pattern as Bar/Kitchen.
+async function consumeRecipeIngredientsForCoffeeShopOrderItems(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  propertyId: string,
+  coffeeShopOrderId: string,
+  items: { id: string; menuItemId: string; quantity: number }[],
+) {
+  for (const item of items) {
+    const recipe = await tx.recipeIngredient.findMany({ where: { tenantId, itemType: "coffee_shop_menu_item", itemId: item.menuItemId } });
+    for (const line of recipe) {
+      const quantityConsumed = Number(line.quantityPerUnit) * item.quantity;
+      const updated = await recordMovement(
+        tx,
+        tenantId,
+        line.inventoryItemId,
+        "CONSUMED",
+        -quantityConsumed,
+        { department: "OTHER", note: "Recipe consumption — Coffee Shop Order" },
+        propertyId,
+      );
+      await tx.coffeeShopOrderItemConsumption.create({
+        data: {
+          tenantId,
+          coffeeShopOrderId,
+          coffeeShopOrderItemId: item.id,
+          inventoryItemId: line.inventoryItemId,
+          inventoryItemName: updated.name,
+          unit: updated.unit,
+          quantity: quantityConsumed,
+        },
+      });
+    }
+  }
+}
+
+async function reverseRecipeConsumptionForCoffeeShopOrder(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  coffeeShopOrderId: string,
+  propertyId: string,
+  reason: string,
+) {
+  const consumptions = await tx.coffeeShopOrderItemConsumption.findMany({ where: { tenantId, coffeeShopOrderId, reversedAt: null } });
+  for (const c of consumptions) {
+    await recordMovement(tx, tenantId, c.inventoryItemId, "ADJUSTED", Number(c.quantity), { note: reason }, propertyId);
+    await tx.coffeeShopOrderItemConsumption.update({ where: { id: c.id }, data: { reversedAt: new Date() } });
+  }
+}
+
+// Price snapshot at order time (unitPrice + optional variant override on
+// the item, name+priceDelta on each selected modifier) — same convention
+// as KitchenOrderItem/BarOrderItem, extended with Coffee Shop's own real
+// modifier-group validation that neither of those units has.
+async function resolveCoffeeShopOrderItemsData(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  propertyId: string,
+  items: CoffeeShopOrderItemInput[],
+) {
+  return Promise.all(
+    items.map(async (item) => {
+      const menuItem = await tx.coffeeShopMenuItem.findUniqueOrThrow({
+        where: { id: item.menuItemId },
+        include: { modifierLinks: { include: { modifierGroup: { include: { modifiers: true } } } } },
+      });
+      if (menuItem.propertyId !== propertyId) throw new CounterOrSeatingAreaPropertyMismatchError(propertyId);
+
+      const selectedIds = new Set(item.modifierIds ?? []);
+      const selectedModifiers: { name: string; priceDelta: number }[] = [];
+
+      for (const link of menuItem.modifierLinks) {
+        const group = link.modifierGroup;
+        const picked = group.modifiers.filter((m) => selectedIds.has(m.id));
+        if (picked.length < group.minSelect) {
+          throw new InvalidModifierSelectionError(
+            `"${menuItem.name}" requires at least ${group.minSelect} selection(s) from "${group.name}".`,
+          );
+        }
+        if (picked.length > group.maxSelect) {
+          throw new InvalidModifierSelectionError(
+            `"${menuItem.name}" allows at most ${group.maxSelect} selection(s) from "${group.name}".`,
+          );
+        }
+        selectedModifiers.push(...picked.map((m) => ({ name: m.name, priceDelta: Number(m.priceDelta) })));
+      }
+
+      let unitPrice = menuItem.price;
+      let variantName: string | undefined;
+      if (item.variantId) {
+        const variant = await tx.itemVariant.findUniqueOrThrow({ where: { id: item.variantId } });
+        if (variant.itemType !== "coffee_shop_menu_item" || variant.itemId !== item.menuItemId) {
+          throw new InvalidMenuItemVariantError(menuItem.name);
+        }
+        unitPrice = variant.priceOverride;
+        variantName = variant.name;
+      }
+
+      return {
+        tenantId,
+        menuItemId: item.menuItemId,
+        variantId: item.variantId,
+        variantName,
+        quantity: item.quantity,
+        unitPrice,
+        modifiers: { create: selectedModifiers.map((m) => ({ tenantId, ...m })) },
+      };
     }),
   );
 }
@@ -43,9 +182,10 @@ interface CreateCoffeeShopOrderInput {
   counterId?: string;
   seatingAreaId?: string;
   guestName?: string;
+  guestPhone?: string;
   staffId?: string;
   notes?: string;
-  items: { menuItemId: string; quantity: number; modifierIds?: string[] }[];
+  items: CoffeeShopOrderItemInput[];
 }
 
 export async function createCoffeeShopOrder(tenantId: string, propertyId: string, input: CreateCoffeeShopOrderInput) {
@@ -59,59 +199,79 @@ export async function createCoffeeShopOrder(tenantId: string, propertyId: string
       if (seatingArea.propertyId !== propertyId) throw new CounterOrSeatingAreaPropertyMismatchError(propertyId);
     }
 
-    // Price snapshot at order time (unitPrice on the item, name+priceDelta
-    // on each selected modifier) — same convention as
-    // KitchenOrderItem/KitchenOrderItemOption and BarOrderItem.
-    const itemsData = await Promise.all(
-      input.items.map(async (item) => {
-        const menuItem = await tx.coffeeShopMenuItem.findUniqueOrThrow({
-          where: { id: item.menuItemId },
-          include: { modifierLinks: { include: { modifierGroup: { include: { modifiers: true } } } } },
-        });
-        if (menuItem.propertyId !== propertyId) throw new CounterOrSeatingAreaPropertyMismatchError(propertyId);
+    const guest = input.guestPhone ? await findOrCreateGuest(tx, tenantId, { name: input.guestName ?? "Guest", phone: input.guestPhone }) : null;
+    const itemsData = await resolveCoffeeShopOrderItemsData(tx, tenantId, propertyId, input.items);
 
-        const selectedIds = new Set(item.modifierIds ?? []);
-        const selectedModifiers: { name: string; priceDelta: number }[] = [];
-
-        for (const link of menuItem.modifierLinks) {
-          const group = link.modifierGroup;
-          const picked = group.modifiers.filter((m) => selectedIds.has(m.id));
-          if (picked.length < group.minSelect) {
-            throw new InvalidModifierSelectionError(
-              `"${menuItem.name}" requires at least ${group.minSelect} selection(s) from "${group.name}".`,
-            );
-          }
-          if (picked.length > group.maxSelect) {
-            throw new InvalidModifierSelectionError(
-              `"${menuItem.name}" allows at most ${group.maxSelect} selection(s) from "${group.name}".`,
-            );
-          }
-          selectedModifiers.push(...picked.map((m) => ({ name: m.name, priceDelta: Number(m.priceDelta) })));
-        }
-
-        return {
-          tenantId,
-          menuItemId: item.menuItemId,
-          quantity: item.quantity,
-          unitPrice: menuItem.price,
-          modifiers: { create: selectedModifiers.map((m) => ({ tenantId, ...m })) },
-        };
-      }),
-    );
-
-    return tx.coffeeShopOrder.create({
+    const order = await tx.coffeeShopOrder.create({
       data: {
         tenantId,
         propertyId,
         counterId: input.counterId,
         seatingAreaId: input.seatingAreaId,
         guestName: input.guestName,
+        guestId: guest?.id,
         staffId: input.staffId,
         notes: input.notes,
         items: { create: itemsData },
       },
       include: { items: { include: { menuItem: true, modifiers: true } } },
     });
+
+    await consumeRecipeIngredientsForCoffeeShopOrderItems(
+      tx,
+      tenantId,
+      propertyId,
+      order.id,
+      order.items.map((i) => ({ id: i.id, menuItemId: i.menuItemId, quantity: i.quantity })),
+    );
+
+    return order;
+  });
+}
+
+export class OrderNotOpenError extends Error {
+  constructor() {
+    super("Only an order that hasn't been paid, voided, or cancelled can have items added.");
+  }
+}
+
+// Tabs — mirrors addItemsToBarOrder: adding to an already-SERVED order
+// reopens it to PREPARING (status is tracked per order, not per line).
+export async function addItemsToCoffeeShopOrder(
+  tenantId: string,
+  orderId: string,
+  items: CoffeeShopOrderItemInput[],
+  contextPropertyId?: string,
+) {
+  return withTenant(tenantId, async (tx) => {
+    const order = await tx.coffeeShopOrder.findUniqueOrThrow({ where: { id: orderId } });
+    assertPropertyContextMatch(order.propertyId, contextPropertyId);
+    if (order.status === "PAID" || order.status === "VOIDED" || order.status === "CANCELLED") {
+      throw new OrderNotOpenError();
+    }
+
+    const existingItemIds = new Set(
+      (await tx.coffeeShopOrderItem.findMany({ where: { coffeeShopOrderId: orderId }, select: { id: true } })).map((i) => i.id),
+    );
+    const itemsData = await resolveCoffeeShopOrderItemsData(tx, tenantId, order.propertyId, items);
+    const wasServed = order.status === "SERVED";
+
+    const updated = await tx.coffeeShopOrder.update({
+      where: { id: orderId },
+      data: { items: { create: itemsData }, status: wasServed ? "PREPARING" : order.status },
+      include: { items: { include: { menuItem: true, modifiers: true } } },
+    });
+
+    const newItems = updated.items.filter((i) => !existingItemIds.has(i.id));
+    await consumeRecipeIngredientsForCoffeeShopOrderItems(
+      tx,
+      tenantId,
+      order.propertyId,
+      order.id,
+      newItems.map((i) => ({ id: i.id, menuItemId: i.menuItemId, quantity: i.quantity })),
+    );
+
+    return updated;
   });
 }
 
@@ -130,37 +290,253 @@ export const startPreparing = (tenantId: string, orderId: string, contextPropert
 export const markServed = (tenantId: string, orderId: string, contextPropertyId?: string) =>
   transitionCoffeeShopOrder(tenantId, orderId, "SERVED", contextPropertyId);
 
-export const cancelCoffeeShopOrder = (tenantId: string, orderId: string, contextPropertyId?: string) =>
-  transitionCoffeeShopOrder(tenantId, orderId, "CANCELLED", contextPropertyId);
+// Not built on transitionCoffeeShopOrder (unlike start/served) since
+// cancelling also has to reverse any recipe-driven stock consumption
+// from createCoffeeShopOrder — same reasoning as Bar/Kitchen.
+export async function cancelCoffeeShopOrder(tenantId: string, orderId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const order = await tx.coffeeShopOrder.findUniqueOrThrow({ where: { id: orderId } });
+    assertPropertyContextMatch(order.propertyId, contextPropertyId);
+    assertValidCoffeeShopOrderTransition(order.status, "CANCELLED");
+    const updated = await tx.coffeeShopOrder.update({ where: { id: orderId }, data: { status: "CANCELLED" } });
+    await reverseRecipeConsumptionForCoffeeShopOrder(tx, tenantId, orderId, order.propertyId, `Reversed: Coffee Shop Order ${orderId} cancelled`);
+    return updated;
+  });
+}
 
-// Settles the tab through the shared, generalized Payment model
-// (businessUnitId: "coffee_shop", referenceType: "coffee_shop_order") —
-// same proof-of-standalone-POS pattern as payBarOrder.
-export async function payCoffeeShopOrder(
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+// The bill's totals, computed fresh every time, including each item's
+// modifiers — same reasoning as getBarOrderBalance. No tax/service-charge
+// line here either, for the same explicitly scoped-out reason Bar has
+// none (Coffee Shop has no settings-page equivalent yet).
+async function getCoffeeShopOrderBalance(tx: Prisma.TransactionClient, tenantId: string, orderId: string) {
+  const order = await tx.coffeeShopOrder.findUniqueOrThrow({ where: { id: orderId }, include: { items: { include: { modifiers: true } } } });
+  const subtotal = order.items.reduce((sum, item) => {
+    const modifiersTotal = item.modifiers.reduce((s, m) => s + Number(m.priceDelta), 0);
+    return sum + (Number(item.unitPrice) + modifiersTotal) * item.quantity;
+  }, 0);
+  const discountAmount = Number(order.discountAmount);
+  const totalDue = round2(subtotal - discountAmount);
+
+  const payments = await tx.payment.findMany({ where: { referenceType: "coffee_shop_order", referenceId: orderId, status: "COMPLETED" } });
+  const totalPaid = round2(payments.reduce((sum, p) => sum + Number(p.amount), 0));
+
+  return { order, subtotal: round2(subtotal), discountAmount, totalDue, totalPaid, balance: round2(totalDue - totalPaid) };
+}
+
+export async function getCoffeeShopOrderBalancePublic(tenantId: string, orderId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const result = await getCoffeeShopOrderBalance(tx, tenantId, orderId);
+    assertPropertyContextMatch(result.order.propertyId, contextPropertyId);
+    const { order, ...balance } = result;
+    return balance;
+  });
+}
+
+export class DiscountExceedsSubtotalError extends Error {
+  constructor() {
+    super("The discount can't be more than the order's subtotal.");
+  }
+}
+
+export class DiscountAfterPaymentError extends Error {
+  constructor() {
+    super("A discount can only be applied before the first payment on this order.");
+  }
+}
+
+export async function applyCoffeeShopOrderDiscount(
   tenantId: string,
   orderId: string,
-  input: { method: "CASH" | "CARD" },
+  input: { discountAmount: number; discountReason?: string; discountedByStaffId?: string },
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, async (tx) => {
-    const order = await tx.coffeeShopOrder.findUniqueOrThrow({ where: { id: orderId }, include: { items: { include: { modifiers: true } } } });
+    const { order, subtotal, totalPaid } = await getCoffeeShopOrderBalance(tx, tenantId, orderId);
     assertPropertyContextMatch(order.propertyId, contextPropertyId);
-    if (order.status !== "SERVED") throw new OrderNotOpenForPaymentError();
+    if (totalPaid > 0) throw new DiscountAfterPaymentError();
+    const discountAmount = round2(input.discountAmount);
+    if (discountAmount > subtotal) throw new DiscountExceedsSubtotalError();
+    return tx.coffeeShopOrder.update({
+      where: { id: orderId },
+      data: { discountAmount, discountReason: input.discountReason, discountedByStaffId: input.discountedByStaffId, discountedAt: new Date() },
+    });
+  });
+}
 
-    const amount = order.items.reduce((sum, item) => {
-      const modifiersTotal = item.modifiers.reduce((s, m) => s + Number(m.priceDelta), 0);
-      return sum + (Number(item.unitPrice) + modifiersTotal) * item.quantity;
-    }, 0);
+export class InvalidPaymentAmountError extends Error {
+  constructor() {
+    super("The payment amount must be greater than zero.");
+  }
+}
 
+export class OrderAlreadySettledError extends Error {
+  constructor() {
+    super("This order has already been paid in full.");
+  }
+}
+
+export class MpesaPhoneRequiredError extends Error {
+  constructor() {
+    super("A phone number is required to pay by M-Pesa.");
+  }
+}
+
+// Settling the tab — mirrors payBarOrder exactly: validate/compute in a
+// short transaction, then branch outside any transaction for MPESA
+// (a slow external HTTP call must not hold a Prisma interactive
+// transaction open), CASH/CARD settles inline in a second transaction.
+export async function payCoffeeShopOrder(
+  tenantId: string,
+  orderId: string,
+  input: { method: "CASH" | "CARD" | "MPESA"; amount?: number; phoneNumber?: string; callbackBaseUrl?: string },
+  contextPropertyId?: string,
+) {
+  const { order, subtotal, discountAmount, totalDue, balance, amountToCharge } = await withTenant(tenantId, async (tx) => {
+    const result = await getCoffeeShopOrderBalance(tx, tenantId, orderId);
+    assertPropertyContextMatch(result.order.propertyId, contextPropertyId);
+    if (result.order.status !== "SERVED") throw new OrderNotOpenForPaymentError();
+    if (result.balance <= 0) throw new OrderAlreadySettledError();
+    const requested = input.amount !== undefined ? round2(input.amount) : result.balance;
+    if (requested <= 0) throw new InvalidPaymentAmountError();
+    const amountToCharge = Math.min(requested, result.balance);
+    return { ...result, amountToCharge };
+  });
+
+  if (input.method === "MPESA") {
+    if (!input.phoneNumber || !input.callbackBaseUrl) throw new MpesaPhoneRequiredError();
+    const payment = await initiateGenericMpesaPayment({
+      tenantId,
+      propertyId: order.propertyId,
+      businessUnitId: "coffee_shop",
+      referenceType: "coffee_shop_order",
+      referenceId: order.id,
+      amount: amountToCharge,
+      phoneNumber: input.phoneNumber,
+      callbackBaseUrl: input.callbackBaseUrl,
+      transactionDesc: `Coffee Shop Order ${order.id}`,
+      subtotal,
+      discountAmount,
+    });
+    return { ...order, totalDue, totalPaid: round2(totalDue - balance), balance, mpesaPending: true, paymentId: payment.id };
+  }
+
+  const cashOrCardMethod = input.method;
+  return withTenant(tenantId, async (tx) => {
     await recordGenericPayment(tenantId, {
       propertyId: order.propertyId,
       businessUnitId: "coffee_shop",
-      amount,
-      method: input.method,
+      amount: amountToCharge,
+      method: cashOrCardMethod,
       referenceType: "coffee_shop_order",
       referenceId: order.id,
+      subtotal,
+      discountAmount,
+    });
+    await settleCoffeeShopOrderIfFullyPaid(tx, tenantId, orderId);
+    const updated = await tx.coffeeShopOrder.findUniqueOrThrow({ where: { id: orderId } });
+    return { ...updated, totalDue, totalPaid: round2(totalDue - balance + amountToCharge), balance: round2(balance - amountToCharge) };
+  });
+}
+
+// Shared by the synchronous CASH/CARD path above and the async M-Pesa
+// callback (via orderSettlementRegistry) — idempotent and defensive,
+// same shape as settleBarOrderIfFullyPaid.
+export async function settleCoffeeShopOrderIfFullyPaid(tx: Prisma.TransactionClient, tenantId: string, orderId: string): Promise<void> {
+  const { order, balance } = await getCoffeeShopOrderBalance(tx, tenantId, orderId);
+  if (order.status !== "SERVED" || balance > 0) return;
+  await tx.coffeeShopOrder.update({ where: { id: orderId }, data: { status: "PAID" } });
+}
+
+registerOrderSettlementHandler("coffee_shop_order", settleCoffeeShopOrderIfFullyPaid);
+
+export class OrderNotVoidableError extends Error {
+  constructor() {
+    super("Only a served or paid order can be voided.");
+  }
+}
+
+// Reverses a SERVED or PAID order after the fact — distinct from
+// cancelCoffeeShopOrder (CANCELLED, pre-payment only). Voiding a PAID
+// order also refunds every COMPLETED payment against it and credits
+// back any recipe-driven stock consumption, same as voidBarOrder.
+export async function voidCoffeeShopOrder(
+  tenantId: string,
+  orderId: string,
+  input: { reason?: string; voidedByStaffId?: string },
+  contextPropertyId?: string,
+) {
+  return withTenant(tenantId, async (tx) => {
+    const order = await tx.coffeeShopOrder.findUniqueOrThrow({ where: { id: orderId } });
+    assertPropertyContextMatch(order.propertyId, contextPropertyId);
+    if (order.status !== "SERVED" && order.status !== "PAID") throw new OrderNotVoidableError();
+
+    if (order.status === "PAID") {
+      const payments = await tx.payment.findMany({ where: { referenceType: "coffee_shop_order", referenceId: orderId, status: "COMPLETED" } });
+      for (const payment of payments) {
+        await tx.payment.update({
+          where: { id: payment.id },
+          data: { status: "REFUNDED", refundReason: input.reason ?? "Order voided", refundedByStaffId: input.voidedByStaffId, refundedAt: new Date() },
+        });
+      }
+    }
+
+    const updated = await tx.coffeeShopOrder.update({
+      where: { id: orderId },
+      data: { status: "VOIDED", voidReason: input.reason, voidedByStaffId: input.voidedByStaffId, voidedAt: new Date() },
+    });
+    await reverseRecipeConsumptionForCoffeeShopOrder(tx, tenantId, orderId, order.propertyId, `Reversed: Coffee Shop Order ${orderId} voided`);
+    return updated;
+  });
+}
+
+export class OrderNotSplittableError extends Error {
+  constructor(reason: string) {
+    super(`This order can't be split: ${reason}`);
+  }
+}
+
+// Splitting one tab into separate checks — moves the chosen items onto a
+// brand new CoffeeShopOrder at the same counter/seating area, same
+// convention splitBarOrder/splitKitchenOrder already established.
+export async function splitCoffeeShopOrder(tenantId: string, orderId: string, itemIdsToSplitOff: string[], contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const order = await tx.coffeeShopOrder.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } });
+    assertPropertyContextMatch(order.propertyId, contextPropertyId);
+
+    if (order.status === "PAID" || order.status === "VOIDED" || order.status === "CANCELLED") {
+      throw new OrderNotSplittableError("only an order that's still open can be split.");
+    }
+    if (Number(order.discountAmount) > 0) {
+      throw new OrderNotSplittableError("a discount has already been applied to the whole bill.");
+    }
+
+    const orderItemIds = new Set(order.items.map((i) => i.id));
+    const selected = itemIdsToSplitOff.filter((id) => orderItemIds.has(id));
+    if (selected.length === 0) throw new OrderNotSplittableError("no valid items were selected to move to a new check.");
+    if (selected.length === order.items.length) throw new OrderNotSplittableError("at least one item must stay on the original check.");
+
+    const newOrder = await tx.coffeeShopOrder.create({
+      data: {
+        tenantId,
+        propertyId: order.propertyId,
+        counterId: order.counterId,
+        seatingAreaId: order.seatingAreaId,
+        guestName: order.guestName ? `${order.guestName} (split)` : "Split tab",
+        status: order.status,
+        staffId: order.staffId,
+      },
     });
 
-    return tx.coffeeShopOrder.update({ where: { id: orderId }, data: { status: "PAID" } });
+    await tx.coffeeShopOrderItem.updateMany({ where: { id: { in: selected } }, data: { coffeeShopOrderId: newOrder.id } });
+    await tx.coffeeShopOrderItemConsumption.updateMany({ where: { coffeeShopOrderItemId: { in: selected } }, data: { coffeeShopOrderId: newOrder.id } });
+
+    const [updatedOriginal, updatedNew] = await Promise.all([
+      tx.coffeeShopOrder.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } }),
+      tx.coffeeShopOrder.findUniqueOrThrow({ where: { id: newOrder.id }, include: { items: true } }),
+    ]);
+
+    return { original: updatedOriginal, split: updatedNew };
   });
 }

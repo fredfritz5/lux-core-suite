@@ -25,7 +25,8 @@ import {
   listStaffShifts,
   markShiftAttendance,
 } from "@/lib/api/staffShifts";
-import { listProperties, listStaff } from "@/lib/api/tenants";
+import { listProperties } from "@/lib/api/tenants";
+import { listStaff } from "@/lib/api/staff";
 import { useNavForRole } from "@/lib/role-nav";
 import { roleLabel } from "@/lib/format";
 import type { ShiftAttendanceStatus, ShiftPeriod, StaffShift } from "@/lib/api/types";
@@ -68,6 +69,7 @@ function addDays(iso: string, delta: number) {
 
 function StaffPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
   const [date, setDate] = useState(todayIso());
@@ -101,7 +103,7 @@ function StaffPage() {
   const all = shifts.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Staff · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Staff · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <CalendarClock className="h-5 w-5 text-primary" />
@@ -186,8 +188,10 @@ function ShiftCard({
     <div className="border border-hairline p-3">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <div className="text-sm font-semibold">{shift.user?.email}</div>
-          <div className="mt-0.5 text-[10px] uppercase tracking-wide text-subtle">{shift.user && roleLabel(shift.user.role)}</div>
+          <div className="text-sm font-semibold">{shift.staff?.fullName}</div>
+          <div className="mt-0.5 text-[10px] uppercase tracking-wide text-subtle">
+            {shift.staff?.jobTitle ?? (shift.staff?.user ? roleLabel(shift.staff.user.role) : null)}
+          </div>
         </div>
         <button onClick={onRemove} className="text-subtle hover:text-destructive" aria-label="Remove shift">
           <X className="h-3.5 w-3.5" />
@@ -249,7 +253,7 @@ function ShiftCard({
 function NewShiftDialog({ date, onCreated }: { date: string; onCreated: () => void }) {
   const [open, setOpen] = useState(false);
   const [propertyId, setPropertyId] = useState("");
-  const [userId, setUserId] = useState("");
+  const [staffId, setStaffId] = useState("");
   const [period, setPeriod] = useState<ShiftPeriod>("MORNING");
   const [note, setNote] = useState("");
   const [scheduledStart, setScheduledStart] = useState("");
@@ -263,7 +267,7 @@ function NewShiftDialog({ date, onCreated }: { date: string; onCreated: () => vo
     mutationFn: () =>
       createStaffShift({
         propertyId,
-        userId,
+        staffId,
         date,
         period,
         note: note.trim() || undefined,
@@ -275,7 +279,7 @@ function NewShiftDialog({ date, onCreated }: { date: string; onCreated: () => vo
       onCreated();
       setOpen(false);
       setPropertyId("");
-      setUserId("");
+      setStaffId("");
       setPeriod("MORNING");
       setNote("");
       setScheduledStart("");
@@ -289,7 +293,7 @@ function NewShiftDialog({ date, onCreated }: { date: string; onCreated: () => vo
       toast.error("Select a property first.");
       return;
     }
-    if (!userId) {
+    if (!staffId) {
       toast.error("Select who's working this shift.");
       return;
     }
@@ -329,14 +333,15 @@ function NewShiftDialog({ date, onCreated }: { date: string; onCreated: () => vo
           </div>
           <div>
             <Label>Staff member</Label>
-            <Select value={userId} onValueChange={setUserId}>
+            <Select value={staffId} onValueChange={setStaffId}>
               <SelectTrigger className="mt-1.5">
                 <SelectValue placeholder="Select staff" />
               </SelectTrigger>
               <SelectContent>
                 {(staff.data ?? []).map((s) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {s.email} · {roleLabel(s.role)}
+                    {s.fullName}
+                    {s.jobTitle ? ` · ${s.jobTitle}` : ""}
                   </SelectItem>
                 ))}
               </SelectContent>

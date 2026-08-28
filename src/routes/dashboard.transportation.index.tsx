@@ -14,6 +14,7 @@ export const Route = createFileRoute("/dashboard/transportation/")({
 
 function TransportationDashboardPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const { filterPropertyId } = usePropertyContext();
   const stats = useQuery({
     queryKey: ["transportation", "dashboard", filterPropertyId],
@@ -32,7 +33,7 @@ function TransportationDashboardPage() {
   const data = stats.data;
 
   return (
-    <OpsShell brand="Hospitality" role={`Transportation · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Transportation · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <Truck className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Transportation Dashboard</h1>

@@ -21,8 +21,8 @@ export function createMaintenanceTask(input: {
   return api.post<MaintenanceTask>("/maintenance-tasks", input);
 }
 
-export function assignMaintenanceTask(id: string, userId: string) {
-  return api.patch<MaintenanceTask>(`/maintenance-tasks/${id}/assign`, { userId });
+export function assignMaintenanceTask(id: string, staffId: string) {
+  return api.patch<MaintenanceTask>(`/maintenance-tasks/${id}/assign`, { staffId });
 }
 
 export function startMaintenanceTask(id: string) {

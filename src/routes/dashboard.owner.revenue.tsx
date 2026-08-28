@@ -18,6 +18,7 @@ export const Route = createFileRoute("/dashboard/owner/revenue")({
 
 function OwnerRevenuePage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: isReady });
   const payments = useQuery({ queryKey: ["payments"], queryFn: () => listPayments(), enabled: isReady });
   const report = useQuery({ queryKey: ["reports", "dashboard"], queryFn: () => getDashboardReport(), enabled: isReady });
@@ -53,7 +54,7 @@ function OwnerRevenuePage() {
   const totalPending = byProperty.reduce((sum, r) => sum + r.pending, 0);
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <BarChart3 className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Revenue</h1>

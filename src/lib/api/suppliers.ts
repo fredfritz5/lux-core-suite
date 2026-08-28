@@ -18,6 +18,8 @@ export function createPurchaseOrder(input: {
   supplierId: string;
   description: string;
   amount: number;
+  inventoryItemId?: string;
+  quantity?: number;
 }) {
   return api.post<PurchaseOrder>("/purchase-orders", input);
 }

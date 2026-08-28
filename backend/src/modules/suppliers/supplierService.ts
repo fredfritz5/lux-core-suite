@@ -2,6 +2,7 @@ import { PurchaseOrderStatus } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertValidPurchaseOrderTransition } from "./purchaseOrderStateMachine.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
+import { recordMovement } from "../inventory/inventoryService.js";
 
 export async function listSuppliers(tenantId: string) {
   return withTenant(tenantId, (tx) => tx.supplier.findMany({ orderBy: { name: "asc" } }));
@@ -18,7 +19,7 @@ export async function listPurchaseOrders(tenantId: string, propertyId?: string) 
   return withTenant(tenantId, (tx) =>
     tx.purchaseOrder.findMany({
       where: propertyId ? { propertyId } : undefined,
-      include: { supplier: true },
+      include: { supplier: true, inventoryItem: { select: { id: true, name: true, unit: true } } },
       orderBy: { createdAt: "desc" },
     }),
   );
@@ -26,7 +27,13 @@ export async function listPurchaseOrders(tenantId: string, propertyId?: string) 
 
 export async function createPurchaseOrder(
   tenantId: string,
-  input: { propertyId: string; supplierId: string; description: string; amount: number },
+  // inventoryItemId/quantity are both optional (Restaurant Business Unit
+  // Program, Phase 11) — every caller that omits them gets exactly
+  // today's free-text-only behavior (no stock effect on markReceived).
+  // Kept single-item, not a line-items array — see PurchaseOrder's schema
+  // comment for why a real multi-line PO system is a separate, later
+  // redesign.
+  input: { propertyId: string; supplierId: string; description: string; amount: number; inventoryItemId?: string; quantity?: number },
 ) {
   return withTenant(tenantId, (tx) => tx.purchaseOrder.create({ data: { tenantId, ...input } }));
 }
@@ -36,7 +43,26 @@ async function transitionPurchaseOrder(tenantId: string, orderId: string, to: Pu
     const order = await tx.purchaseOrder.findUniqueOrThrow({ where: { id: orderId } });
     assertPropertyContextMatch(order.propertyId, contextPropertyId);
     assertValidPurchaseOrderTransition(order.status, to);
-    return tx.purchaseOrder.update({ where: { id: orderId }, data: { status: to } });
+    const updated = await tx.purchaseOrder.update({ where: { id: orderId }, data: { status: to } });
+
+    // Restaurant Business Unit Program, Phase 11 — a PO that names which
+    // InventoryItem and how much of it, auto-credits that stock the
+    // moment it's marked received, instead of staff double-entering what
+    // the PO itself already says arrived via the separate "Receive
+    // stock" action on the Inventory page.
+    if (to === "RECEIVED" && order.inventoryItemId && order.quantity) {
+      await recordMovement(
+        tx,
+        tenantId,
+        order.inventoryItemId,
+        "RECEIVED",
+        Math.abs(Number(order.quantity)),
+        { note: `Purchase order ${order.id} received` },
+        order.propertyId,
+      );
+    }
+
+    return updated;
   });
 }
 

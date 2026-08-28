@@ -9,7 +9,7 @@ export function listStaffShifts(input: { propertyId?: string; date: string }) {
 
 export function createStaffShift(input: {
   propertyId: string;
-  userId: string;
+  staffId: string;
   date: string;
   period: ShiftPeriod;
   note?: string;

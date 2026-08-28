@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Plus, Table2, Trash2 } from "lucide-react";
+import { Loader2, Plus, Table2, Trash2, UtensilsCrossed } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
@@ -28,6 +28,7 @@ const STATUS_TONE: Record<RestaurantTableStatus, string> = {
 
 function TablesPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const queryClient = useQueryClient();
   const { filterPropertyId } = usePropertyContext();
   const areas = useQuery({
@@ -85,7 +86,7 @@ function TablesPage() {
 
   if (!areas.isLoading && areaRows.length === 0) {
     return (
-      <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+      <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={navItems} propertySwitcher>
         <div className="flex items-center gap-3">
           <Table2 className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Tables</h1>
@@ -101,7 +102,7 @@ function TablesPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <Table2 className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Tables</h1>
@@ -170,6 +171,13 @@ function TablesPage() {
                           </option>
                         ))}
                       </select>
+                      <Link
+                        to="/dashboard/kitchen"
+                        search={{ tableId: table.id }}
+                        className="btn-ghost mt-2 w-full justify-center text-xs"
+                      >
+                        <UtensilsCrossed className="h-3.5 w-3.5" /> Take order
+                      </Link>
                     </div>
                   ))}
                 </div>

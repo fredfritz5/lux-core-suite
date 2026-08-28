@@ -29,6 +29,7 @@ const STATUS_TONE: Record<GymMembershipStatus, string> = {
 
 function GymDashboardPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const { filterPropertyId } = usePropertyContext();
   const stats = useQuery({ queryKey: ["gym", "dashboard", filterPropertyId], queryFn: getGymDashboard, enabled: isReady });
 
@@ -43,7 +44,7 @@ function GymDashboardPage() {
   const data = stats.data;
 
   return (
-    <OpsShell brand="Hospitality" role={`Gym · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Gym · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <Dumbbell className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Gym Dashboard</h1>

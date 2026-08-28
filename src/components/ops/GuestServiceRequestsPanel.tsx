@@ -4,7 +4,7 @@ import { Loader2 } from "lucide-react";
 import { Panel } from "@/components/ops/OpsShell";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { assignGuestServiceRequest, listGuestServiceRequests, updateGuestServiceRequestStatus } from "@/lib/api/guest-services";
-import { listStaff } from "@/lib/api/tenants";
+import { listStaff } from "@/lib/api/staff";
 import type { GuestServiceCategory, GuestServiceRequestStatus } from "@/lib/api/types";
 
 const UNASSIGNED = "UNASSIGNED";
@@ -36,8 +36,8 @@ export function GuestServiceRequestsPanel({
   });
 
   const assign = useMutation({
-    mutationFn: ({ id, assignedToUserId }: { id: string; assignedToUserId: string | null }) =>
-      assignGuestServiceRequest(id, assignedToUserId),
+    mutationFn: ({ id, assignedToStaffId }: { id: string; assignedToStaffId: string | null }) =>
+      assignGuestServiceRequest(id, assignedToStaffId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["guest-service-requests", category] }),
     onError: () => toast.error("Could not assign that request."),
   });
@@ -66,9 +66,9 @@ export function GuestServiceRequestsPanel({
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <Select
-                  value={r.assignedToUserId ?? UNASSIGNED}
+                  value={r.assignedToStaffId ?? UNASSIGNED}
                   onValueChange={(v) =>
-                    assign.mutate({ id: r.id, assignedToUserId: v === UNASSIGNED ? null : v })
+                    assign.mutate({ id: r.id, assignedToStaffId: v === UNASSIGNED ? null : v })
                   }
                 >
                   <SelectTrigger className="w-32 text-xs">
@@ -78,7 +78,7 @@ export function GuestServiceRequestsPanel({
                     <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
                     {staffData.map((s) => (
                       <SelectItem key={s.id} value={s.id}>
-                        {s.fullName || s.email}
+                        {s.fullName}
                       </SelectItem>
                     ))}
                   </SelectContent>

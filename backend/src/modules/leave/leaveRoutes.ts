@@ -6,6 +6,7 @@ import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, resolvePropertyOrRespond, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 import { listLeaveRequests, createLeaveRequest, decideLeaveRequest, LeaveRequestAlreadyDecidedError } from "./leaveService.js";
+import { resolveStaffIdForUser } from "../staff/staffService.js";
 
 const router = Router();
 
@@ -19,15 +20,15 @@ router.get(
   attachPropertyContext,
   requirePermission("staff"),
   asyncHandler(async (req, res) => {
-    const userId = typeof req.query.userId === "string" ? req.query.userId : undefined;
+    const staffId = typeof req.query.staffId === "string" ? req.query.staffId : undefined;
     const status = typeof req.query.status === "string" ? (req.query.status as LeaveStatus) : undefined;
-    const requests = await listLeaveRequests(req.auth!.tenantId, { propertyId: req.propertyContext?.propertyId, userId, status });
+    const requests = await listLeaveRequests(req.auth!.tenantId, { propertyId: req.propertyContext?.propertyId, staffId, status });
     res.json(requests);
   }),
 );
 
 const createLeaveRequestSchema = z.object({
-  userId: z.string().min(1),
+  staffId: z.string().min(1),
   type: z.nativeEnum(LeaveType),
   startDate: z.string(),
   endDate: z.string(),
@@ -66,10 +67,15 @@ router.patch(
       return;
     }
     try {
+      const approvedByStaffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
+      if (!approvedByStaffId) {
+        res.status(400).json({ error: "Your account has no linked staff profile to approve as." });
+        return;
+      }
       const request = await decideLeaveRequest(
         req.auth!.tenantId,
         req.params.id,
-        { status: parsed.data.status, approvedByUserId: req.auth!.userId },
+        { status: parsed.data.status, approvedByStaffId },
         req.propertyContext?.propertyId,
       );
       res.json(request);

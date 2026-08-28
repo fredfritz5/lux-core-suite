@@ -127,17 +127,64 @@ export async function deleteTable(tenantId: string, id: string, contextPropertyI
 }
 
 // --- Dashboard ---
-// Deliberately no revenue/order metrics — Orders don't exist yet this
-// phase, and fabricating financial numbers with no underlying transaction
-// data was explicitly ruled out.
+// Phase D2 (Restaurant/Kitchen unification) — menu counts now come from
+// the shared MenuCategory/MenuItem tables (see restaurantMenuService.ts's
+// header comment).
+//
+// Restaurant Business Unit Program, Phase 14 — the config-state counts
+// above (dining areas/tables/menu) answer "is this restaurant set up,"
+// not "what actually happened today," which is the whole point of an
+// operational dashboard (Phase 0 audit's own "DO NOT consider the task
+// complete because TypeScript passes... success requires the complete
+// operational flow to work" standard). Everything from revenueToday
+// down is computed fresh on every load — nothing here is stored
+// redundantly — from the same KitchenOrder/Payment/InventoryItem/
+// RestaurantTableReservation data every other Restaurant screen already
+// reads and writes.
+function startOfToday(): Date {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
 export async function getDashboardStats(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, async (tx) => {
-    const [diningAreaCount, tables, categoryCount, itemCount, availableItemCount] = await Promise.all([
+    const today = startOfToday();
+
+    const [
+      diningAreaCount,
+      tables,
+      categoryCount,
+      itemCount,
+      availableItemCount,
+      revenueAgg,
+      ordersToday,
+      reservationsTodayCount,
+      foodBeverageInventoryItems,
+      topItemLines,
+    ] = await Promise.all([
       tx.restaurantDiningArea.count({ where: { tenantId, propertyId, isActive: true } }),
       tx.restaurantTable.findMany({ where: { tenantId, propertyId, isActive: true }, select: { status: true } }),
-      tx.restaurantMenuCategory.count({ where: { tenantId, propertyId, isActive: true } }),
-      tx.restaurantMenuItem.count({ where: { tenantId, propertyId, isActive: true } }),
-      tx.restaurantMenuItem.count({ where: { tenantId, propertyId, isActive: true, isAvailable: true } }),
+      tx.menuCategory.count({ where: { tenantId, propertyId, isActive: true } }),
+      tx.menuItem.count({ where: { tenantId, propertyId, isActive: true } }),
+      tx.menuItem.count({ where: { tenantId, propertyId, isActive: true, available: true } }),
+      tx.payment.aggregate({
+        where: { tenantId, propertyId, businessUnitId: "restaurant", status: "COMPLETED", createdAt: { gte: today } },
+        _sum: { amount: true },
+        _count: true,
+      }),
+      tx.kitchenOrder.findMany({ where: { tenantId, propertyId, createdAt: { gte: today } }, select: { status: true } }),
+      tx.restaurantTableReservation.count({
+        where: { tenantId, propertyId, startsAt: { gte: today }, status: { in: ["CONFIRMED", "SEATED"] } },
+      }),
+      tx.inventoryItem.findMany({
+        where: { tenantId, propertyId, category: "FOOD_BEVERAGE" },
+        select: { currentQuantity: true, parLevel: true },
+      }),
+      tx.kitchenOrderItem.findMany({
+        where: { tenantId, kitchenOrder: { tenantId, propertyId, createdAt: { gte: today }, status: { notIn: ["CANCELLED", "VOIDED"] } } },
+        select: { quantity: true, menuItem: { select: { name: true } }, comboName: true },
+      }),
     ]);
 
     const tableStatusCounts: Record<RestaurantTableStatus, number> = {
@@ -149,6 +196,37 @@ export async function getDashboardStats(tenantId: string, propertyId?: string) {
     };
     for (const t of tables) tableStatusCounts[t.status]++;
 
+    const orderStatusCountsToday: Record<string, number> = {
+      PENDING: 0,
+      PREPARING: 0,
+      READY: 0,
+      DELIVERED: 0,
+      PAID: 0,
+      VOIDED: 0,
+      CANCELLED: 0,
+    };
+    for (const o of ordersToday) orderStatusCountsToday[o.status] = (orderStatusCountsToday[o.status] ?? 0) + 1;
+
+    // Top sellers by quantity — a combo line has no menuItem relation
+    // (see KitchenOrderItem's own schema comment on why combo lines are
+    // excluded from every other per-item Restaurant metric too, e.g.
+    // station routing and recipe consumption), so it's named from its
+    // own snapshot comboName instead.
+    const quantityByName = new Map<string, number>();
+    for (const line of topItemLines) {
+      const name = line.menuItem?.name ?? line.comboName;
+      if (!name) continue;
+      quantityByName.set(name, (quantityByName.get(name) ?? 0) + line.quantity);
+    }
+    const topItemsToday = [...quantityByName.entries()]
+      .map(([name, quantity]) => ({ name, quantity }))
+      .sort((a, b) => b.quantity - a.quantity)
+      .slice(0, 5);
+
+    const revenueToday = Number(revenueAgg._sum.amount ?? 0);
+    const paidOrCompletedPaymentsToday = revenueAgg._count;
+    const lowStockIngredientCount = foodBeverageInventoryItems.filter((i) => Number(i.currentQuantity) <= Number(i.parLevel)).length;
+
     return {
       diningAreaCount,
       tableCount: tables.length,
@@ -156,6 +234,13 @@ export async function getDashboardStats(tenantId: string, propertyId?: string) {
       menuCategoryCount: categoryCount,
       menuItemCount: itemCount,
       menuItemAvailableCount: availableItemCount,
+      revenueToday,
+      averageOrderValueToday: paidOrCompletedPaymentsToday > 0 ? Math.round((revenueToday / paidOrCompletedPaymentsToday) * 100) / 100 : 0,
+      ordersTodayCount: ordersToday.length,
+      orderStatusCountsToday,
+      reservationsTodayCount,
+      lowStockIngredientCount,
+      topItemsToday,
     };
   });
 }

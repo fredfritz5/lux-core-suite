@@ -93,19 +93,77 @@ export async function deleteSeatingArea(tenantId: string, id: string, contextPro
 }
 
 // --- Dashboard ---
-// Deliberately no throughput/revenue metrics — no POS exists yet this
-// phase (matches every prior unit's getDashboardStats).
+// Coffee Shop/Cafeteria operational-completeness pass — the config-state
+// counts below answer "is this counter set up," not "what actually
+// happened today," the same gap Bar's own dashboard closed first (see
+// barService.ts's getDashboardStats for the identical reasoning and the
+// exact same computation shape, copied here for Coffee Shop).
+function startOfToday(): Date {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
 export async function getDashboardStats(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, async (tx) => {
-    const [counterCount, seatingAreaCount, menuCategoryCount, itemCount, activeItemCount, modifierGroupCount] = await Promise.all([
+    const today = startOfToday();
+
+    const [
+      counterCount,
+      seatingAreaCount,
+      menuCategoryCount,
+      itemCount,
+      activeItemCount,
+      modifierGroupCount,
+      revenueAgg,
+      ordersToday,
+      topItemLines,
+    ] = await Promise.all([
       tx.coffeeShopCounter.count({ where: { tenantId, propertyId, isActive: true } }),
       tx.coffeeShopSeatingArea.count({ where: { tenantId, propertyId, isActive: true } }),
       tx.coffeeShopMenuCategory.count({ where: { tenantId, propertyId, isActive: true } }),
       tx.coffeeShopMenuItem.count({ where: { tenantId, propertyId } }),
       tx.coffeeShopMenuItem.count({ where: { tenantId, propertyId, isActive: true } }),
       tx.coffeeShopModifierGroup.count({ where: { tenantId, propertyId, isActive: true } }),
+      tx.payment.aggregate({
+        where: { tenantId, propertyId, businessUnitId: "coffee_shop", status: "COMPLETED", createdAt: { gte: today } },
+        _sum: { amount: true },
+        _count: true,
+      }),
+      tx.coffeeShopOrder.findMany({ where: { tenantId, propertyId, createdAt: { gte: today } }, select: { status: true } }),
+      tx.coffeeShopOrderItem.findMany({
+        where: { tenantId, order: { tenantId, propertyId, createdAt: { gte: today }, status: { notIn: ["CANCELLED", "VOIDED"] } } },
+        select: { quantity: true, menuItem: { select: { name: true } } },
+      }),
     ]);
 
-    return { counterCount, seatingAreaCount, menuCategoryCount, itemCount, activeItemCount, modifierGroupCount };
+    const orderStatusCountsToday: Record<string, number> = { OPEN: 0, PREPARING: 0, SERVED: 0, PAID: 0, VOIDED: 0, CANCELLED: 0 };
+    for (const o of ordersToday) orderStatusCountsToday[o.status] = (orderStatusCountsToday[o.status] ?? 0) + 1;
+
+    const quantityByName = new Map<string, number>();
+    for (const line of topItemLines) {
+      quantityByName.set(line.menuItem.name, (quantityByName.get(line.menuItem.name) ?? 0) + line.quantity);
+    }
+    const topItemsToday = [...quantityByName.entries()]
+      .map(([name, quantity]) => ({ name, quantity }))
+      .sort((a, b) => b.quantity - a.quantity)
+      .slice(0, 5);
+
+    const revenueToday = Number(revenueAgg._sum.amount ?? 0);
+    const paidPaymentsToday = revenueAgg._count;
+
+    return {
+      counterCount,
+      seatingAreaCount,
+      menuCategoryCount,
+      itemCount,
+      activeItemCount,
+      modifierGroupCount,
+      revenueToday,
+      averageOrderValueToday: paidPaymentsToday > 0 ? Math.round((revenueToday / paidPaymentsToday) * 100) / 100 : 0,
+      ordersTodayCount: ordersToday.length,
+      orderStatusCountsToday,
+      topItemsToday,
+    };
   });
 }

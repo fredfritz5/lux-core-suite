@@ -19,13 +19,21 @@ import { useRequireGuestAuth } from "@/hooks/use-guest-auth";
 import { getMyHotelMenu, listMyKitchenOrders, placeMyKitchenOrder } from "@/lib/api/guest-portal";
 import { ApiError } from "@/lib/api/client";
 import { currency, formatDate } from "@/lib/format";
-import type { KitchenOrderStatus, MenuItem, MenuItemCategory } from "@/lib/api/types";
+import type { KitchenOrderStatus, MenuItem } from "@/lib/api/types";
 
 const STATUS_LABEL: Record<KitchenOrderStatus, string> = {
   PENDING: "Received",
   PREPARING: "Being prepared",
   READY: "Ready",
   DELIVERED: "Delivered",
+  // Room Service orders always carry a reservation, so payKitchenOrder
+  // (walk-in/dine-in only) can never actually reach this for a guest's own
+  // order — covered here only because KitchenOrderStatus requires it.
+  PAID: "Delivered",
+  // A room-service charge can still be voided by staff after delivery
+  // (e.g. a wrong item billed to the room) — voidKitchenOrder has no
+  // orderType restriction, so this status is reachable here too.
+  VOIDED: "Cancelled by staff",
   CANCELLED: "Cancelled",
 };
 const STATUS_TONE: Record<KitchenOrderStatus, string> = {
@@ -33,9 +41,10 @@ const STATUS_TONE: Record<KitchenOrderStatus, string> = {
   PREPARING: "bg-primary/15 text-primary",
   READY: "bg-primary text-primary-foreground",
   DELIVERED: "bg-stone text-subtle",
+  PAID: "bg-stone text-subtle",
+  VOIDED: "bg-destructive/15 text-destructive",
   CANCELLED: "bg-destructive/15 text-destructive",
 };
-const CATEGORY_LABEL: Record<MenuItemCategory, string> = { FOOD: "Food", BEVERAGE: "Beverages", OTHER: "Other" };
 
 export const Route = createFileRoute("/account/room-service")({
   head: () => ({ meta: [{ title: "Room Service — Guest Portal" }, { name: "robots", content: "noindex" }] }),
@@ -84,6 +93,22 @@ function RoomServicePage() {
 
   const available = (menu.data ?? []).filter((m) => m.available);
   const byId = useMemo(() => new Map(available.map((m) => [m.id, m])), [available]);
+  // Phase D2 (Restaurant/Kitchen unification) — grouped by MenuItem's real
+  // categoryId/category relation (an Owner's actual named categories) now,
+  // not a fixed FOOD/BEVERAGE/OTHER enum. Ordered by each item's own
+  // displayOrder within a category, and categories in the order their
+  // first item appears (menu.data is already ordered by category+item
+  // displayOrder server-side — see kitchenService.listMenuItems).
+  const categorized = useMemo(() => {
+    const byCategoryId = new Map<string, { name: string; items: MenuItem[] }>();
+    for (const item of available) {
+      const key = item.category?.id ?? "uncategorized";
+      const name = item.category?.name ?? "Menu";
+      if (!byCategoryId.has(key)) byCategoryId.set(key, { name, items: [] });
+      byCategoryId.get(key)!.items.push(item);
+    }
+    return [...byCategoryId.values()];
+  }, [available]);
 
   const place = useMutation({
     mutationFn: () =>
@@ -168,12 +193,11 @@ function RoomServicePage() {
             ) : available.length === 0 ? (
               <p className="text-sm text-subtle">No menu items available right now.</p>
             ) : (
-              (["FOOD", "BEVERAGE", "OTHER"] as MenuItemCategory[]).map((cat) => {
-                const items = available.filter((m) => m.category === cat);
+              categorized.map(({ name, items }) => {
                 if (items.length === 0) return null;
                 return (
-                  <div key={cat} className="mb-10">
-                    <div className="text-[11px] uppercase tracking-widest text-subtle">{CATEGORY_LABEL[cat]}</div>
+                  <div key={name} className="mb-10">
+                    <div className="text-[11px] uppercase tracking-widest text-subtle">{name}</div>
                     <ul className="mt-4 divide-y divide-hairline border border-hairline">
                       {items.map((m) => {
                         const hasOptions = (m.optionGroups ?? []).length > 0;

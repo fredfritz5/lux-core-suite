@@ -14,16 +14,23 @@ export interface RestaurantMenuCategory {
 export interface RestaurantMenuItem {
   id: string;
   categoryId: string;
+  // Restaurant Business Unit Program, Phase 5 (kitchen station routing).
+  stationId: string | null;
   name: string;
   description: string | null;
   price: string;
   isActive: boolean;
-  isAvailable: boolean;
+  // Named `available` (not `isAvailable`) to match MenuItem's own field —
+  // this client type describes the same underlying menu_items table
+  // kitchenService.ts's MenuItem client type also describes (see D2's
+  // Restaurant/Kitchen unification).
+  available: boolean;
   isGuestVisible: boolean;
   displayOrder: number;
   createdAt: string;
   imageUrl: string | null;
   category?: { id: string; name: string };
+  station?: { id: string; name: string } | null;
 }
 
 export function listMenuCategories() {
@@ -49,7 +56,7 @@ export function listMenuItems(categoryId?: string) {
   return api.get<RestaurantMenuItem[]>(categoryId ? `/restaurant/menu-items?categoryId=${categoryId}` : "/restaurant/menu-items");
 }
 
-export function createMenuItem(input: { categoryId: string; name: string; description?: string; price: number; displayOrder?: number }) {
+export function createMenuItem(input: { categoryId: string; stationId?: string; name: string; description?: string; price: number; displayOrder?: number }) {
   return api.post<RestaurantMenuItem>("/restaurant/menu-items", input);
 }
 
@@ -60,9 +67,10 @@ export function updateMenuItem(
     description: string;
     price: number;
     categoryId: string;
+    stationId: string | null;
     displayOrder: number;
     isActive: boolean;
-    isAvailable: boolean;
+    available: boolean;
     isGuestVisible: boolean;
   }>,
 ) {
@@ -71,4 +79,28 @@ export function updateMenuItem(
 
 export function deleteMenuItem(id: string) {
   return api.delete<void>(`/restaurant/menu-items/${id}`);
+}
+
+// Restaurant Business Unit Program, Phase 5 (kitchen station routing).
+export interface KitchenStation {
+  id: string;
+  name: string;
+  isActive: boolean;
+  displayOrder: number;
+}
+
+export function listKitchenStations() {
+  return api.get<KitchenStation[]>("/kitchen-stations");
+}
+
+export function createKitchenStation(input: { name: string; displayOrder?: number }) {
+  return api.post<KitchenStation>("/kitchen-stations", input);
+}
+
+export function updateKitchenStation(id: string, input: Partial<{ name: string; isActive: boolean; displayOrder: number }>) {
+  return api.patch<KitchenStation>(`/kitchen-stations/${id}`, input);
+}
+
+export function deleteKitchenStation(id: string) {
+  return api.delete<void>(`/kitchen-stations/${id}`);
 }

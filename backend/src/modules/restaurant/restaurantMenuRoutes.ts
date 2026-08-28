@@ -16,6 +16,9 @@ import {
   updateMenuItem,
   deleteMenuItem,
   ParentPropertyMismatchError,
+  listMenuItemPriceOverrides,
+  setMenuItemPriceOverride,
+  deleteMenuItemPriceOverride,
 } from "./restaurantMenuService.js";
 
 const router = Router();
@@ -132,6 +135,7 @@ router.get(
 
 const createMenuItemSchema = z.object({
   categoryId: z.string().min(1),
+  stationId: z.string().min(1).optional(),
   name: z.string().min(1),
   description: z.string().optional(),
   price: z.coerce.number().positive(),
@@ -169,9 +173,10 @@ const updateMenuItemSchema = z.object({
   description: z.string().optional(),
   price: z.coerce.number().positive().optional(),
   categoryId: z.string().min(1).optional(),
+  stationId: z.string().min(1).nullable().optional(),
   displayOrder: z.coerce.number().int().optional(),
   isActive: z.boolean().optional(),
-  isAvailable: z.boolean().optional(),
+  available: z.boolean().optional(),
   isGuestVisible: z.boolean().optional(),
 });
 
@@ -211,6 +216,81 @@ router.delete(
     } catch (error) {
       if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Menu item not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+// --- Channel price levels ---
+
+router.get(
+  "/restaurant/menu-items/:id/price-overrides",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("restaurant.menu.view"),
+  asyncHandler(async (req, res) => {
+    try {
+      res.json(await listMenuItemPriceOverrides(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId));
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Menu item not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const setPriceOverrideSchema = z.object({
+  orderType: z.enum(["DINE_IN", "TAKEAWAY", "ROOM_SERVICE", "COUNTER"]),
+  price: z.coerce.number().positive(),
+});
+
+router.put(
+  "/restaurant/menu-items/:id/price-overrides",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("restaurant.menu.manage"),
+  asyncHandler(async (req, res) => {
+    const parsed = setPriceOverrideSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const override = await setMenuItemPriceOverride(
+        req.auth!.tenantId,
+        req.params.id,
+        parsed.data.orderType,
+        parsed.data.price,
+        req.propertyContext?.propertyId,
+      );
+      res.json(override);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Menu item not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.delete(
+  "/restaurant/menu-items/:id/price-overrides/:orderType",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("restaurant.menu.manage"),
+  asyncHandler(async (req, res) => {
+    const orderType = req.params.orderType as "DINE_IN" | "TAKEAWAY" | "ROOM_SERVICE" | "COUNTER";
+    try {
+      await deleteMenuItemPriceOverride(req.auth!.tenantId, req.params.id, orderType, req.propertyContext?.propertyId);
+      res.status(204).end();
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Price override not found" });
         return;
       }
       throw error;

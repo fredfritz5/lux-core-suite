@@ -38,6 +38,7 @@ const SOURCES: GuestRequestSource[] = ["HOUSEKEEPING", "CONCIERGE", "KITCHEN", "
 // still happens on its home dashboard.
 function GuestRequestsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const { filterPropertyId } = usePropertyContext();
   const [sourceFilter, setSourceFilter] = useState<GuestRequestSource | "ALL">("ALL");
   const [openOnly, setOpenOnly] = useState(true);
@@ -61,7 +62,7 @@ function GuestRequestsPage() {
   const openCount = all.filter((item) => item.isOpen).length;
 
   return (
-    <OpsShell brand="Hospitality" role={`Guest Requests · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Guest Requests · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Inbox className="h-5 w-5 text-primary" />

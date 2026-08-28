@@ -16,8 +16,8 @@ export async function listMaintenanceTasks(
       },
       include: {
         room: true,
-        reportedBy: { select: { id: true, email: true } },
-        assignedTo: { select: { id: true, email: true } },
+        reportedBy: { select: { id: true, fullName: true } },
+        assignedTo: { select: { id: true, fullName: true } },
       },
       orderBy: [{ status: "asc" }, { createdAt: "desc" }],
     }),
@@ -32,7 +32,7 @@ export async function createMaintenanceTask(
     category?: MaintenanceCategory;
     priority?: MaintenancePriority;
     description: string;
-    reportedByUserId?: string;
+    reportedByStaffId?: string;
     isRecurring?: boolean;
     recurAfterDays?: number;
   },
@@ -53,8 +53,8 @@ async function runTransition(
   return tx.maintenanceTask.update({ where: { id: taskId }, data: { status: to, ...extra } });
 }
 
-export async function assignMaintenanceTask(tenantId: string, taskId: string, userId: string, contextPropertyId?: string) {
-  return withTenant(tenantId, (tx) => runTransition(tx, taskId, "ASSIGNED", { assignedToUserId: userId }, contextPropertyId));
+export async function assignMaintenanceTask(tenantId: string, taskId: string, staffId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, (tx) => runTransition(tx, taskId, "ASSIGNED", { assignedToStaffId: staffId }, contextPropertyId));
 }
 
 export async function startMaintenanceTask(tenantId: string, taskId: string, contextPropertyId?: string) {

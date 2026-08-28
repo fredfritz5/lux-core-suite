@@ -413,6 +413,7 @@ function PropertyCard({
 
 function PropertiesPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: isReady });
   // Tenant-wide catalog + entitlements — the same two facts
   // dashboard.subscription.tsx uses, computed once here and handed to
@@ -431,7 +432,7 @@ function PropertiesPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <Building2 className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Branches</h1>

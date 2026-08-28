@@ -9,7 +9,8 @@ import { useAuth, useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { listRooms, listStaff } from "@/lib/api/tenants";
+import { listRooms } from "@/lib/api/tenants";
+import { listStaff } from "@/lib/api/staff";
 import { listStaffActivity } from "@/lib/api/staff-activity";
 import { listReservations } from "@/lib/api/reservations";
 import {
@@ -72,6 +73,7 @@ const HOUSEKEEPING_TYPE_LABELS: Record<string, string> = {
 
 function HousekeepingPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "HOUSEKEEPING"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const { data: auth } = useAuth();
   const canAssign = auth?.user.role === "OWNER" || auth?.user.role === "GM";
   const queryClient = useQueryClient();
@@ -88,7 +90,10 @@ function HousekeepingPage() {
     enabled: isReady,
   });
   const staff = useQuery({ queryKey: ["staff"], queryFn: () => listStaff(), enabled: isReady && canAssign });
-  const housekeepers = (staff.data ?? []).filter((s) => s.role === "HOUSEKEEPING");
+  // Room assignment is still User-based (Room.assignedToUserId, untouched
+  // by the D3.1 Staff migration — see that phase's report), so only staff
+  // with a linked login can be offered here.
+  const housekeepers = (staff.data ?? []).flatMap((s) => (s.user?.role === "HOUSEKEEPING" ? [{ id: s.user.id, label: s.fullName }] : []));
   const activity = useQuery({
     queryKey: ["staff-activity", filterPropertyId],
     queryFn: () => listStaffActivity(filterPropertyId),
@@ -122,7 +127,7 @@ function HousekeepingPage() {
   const all = rooms.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Housekeeping · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Housekeeping · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <ClipboardList className="h-5 w-5 text-primary" />
@@ -186,7 +191,7 @@ function HousekeepingPage() {
                                   <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
                                   {housekeepers.map((h) => (
                                     <SelectItem key={h.id} value={h.id}>
-                                      {h.email}
+                                      {h.label}
                                     </SelectItem>
                                   ))}
                                 </SelectContent>

@@ -4,11 +4,20 @@ import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js
 
 export class ParentPropertyMismatchError extends Error {}
 
+// Phase D2 (Restaurant/Kitchen unification) — this file used to own its
+// own RestaurantMenuCategory/RestaurantMenuItem tables, entirely separate
+// from the MenuItem catalog Kitchen orders (walk-in and Room Service both)
+// actually read from. That meant nothing an Owner configured here could
+// ever be ordered. Both models were retired; this file now manages the
+// same MenuCategory/MenuItem tables kitchenService.ts uses, keeping its
+// route paths (/restaurant/menu-categories, /restaurant/menu-items)
+// unchanged so the frontend needed no API-shape changes for this file.
+
 // --- Menu Categories ---
 
 export function listMenuCategories(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, (tx) =>
-    tx.restaurantMenuCategory.findMany({
+    tx.menuCategory.findMany({
       where: { tenantId, propertyId },
       orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }],
       include: { _count: { select: { items: true } } },
@@ -22,7 +31,7 @@ export function createMenuCategory(
   input: { name: string; description?: string; displayOrder?: number },
 ) {
   return withTenant(tenantId, (tx) =>
-    tx.restaurantMenuCategory.create({
+    tx.menuCategory.create({
       data: { tenantId, propertyId, name: input.name, description: input.description, displayOrder: input.displayOrder ?? 0 },
     }),
   );
@@ -35,9 +44,9 @@ export async function updateMenuCategory(
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, async (tx) => {
-    const existing = await tx.restaurantMenuCategory.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
+    const existing = await tx.menuCategory.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
     assertPropertyContextMatch(existing.propertyId, contextPropertyId);
-    return tx.restaurantMenuCategory.update({ where: { id }, data: input });
+    return tx.menuCategory.update({ where: { id }, data: input });
   });
 }
 
@@ -45,11 +54,11 @@ export class MenuCategoryHasItemsError extends Error {}
 
 export async function deleteMenuCategory(tenantId: string, id: string, contextPropertyId?: string): Promise<void> {
   await withTenant(tenantId, async (tx) => {
-    const existing = await tx.restaurantMenuCategory.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
+    const existing = await tx.menuCategory.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
     assertPropertyContextMatch(existing.propertyId, contextPropertyId);
-    const itemCount = await tx.restaurantMenuItem.count({ where: { categoryId: id } });
+    const itemCount = await tx.menuItem.count({ where: { categoryId: id } });
     if (itemCount > 0) throw new MenuCategoryHasItemsError(id);
-    await tx.restaurantMenuCategory.delete({ where: { id } });
+    await tx.menuCategory.delete({ where: { id } });
   });
 }
 
@@ -57,10 +66,10 @@ export async function deleteMenuCategory(tenantId: string, id: string, contextPr
 
 export async function listMenuItems(tenantId: string, categoryId?: string, propertyId?: string) {
   const items = await withTenant(tenantId, (tx) =>
-    tx.restaurantMenuItem.findMany({
+    tx.menuItem.findMany({
       where: { tenantId, categoryId, propertyId },
       orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }],
-      include: { category: { select: { id: true, name: true } } },
+      include: { category: { select: { id: true, name: true } }, station: { select: { id: true, name: true } } },
     }),
   );
 
@@ -76,16 +85,17 @@ export async function listMenuItems(tenantId: string, categoryId?: string, prope
 export function createMenuItem(
   tenantId: string,
   propertyId: string,
-  input: { categoryId: string; name: string; description?: string; price: number; displayOrder?: number },
+  input: { categoryId: string; stationId?: string; name: string; description?: string; price: number; displayOrder?: number },
 ) {
   return withTenant(tenantId, async (tx) => {
-    const category = await tx.restaurantMenuCategory.findUniqueOrThrow({ where: { id: input.categoryId }, select: { propertyId: true } });
+    const category = await tx.menuCategory.findUniqueOrThrow({ where: { id: input.categoryId }, select: { propertyId: true } });
     if (category.propertyId !== propertyId) throw new ParentPropertyMismatchError();
-    return tx.restaurantMenuItem.create({
+    return tx.menuItem.create({
       data: {
         tenantId,
         propertyId,
         categoryId: input.categoryId,
+        stationId: input.stationId,
         name: input.name,
         description: input.description,
         price: input.price,
@@ -103,25 +113,74 @@ export async function updateMenuItem(
     description?: string;
     price?: number;
     categoryId?: string;
+    stationId?: string | null;
     displayOrder?: number;
     isActive?: boolean;
-    isAvailable?: boolean;
+    // MenuItem's day-to-day availability field is named `available` (the
+    // original D1 Kitchen field name, kept as-is through the D2 merge —
+    // see MenuItem's schema comment).
+    available?: boolean;
     isGuestVisible?: boolean;
   },
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, async (tx) => {
-    const existing = await tx.restaurantMenuItem.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
+    const existing = await tx.menuItem.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
     assertPropertyContextMatch(existing.propertyId, contextPropertyId);
-    return tx.restaurantMenuItem.update({ where: { id }, data: input });
+    return tx.menuItem.update({ where: { id }, data: input });
   });
 }
 
 export async function deleteMenuItem(tenantId: string, id: string, contextPropertyId?: string) {
   return withTenant(tenantId, async (tx) => {
-    const existing = await tx.restaurantMenuItem.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
+    const existing = await tx.menuItem.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
     assertPropertyContextMatch(existing.propertyId, contextPropertyId);
-    return tx.restaurantMenuItem.delete({ where: { id } });
+    return tx.menuItem.delete({ where: { id } });
+  });
+}
+
+// --- Channel price levels ---
+// See schema.prisma's MenuItemPriceOverride comment for why this is
+// keyed on KitchenOrderType, not a free-standing "price level" concept
+// of its own, and why kitchenService.resolveOrderItemsData only
+// consults it when no variant was selected on the line.
+
+export async function listMenuItemPriceOverrides(tenantId: string, menuItemId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const item = await tx.menuItem.findUniqueOrThrow({ where: { id: menuItemId }, select: { propertyId: true } });
+    assertPropertyContextMatch(item.propertyId, contextPropertyId);
+    return tx.menuItemPriceOverride.findMany({ where: { menuItemId } });
+  });
+}
+
+export async function setMenuItemPriceOverride(
+  tenantId: string,
+  menuItemId: string,
+  orderType: "DINE_IN" | "TAKEAWAY" | "ROOM_SERVICE" | "COUNTER",
+  price: number,
+  contextPropertyId?: string,
+) {
+  return withTenant(tenantId, async (tx) => {
+    const item = await tx.menuItem.findUniqueOrThrow({ where: { id: menuItemId }, select: { propertyId: true } });
+    assertPropertyContextMatch(item.propertyId, contextPropertyId);
+    return tx.menuItemPriceOverride.upsert({
+      where: { menuItemId_orderType: { menuItemId, orderType } },
+      create: { tenantId, menuItemId, orderType, price },
+      update: { price },
+    });
+  });
+}
+
+export async function deleteMenuItemPriceOverride(
+  tenantId: string,
+  menuItemId: string,
+  orderType: "DINE_IN" | "TAKEAWAY" | "ROOM_SERVICE" | "COUNTER",
+  contextPropertyId?: string,
+) {
+  return withTenant(tenantId, async (tx) => {
+    const item = await tx.menuItem.findUniqueOrThrow({ where: { id: menuItemId }, select: { propertyId: true } });
+    assertPropertyContextMatch(item.propertyId, contextPropertyId);
+    await tx.menuItemPriceOverride.delete({ where: { menuItemId_orderType: { menuItemId, orderType } } });
   });
 }
 
@@ -129,18 +188,18 @@ export async function deleteMenuItem(tenantId: string, id: string, contextProper
 // The one place Restaurant's menu data crosses into the Guest Portal —
 // called from restaurantGuestRoutes.ts, never duplicated there. Effective
 // guest visibility is computed here, not stored redundantly: an item needs
-// its own isActive/isAvailable/isGuestVisible AND its category's
+// its own isActive/available/isGuestVisible AND its category's
 // isActive/isGuestVisible all true. Returns only guest-relevant fields —
-// no tenantId, no isActive/isAvailable/isGuestVisible in the response,
-// since a guest has no use for the internal operational flags.
+// no tenantId, no isActive/available/isGuestVisible in the response, since
+// a guest has no use for the internal operational flags.
 export async function listGuestVisibleMenu(tenantId: string, propertyId: string) {
   const categories = await withTenant(tenantId, (tx) =>
-    tx.restaurantMenuCategory.findMany({
+    tx.menuCategory.findMany({
       where: { tenantId, propertyId, isActive: true, isGuestVisible: true },
       orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }],
       include: {
         items: {
-          where: { isActive: true, isAvailable: true, isGuestVisible: true },
+          where: { isActive: true, available: true, isGuestVisible: true },
           orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }],
         },
       },

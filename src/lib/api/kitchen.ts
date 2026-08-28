@@ -1,12 +1,8 @@
 import { api } from "./client";
-import type { KitchenOrder, MenuItem, MenuItemCategory, MenuItemOptionGroup, MenuItemOption } from "./types";
+import type { KitchenOrder, MenuItem, MenuItemOptionGroup, MenuItemOption } from "./types";
 
 export function listMenuItems(propertyId?: string) {
   return api.get<MenuItem[]>(propertyId ? `/menu-items?propertyId=${propertyId}` : "/menu-items");
-}
-
-export function createMenuItem(input: { propertyId: string; name: string; price: number; category: MenuItemCategory }) {
-  return api.post<MenuItem>("/menu-items", input);
 }
 
 export function setMenuItemAvailability(menuItemId: string, available: boolean) {
@@ -36,9 +32,22 @@ export function listKitchenOrders(propertyId?: string) {
 export interface CreateKitchenOrderInput {
   propertyId: string;
   roomId?: string;
+  restaurantTableId?: string;
+  orderType?: "TAKEAWAY" | "COUNTER";
   guestName: string;
+  // Restaurant Business Unit Program, Phase 12 — optional customer/table-
+  // reservation linkage; see kitchenService.createKitchenOrder's comment.
+  guestPhone?: string;
+  tableReservationId?: string;
   notes?: string;
-  items: { menuItemId: string; quantity: number; optionIds?: string[] }[];
+  items: {
+    menuItemId?: string;
+    comboId?: string;
+    variantId?: string;
+    quantity: number;
+    optionIds?: string[];
+    comboSelections?: { choiceGroupId: string; itemId: string }[];
+  }[];
 }
 
 export function createKitchenOrder(input: CreateKitchenOrderInput) {
@@ -52,6 +61,61 @@ export const markReady = (id: string) => transition(id, "mark-ready");
 export const markDelivered = (id: string) => transition(id, "mark-delivered");
 export const cancelOrder = (id: string) => transition(id, "cancel");
 
-export function assignKitchenOrder(id: string, assignedToUserId: string | null) {
-  return api.patch<KitchenOrder>(`/kitchen-orders/${id}/assign`, { assignedToUserId });
+export interface KitchenOrderBalance {
+  subtotal: number;
+  discountAmount: number;
+  taxAmount: number;
+  serviceChargeAmount: number;
+  totalDue: number;
+  totalPaid: number;
+  balance: number;
+}
+
+export function getKitchenOrderBalance(id: string) {
+  return api.get<KitchenOrderBalance>(`/kitchen-orders/${id}/balance`);
+}
+
+// amount omitted pays the full remaining balance; pass it explicitly for
+// a partial/split payment (e.g. 2,000 cash now, the rest later/by card).
+// phoneNumber is required for MPESA (format 2547XXXXXXXX) — an M-Pesa
+// payment doesn't settle immediately like CASH/CARD; the response comes
+// back with mpesaPending: true and the order stays unpaid until
+// Safaricom's callback confirms it (see kitchenService.payKitchenOrder's
+// own comment).
+export function payKitchenOrder(id: string, input: { method: "CASH" | "CARD" | "MPESA"; amount?: number; phoneNumber?: string }) {
+  return api.patch<KitchenOrder & KitchenOrderBalance & { mpesaPending?: boolean; paymentId?: string }>(`/kitchen-orders/${id}/pay`, input);
+}
+
+// Applied once to the whole bill, only before the first payment — see
+// backend kitchenService.applyKitchenOrderDiscount's own comment.
+export function applyKitchenOrderDiscount(id: string, input: { discountAmount: number; discountReason?: string }) {
+  return api.patch<KitchenOrder>(`/kitchen-orders/${id}/discount`, input);
+}
+
+// A rule-driven alternative to the manual discount above — writes
+// through the exact same discountAmount/discountReason fields (see
+// kitchenService.applyPromotionCode's own comment), so applying one
+// replaces whichever discount (manual or promo) was there before.
+export function applyPromoCode(id: string, code: string) {
+  return api.patch<KitchenOrder & { promotionCode: string; discountAmount: number }>(`/kitchen-orders/${id}/apply-promo`, { code });
+}
+
+// A reversal of a DELIVERED/PAID order, distinct from cancelOrder — see
+// backend kitchenService.voidKitchenOrder's own comment. Automatically
+// refunds any payment already recorded.
+export function voidKitchenOrder(id: string, input: { reason?: string }) {
+  return api.patch<KitchenOrder>(`/kitchen-orders/${id}/void`, input);
+}
+
+export function assignKitchenOrder(id: string, assignedToStaffId: string | null) {
+  return api.patch<KitchenOrder>(`/kitchen-orders/${id}/assign`, { assignedToStaffId });
+}
+
+// Restaurant Business Unit Program, Phase 4 (table operations).
+export function transferKitchenOrderTable(id: string, restaurantTableId: string) {
+  return api.patch<KitchenOrder>(`/kitchen-orders/${id}/transfer-table`, { restaurantTableId });
+}
+
+export function reassignKitchenOrderServer(id: string, takenByStaffId: string | null) {
+  return api.patch<KitchenOrder>(`/kitchen-orders/${id}/reassign-server`, { takenByStaffId });
 }

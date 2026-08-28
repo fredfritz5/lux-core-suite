@@ -5,6 +5,7 @@ import { env } from "../../config/env.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireGuestAuth } from "../guestAuth/guestAuthMiddleware.js";
+import { requireGuestBusinessUnitActive } from "../guestAuth/guestPortalAccessMiddleware.js";
 import { getActiveReservation, NoActiveStayError } from "../guestAuth/activeReservation.js";
 import { getReservationFolio } from "../reservations/folioService.js";
 import { cancelReservation, checkOutReservation } from "../reservations/reservationService.js";
@@ -250,18 +251,34 @@ router.post(
 // reservation instead of a staff-provided roomId/guestName. Orders placed
 // here show up on the kitchen's existing staff dashboard automatically —
 // same table, no separate guest-order queue was needed.
+//
+// Phase 2 (Restaurant audit) — gated with requireGuestBusinessUnitActive
+// ("restaurant") on top of the router-wide requireGuestPortalAccess, same
+// as restaurantGuestRoutes.ts's own read-only menu already was. Without
+// this, a guest could keep placing Room Service orders through a stay
+// even after Restaurant was switched off/uninstalled at that property —
+// only Accommodation being active was ever checked before.
 // ---------------------------------------------------------------------
 
 router.get(
   "/guest/menu",
   requireGuestAuth,
+  requireGuestBusinessUnitActive("restaurant"),
   asyncHandler(async (req, res) => {
     try {
       const items = await withTenant(req.guestAuth!.tenantId, async (tx) => {
         const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
         return listMenuItems(req.guestAuth!.tenantId, reservation.propertyId);
       });
-      res.json(items);
+      // listMenuItems is shared with the staff-facing Kitchen dashboard,
+      // which needs every item regardless of status — a guest must only
+      // ever see what's actually orderable and meant to be guest-visible,
+      // same rule restaurantMenuService.listGuestVisibleMenu already
+      // enforces for the read-only dining menu (isActive/isGuestVisible
+      // were previously never checked here, only `available` was, and
+      // only client-side).
+      const guestVisible = items.filter((item) => item.isActive && item.isGuestVisible && item.available);
+      res.json(guestVisible);
     } catch (error) {
       if (error instanceof NoActiveStayError) {
         res.status(400).json({ error: error.message });
@@ -288,6 +305,7 @@ const createGuestKitchenOrderSchema = z.object({
 router.post(
   "/guest/kitchen-orders",
   requireGuestAuth,
+  requireGuestBusinessUnitActive("restaurant"),
   asyncHandler(async (req, res) => {
     const parsed = createGuestKitchenOrderSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -320,6 +338,7 @@ router.post(
 router.get(
   "/guest/kitchen-orders",
   requireGuestAuth,
+  requireGuestBusinessUnitActive("restaurant"),
   asyncHandler(async (req, res) => {
     const orders = await withTenant(req.guestAuth!.tenantId, (tx) =>
       tx.kitchenOrder.findMany({

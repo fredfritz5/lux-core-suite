@@ -16,6 +16,7 @@ import {
   BookingNotCompletedForPaymentError,
 } from "./poolBookingService.js";
 import { InvalidPoolBookingTransitionError } from "./poolBookingStateMachine.js";
+import { resolveStaffIdForUser } from "../staff/staffService.js";
 
 const router = Router();
 
@@ -63,7 +64,8 @@ router.post(
     const propertyId = await resolvePropertyOrRespond(req, res);
     if (!propertyId) return;
     try {
-      const booking = await createBooking(req.auth!.tenantId, propertyId, { ...parsed.data, staffId: req.auth!.userId });
+      const staffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
+      const booking = await createBooking(req.auth!.tenantId, propertyId, { ...parsed.data, staffId });
       res.status(201).json(booking);
     } catch (error) {
       if (error instanceof ItemPropertyMismatchError) {

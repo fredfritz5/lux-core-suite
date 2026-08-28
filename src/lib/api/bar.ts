@@ -31,6 +31,8 @@ export interface BarSeat {
   area?: { id: string; name: string };
 }
 
+export type BarOrderStatusForDashboard = "OPEN" | "PREPARING" | "SERVED" | "PAID" | "VOIDED" | "CANCELLED";
+
 export interface BarDashboardStats {
   areaCount: number;
   tableCount: number;
@@ -38,6 +40,13 @@ export interface BarDashboardStats {
   drinkCategoryCount: number;
   drinkCount: number;
   activeDrinkCount: number;
+  // Bar & Lounge operational-completeness pass — live, computed fresh on
+  // every load, mirroring restaurantService.ts's own dashboard metrics.
+  revenueToday: number;
+  averageOrderValueToday: number;
+  ordersTodayCount: number;
+  orderStatusCountsToday: Record<BarOrderStatusForDashboard, number>;
+  topDrinksToday: { name: string; quantity: number }[];
 }
 
 export function getBarDashboard() {

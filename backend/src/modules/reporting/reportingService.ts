@@ -100,7 +100,14 @@ export async function getDashboardReport(tenantId: string, propertyId?: string) 
         where: {
           status: "COMPLETED",
           createdAt: { gte: startOfToday, lt: startOfTomorrow },
-          ...(propertyId ? { reservation: { propertyId } } : {}),
+          // Phase D2 — filtered on Payment's own propertyId directly (every
+          // Payment has one, reservation or not, since the D3 Payment
+          // generalization), not through the optional reservation relation.
+          // The old `reservation: { propertyId }` filter silently dropped
+          // every non-Accommodation sale (Bar, and now Kitchen walk-in
+          // orders) from this number whenever a specific property was
+          // selected — found in the Phase 2 Restaurant audit.
+          ...(propertyId ? { propertyId } : {}),
         },
       }),
       propertyId
@@ -110,10 +117,10 @@ export async function getDashboardReport(tenantId: string, propertyId?: string) 
               SUM(p."amount") AS revenue,
               COUNT(DISTINCT r."roomId") AS rooms
             FROM "payments" p
-            JOIN "reservations" r ON r."id" = p."reservationId"
+            LEFT JOIN "reservations" r ON r."id" = p."reservationId"
             WHERE p."status" = 'COMPLETED'
               AND p."createdAt" >= NOW() - INTERVAL '7 days'
-              AND r."propertyId" = ${propertyId}
+              AND p."propertyId" = ${propertyId}
             GROUP BY 1
             ORDER BY 1
           `
@@ -123,7 +130,7 @@ export async function getDashboardReport(tenantId: string, propertyId?: string) 
               SUM(p."amount") AS revenue,
               COUNT(DISTINCT r."roomId") AS rooms
             FROM "payments" p
-            JOIN "reservations" r ON r."id" = p."reservationId"
+            LEFT JOIN "reservations" r ON r."id" = p."reservationId"
             WHERE p."status" = 'COMPLETED'
               AND p."createdAt" >= NOW() - INTERVAL '7 days'
             GROUP BY 1

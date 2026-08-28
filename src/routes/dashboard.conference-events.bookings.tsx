@@ -46,6 +46,7 @@ const STATUS_TONE: Record<ConferenceBookingStatus, string> = {
 
 function ConferenceBookingsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const queryClient = useQueryClient();
   const { filterPropertyId } = usePropertyContext();
 
@@ -113,7 +114,7 @@ function ConferenceBookingsPage() {
   const canSubmit = venueId && clientName.trim() && startTime && endTime && Number(quotedPrice) >= 0;
 
   return (
-    <OpsShell brand="Hospitality" role={`Conference & Events · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Conference & Events · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <CalendarCheck className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Bookings</h1>

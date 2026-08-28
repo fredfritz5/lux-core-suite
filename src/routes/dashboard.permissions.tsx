@@ -32,6 +32,7 @@ const ROLE_LABELS: Record<PermissionRole, string> = {
 
 function PermissionsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const queryClient = useQueryClient();
   // Which role's row is expanded — showing all ~23 resources for all 7
   // roles at once would be a wall of checkboxes; one role open at a time
@@ -72,7 +73,7 @@ function PermissionsPage() {
   };
 
   return (
-    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <ShieldCheck className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Staff Permissions</h1>

@@ -29,6 +29,7 @@ function downloadCsv(filename: string, rows: (string | number)[][]) {
 
 function ReportsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "ACCOUNTING"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const { filterPropertyId } = usePropertyContext();
 
   const reservations = useQuery({
@@ -111,7 +112,7 @@ function ReportsPage() {
   ];
 
   return (
-    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <ListChecks className="h-5 w-5 text-primary" />

@@ -147,19 +147,77 @@ export async function deleteSeat(tenantId: string, id: string, contextPropertyId
 }
 
 // --- Dashboard ---
-// Deliberately no tab/revenue metrics — no POS exists yet this phase
-// (matches every prior unit's getDashboardStats).
+// Bar & Lounge operational-completeness pass — the config-state counts
+// below answer "is this bar set up," not "what actually happened today,"
+// the same gap Restaurant's own dashboard closed first (see
+// restaurantService.ts's getDashboardStats for the identical reasoning
+// and the exact same computation shape, copied here for Bar).
+function startOfToday(): Date {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
 export async function getDashboardStats(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, async (tx) => {
-    const [areaCount, tableCount, seatCount, drinkCategoryCount, drinkCount, activeDrinkCount] = await Promise.all([
+    const today = startOfToday();
+
+    const [
+      areaCount,
+      tableCount,
+      seatCount,
+      drinkCategoryCount,
+      drinkCount,
+      activeDrinkCount,
+      revenueAgg,
+      ordersToday,
+      topDrinkLines,
+    ] = await Promise.all([
       tx.barArea.count({ where: { tenantId, propertyId, isActive: true } }),
       tx.barTable.count({ where: { tenantId, propertyId, isActive: true } }),
       tx.barSeat.count({ where: { tenantId, propertyId, isActive: true } }),
       tx.barDrinkCategory.count({ where: { tenantId, propertyId, isActive: true } }),
       tx.barDrink.count({ where: { tenantId, propertyId } }),
       tx.barDrink.count({ where: { tenantId, propertyId, isActive: true } }),
+      tx.payment.aggregate({
+        where: { tenantId, propertyId, businessUnitId: "bar", status: "COMPLETED", createdAt: { gte: today } },
+        _sum: { amount: true },
+        _count: true,
+      }),
+      tx.barOrder.findMany({ where: { tenantId, propertyId, createdAt: { gte: today } }, select: { status: true } }),
+      tx.barOrderItem.findMany({
+        where: { tenantId, barOrder: { tenantId, propertyId, createdAt: { gte: today }, status: { notIn: ["CANCELLED", "VOIDED"] } } },
+        select: { quantity: true, drink: { select: { name: true } } },
+      }),
     ]);
 
-    return { areaCount, tableCount, seatCount, drinkCategoryCount, drinkCount, activeDrinkCount };
+    const orderStatusCountsToday: Record<string, number> = { OPEN: 0, PREPARING: 0, SERVED: 0, PAID: 0, VOIDED: 0, CANCELLED: 0 };
+    for (const o of ordersToday) orderStatusCountsToday[o.status] = (orderStatusCountsToday[o.status] ?? 0) + 1;
+
+    const quantityByName = new Map<string, number>();
+    for (const line of topDrinkLines) {
+      quantityByName.set(line.drink.name, (quantityByName.get(line.drink.name) ?? 0) + line.quantity);
+    }
+    const topDrinksToday = [...quantityByName.entries()]
+      .map(([name, quantity]) => ({ name, quantity }))
+      .sort((a, b) => b.quantity - a.quantity)
+      .slice(0, 5);
+
+    const revenueToday = Number(revenueAgg._sum.amount ?? 0);
+    const paidPaymentsToday = revenueAgg._count;
+
+    return {
+      areaCount,
+      tableCount,
+      seatCount,
+      drinkCategoryCount,
+      drinkCount,
+      activeDrinkCount,
+      revenueToday,
+      averageOrderValueToday: paidPaymentsToday > 0 ? Math.round((revenueToday / paidPaymentsToday) * 100) / 100 : 0,
+      ordersTodayCount: ordersToday.length,
+      orderStatusCountsToday,
+      topDrinksToday,
+    };
   });
 }

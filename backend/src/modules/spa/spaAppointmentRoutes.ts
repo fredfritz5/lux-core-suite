@@ -17,6 +17,7 @@ import {
   AppointmentNotCompletedForPaymentError,
 } from "./spaAppointmentService.js";
 import { InvalidSpaAppointmentTransitionError } from "./spaAppointmentStateMachine.js";
+import { resolveStaffIdForUser } from "../staff/staffService.js";
 
 const router = Router();
 
@@ -58,7 +59,8 @@ router.post(
     const propertyId = await resolvePropertyOrRespond(req, res);
     if (!propertyId) return;
     try {
-      const appointment = await createSpaAppointment(req.auth!.tenantId, propertyId, { ...parsed.data, staffId: req.auth!.userId });
+      const staffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
+      const appointment = await createSpaAppointment(req.auth!.tenantId, propertyId, { ...parsed.data, staffId });
       res.status(201).json(appointment);
     } catch (error) {
       if (error instanceof TherapistOrRoomPropertyMismatchError) {

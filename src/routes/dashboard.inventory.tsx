@@ -59,6 +59,7 @@ function isLowStock(item: InventoryItem) {
 
 function InventoryPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "HOUSEKEEPING", "KITCHEN", "LAUNDRY", "ACCOUNTING"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 
@@ -91,7 +92,7 @@ function InventoryPage() {
   const lowStock = all.filter(isLowStock);
 
   return (
-    <OpsShell brand="Hospitality" role={`Inventory · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Inventory · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Boxes className="h-5 w-5 text-primary" />
@@ -372,6 +373,13 @@ function CreatePurchaseOrderDialog({ item }: { item: InventoryItem }) {
         supplierId: item.supplierId!,
         description: `Restock ${item.name}${item.reorderQuantity ? ` — ${Number(item.reorderQuantity).toLocaleString()} ${item.unit}` : ""}`,
         amount: Number(amount),
+        // Restaurant Business Unit Program, Phase 11 — linking the item
+        // and its reorder quantity here means marking this PO received
+        // auto-credits the stock instead of a separate manual step. Only
+        // set when a reorder quantity was actually configured — with none
+        // there's nothing to auto-receive by.
+        inventoryItemId: item.id,
+        quantity: item.reorderQuantity ? Number(item.reorderQuantity) : undefined,
       }),
     onSuccess: () => {
       toast.success("Purchase order created");

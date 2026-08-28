@@ -25,6 +25,8 @@ export interface RestaurantTable {
   diningArea?: { id: string; name: string };
 }
 
+export type KitchenOrderStatusForDashboard = "PENDING" | "PREPARING" | "READY" | "DELIVERED" | "PAID" | "VOIDED" | "CANCELLED";
+
 export interface RestaurantDashboardStats {
   diningAreaCount: number;
   tableCount: number;
@@ -32,6 +34,16 @@ export interface RestaurantDashboardStats {
   menuCategoryCount: number;
   menuItemCount: number;
   menuItemAvailableCount: number;
+  // Restaurant Business Unit Program, Phase 14 — live, computed fresh on
+  // every load from the same KitchenOrder/Payment/InventoryItem/
+  // RestaurantTableReservation data every other Restaurant screen reads.
+  revenueToday: number;
+  averageOrderValueToday: number;
+  ordersTodayCount: number;
+  orderStatusCountsToday: Record<KitchenOrderStatusForDashboard, number>;
+  reservationsTodayCount: number;
+  lowStockIngredientCount: number;
+  topItemsToday: { name: string; quantity: number }[];
 }
 
 export function getRestaurantDashboard() {

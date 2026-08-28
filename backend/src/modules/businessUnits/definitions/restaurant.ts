@@ -1,5 +1,7 @@
 import restaurantRoutes from "../../restaurant/restaurantRoutes.js";
 import restaurantMenuRoutes from "../../restaurant/restaurantMenuRoutes.js";
+import restaurantReservationRoutes from "../../restaurant/restaurantReservationRoutes.js";
+import promotionRoutes from "../../restaurant/promotionRoutes.js";
 import { gateRouter } from "../businessUnitMiddleware.js";
 import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 
@@ -25,6 +27,10 @@ export const restaurantBusinessUnit: BusinessUnitDefinition = {
     { label: "Dining Areas", to: "/dashboard/restaurant/dining-areas", icon: "LayoutGrid", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.diningAreas.view" },
     { label: "Menu", to: "/dashboard/restaurant/menu", icon: "UtensilsCrossed", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.menu.view" },
     { label: "Categories", to: "/dashboard/restaurant/menu-categories", icon: "Tags", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.menu.view" },
+    { label: "Combos", to: "/dashboard/restaurant/combos", icon: "Package", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.menu.view" },
+    { label: "Recipes", to: "/dashboard/restaurant/recipes", icon: "ClipboardList", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.recipes.view" },
+    { label: "Reservations", to: "/dashboard/restaurant/reservations", icon: "CalendarCheck", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.reservations.view" },
+    { label: "Promotions", to: "/dashboard/restaurant/promotions", icon: "Tags", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.promotions.view" },
     { label: "Settings", to: "/dashboard/restaurant/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [
@@ -35,8 +41,29 @@ export const restaurantBusinessUnit: BusinessUnitDefinition = {
     { key: "restaurant.tables.manage", label: "Restaurant — tables (manage)", tier: "manage" },
     { key: "restaurant.menu.view", label: "Restaurant — menu (view)", tier: "view" },
     { key: "restaurant.menu.manage", label: "Restaurant — menu (manage)", tier: "manage" },
+    { key: "restaurant.recipes.view", label: "Restaurant — recipes (view)", tier: "view" },
+    { key: "restaurant.recipes.manage", label: "Restaurant — recipes (manage)", tier: "manage" },
+    { key: "restaurant.reservations.view", label: "Restaurant — reservations (view)", tier: "view" },
+    { key: "restaurant.reservations.manage", label: "Restaurant — reservations (manage)", tier: "manage" },
+    { key: "restaurant.promotions.view", label: "Restaurant — promotions (view)", tier: "view" },
+    { key: "restaurant.promotions.manage", label: "Restaurant — promotions (manage)", tier: "manage" },
   ],
-  routers: [gateRouter("restaurant", restaurantRoutes), gateRouter("restaurant", restaurantMenuRoutes)],
+  routers: [
+    gateRouter("restaurant", restaurantRoutes),
+    gateRouter("restaurant", restaurantMenuRoutes),
+    // pricingRoutes (item-variants/combos) moved to a platform-level,
+    // always-on mount in server.ts — see that file's own comment. It's
+    // genuinely shared, polymorphic infrastructure (Bar now adopts it
+    // too, Phase 3), not Restaurant-owned, so gating it behind
+    // requireBusinessUnit("restaurant") was itself the bug: a Bar-only
+    // tenant with no Restaurant installed couldn't reach its own drink
+    // variants at all.
+    // recipeRoutes moved to a platform-level, always-on mount in
+    // server.ts alongside pricingRoutes — same reasoning, see that
+    // file's comment.
+    gateRouter("restaurant", restaurantReservationRoutes),
+    gateRouter("restaurant", promotionRoutes),
+  ],
   customerPortal: [
     // Read-only this phase — Restaurant owns the menu data, the Guest
     // Portal only displays it (restaurantMenuService.listGuestVisibleMenu).

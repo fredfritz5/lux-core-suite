@@ -19,6 +19,7 @@ export const Route = createFileRoute("/dashboard/subscription")({
 
 function SubscriptionPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const { filterPropertyId, properties } = usePropertyContext();
   const queryClient = useQueryClient();
 
@@ -73,7 +74,7 @@ function SubscriptionPage() {
     filterPropertyId === undefined ? "All properties" : (properties.find((p) => p.id === filterPropertyId)?.name ?? "—");
 
   return (
-    <OpsShell brand="Hospitality" role={`Subscription · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Subscription · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <Boxes className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Subscription & Business Units</h1>

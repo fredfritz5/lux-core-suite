@@ -15,6 +15,7 @@ export const Route = createFileRoute("/dashboard/owner/properties")({
 
 function OwnerPropertiesPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: isReady });
   const roomTypes = useQuery({ queryKey: ["room-types"], queryFn: () => listRoomTypes(), enabled: isReady });
   const rooms = useQuery({ queryKey: ["rooms"], queryFn: () => listRooms(), enabled: isReady });
@@ -40,7 +41,7 @@ function OwnerPropertiesPage() {
   const busy = properties.isLoading || roomTypes.isLoading || rooms.isLoading;
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <Building2 className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Branches</h1>

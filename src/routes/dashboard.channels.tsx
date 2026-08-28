@@ -44,6 +44,7 @@ async function copy(text: string, label: string) {
 
 function ChannelsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const { data: auth } = useAuth();
   const tenantId = auth?.user.tenantId;
   const queryClient = useQueryClient();
@@ -71,7 +72,7 @@ function ChannelsPage() {
   const roomOptions = (rooms.data ?? []).map((r) => ({ id: r.id, label: r.label }));
 
   return (
-    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Radio className="h-5 w-5 text-primary" />

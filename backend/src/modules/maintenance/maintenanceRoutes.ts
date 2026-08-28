@@ -13,6 +13,7 @@ import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
+import { resolveStaffIdForUser } from "../staff/staffService.js";
 
 const router = Router();
 
@@ -58,9 +59,10 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
+    const reportedByStaffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
     const task = await createMaintenanceTask(req.auth!.tenantId, {
       ...parsed.data,
-      reportedByUserId: req.auth!.userId,
+      reportedByStaffId,
     });
     res.status(201).json(task);
   }),
@@ -72,13 +74,13 @@ router.patch(
   attachPropertyContext,
   requirePermission("maintenance_manage"),
   asyncHandler(async (req, res) => {
-    const parsed = z.object({ userId: z.string() }).safeParse(req.body);
+    const parsed = z.object({ staffId: z.string() }).safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
     try {
-      const task = await assignMaintenanceTask(req.auth!.tenantId, req.params.id, parsed.data.userId, req.propertyContext?.propertyId);
+      const task = await assignMaintenanceTask(req.auth!.tenantId, req.params.id, parsed.data.staffId, req.propertyContext?.propertyId);
       res.json(task);
     } catch (error) {
       if (isNotFoundError(error) || error instanceof PropertyMismatchError) {

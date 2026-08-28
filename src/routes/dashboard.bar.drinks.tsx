@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Martini, Plus, Trash2 } from "lucide-react";
+import { Layers, Loader2, Martini, Plus, Trash2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { MediaUploader } from "@/components/ops/MediaUploader";
 import { useRequireAuth } from "@/hooks/use-auth";
@@ -10,9 +10,15 @@ import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
 import { listDrinkCategories } from "@/lib/api/barDrinks";
 import { createDrink, deleteDrink, listDrinks, updateDrink } from "@/lib/api/barDrinks";
+import { createItemVariant, deleteItemVariant, listItemVariants } from "@/lib/api/pricing";
+import { listRecipeIngredients, createRecipeIngredient, updateRecipeIngredient, deleteRecipeIngredient } from "@/lib/api/recipes";
+import { listInventoryItems } from "@/lib/api/inventory";
 import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { BarDrink } from "@/lib/api/barDrinks";
 
 export const Route = createFileRoute("/dashboard/bar/drinks")({
   head: () => ({ meta: [{ title: "Drinks — Bar & Lounge" }, { name: "robots", content: "noindex" }] }),
@@ -21,6 +27,7 @@ export const Route = createFileRoute("/dashboard/bar/drinks")({
 
 function DrinksPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const queryClient = useQueryClient();
   const { filterPropertyId } = usePropertyContext();
   const categories = useQuery({
@@ -81,7 +88,7 @@ function DrinksPage() {
 
   if (!categories.isLoading && categoryRows.length === 0) {
     return (
-      <OpsShell brand="Hospitality" role={`Bar & Lounge · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+      <OpsShell brand="Hospitality" role={`Bar & Lounge · ${user!.email}`} items={navItems} propertySwitcher>
         <div className="flex items-center gap-3">
           <Martini className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Drinks</h1>
@@ -97,7 +104,7 @@ function DrinksPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Bar & Lounge · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Bar & Lounge · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <Martini className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Drinks</h1>
@@ -187,6 +194,8 @@ function DrinksPage() {
                         <MediaUploader category="BAR_DRINK" linkedToId={drink.id} label="Photo" />
                       </DialogContent>
                     </Dialog>
+                    <ManageVariantsDialog drink={drink} />
+                    <ManageRecipeDialog drink={drink} propertyId={filterPropertyId} />
                     <button
                       onClick={() => toggle.mutate({ id: drink.id, patch: { isAlcoholic: !drink.isAlcoholic } })}
                       title="Click to switch"
@@ -215,5 +224,168 @@ function DrinksPage() {
         </Panel>
       </div>
     </OpsShell>
+  );
+}
+
+// Bottle/glass/shot/portion pricing — itemType "bar_drink" reusing the
+// exact same ItemVariant table Restaurant's own variants (Small/Medium/
+// Large) already use. Mirrors dashboard.restaurant.menu.tsx's
+// ManageVariantsDialog closely on purpose — same underlying table, same
+// interaction, different itemType.
+function ManageVariantsDialog({ drink }: { drink: BarDrink }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState("");
+  const queryClient = useQueryClient();
+
+  const variants = useQuery({
+    queryKey: ["item-variants", "bar_drink", drink.id],
+    queryFn: () => listItemVariants("bar_drink", drink.id),
+    enabled: open,
+  });
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["item-variants", "bar_drink", drink.id] });
+
+  const create = useMutation({
+    mutationFn: () => createItemVariant({ itemType: "bar_drink", itemId: drink.id, name, priceOverride: Number(price) }),
+    onSuccess: () => {
+      setName("");
+      setPrice("");
+      invalidate();
+    },
+    onError: (error: unknown) => toast.error(error instanceof ApiError ? error.message : "Could not add that variant."),
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => deleteItemVariant(id),
+    onSuccess: invalidate,
+    onError: () => toast.error("Could not remove that variant."),
+  });
+
+  const rows = variants.data ?? [];
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger className="btn-ghost text-xs inline-flex items-center gap-1.5">
+        <Layers className="h-3.5 w-3.5" /> Variants
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="font-sans">{drink.name} — bottle/glass/shot pricing</DialogTitle>
+        </DialogHeader>
+        <p className="text-sm text-subtle -mt-2">A real variant has its own price (Single/Double, Glass/Bottle) — leave empty if this drink is only ever sold one way.</p>
+        <div className="space-y-2 max-h-[40vh] overflow-y-auto">
+          {rows.map((v) => (
+            <div key={v.id} className="flex items-center justify-between border border-hairline p-3 text-sm">
+              <div className="font-medium">{v.name}</div>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-subtle">{currency(Number(v.priceOverride))}</span>
+                <button onClick={() => remove.mutate(v.id)} className="text-subtle hover:text-destructive">
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+          {rows.length === 0 && !variants.isLoading && <p className="text-sm text-subtle">No variants yet.</p>}
+        </div>
+        <div className="border-t border-hairline pt-4 grid grid-cols-[1fr_auto_auto] gap-2">
+          <Input placeholder="Double" className="text-sm" value={name} onChange={(e) => setName(e.target.value)} />
+          <Input type="number" step="0.01" placeholder="Price" className="text-sm w-24" value={price} onChange={(e) => setPrice(e.target.value)} />
+          <button onClick={() => create.mutate()} disabled={!name.trim() || !price || create.isPending} className="btn-primary text-xs disabled:opacity-50">
+            {create.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Add"}
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// Pour recipe — itemType "bar_drink" reusing the exact same
+// RecipeIngredient table Restaurant's recipe consumption already uses
+// (e.g. "Mojito = 50ml White Rum"). Every order for a linked drink
+// auto-deducts stock; a drink with no recipe defined is a total no-op.
+function ManageRecipeDialog({ drink, propertyId }: { drink: BarDrink; propertyId?: string }) {
+  const [open, setOpen] = useState(false);
+  const [inventoryItemId, setInventoryItemId] = useState("");
+  const [quantityPerUnit, setQuantityPerUnit] = useState("");
+  const queryClient = useQueryClient();
+
+  const ingredients = useQuery({
+    queryKey: ["recipe-ingredients", "bar_drink", drink.id],
+    queryFn: () => listRecipeIngredients("bar_drink", drink.id),
+    enabled: open,
+  });
+  const inventoryItems = useQuery({
+    queryKey: ["inventory-items", propertyId],
+    queryFn: () => listInventoryItems({ propertyId }),
+    enabled: open,
+  });
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["recipe-ingredients", "bar_drink", drink.id] });
+  const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
+
+  const create = useMutation({
+    mutationFn: () => createRecipeIngredient({ itemType: "bar_drink", itemId: drink.id, inventoryItemId, quantityPerUnit: Number(quantityPerUnit) }),
+    onSuccess: () => {
+      setInventoryItemId("");
+      setQuantityPerUnit("");
+      invalidate();
+    },
+    onError,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => deleteRecipeIngredient(id),
+    onSuccess: invalidate,
+    onError,
+  });
+
+  const rows = ingredients.data ?? [];
+  const linkedIds = new Set(rows.map((r) => r.inventoryItemId));
+  const availableInventoryItems = (inventoryItems.data ?? []).filter((i) => !linkedIds.has(i.id));
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger className="btn-ghost text-xs inline-flex items-center gap-1.5">
+        <Martini className="h-3.5 w-3.5" /> Recipe
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="font-sans">{drink.name} — pour recipe</DialogTitle>
+        </DialogHeader>
+        <p className="text-sm text-subtle -mt-2">Link the ingredients one pour actually uses — every order for this drink then deducts stock automatically.</p>
+        <div className="space-y-2 max-h-[40vh] overflow-y-auto">
+          {rows.map((r) => (
+            <div key={r.id} className="flex items-center justify-between border border-hairline p-3 text-sm">
+              <div>
+                <div className="font-medium">{r.inventoryItem?.name}</div>
+                <div className="text-[11px] text-subtle">{Number(r.quantityPerUnit)} {r.inventoryItem?.unit} / pour</div>
+              </div>
+              <button onClick={() => remove.mutate(r.id)} className="text-subtle hover:text-destructive">
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+          {rows.length === 0 && !ingredients.isLoading && <p className="text-sm text-subtle">No ingredients linked yet.</p>}
+        </div>
+        <div className="border-t border-hairline pt-4 grid gap-2">
+          <Label className="text-xs">Link an ingredient</Label>
+          <div className="grid grid-cols-[1fr_auto] gap-2">
+            <select value={inventoryItemId} onChange={(e) => setInventoryItemId(e.target.value)} className="border border-hairline bg-background px-3 py-2 text-sm">
+              <option value="">Select an inventory item…</option>
+              {availableInventoryItems.map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.name} ({i.unit})
+                </option>
+              ))}
+            </select>
+            <Input type="number" min={0} step="0.001" placeholder="Qty / pour" className="w-28" value={quantityPerUnit} onChange={(e) => setQuantityPerUnit(e.target.value)} />
+          </div>
+          <button
+            onClick={() => create.mutate()}
+            disabled={!inventoryItemId || !quantityPerUnit || create.isPending}
+            className="btn-primary text-xs justify-center disabled:opacity-50"
+          >
+            {create.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Add ingredient"}
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

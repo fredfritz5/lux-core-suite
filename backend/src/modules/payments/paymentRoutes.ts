@@ -1,49 +1,57 @@
 import { Router } from "express";
 import { z } from "zod";
 import { env } from "../../config/env.js";
-import { initiateMpesaPayment, recordCashPayment, handleMpesaCallback } from "./paymentService.js";
+import {
+  initiateMpesaPayment,
+  recordCashPayment,
+  handleMpesaCallback,
+  listPaymentsForMasterPos,
+  getPaymentTotalsByBusinessUnit,
+} from "./paymentService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
-import { withTenant } from "../../shared/db/tenantContext.js";
-import { toSafeGuest } from "../guests/guestService.js";
 import { attachPropertyContext } from "../../shared/http/propertyContext.js";
 
 const router = Router();
 
+// Restaurant Business Unit Program, Phase 16 (Master POS rollup) — this
+// used to run with no permission check at all beyond requireAuth (any
+// authenticated staff member, Kitchen/Housekeeping/Laundry/Security
+// included, could list every payment across the branch), enforced only
+// client-side by the Payments page's own role list. Gated properly now,
+// same "payments" resource that role already maps onto exactly (Owner/
+// GM/Front Desk/Accounting — see permissionCatalog.ts).
 router.get(
   "/payments",
   requireAuth,
   attachPropertyContext,
+  requirePermission("payments"),
   asyncHandler(async (req, res) => {
-    const tenantId = req.auth!.tenantId;
-    // Phase D3 — propertyId now lives directly on Payment (every
-    // payment has one), so this filters on the payment's own column
-    // rather than through the reservation relation. That relation is
-    // now optional too (a Bar order payment has no reservation at all),
-    // so it's included only when present rather than assumed.
-    //
-    // Fixed alongside the D3 workforce/POS pass: this route was reading
-    // only the raw ?propertyId= query string and never ran
-    // attachPropertyContext, so it ignored the x-property-id header
-    // every other list route in the app honors — a Front Desk/Accounting
-    // user with a branch selected in the switcher was silently seeing
-    // every branch's payments, not just their own. req.propertyContext
-    // already resolves query/body/header in the right precedence order.
+    const businessUnitId = typeof req.query.businessUnitId === "string" ? req.query.businessUnitId : undefined;
+    const status = typeof req.query.status === "string" ? (req.query.status as "PENDING" | "COMPLETED" | "FAILED" | "REFUNDED") : undefined;
+    const from = typeof req.query.from === "string" ? new Date(req.query.from) : undefined;
+    const to = typeof req.query.to === "string" ? new Date(req.query.to) : undefined;
+    // Phase D3 — propertyId lives directly on Payment; fixed alongside
+    // the D3 workforce/POS pass to actually run attachPropertyContext
+    // (see its own git history) rather than reading only ?propertyId=.
     const propertyId = req.propertyContext?.propertyId;
-    const payments = await withTenant(tenantId, (tx) =>
-      tx.payment.findMany({
-        where: propertyId ? { propertyId } : undefined,
-        include: { reservation: { include: { guest: true, room: true } } },
-        orderBy: { createdAt: "desc" },
-      }),
-    );
-    res.json(
-      payments.map((p) => ({
-        ...p,
-        reservation: p.reservation ? { ...p.reservation, guest: toSafeGuest(p.reservation.guest) } : null,
-      })),
-    );
+    const payments = await listPaymentsForMasterPos(req.auth!.tenantId, { propertyId, businessUnitId, status, from, to });
+    res.json(payments);
+  }),
+);
+
+router.get(
+  "/payments/totals-by-business-unit",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("payments"),
+  asyncHandler(async (req, res) => {
+    const from = typeof req.query.from === "string" ? new Date(req.query.from) : undefined;
+    const to = typeof req.query.to === "string" ? new Date(req.query.to) : undefined;
+    const propertyId = req.propertyContext?.propertyId;
+    const totals = await getPaymentTotalsByBusinessUnit(req.auth!.tenantId, { propertyId, from, to });
+    res.json(totals);
   }),
 );
 

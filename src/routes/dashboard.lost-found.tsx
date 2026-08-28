@@ -51,6 +51,7 @@ const COLUMNS: { key: LostFoundStatus; label: string; tone: string }[] = [
 
 function LostFoundPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING", "SECURITY"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 
@@ -89,7 +90,7 @@ function LostFoundPage() {
   const all = items.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Lost & Found · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Lost & Found · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <PackageSearch className="h-5 w-5 text-primary" />

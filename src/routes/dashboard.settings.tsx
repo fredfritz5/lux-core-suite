@@ -14,25 +14,23 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ApiError } from "@/lib/api/client";
-import { createStaff, getMyTenant, listStaff, updateEnabledFacilityTypes } from "@/lib/api/tenants";
+import { getMyTenant, updateEnabledFacilityTypes } from "@/lib/api/tenants";
+import { createStaff, listStaff } from "@/lib/api/staff";
 import { useNavForRole } from "@/lib/role-nav";
 import { roleLabel } from "@/lib/format";
-import type { FacilityType, TenantSettings, UserRole } from "@/lib/api/types";
+import type { FacilityType, TenantSettings } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/settings")({
   head: () => ({ meta: [{ title: "Settings — Admin" }, { name: "robots", content: "noindex" }] }),
   component: SettingsPage,
 });
 
-const ASSIGNABLE_ROLES: UserRole[] = ["GM", "FRONT_DESK", "HOUSEKEEPING", "KITCHEN", "LAUNDRY", "SECURITY", "ACCOUNTING"];
-
 function SettingsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const queryClient = useQueryClient();
 
   const staff = useQuery({ queryKey: ["staff"], queryFn: () => listStaff(), enabled: isReady });
@@ -47,7 +45,7 @@ function SettingsPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Settings className="h-5 w-5 text-primary" />
@@ -98,23 +96,27 @@ function SettingsPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-[10px] uppercase tracking-widest text-subtle border-b border-hairline">
-                    <th className="px-6 py-3">Email</th>
-                    <th className="px-6 py-3">Role</th>
+                    <th className="px-6 py-3">Name</th>
+                    <th className="px-6 py-3">System access</th>
                     <th className="px-6 py-3">Added</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline">
                   {(staff.data ?? []).map((s) => (
                     <tr key={s.id} className="hover:bg-stone/60 transition">
-                      <td className="px-6 py-3 font-medium">{s.email}</td>
+                      <td className="px-6 py-3 font-medium">{s.fullName}</td>
                       <td className="px-6 py-3">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${
-                            s.role === "OWNER" ? "bg-ink text-white" : "bg-stone text-foreground"
-                          }`}
-                        >
-                          <Users className="h-3 w-3" /> {roleLabel(s.role)}
-                        </span>
+                        {s.user ? (
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${
+                              s.user.role === "OWNER" ? "bg-ink text-white" : "bg-stone text-foreground"
+                            }`}
+                          >
+                            <Users className="h-3 w-3" /> {roleLabel(s.user.role)}
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-subtle">No login</span>
+                        )}
                       </td>
                       <td className="px-6 py-3 text-subtle">{new Date(s.createdAt).toLocaleDateString()}</td>
                     </tr>
@@ -188,78 +190,59 @@ function FacilityTypesForm({ tenant, canEdit }: { tenant: TenantSettings; canEdi
   );
 }
 
+// Phase D3.1 — no email/password/role here; a staff member is a complete
+// workforce record without a login. Full profile editing and granting
+// system access both live on the Owner's dedicated Staff page
+// (/dashboard/owner/staff) — this stays a quick add-and-go entry point.
 function NewStaffDialog({ onCreated }: { onCreated: () => void }) {
   const [open, setOpen] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [role, setRole] = useState<UserRole>("FRONT_DESK");
+  const [fullName, setFullName] = useState("");
+  const [jobTitle, setJobTitle] = useState("");
 
   const create = useMutation({
     mutationFn: createStaff,
     onSuccess: () => {
-      toast.success("Staff account created");
+      toast.success("Staff member added");
       onCreated();
       setOpen(false);
-      setEmail("");
-      setPassword("");
-      setRole("FRONT_DESK");
+      setFullName("");
+      setJobTitle("");
     },
-    onError: (error: unknown) =>
-      toast.error(
-        error instanceof ApiError && error.status === 409
-          ? "A user with this email already exists"
-          : "Could not create the staff account.",
-      ),
+    onError: () => toast.error("Could not add this staff member."),
   });
 
   const submit = () => {
-    if (!/.+@.+\..+/.test(email)) {
-      toast.error("Enter a valid email.");
+    if (!fullName.trim()) {
+      toast.error("Enter their full name.");
       return;
     }
-    if (password.length < 8) {
-      toast.error("Password must be at least 8 characters.");
-      return;
-    }
-    create.mutate({ email, password, role });
+    create.mutate({ fullName, jobTitle: jobTitle || undefined });
   };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger className="btn-primary text-sm">
-        <Plus className="h-4 w-4" /> New staff account
+        <Plus className="h-4 w-4" /> Add staff member
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-sans">New staff account</DialogTitle>
+          <DialogTitle className="font-sans">Add a staff member</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-subtle -mt-2">They'll sign in with this email and password at the same login page you use.</p>
+        <p className="text-sm text-subtle -mt-2">
+          Most staff never need a login. Manage profiles and grant system access from{" "}
+          <span className="font-medium">Portfolio → Owner Staff</span>.
+        </p>
         <div className="grid gap-4">
           <div>
-            <Label>Email</Label>
-            <Input type="email" className="mt-1.5" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Label>Full name</Label>
+            <Input className="mt-1.5" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Maria Njeri" />
           </div>
           <div>
-            <Label>Temporary password</Label>
-            <Input type="password" className="mt-1.5" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <Label>Job title (optional)</Label>
+            <Input className="mt-1.5" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder="Waiter" />
           </div>
-          <div>
-            <Label>Role</Label>
-            <Select value={role} onValueChange={(v) => setRole(v as UserRole)}>
-              <SelectTrigger className="mt-1.5">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {ASSIGNABLE_ROLES.map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {roleLabel(r)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
-            {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create account"}
+          <button onClick={submit} disabled={create.isPending || !fullName.trim()} className="btn-primary mt-2 justify-center disabled:opacity-50">
+            {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add staff member"}
           </button>
         </div>
       </DialogContent>

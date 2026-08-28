@@ -19,14 +19,14 @@ export class LeaveRequestAlreadyDecidedError extends Error {
 
 export function listLeaveRequests(
   tenantId: string,
-  filters: { propertyId?: string; userId?: string; status?: LeaveStatus },
+  filters: { propertyId?: string; staffId?: string; status?: LeaveStatus },
 ) {
   return withTenant(tenantId, (tx) =>
     tx.leaveRequest.findMany({
-      where: { propertyId: filters.propertyId, userId: filters.userId, status: filters.status },
+      where: { propertyId: filters.propertyId, staffId: filters.staffId, status: filters.status },
       include: {
-        user: { select: { id: true, email: true, fullName: true } },
-        approvedBy: { select: { id: true, email: true, fullName: true } },
+        staff: { select: { id: true, fullName: true, jobTitle: true } },
+        approvedByStaff: { select: { id: true, fullName: true } },
       },
       orderBy: { createdAt: "desc" },
     }),
@@ -35,7 +35,7 @@ export function listLeaveRequests(
 
 interface CreateLeaveRequestInput {
   propertyId: string;
-  userId: string;
+  staffId: string;
   type: LeaveType;
   startDate: string;
   endDate: string;
@@ -48,7 +48,7 @@ export function createLeaveRequest(tenantId: string, input: CreateLeaveRequestIn
       data: {
         tenantId,
         propertyId: input.propertyId,
-        userId: input.userId,
+        staffId: input.staffId,
         type: input.type,
         startDate: new Date(input.startDate),
         endDate: new Date(input.endDate),
@@ -61,7 +61,7 @@ export function createLeaveRequest(tenantId: string, input: CreateLeaveRequestIn
 export async function decideLeaveRequest(
   tenantId: string,
   leaveRequestId: string,
-  input: { status: "APPROVED" | "REJECTED"; approvedByUserId: string },
+  input: { status: "APPROVED" | "REJECTED"; approvedByStaffId: string },
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, async (tx) => {
@@ -71,7 +71,7 @@ export async function decideLeaveRequest(
 
     return tx.leaveRequest.update({
       where: { id: leaveRequestId },
-      data: { status: input.status, approvedByUserId: input.approvedByUserId, decidedAt: new Date() },
+      data: { status: input.status, approvedByStaffId: input.approvedByStaffId, decidedAt: new Date() },
     });
   });
 }

@@ -5,11 +5,15 @@ import { BarOrderStatus } from "@prisma/client";
 // there is a PAID state a kitchen order doesn't need, since the folio/
 // guest-charge model only exists for Accommodation-linked orders and a
 // walk-in bar tab is settled directly against this order.
+// VOIDED reached only via voidBarOrder directly (bypassing this map, same
+// as KitchenOrder's own VOIDED — a reversal after the fact, not a normal
+// forward transition), from SERVED or PAID.
 const VALID_TRANSITIONS: Record<BarOrderStatus, BarOrderStatus[]> = {
   OPEN: ["PREPARING", "CANCELLED"],
   PREPARING: ["SERVED", "CANCELLED"],
   SERVED: ["PAID", "CANCELLED"],
   PAID: [],
+  VOIDED: [],
   CANCELLED: [],
 };
 

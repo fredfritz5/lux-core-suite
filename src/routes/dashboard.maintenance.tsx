@@ -26,7 +26,8 @@ import {
   listMaintenanceTasks,
   startMaintenanceTask,
 } from "@/lib/api/maintenance";
-import { listProperties, listRooms, listStaff } from "@/lib/api/tenants";
+import { listProperties, listRooms } from "@/lib/api/tenants";
+import { listStaff } from "@/lib/api/staff";
 import { getMyPermissions } from "@/lib/api/permissions";
 import { useNavForRole } from "@/lib/role-nav";
 import type { MaintenanceCategory, MaintenancePriority, MaintenanceStatus, MaintenanceTask } from "@/lib/api/types";
@@ -64,6 +65,7 @@ const COLUMNS: { key: MaintenanceStatus; label: string; tone: string }[] = [
 
 function MaintenancePage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING", "SECURITY"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 
@@ -79,7 +81,7 @@ function MaintenancePage() {
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["maintenance-tasks"] });
   const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
-  const doAssign = useMutation({ mutationFn: ({ id, userId }: { id: string; userId: string }) => assignMaintenanceTask(id, userId), onSuccess: invalidate, onError });
+  const doAssign = useMutation({ mutationFn: ({ id, staffId }: { id: string; staffId: string }) => assignMaintenanceTask(id, staffId), onSuccess: invalidate, onError });
   const doStart = useMutation({ mutationFn: startMaintenanceTask, onSuccess: invalidate, onError });
   const doCancel = useMutation({ mutationFn: cancelMaintenanceTask, onSuccess: invalidate, onError });
   const doComplete = useMutation({
@@ -99,7 +101,7 @@ function MaintenancePage() {
   const all = tasks.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Maintenance · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Maintenance · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Wrench className="h-5 w-5 text-primary" />
@@ -132,7 +134,7 @@ function MaintenancePage() {
                       task={t}
                       canManage={canManage}
                       staffOptions={staff.data ?? []}
-                      onAssign={(userId) => doAssign.mutate({ id: t.id, userId })}
+                      onAssign={(staffId) => doAssign.mutate({ id: t.id, staffId })}
                       onStart={() => doStart.mutate(t.id)}
                       onCancel={() => doCancel.mutate(t.id)}
                       onComplete={(input) => doComplete.mutate({ id: t.id, ...input })}
@@ -162,8 +164,8 @@ function TaskCard({
 }: {
   task: MaintenanceTask;
   canManage: boolean;
-  staffOptions: { id: string; email: string }[];
-  onAssign: (userId: string) => void;
+  staffOptions: { id: string; fullName: string }[];
+  onAssign: (staffId: string) => void;
   onStart: () => void;
   onCancel: () => void;
   onComplete: (input: { resolutionNotes?: string; cost?: number }) => void;
@@ -180,7 +182,7 @@ function TaskCard({
       </div>
       <div className="mt-0.5 text-[10px] uppercase tracking-wide text-subtle">{CATEGORY_LABELS[task.category]}</div>
       <div className="mt-1 text-[11px] text-subtle">{task.description}</div>
-      {task.assignedTo && <div className="mt-1 text-[11px] text-subtle">Assigned: {task.assignedTo.email}</div>}
+      {task.assignedTo && <div className="mt-1 text-[11px] text-subtle">Assigned: {task.assignedTo.fullName}</div>}
       {task.isRecurring && <div className="mt-1 text-[10px] text-subtle">Recurring · every {task.recurAfterDays}d</div>}
       {task.status === "COMPLETED" && (
         <div className="mt-1 text-[11px] text-subtle">
@@ -200,7 +202,7 @@ function TaskCard({
                 <SelectContent>
                   {staffOptions.map((s) => (
                     <SelectItem key={s.id} value={s.id}>
-                      {s.email}
+                      {s.fullName}
                     </SelectItem>
                   ))}
                 </SelectContent>

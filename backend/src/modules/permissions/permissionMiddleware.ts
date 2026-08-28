@@ -20,3 +20,30 @@ export function requirePermission(resource: Resource) {
     next();
   };
 }
+
+// For a route genuinely shared across several Business Units'
+// permission namespaces — e.g. pricingRoutes.ts's /item-variants and
+// /combos, generic tables any BU's catalog can adopt (see ItemVariant's
+// own schema comment) — where the specific record being updated/deleted
+// isn't known until the handler runs, so a single exact resource can't
+// be picked ahead of time the way requirePermission's create-time
+// callers can (they see itemType in the body). Passes if the caller has
+// ANY of the listed resources, matching the widest reasonable interim
+// gate: still requires some catalog-manage permission, not just any
+// authenticated user, while every object itself stays tenant-isolated
+// by RLS regardless of which of these resources granted access.
+export function requireAnyPermission(...resources: Resource[]) {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    if (!req.auth) {
+      res.status(401).json({ error: "Not authenticated" });
+      return;
+    }
+    for (const resource of resources) {
+      if (await hasPermission(req.auth.tenantId, req.auth.role, resource)) {
+        next();
+        return;
+      }
+    }
+    res.status(403).json({ error: "Your role doesn't have access to this — ask an Owner to grant it." });
+  };
+}

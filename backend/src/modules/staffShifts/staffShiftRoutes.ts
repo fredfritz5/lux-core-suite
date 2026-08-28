@@ -38,7 +38,7 @@ router.get(
 
 const createSchema = z.object({
   propertyId: z.string(),
-  userId: z.string(),
+  staffId: z.string(),
   date: z.string(),
   period: z.nativeEnum(ShiftPeriod),
   note: z.string().optional(),

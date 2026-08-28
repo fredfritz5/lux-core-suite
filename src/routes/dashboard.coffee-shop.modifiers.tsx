@@ -26,6 +26,7 @@ export const Route = createFileRoute("/dashboard/coffee-shop/modifiers")({
 
 function ModifiersPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const queryClient = useQueryClient();
   const { filterPropertyId } = usePropertyContext();
   const groups = useQuery({
@@ -80,7 +81,7 @@ function ModifiersPage() {
     <OpsShell
       brand="Hospitality"
       role={`Coffee Shop · ${user!.email}`}
-      items={useNavForRole(user!.role)}
+      items={navItems}
       propertySwitcher
       breadcrumbs={[{ label: "Coffee Shop", to: "/dashboard/coffee-shop" }, { label: "Modifiers" }]}
     >

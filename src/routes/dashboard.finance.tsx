@@ -22,6 +22,7 @@ export const Route = createFileRoute("/dashboard/finance")({
 // those modules' own pages, linked from here.
 function FinancePage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "ACCOUNTING"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const { filterPropertyId } = usePropertyContext();
 
   const summary = useQuery({
@@ -53,7 +54,7 @@ function FinancePage() {
   const outstandingTotal = outstandingOrders.reduce((sum, po) => sum + Number(po.amount), 0);
 
   return (
-    <OpsShell brand="Hospitality" role={`Finance · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Finance · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <PiggyBank className="h-5 w-5 text-primary" />

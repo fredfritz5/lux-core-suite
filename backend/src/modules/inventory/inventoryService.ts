@@ -48,7 +48,12 @@ export async function listInventoryMovements(tenantId: string, itemId: string, c
 // that explains it, so the running total and its audit trail can never
 // drift apart. Same discipline already used for Room.status alongside
 // reservation transitions.
-async function recordMovement(
+// Exported (Restaurant Business Unit Program, Phase 11) so
+// kitchenService.ts's recipe-driven auto-consumption/reversal can write
+// through this exact same choke point, inside its own KitchenOrder
+// transaction — the same reasoning recordGenericPayment is called
+// directly from kitchenService rather than duplicated.
+export async function recordMovement(
   tx: Prisma.TransactionClient,
   tenantId: string,
   itemId: string,

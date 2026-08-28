@@ -28,6 +28,7 @@ const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 function TherapistsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const queryClient = useQueryClient();
   const { filterPropertyId } = usePropertyContext();
   const therapists = useQuery({
@@ -86,7 +87,7 @@ function TherapistsPage() {
   const rows = therapists.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Spa · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Spa · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <Users className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Therapists</h1>

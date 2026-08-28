@@ -49,6 +49,7 @@ type CartLine = { kind: PoolBookingItemKind; id: string; name: string; unitPrice
 
 function PoolBookingsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const queryClient = useQueryClient();
   const { filterPropertyId } = usePropertyContext();
 
@@ -120,7 +121,7 @@ function PoolBookingsPage() {
   const removeFromCart = (index: number) => setCart((prev) => prev.filter((_, i) => i !== index));
 
   return (
-    <OpsShell brand="Hospitality" role={`Pool & Recreation · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Pool & Recreation · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <Receipt className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Bookings</h1>

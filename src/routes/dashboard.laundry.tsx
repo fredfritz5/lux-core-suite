@@ -35,6 +35,7 @@ const COLUMNS: { key: LaundryStatus; label: string; tone: string }[] = [
 
 function LaundryPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "LAUNDRY", "FRONT_DESK"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 
@@ -61,7 +62,7 @@ function LaundryPage() {
   const all = requests.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Laundry · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Laundry · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Shirt className="h-5 w-5 text-primary" />

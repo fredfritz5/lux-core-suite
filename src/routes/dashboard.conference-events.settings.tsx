@@ -26,6 +26,7 @@ interface ConferenceEventsSettings {
 
 function ConferenceEventsSettingsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const config = useQuery({
     queryKey: ["business-units", "conference_events", "config"],
     queryFn: () => getBusinessUnitConfig("conference_events"),
@@ -53,7 +54,7 @@ function ConferenceEventsSettingsPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Conference & Events · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Conference & Events · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <SettingsIcon className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Conference & Events Settings</h1>

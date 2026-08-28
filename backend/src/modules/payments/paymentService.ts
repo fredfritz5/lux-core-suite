@@ -1,6 +1,8 @@
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { publishEvent } from "../../shared/events/outbox.js";
 import { initiateStkPush } from "./mpesaClient.js";
+import { toSafeGuest } from "../guests/guestService.js";
+import { settleReferencedOrderIfApplicable } from "./orderSettlementRegistry.js";
 
 interface InitiateMpesaPaymentInput {
   tenantId: string;
@@ -97,6 +99,16 @@ interface RecordGenericPaymentInput {
   method: "CASH" | "CARD";
   referenceType?: string;
   referenceId?: string;
+  // Restaurant Business Unit Program, Phase 2 — an informative breakdown
+  // of `amount`, all optional so every existing caller (Bar, Coffee Shop,
+  // Spa, etc. — none of which compute a breakdown yet) keeps working
+  // unchanged. See Payment's schema comment for the full reasoning.
+  subtotal?: number;
+  discountAmount?: number;
+  discountReason?: string;
+  discountedByStaffId?: string;
+  taxAmount?: number;
+  serviceChargeAmount?: number;
 }
 
 // The non-reservation counterpart to recordCashPayment — for a sale that
@@ -118,6 +130,12 @@ export async function recordGenericPayment(tenantId: string, input: RecordGeneri
         amount: input.amount,
         method: input.method,
         status: "COMPLETED",
+        subtotal: input.subtotal,
+        discountAmount: input.discountAmount ?? 0,
+        discountReason: input.discountReason,
+        discountedByStaffId: input.discountedByStaffId,
+        taxAmount: input.taxAmount ?? 0,
+        serviceChargeAmount: input.serviceChargeAmount ?? 0,
       },
     });
 
@@ -129,6 +147,241 @@ export async function recordGenericPayment(tenantId: string, input: RecordGeneri
     });
 
     return payment;
+  });
+}
+
+interface InitiateGenericMpesaPaymentInput {
+  tenantId: string;
+  propertyId: string;
+  businessUnitId: string;
+  referenceType: string;
+  referenceId: string;
+  amount: number;
+  phoneNumber: string;
+  callbackBaseUrl: string;
+  transactionDesc: string;
+  subtotal?: number;
+  discountAmount?: number;
+  discountReason?: string;
+  discountedByStaffId?: string;
+  taxAmount?: number;
+  serviceChargeAmount?: number;
+}
+
+// The M-Pesa counterpart to recordGenericPayment — for a non-reservation
+// charge (a Kitchen order today, any future unit's order next) paid via
+// STK push rather than cash/card. Deliberately separate from
+// initiateMpesaPayment (reservation-only, unchanged) rather than a
+// shared function with an optional reservationId bolted on — the two
+// have genuinely different required inputs (a reservation's propertyId/
+// businessUnitId are inferred from the reservation itself; a generic
+// charge's caller must supply them directly, same split
+// recordCashPayment/recordGenericPayment already made). Creates a
+// PENDING Payment immediately (same reasoning as initiateMpesaPayment:
+// the checkout attempt itself is a real fact worth recording even before
+// Safaricom confirms anything), then requests the STK push; on failure
+// the payment is marked FAILED rather than left dangling PENDING forever.
+export async function initiateGenericMpesaPayment(input: InitiateGenericMpesaPaymentInput) {
+  const payment = await withTenant(input.tenantId, (tx) =>
+    tx.payment.create({
+      data: {
+        tenantId: input.tenantId,
+        propertyId: input.propertyId,
+        businessUnitId: input.businessUnitId,
+        referenceType: input.referenceType,
+        referenceId: input.referenceId,
+        amount: input.amount,
+        method: "MPESA",
+        phoneNumber: input.phoneNumber,
+        subtotal: input.subtotal,
+        discountAmount: input.discountAmount ?? 0,
+        discountReason: input.discountReason,
+        discountedByStaffId: input.discountedByStaffId,
+        taxAmount: input.taxAmount ?? 0,
+        serviceChargeAmount: input.serviceChargeAmount ?? 0,
+      },
+    }),
+  );
+
+  try {
+    const { checkoutRequestId, merchantRequestId } = await initiateStkPush({
+      phoneNumber: input.phoneNumber,
+      amount: input.amount,
+      accountReference: input.referenceId,
+      transactionDesc: input.transactionDesc,
+      callbackUrl: `${input.callbackBaseUrl}/payments/mpesa/callback/${input.tenantId}/${payment.id}`,
+    });
+
+    return await withTenant(input.tenantId, (tx) =>
+      tx.payment.update({ where: { id: payment.id }, data: { checkoutRequestId, merchantRequestId } }),
+    );
+  } catch (error) {
+    await withTenant(input.tenantId, (tx) =>
+      tx.payment.update({ where: { id: payment.id }, data: { status: "FAILED", failureReason: (error as Error).message } }),
+    );
+    throw error;
+  }
+}
+
+export class PaymentNotRefundableError extends Error {
+  constructor() {
+    super("Only a completed payment can be refunded.");
+  }
+}
+
+// Restaurant Business Unit Program, Phase 3 (POS lifecycle) — generic
+// (not Kitchen-specific) since it operates purely on the shared Payment
+// model; any Business Unit's own void/reversal flow can call this. Sets
+// status: REFUNDED rather than creating an offsetting negative Payment
+// row — every revenue query already filters on status: "COMPLETED", so
+// this is the smallest change that makes a refunded sale stop counting
+// as revenue everywhere at once, with no other query needing an update.
+export async function refundPayment(
+  tenantId: string,
+  paymentId: string,
+  input: { reason?: string; refundedByStaffId?: string },
+) {
+  return withTenant(tenantId, async (tx) => {
+    const payment = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
+    if (payment.status !== "COMPLETED") {
+      throw new PaymentNotRefundableError();
+    }
+    const refunded = await tx.payment.update({
+      where: { id: paymentId },
+      data: {
+        status: "REFUNDED",
+        refundReason: input.reason,
+        refundedByStaffId: input.refundedByStaffId,
+        refundedAt: new Date(),
+      },
+    });
+
+    await publishEvent(tx, tenantId, "payment.refunded", {
+      paymentId: refunded.id,
+      businessUnitId: refunded.businessUnitId,
+      amount: refunded.amount.toString(),
+    });
+
+    return refunded;
+  });
+}
+
+// Restaurant Business Unit Program, Phase 16 (Master POS rollup) — every
+// Business Unit's sale already lands in this one Payment table
+// (recordGenericPayment/recordCashPayment above); what was missing was a
+// single query that reads across all of them with a real description,
+// not just a raw amount. The three F&B units (Kitchen, Bar, Coffee Shop
+// — the "Restaurant + Bar + Coffee Shop" Master POS direction named in
+// accountingService.ts's own comment) each get a real per-order lookup;
+// every other referenceType (spa_appointment, gym_membership, ...) gets
+// a plain prettified label rather than a per-BU join, and Accommodation
+// (no referenceType at all — see Payment's schema comment) keeps using
+// its existing reservation/guest/room include. Explicitly NOT attempted
+// here: Laundry and Facilities never call recordGenericPayment at all
+// today (their "revenue" only exists as a raw price column read directly
+// off their own table in accountingService.getRevenueByDepartment) — a
+// real gap, flagged rather than silently worked around, since wiring
+// them onto Payment is its own change to two other Business Units, not
+// something this pass should do as a side effect.
+function prettifyReferenceType(referenceType: string): string {
+  return referenceType
+    .split("_")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+interface ListPaymentsForMasterPosFilters {
+  propertyId?: string;
+  businessUnitId?: string;
+  status?: "PENDING" | "COMPLETED" | "FAILED" | "REFUNDED";
+  from?: Date;
+  to?: Date;
+}
+
+export async function listPaymentsForMasterPos(tenantId: string, filters: ListPaymentsForMasterPosFilters = {}) {
+  return withTenant(tenantId, async (tx) => {
+    const payments = await tx.payment.findMany({
+      where: {
+        propertyId: filters.propertyId,
+        businessUnitId: filters.businessUnitId,
+        status: filters.status,
+        createdAt: filters.from || filters.to ? { gte: filters.from, lte: filters.to } : undefined,
+      },
+      include: { reservation: { include: { guest: true, room: true } } },
+      orderBy: { createdAt: "desc" },
+    });
+
+    const idsByType = new Map<string, string[]>();
+    for (const p of payments) {
+      if (!p.referenceType || !p.referenceId) continue;
+      const list = idsByType.get(p.referenceType) ?? [];
+      list.push(p.referenceId);
+      idsByType.set(p.referenceType, list);
+    }
+
+    const [kitchenOrders, barOrders, coffeeShopOrders] = await Promise.all([
+      idsByType.has("kitchen_order")
+        ? tx.kitchenOrder.findMany({ where: { id: { in: idsByType.get("kitchen_order")! } }, select: { id: true, guestName: true } })
+        : [],
+      idsByType.has("bar_order")
+        ? tx.barOrder.findMany({ where: { id: { in: idsByType.get("bar_order")! } }, select: { id: true, guestName: true } })
+        : [],
+      idsByType.has("coffee_shop_order")
+        ? tx.coffeeShopOrder.findMany({ where: { id: { in: idsByType.get("coffee_shop_order")! } }, select: { id: true, guestName: true } })
+        : [],
+    ]);
+    const kitchenById = new Map(kitchenOrders.map((o) => [o.id, o.guestName]));
+    const barById = new Map(barOrders.map((o) => [o.id, o.guestName]));
+    const coffeeShopById = new Map(coffeeShopOrders.map((o) => [o.id, o.guestName]));
+
+    return payments.map((p) => {
+      let description: string;
+      if (p.referenceType === "kitchen_order") {
+        description = (p.referenceId && kitchenById.get(p.referenceId)) || "Kitchen order";
+      } else if (p.referenceType === "bar_order") {
+        description = (p.referenceId && barById.get(p.referenceId)) || "Bar order";
+      } else if (p.referenceType === "coffee_shop_order") {
+        description = (p.referenceId && coffeeShopById.get(p.referenceId)) || "Coffee Shop order";
+      } else if (p.reservation) {
+        description = p.reservation.room ? `${p.reservation.guest.name} · Room ${p.reservation.room.label}` : p.reservation.guest.name;
+      } else if (p.referenceType) {
+        description = prettifyReferenceType(p.referenceType);
+      } else {
+        description = "Payment";
+      }
+
+      return {
+        ...p,
+        reservation: p.reservation ? { ...p.reservation, guest: toSafeGuest(p.reservation.guest) } : null,
+        description,
+      };
+    });
+  });
+}
+
+// The Master POS summary cards' data source — one COMPLETED-amount total
+// per Business Unit, computed straight from Payment (groupBy), not from
+// accountingService.getRevenueByDepartment (which is accrual-basis and
+// reads each BU's own domain table instead — a deliberately different,
+// already-documented tradeoff, see that function's own comment). This one
+// is cash-basis and date-range-able, matching what a POS rollup screen
+// actually needs (today's collected cash across units), not a full
+// accounting report.
+export async function getPaymentTotalsByBusinessUnit(tenantId: string, filters: { propertyId?: string; from?: Date; to?: Date } = {}) {
+  return withTenant(tenantId, async (tx) => {
+    const grouped = await tx.payment.groupBy({
+      by: ["businessUnitId"],
+      where: {
+        propertyId: filters.propertyId,
+        status: "COMPLETED",
+        createdAt: filters.from || filters.to ? { gte: filters.from, lte: filters.to } : undefined,
+      },
+      _sum: { amount: true },
+      _count: true,
+    });
+    return grouped
+      .map((g) => ({ businessUnitId: g.businessUnitId, total: Number(g._sum.amount ?? 0), count: g._count }))
+      .sort((a, b) => b.total - a.total);
   });
 }
 
@@ -158,12 +411,21 @@ export async function handleMpesaCallback(input: MpesaCallbackInput): Promise<vo
         data: { status: "COMPLETED", mpesaReceiptNumber: input.mpesaReceiptNumber },
       });
 
-      // MPESA payments are currently always reservation-based (see
-      // initiateMpesaPayment above), but guard anyway rather than assume —
-      // reservationId is nullable on Payment now.
+      // MPESA payments used to always be reservation-based (see
+      // initiateMpesaPayment above); initiateGenericMpesaPayment now
+      // makes a non-reservation charge (a Kitchen order, e.g.) possible
+      // too, so both are guarded rather than assumed — reservationId is
+      // nullable on Payment either way.
       const reservation = payment.reservationId
         ? await tx.reservation.findUnique({ where: { id: payment.reservationId }, include: { guest: true } })
         : null;
+
+      // The CASH/CARD equivalent of this (kitchenService.payKitchenOrder,
+      // barOrderService.payBarOrder, etc.) flips the order to PAID inline
+      // the instant the payment completes — an M-Pesa payment only
+      // completes here, asynchronously, so this is the one place that
+      // same "did this fully settle the order" check has to run for it.
+      await settleReferencedOrderIfApplicable(tx, input.tenantId, payment.referenceType, payment.referenceId);
 
       await publishEvent(tx, input.tenantId, "payment.completed", {
         paymentId: input.paymentId,

@@ -17,9 +17,8 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { createLeaveRequest, decideLeaveRequest, listLeaveRequests } from "@/lib/api/leave";
-import { listStaff } from "@/lib/api/tenants";
+import { listStaff } from "@/lib/api/staff";
 import { useNavForRole } from "@/lib/role-nav";
-import { roleLabel } from "@/lib/format";
 import type { LeaveRequest, LeaveStatus, LeaveType } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/staff-leave")({
@@ -46,6 +45,7 @@ function formatDate(iso: string) {
 
 function StaffLeavePage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const queryClient = useQueryClient();
 
   const requests = useQuery({ queryKey: ["leave-requests"], queryFn: () => listLeaveRequests(), enabled: isReady });
@@ -72,7 +72,7 @@ function StaffLeavePage() {
   const decided = all.filter((r) => r.status !== "PENDING");
 
   return (
-    <OpsShell brand="Hospitality" role={`Staff · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Staff · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <CalendarOff className="h-5 w-5 text-primary" />
@@ -121,7 +121,7 @@ function LeaveRow({ request, onDecide }: { request: LeaveRequest; onDecide?: (st
   return (
     <div className="flex items-center justify-between gap-4 px-6 py-3">
       <div>
-        <div className="text-sm font-semibold">{request.user?.fullName || request.user?.email}</div>
+        <div className="text-sm font-semibold">{request.staff?.fullName}</div>
         <div className="mt-0.5 text-[11px] text-subtle">
           {TYPE_LABEL[request.type]} · {formatDate(request.startDate)} – {formatDate(request.endDate)}
         </div>
@@ -148,7 +148,7 @@ function LeaveRow({ request, onDecide }: { request: LeaveRequest; onDecide?: (st
 
 function NewLeaveRequestDialog({ onCreated }: { onCreated: () => void }) {
   const [open, setOpen] = useState(false);
-  const [userId, setUserId] = useState("");
+  const [staffId, setStaffId] = useState("");
   const [type, setType] = useState<LeaveType>("ANNUAL");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -157,12 +157,12 @@ function NewLeaveRequestDialog({ onCreated }: { onCreated: () => void }) {
   const staff = useQuery({ queryKey: ["staff"], queryFn: () => listStaff(), enabled: open });
 
   const create = useMutation({
-    mutationFn: () => createLeaveRequest({ userId, type, startDate, endDate, reason: reason.trim() || undefined }),
+    mutationFn: () => createLeaveRequest({ staffId, type, startDate, endDate, reason: reason.trim() || undefined }),
     onSuccess: () => {
       toast.success("Leave request submitted");
       onCreated();
       setOpen(false);
-      setUserId("");
+      setStaffId("");
       setType("ANNUAL");
       setStartDate("");
       setEndDate("");
@@ -172,7 +172,7 @@ function NewLeaveRequestDialog({ onCreated }: { onCreated: () => void }) {
   });
 
   const submit = () => {
-    if (!userId) {
+    if (!staffId) {
       toast.error("Select who this leave is for.");
       return;
     }
@@ -195,14 +195,15 @@ function NewLeaveRequestDialog({ onCreated }: { onCreated: () => void }) {
         <div className="grid gap-4">
           <div>
             <Label>Staff member</Label>
-            <Select value={userId} onValueChange={setUserId}>
+            <Select value={staffId} onValueChange={setStaffId}>
               <SelectTrigger className="mt-1.5">
                 <SelectValue placeholder="Select staff" />
               </SelectTrigger>
               <SelectContent>
                 {(staff.data ?? []).map((s) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {s.fullName || s.email} · {roleLabel(s.role)}
+                    {s.fullName}
+                    {s.jobTitle ? ` · ${s.jobTitle}` : ""}
                   </SelectItem>
                 ))}
               </SelectContent>

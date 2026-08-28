@@ -79,6 +79,7 @@ function matchesTab(r: Reservation, tab: Tab, today: string) {
 
 function ReservationsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const { filterPropertyId } = usePropertyContext();
   const [tab, setTab] = useState<Tab>("All");
   const [credentials, setCredentials] = useState<ActivateGuestPortalResult | null>(null);
@@ -142,7 +143,7 @@ function ReservationsPage() {
   };
 
   return (
-    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <CalendarCheck className="h-5 w-5 text-primary" />

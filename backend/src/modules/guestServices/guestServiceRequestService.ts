@@ -50,7 +50,7 @@ export async function listGuestServiceRequests(
   return withTenant(tenantId, (tx) =>
     tx.guestServiceRequest.findMany({
       where: { category: filters.category, propertyId: filters.propertyId },
-      include: { room: true, guest: true, assignedToUser: { select: { id: true, email: true } } },
+      include: { room: true, guest: true, assignedToStaff: { select: { id: true, fullName: true } } },
       orderBy: { createdAt: "desc" },
     }),
   );
@@ -71,11 +71,13 @@ export async function updateGuestServiceRequestStatus(
 
 // Phase D3 — optional work-allocation: hand this request to a specific
 // staff member instead of leaving it in the shared department queue.
-// `assignedToUserId: null` explicitly un-assigns it back to the queue.
+// `assignedToStaffId: null` explicitly un-assigns it back to the queue.
+// Phase D3.1 — retargeted from User to Staff: the picker this feeds now
+// lists real workforce records, not just people with logins.
 export async function assignGuestServiceRequest(
   tenantId: string,
   id: string,
-  assignedToUserId: string | null,
+  assignedToStaffId: string | null,
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, async (tx) => {
@@ -83,8 +85,8 @@ export async function assignGuestServiceRequest(
     assertPropertyContextMatch(request.propertyId, contextPropertyId);
     return tx.guestServiceRequest.update({
       where: { id },
-      data: { assignedToUserId },
-      include: { assignedToUser: { select: { id: true, email: true } } },
+      data: { assignedToStaffId },
+      include: { assignedToStaff: { select: { id: true, fullName: true } } },
     });
   });
 }

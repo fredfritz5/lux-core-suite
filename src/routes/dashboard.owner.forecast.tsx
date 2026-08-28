@@ -11,13 +11,14 @@ export const Route = createFileRoute("/dashboard/owner/forecast")({
 
 function ForecastPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
 
   if (isLoading || !isReady) {
     return <div className="grid min-h-screen place-items-center bg-background" />;
   }
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <PiggyBank className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Forecast</h1>

@@ -34,6 +34,7 @@ const TYPE_TONE: Record<SecurityLogType, string> = {
 
 function SecurityPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "SECURITY"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 
@@ -62,7 +63,7 @@ function SecurityPage() {
   const visitors = all.filter((l) => l.type === "VISITOR").length;
 
   return (
-    <OpsShell brand="Hospitality" role={`Security · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Security · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <ShieldAlert className="h-5 w-5 text-primary" />

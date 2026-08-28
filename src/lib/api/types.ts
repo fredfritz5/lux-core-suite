@@ -281,13 +281,25 @@ export interface ReservationFolio {
 }
 
 export type PaymentMethod = "MPESA" | "CASH" | "CARD";
-export type PaymentStatus = "PENDING" | "COMPLETED" | "FAILED";
+export type PaymentStatus = "PENDING" | "COMPLETED" | "FAILED" | "REFUNDED";
 
 export interface Payment {
   id: string;
   tenantId: string;
-  reservationId: string;
+  propertyId: string;
+  // Restaurant Business Unit Program, Phase 16 (Master POS rollup) —
+  // which Business Unit this sale belongs to, e.g. "restaurant", "bar",
+  // "coffee_shop", "accommodation".
+  businessUnitId: string;
+  reservationId: string | null;
+  referenceType: string | null;
+  referenceId: string | null;
   amount: string;
+  subtotal: string | null;
+  discountAmount: string;
+  discountReason: string | null;
+  taxAmount: string;
+  serviceChargeAmount: string;
   method: PaymentMethod;
   status: PaymentStatus;
   phoneNumber: string | null;
@@ -295,26 +307,38 @@ export interface Payment {
   merchantRequestId: string | null;
   mpesaReceiptNumber: string | null;
   failureReason: string | null;
+  refundReason: string | null;
+  refundedAt: string | null;
   createdAt: string;
-  reservation?: Reservation;
+  reservation?: Reservation | null;
+  // Master POS rollup — a human-readable description of what was sold,
+  // resolved server-side per Business Unit (a real per-order lookup for
+  // Kitchen/Bar/Coffee Shop, a prettified label for every other unit, the
+  // guest+room for a reservation charge). See paymentService.ts's
+  // listPaymentsForMasterPos.
+  description: string;
 }
 
 export type EmploymentStatus = "ACTIVE" | "ON_LEAVE" | "TERMINATED";
 
-export interface StaffUser {
+// Phase D3.1 — Staff is the real workforce entity; user is optional
+// (nullable) since most staff never get a system login at all. See
+// backend schema.prisma's Staff model comment.
+export interface Staff {
   id: string;
-  email: string;
-  role: UserRole;
-  createdAt: string;
-  fullName: string | null;
+  fullName: string;
   employeeNumber: string | null;
   jobTitle: string | null;
   phone: string | null;
+  email: string | null;
+  createdAt: string;
   hireDate: string | null;
-  employmentStatus: EmploymentStatus | null;
+  employmentStatus: EmploymentStatus;
   managerId: string | null;
   primaryPropertyId: string | null;
   primaryBusinessUnitId: string | null;
+  responsibilities: string[];
+  user: { id: string; email: string; role: UserRole } | null;
 }
 
 export interface StaffActivityLogEntry {
@@ -354,8 +378,23 @@ export interface DashboardReport {
 }
 
 // --- Kitchen ---
+// Phase D2 (Restaurant/Kitchen unification) — MenuItem now carries a real
+// categoryId (MenuCategory) instead of the old FOOD/BEVERAGE/OTHER enum,
+// and the richer fields RestaurantMenuItem used to have. This is the same
+// underlying table src/lib/api/restaurantMenu.ts's RestaurantMenuItem
+// client type also describes — kept as two separate TS interfaces (one
+// per call site's needs) rather than merged into one, same as the
+// backend keeps two thin route files over one shared service.
 
-export type MenuItemCategory = "FOOD" | "BEVERAGE" | "OTHER";
+export interface MenuCategory {
+  id: string;
+  name: string;
+  description: string | null;
+  displayOrder: number;
+  isActive: boolean;
+  isGuestVisible: boolean;
+  createdAt: string;
+}
 
 export interface MenuItemOption {
   id: string;
@@ -377,15 +416,22 @@ export interface MenuItem {
   id: string;
   tenantId: string;
   propertyId: string;
+  categoryId: string;
   name: string;
+  description: string | null;
   price: string;
-  category: MenuItemCategory;
+  isActive: boolean;
   available: boolean;
+  isGuestVisible: boolean;
+  displayOrder: number;
   createdAt: string;
+  category?: { id: string; name: string };
   optionGroups?: MenuItemOptionGroup[];
+  stationId?: string | null;
+  station?: { id: string; name: string } | null;
 }
 
-export type KitchenOrderStatus = "PENDING" | "PREPARING" | "READY" | "DELIVERED" | "CANCELLED";
+export type KitchenOrderStatus = "PENDING" | "PREPARING" | "READY" | "DELIVERED" | "PAID" | "VOIDED" | "CANCELLED";
 
 export interface KitchenOrderItemOption {
   id: string;
@@ -393,29 +439,63 @@ export interface KitchenOrderItemOption {
   priceDelta: string;
 }
 
+export interface KitchenOrderItemComboSelection {
+  id: string;
+  itemType: string;
+  itemId: string;
+  itemName: string;
+  variantId: string | null;
+  variantName: string | null;
+  quantity: number;
+}
+
 export interface KitchenOrderItem {
   id: string;
   kitchenOrderId: string;
-  menuItemId: string;
+  menuItemId: string | null;
+  comboId: string | null;
+  comboName: string | null;
+  variantId: string | null;
+  variantName: string | null;
+  stationId: string | null;
+  stationName: string | null;
   quantity: number;
   unitPrice: string;
-  menuItem?: MenuItem;
+  menuItem?: MenuItem | null;
   options?: KitchenOrderItemOption[];
+  comboSelections?: KitchenOrderItemComboSelection[];
 }
+
+export type KitchenOrderType = "DINE_IN" | "TAKEAWAY" | "ROOM_SERVICE" | "COUNTER";
 
 export interface KitchenOrder {
   id: string;
   tenantId: string;
   propertyId: string;
   roomId: string | null;
+  restaurantTableId: string | null;
   guestName: string;
+  // Restaurant Business Unit Program, Phase 12.
+  guestId: string | null;
+  tableReservationId: string | null;
   status: KitchenOrderStatus;
+  orderType: KitchenOrderType;
   notes: string | null;
-  assignedToUserId: string | null;
+  discountAmount: string;
+  discountReason: string | null;
+  discountedByStaffId: string | null;
+  voidReason: string | null;
+  voidedByStaffId: string | null;
+  takenByStaffId: string | null;
+  assignedToStaffId: string | null;
   createdAt: string;
   room?: Room;
+  restaurantTable?: { id: string; name: string } | null;
+  guest?: { id: string; name: string; phone: string | null } | null;
+  tableReservation?: { id: string; startsAt: string; partySize: number } | null;
   items?: KitchenOrderItem[];
-  assignedToUser?: { id: string; email: string } | null;
+  takenByStaff?: { id: string; fullName: string } | null;
+  assignedToStaff?: { id: string; fullName: string } | null;
 }
 
 // --- Laundry ---
@@ -470,8 +550,14 @@ export interface PurchaseOrder {
   description: string;
   amount: string;
   status: PurchaseOrderStatus;
+  // Restaurant Business Unit Program, Phase 11 — both optional; when both
+  // are set, marking this PO received auto-credits this quantity onto
+  // the linked InventoryItem instead of a separate manual "Receive stock".
+  inventoryItemId: string | null;
+  quantity: string | null;
   createdAt: string;
   supplier?: Supplier;
+  inventoryItem?: { id: string; name: string; unit: string } | null;
 }
 
 // --- Accounting ---
@@ -506,6 +592,7 @@ export interface RevenueByDepartment {
   poolRecreation: number;
   transportation: number;
   gym: number;
+  foodAndBeverage: number;
   total: number;
 }
 
@@ -617,11 +704,11 @@ export interface GuestServiceRequest {
   type: string;
   details: string | null;
   status: GuestServiceRequestStatus;
-  assignedToUserId: string | null;
+  assignedToStaffId: string | null;
   createdAt: string;
   room?: Room;
   guest?: Guest;
-  assignedToUser?: { id: string; email: string } | null;
+  assignedToStaff?: { id: string; fullName: string } | null;
 }
 
 // --- Maintenance ---
@@ -655,12 +742,12 @@ export interface MaintenanceTask {
   isRecurring: boolean;
   recurAfterDays: number | null;
   nextDueAt: string | null;
-  reportedByUserId: string | null;
-  assignedToUserId: string | null;
+  reportedByStaffId: string | null;
+  assignedToStaffId: string | null;
   createdAt: string;
   room?: Room | null;
-  reportedBy?: { id: string; email: string } | null;
-  assignedTo?: { id: string; email: string } | null;
+  reportedBy?: { id: string; fullName: string } | null;
+  assignedTo?: { id: string; fullName: string } | null;
 }
 
 export type GuestRequestSource = "HOUSEKEEPING" | "CONCIERGE" | "KITCHEN" | "LAUNDRY";
@@ -746,7 +833,7 @@ export interface StaffShift {
   id: string;
   tenantId: string;
   propertyId: string;
-  userId: string;
+  staffId: string;
   date: string;
   period: ShiftPeriod;
   status: ShiftAttendanceStatus;
@@ -758,7 +845,7 @@ export interface StaffShift {
   lateMinutes: number | null;
   overtimeMinutes: number | null;
   createdAt: string;
-  user?: { id: string; email: string; role: UserRole };
+  staff?: { id: string; fullName: string; jobTitle: string | null; user: { id: string; email: string; role: UserRole } | null };
 }
 
 export type LeaveType = "ANNUAL" | "SICK" | "UNPAID" | "OTHER";
@@ -768,17 +855,17 @@ export interface LeaveRequest {
   id: string;
   tenantId: string;
   propertyId: string;
-  userId: string;
+  staffId: string;
   type: LeaveType;
   startDate: string;
   endDate: string;
   reason: string | null;
   status: LeaveStatus;
-  approvedByUserId: string | null;
+  approvedByStaffId: string | null;
   decidedAt: string | null;
   createdAt: string;
-  user?: { id: string; email: string; fullName: string | null };
-  approvedBy?: { id: string; email: string; fullName: string | null } | null;
+  staff?: { id: string; fullName: string; jobTitle: string | null };
+  approvedByStaff?: { id: string; fullName: string } | null;
 }
 
 export interface AutomationRule {

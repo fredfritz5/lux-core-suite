@@ -59,6 +59,7 @@ const ROOM_TILE: Record<RoomStatus, string> = {
 
 function FrontDeskPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const queryClient = useQueryClient();
   const { filterPropertyId } = usePropertyContext();
 
@@ -105,7 +106,7 @@ function FrontDeskPage() {
   const busy = reservations.isLoading || rooms.isLoading;
 
   return (
-    <OpsShell brand="Hospitality" role={`Front Desk · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Front Desk · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div>
           <div className="eyebrow">Today</div>

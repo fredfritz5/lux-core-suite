@@ -14,6 +14,6 @@ export function updateGuestServiceRequestStatus(id: string, status: GuestService
   return api.patch<GuestServiceRequest>(`/guest-service-requests/${id}/status`, { status });
 }
 
-export function assignGuestServiceRequest(id: string, assignedToUserId: string | null) {
-  return api.patch<GuestServiceRequest>(`/guest-service-requests/${id}/assign`, { assignedToUserId });
+export function assignGuestServiceRequest(id: string, assignedToStaffId: string | null) {
+  return api.patch<GuestServiceRequest>(`/guest-service-requests/${id}/assign`, { assignedToStaffId });
 }

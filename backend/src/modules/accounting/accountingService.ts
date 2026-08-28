@@ -85,7 +85,11 @@ export async function getRevenueByDepartment(tenantId: string, propertyId?: stri
         include: { room: { include: { roomType: true } } },
       }),
       tx.kitchenOrder.findMany({
-        where: { status: { not: "CANCELLED" }, ...(propertyId ? { propertyId } : {}) },
+        // Phase 3 (POS lifecycle) — VOIDED excluded alongside CANCELLED: a
+        // voided order was genuinely reversed (its Payment is refunded),
+        // so it isn't real accrued revenue either, found live by this
+        // pass's own E2E verification.
+        where: { status: { notIn: ["CANCELLED", "VOIDED"] }, ...(propertyId ? { propertyId } : {}) },
         include: { items: { include: { options: true } } },
       }),
       tx.laundryRequest.findMany({
@@ -177,6 +181,14 @@ export async function getRevenueByDepartment(tenantId: string, propertyId?: stri
     const round = (n: number) => Math.round(n * 100) / 100;
     const total =
       room + kitchen + laundry + facilities + bar + coffeeShop + spa + conferenceEvents + poolRecreation + transportation + gym;
+    // The Master POS direction (Phase 2 Restaurant audit, "Restaurant +
+    // Bar + Coffee Shop") — the three F&B units already record every sale
+    // through the same generalized Payment shape and are queried
+    // consistently here, but nothing rolled them into one subtotal before
+    // this. This is the cheap part (one SUM of numbers already computed
+    // above); a real consolidated Master POS *view* across units is a
+    // separate, larger piece of work this does not attempt.
+    const foodAndBeverage = kitchen + bar + coffeeShop;
 
     return {
       room: round(room),
@@ -190,6 +202,7 @@ export async function getRevenueByDepartment(tenantId: string, propertyId?: stri
       poolRecreation: round(poolRecreation),
       transportation: round(transportation),
       gym: round(gym),
+      foodAndBeverage: round(foodAndBeverage),
       total: round(total),
     };
   });

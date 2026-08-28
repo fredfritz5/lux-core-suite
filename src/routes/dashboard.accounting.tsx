@@ -28,6 +28,7 @@ export const Route = createFileRoute("/dashboard/accounting")({
 
 function AccountingPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "ACCOUNTING"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 
@@ -56,7 +57,7 @@ function AccountingPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Wallet className="h-5 w-5 text-primary" />
@@ -121,6 +122,16 @@ function AccountingPage() {
                     <div className="mt-1 font-semibold text-lg">{currency(amount)}</div>
                   </div>
                 ))}
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-px bg-hairline">
+                <div className="bg-primary/10 p-5">
+                  <div className="text-[10px] uppercase tracking-widest text-subtle">Total F&amp;B (Kitchen + Bar + Coffee Shop)</div>
+                  <div className="mt-1 font-semibold text-lg text-primary">{currency(byDepartment.data.foodAndBeverage)}</div>
+                </div>
+                <div className="bg-card p-5">
+                  <div className="text-[10px] uppercase tracking-widest text-subtle">Total — every department</div>
+                  <div className="mt-1 font-semibold text-lg">{currency(byDepartment.data.total)}</div>
+                </div>
               </div>
             </>
           )}

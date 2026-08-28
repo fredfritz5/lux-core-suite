@@ -2,26 +2,34 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Plus, Receipt, Trash2, X } from "lucide-react";
+import { Loader2, Plus, Receipt, Split, Trash2, X } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
-import { listCounters, listSeatingAreas } from "@/lib/api/coffeeShop";
+import { listCounters } from "@/lib/api/coffeeShop";
 import { listMenuItems } from "@/lib/api/coffeeShopMenu";
 import { listModifierGroups } from "@/lib/api/coffeeShopModifiers";
+import { listItemVariants } from "@/lib/api/pricing";
 import {
   listCoffeeShopOrders,
   createCoffeeShopOrder,
+  addItemsToCoffeeShopOrder,
   startPreparingCoffeeShopOrder,
   markCoffeeShopOrderServed,
   cancelCoffeeShopOrder,
+  getCoffeeShopOrderBalance,
+  applyCoffeeShopOrderDiscount,
   payCoffeeShopOrder,
+  voidCoffeeShopOrder,
+  splitCoffeeShopOrder,
   type CoffeeShopOrder,
   type CoffeeShopOrderStatus,
+  type CreateCoffeeShopOrderItemInput,
 } from "@/lib/api/coffeeShopOrders";
 import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
+import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/dashboard/coffee-shop/orders")({
   head: () => ({ meta: [{ title: "Orders — Coffee Shop" }, { name: "robots", content: "noindex" }] }),
@@ -33,6 +41,7 @@ const STATUS_LABEL: Record<CoffeeShopOrderStatus, string> = {
   PREPARING: "Preparing",
   SERVED: "Served",
   PAID: "Paid",
+  VOIDED: "Voided",
   CANCELLED: "Cancelled",
 };
 
@@ -41,6 +50,7 @@ const STATUS_TONE: Record<CoffeeShopOrderStatus, string> = {
   PREPARING: "bg-amber-500/15 text-amber-600",
   SERVED: "bg-blue-500/15 text-blue-600",
   PAID: "bg-primary text-primary-foreground",
+  VOIDED: "bg-destructive/15 text-destructive",
   CANCELLED: "bg-destructive/15 text-destructive",
 };
 
@@ -51,15 +61,15 @@ function orderTotal(order: CoffeeShopOrder) {
   }, 0);
 }
 
-type CartLine = { menuItemId: string; quantity: number; modifierIds: string[] };
+type CartLine = { menuItemId: string; variantId?: string; quantity: number; modifierIds: string[] };
 
 function CoffeeShopOrdersPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const queryClient = useQueryClient();
   const { filterPropertyId } = usePropertyContext();
 
   const counters = useQuery({ queryKey: ["coffee-shop", "counters", filterPropertyId], queryFn: listCounters, enabled: isReady });
-  const seatingAreas = useQuery({ queryKey: ["coffee-shop", "seating-areas", filterPropertyId], queryFn: listSeatingAreas, enabled: isReady });
   const menuItems = useQuery({ queryKey: ["coffee-shop", "menu-items", filterPropertyId], queryFn: () => listMenuItems(), enabled: isReady });
   const modifierGroups = useQuery({ queryKey: ["coffee-shop", "modifier-groups", filterPropertyId], queryFn: listModifierGroups, enabled: isReady });
   const orders = useQuery({ queryKey: ["coffee-shop", "orders", filterPropertyId], queryFn: listCoffeeShopOrders, enabled: isReady });
@@ -69,21 +79,31 @@ function CoffeeShopOrdersPage() {
 
   const [counterId, setCounterId] = useState("");
   const [guestName, setGuestName] = useState("");
+  const [guestPhone, setGuestPhone] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [itemToAdd, setItemToAdd] = useState("");
+  const [variantToAdd, setVariantToAdd] = useState("");
   const [pendingModifiers, setPendingModifiers] = useState<string[]>([]);
+
+  const variantsForItem = useQuery({
+    queryKey: ["item-variants", "coffee_shop_menu_item", itemToAdd],
+    queryFn: () => listItemVariants("coffee_shop_menu_item", itemToAdd),
+    enabled: Boolean(itemToAdd),
+  });
 
   const create = useMutation({
     mutationFn: () =>
       createCoffeeShopOrder({
         counterId: counterId || undefined,
         guestName: guestName || undefined,
-        items: cart.map((c) => ({ menuItemId: c.menuItemId, quantity: c.quantity, modifierIds: c.modifierIds })),
+        guestPhone: guestPhone || undefined,
+        items: cart.map((c) => ({ menuItemId: c.menuItemId, variantId: c.variantId, quantity: c.quantity, modifierIds: c.modifierIds })),
       }),
     onSuccess: () => {
       toast.success("Order created");
       setCounterId("");
       setGuestName("");
+      setGuestPhone("");
       setCart([]);
       invalidate();
     },
@@ -93,14 +113,6 @@ function CoffeeShopOrdersPage() {
   const startPreparing = useMutation({ mutationFn: startPreparingCoffeeShopOrder, onSuccess: invalidate, onError });
   const markServed = useMutation({ mutationFn: markCoffeeShopOrderServed, onSuccess: invalidate, onError });
   const cancel = useMutation({ mutationFn: cancelCoffeeShopOrder, onSuccess: invalidate, onError });
-  const pay = useMutation({
-    mutationFn: ({ id, method }: { id: string; method: "CASH" | "CARD" }) => payCoffeeShopOrder(id, method),
-    onSuccess: () => {
-      toast.success("Payment recorded");
-      invalidate();
-    },
-    onError,
-  });
 
   if (isLoading || !isReady) {
     return (
@@ -114,6 +126,7 @@ function CoffeeShopOrdersPage() {
   const itemRows = (menuItems.data ?? []).filter((m) => m.isAvailable);
   const groupRows = modifierGroups.data ?? [];
   const orderRows = orders.data ?? [];
+  const variantRows = variantsForItem.data ?? [];
 
   const findItem = (id: string) => itemRows.find((m) => m.id === id);
   const itemName = (id: string) => findItem(id)?.name ?? "Item";
@@ -127,11 +140,13 @@ function CoffeeShopOrdersPage() {
   const lineTotal = (line: CartLine) => {
     const item = findItem(line.menuItemId);
     if (!item) return 0;
+    const variant = variantRows.find((v) => v.id === line.variantId);
+    const basePrice = variant ? Number(variant.priceOverride) : Number(item.price);
     const modTotal = groupsForItem(line.menuItemId)
       .flatMap((g) => g.modifiers)
       .filter((m) => line.modifierIds.includes(m.id))
       .reduce((s, m) => s + Number(m.priceDelta), 0);
-    return (Number(item.price) + modTotal) * line.quantity;
+    return (basePrice + modTotal) * line.quantity;
   };
   const cartTotal = cart.reduce((sum, line) => sum + lineTotal(line), 0);
 
@@ -146,20 +161,22 @@ function CoffeeShopOrdersPage() {
         return;
       }
     }
-    setCart((prev) => [...prev, { menuItemId: itemToAdd, quantity: 1, modifierIds: pendingModifiers }]);
+    setCart((prev) => [...prev, { menuItemId: itemToAdd, variantId: variantToAdd || undefined, quantity: 1, modifierIds: pendingModifiers }]);
     setItemToAdd("");
+    setVariantToAdd("");
     setPendingModifiers([]);
   };
   const removeFromCart = (index: number) => setCart((prev) => prev.filter((_, i) => i !== index));
 
   return (
-    <OpsShell brand="Hospitality" role={`Coffee Shop · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Coffee Shop · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <Receipt className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Orders</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Take a counter order, settle it with cash or card — works whether or not this property runs Accommodation.
+        Take a counter order, add rounds as they order, split checks, settle with cash, card, or M-Pesa — works whether or not this property runs
+        Accommodation.
       </p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
@@ -183,10 +200,16 @@ function CoffeeShopOrdersPage() {
                 ))}
               </select>
             </label>
-            <label className="grid gap-1.5 text-sm">
-              <span className="text-subtle">Guest name (optional)</span>
-              <input value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Walk-in" className="border border-hairline bg-background px-3 py-2" />
-            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="grid gap-1.5 text-sm">
+                <span className="text-subtle">Guest name</span>
+                <input value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Walk-in" className="border border-hairline bg-background px-3 py-2" />
+              </label>
+              <label className="grid gap-1.5 text-sm">
+                <span className="text-subtle">Phone (optional)</span>
+                <input value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} placeholder="07..." className="border border-hairline bg-background px-3 py-2" />
+              </label>
+            </div>
 
             <div>
               <span className="text-sm text-subtle">Items</span>
@@ -195,6 +218,7 @@ function CoffeeShopOrdersPage() {
                   value={itemToAdd}
                   onChange={(e) => {
                     setItemToAdd(e.target.value);
+                    setVariantToAdd("");
                     setPendingModifiers([]);
                   }}
                   className="flex-1 border border-hairline bg-background px-3 py-2 text-sm"
@@ -210,6 +234,17 @@ function CoffeeShopOrdersPage() {
                   <Plus className="h-4 w-4" />
                 </button>
               </div>
+
+              {itemToAdd && variantRows.length > 0 && (
+                <select value={variantToAdd} onChange={(e) => setVariantToAdd(e.target.value)} className="mt-1.5 w-full border border-hairline bg-background px-3 py-2 text-xs">
+                  <option value="">Regular</option>
+                  {variantRows.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.name} — {currency(Number(v.priceOverride))}
+                    </option>
+                  ))}
+                </select>
+              )}
 
               {pendingGroups.length > 0 && (
                 <div className="mt-2 grid gap-2 border border-hairline p-2">
@@ -295,53 +330,288 @@ function CoffeeShopOrdersPage() {
           ) : (
             <div className="divide-y divide-hairline">
               {orderRows.map((order) => (
-                <div key={order.id} className="p-4">
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <div className="font-medium">
-                        {order.counter?.name ?? order.guestName ?? "Walk-in"}
-                      </div>
-                      <div className="text-[11px] text-subtle">
-                        {order.items.map((i) => `${i.quantity}× ${i.menuItem?.name ?? "Item"}`).join(", ")} · {currency(orderTotal(order))}
-                      </div>
-                    </div>
-                    <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[order.status]}`}>
-                      {STATUS_LABEL[order.status]}
-                    </span>
-                  </div>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    {order.status === "OPEN" && (
-                      <button onClick={() => startPreparing.mutate(order.id)} className="btn-ghost text-xs">
-                        Start preparing
-                      </button>
-                    )}
-                    {order.status === "PREPARING" && (
-                      <button onClick={() => markServed.mutate(order.id)} className="btn-ghost text-xs">
-                        Mark served
-                      </button>
-                    )}
-                    {order.status === "SERVED" && (
-                      <>
-                        <button onClick={() => pay.mutate({ id: order.id, method: "CASH" })} disabled={pay.isPending} className="btn-primary text-xs disabled:opacity-50">
-                          Pay cash
-                        </button>
-                        <button onClick={() => pay.mutate({ id: order.id, method: "CARD" })} disabled={pay.isPending} className="btn-ghost text-xs disabled:opacity-50">
-                          Pay card
-                        </button>
-                      </>
-                    )}
-                    {(order.status === "OPEN" || order.status === "PREPARING" || order.status === "SERVED") && (
-                      <button onClick={() => cancel.mutate(order.id)} className="text-subtle hover:text-destructive">
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
+                <CoffeeShopOrderRow
+                  key={order.id}
+                  order={order}
+                  menuItems={itemRows}
+                  onStartPreparing={() => startPreparing.mutate(order.id)}
+                  onMarkServed={() => markServed.mutate(order.id)}
+                  onCancel={() => cancel.mutate(order.id)}
+                  onChanged={invalidate}
+                />
               ))}
             </div>
           )}
         </Panel>
       </div>
     </OpsShell>
+  );
+}
+
+function CoffeeShopOrderRow({
+  order,
+  menuItems,
+  onStartPreparing,
+  onMarkServed,
+  onCancel,
+  onChanged,
+}: {
+  order: CoffeeShopOrder;
+  menuItems: { id: string; name: string; price: string }[];
+  onStartPreparing: () => void;
+  onMarkServed: () => void;
+  onCancel: () => void;
+  onChanged: () => void;
+}) {
+  const payable = order.status === "SERVED";
+  const [discountOpen, setDiscountOpen] = useState(false);
+  const [discountAmount, setDiscountAmount] = useState("");
+  const [discountReason, setDiscountReason] = useState("");
+  const [payAmount, setPayAmount] = useState("");
+  const [mpesaOpen, setMpesaOpen] = useState(false);
+  const [mpesaPhone, setMpesaPhone] = useState("");
+  const [voidOpen, setVoidOpen] = useState(false);
+  const [voidReason, setVoidReason] = useState("");
+  const [addOpen, setAddOpen] = useState(false);
+  const [itemToAdd, setItemToAdd] = useState("");
+  const [splitMode, setSplitMode] = useState(false);
+  const [splitItemIds, setSplitItemIds] = useState<string[]>([]);
+
+  const balance = useQuery({ queryKey: ["coffee-shop-order-balance", order.id], queryFn: () => getCoffeeShopOrderBalance(order.id), enabled: payable });
+  const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
+  const refreshBalance = () => balance.refetch();
+
+  const applyDiscount = useMutation({
+    mutationFn: () => applyCoffeeShopOrderDiscount(order.id, { discountAmount: Number(discountAmount), discountReason: discountReason || undefined }),
+    onSuccess: () => {
+      toast.success("Discount applied");
+      setDiscountOpen(false);
+      setDiscountAmount("");
+      setDiscountReason("");
+      refreshBalance();
+    },
+    onError,
+  });
+
+  const pay = useMutation({
+    mutationFn: (method: "CASH" | "CARD") => payCoffeeShopOrder(order.id, { method, amount: payAmount ? Number(payAmount) : undefined }),
+    onSuccess: (data) => {
+      toast.success(data.status === "PAID" ? "Payment recorded — order settled" : "Partial payment recorded");
+      setPayAmount("");
+      onChanged();
+      refreshBalance();
+    },
+    onError,
+  });
+
+  const payMpesa = useMutation({
+    mutationFn: () => payCoffeeShopOrder(order.id, { method: "MPESA", amount: payAmount ? Number(payAmount) : undefined, phoneNumber: mpesaPhone }),
+    onSuccess: () => {
+      toast.success("M-Pesa prompt sent — order settles once the guest enters their PIN");
+      setMpesaOpen(false);
+      setMpesaPhone("");
+      setPayAmount("");
+    },
+    onError,
+  });
+
+  const doVoid = useMutation({
+    mutationFn: () => voidCoffeeShopOrder(order.id, { reason: voidReason || undefined }),
+    onSuccess: () => {
+      toast.success("Order voided");
+      setVoidOpen(false);
+      onChanged();
+    },
+    onError,
+  });
+
+  const addItems = useMutation({
+    mutationFn: (items: CreateCoffeeShopOrderItemInput[]) => addItemsToCoffeeShopOrder(order.id, items),
+    onSuccess: () => {
+      toast.success("Added to the tab");
+      setAddOpen(false);
+      setItemToAdd("");
+      onChanged();
+    },
+    onError,
+  });
+
+  const split = useMutation({
+    mutationFn: () => splitCoffeeShopOrder(order.id, splitItemIds),
+    onSuccess: () => {
+      toast.success("Order split into two checks");
+      setSplitMode(false);
+      setSplitItemIds([]);
+      onChanged();
+    },
+    onError,
+  });
+
+  const due = balance.data?.balance;
+  const isOpenTab = order.status === "OPEN" || order.status === "PREPARING" || order.status === "SERVED";
+
+  return (
+    <div className="p-4">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <div className="font-medium">
+            {order.counter?.name ?? order.guestName ?? "Walk-in"}
+            {order.guestId && <span className="ml-1.5 text-[10px] font-normal text-primary">· known guest</span>}
+          </div>
+          <div className="text-[11px] text-subtle">
+            {order.items.map((i) => `${i.quantity}× ${i.menuItem?.name ?? "Item"}${i.variantName ? ` (${i.variantName})` : ""}`).join(", ")} ·{" "}
+            {currency(orderTotal(order))}
+          </div>
+        </div>
+        <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[order.status]}`}>{STATUS_LABEL[order.status]}</span>
+      </div>
+
+      {payable && due !== undefined && (
+        <div className="mt-2 flex items-center justify-between text-[11px]">
+          <span className="text-subtle">Balance due</span>
+          <span className={`font-semibold tabular-nums ${balance.data!.totalPaid > 0 ? "text-primary" : ""}`}>
+            {currency(due)}
+            {balance.data!.totalPaid > 0 && <span className="text-subtle font-normal"> ({currency(balance.data!.totalPaid)} paid)</span>}
+          </span>
+        </div>
+      )}
+
+      {isOpenTab && addOpen && (
+        <div className="mt-2 flex items-center gap-1.5">
+          <select value={itemToAdd} onChange={(e) => setItemToAdd(e.target.value)} className="h-7 flex-1 border border-hairline bg-background text-[11px]">
+            <option value="">Select an item…</option>
+            {menuItems.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+          <button
+            onClick={() => addItems.mutate([{ menuItemId: itemToAdd, quantity: 1 }])}
+            disabled={!itemToAdd || addItems.isPending}
+            className="btn-primary shrink-0 text-[11px] px-2 py-1 disabled:opacity-50"
+          >
+            Add
+          </button>
+        </div>
+      )}
+
+      {splitMode && (
+        <div className="mt-2 space-y-1 border border-hairline p-2">
+          <p className="text-[11px] text-subtle">Select items to move to a new check:</p>
+          {order.items.map((item) => (
+            <label key={item.id} className="flex items-center gap-1.5 text-[11px]">
+              <input
+                type="checkbox"
+                checked={splitItemIds.includes(item.id)}
+                onChange={(e) => setSplitItemIds((prev) => (e.target.checked ? [...prev, item.id] : prev.filter((id) => id !== item.id)))}
+              />
+              {item.quantity}× {item.menuItem?.name}
+            </label>
+          ))}
+          <button
+            onClick={() => split.mutate()}
+            disabled={splitItemIds.length === 0 || split.isPending}
+            className="btn-primary text-[11px] px-2 py-1 disabled:opacity-50"
+          >
+            Split off {splitItemIds.length} item{splitItemIds.length === 1 ? "" : "s"}
+          </button>
+        </div>
+      )}
+
+      {payable && discountOpen && (
+        <div className="mt-2 grid grid-cols-2 gap-1.5">
+          <Input type="number" placeholder="Discount" className="h-7 text-[11px]" value={discountAmount} onChange={(e) => setDiscountAmount(e.target.value)} />
+          <Input placeholder="Reason" className="h-7 text-[11px]" value={discountReason} onChange={(e) => setDiscountReason(e.target.value)} />
+          <button
+            onClick={() => applyDiscount.mutate()}
+            disabled={!discountAmount || applyDiscount.isPending || Boolean(balance.data && balance.data.totalPaid > 0)}
+            className="btn-primary col-span-2 text-[11px] px-2 py-1 disabled:opacity-50"
+          >
+            {balance.data && balance.data.totalPaid > 0 ? "Already part-paid — can't discount now" : "Apply discount"}
+          </button>
+        </div>
+      )}
+
+      {payable && due !== undefined && due > 0 && (
+        <div className="mt-2">
+          <Input type="number" placeholder={`Amount (default: full ${currency(due)})`} className="h-7 text-[11px]" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
+        </div>
+      )}
+
+      {payable && mpesaOpen && (
+        <div className="mt-2 flex items-center gap-1.5">
+          <Input placeholder="2547XXXXXXXX" className="h-7 text-[11px]" value={mpesaPhone} onChange={(e) => setMpesaPhone(e.target.value)} />
+          <button
+            onClick={() => payMpesa.mutate()}
+            disabled={!/^254\d{9}$/.test(mpesaPhone) || payMpesa.isPending}
+            className="btn-primary shrink-0 text-[11px] px-2 py-1 disabled:opacity-50"
+          >
+            Send STK push
+          </button>
+        </div>
+      )}
+
+      {voidOpen && (
+        <div className="mt-2 flex items-center gap-1.5">
+          <Input placeholder="Reason for voiding" className="h-7 text-[11px]" value={voidReason} onChange={(e) => setVoidReason(e.target.value)} />
+          <button onClick={() => doVoid.mutate()} disabled={doVoid.isPending} className="btn-primary shrink-0 text-[11px] px-2 py-1 disabled:opacity-50">
+            Confirm void
+          </button>
+        </div>
+      )}
+
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {order.status === "OPEN" && (
+          <button onClick={onStartPreparing} className="btn-ghost text-[11px] px-2 py-1">
+            Start preparing
+          </button>
+        )}
+        {order.status === "PREPARING" && (
+          <button onClick={onMarkServed} className="btn-primary text-[11px] px-2 py-1">
+            Mark served
+          </button>
+        )}
+        {isOpenTab && (
+          <button onClick={() => setAddOpen((v) => !v)} className={addOpen ? "btn-primary text-[11px] px-2 py-1" : "btn-ghost text-[11px] px-2 py-1"}>
+            <Plus className="h-3 w-3" /> Add round
+          </button>
+        )}
+        {isOpenTab && order.items.length > 1 && (
+          <button
+            onClick={() => setSplitMode((v) => !v)}
+            className={splitMode ? "btn-primary text-[11px] px-2 py-1" : "btn-ghost text-[11px] px-2 py-1"}
+          >
+            <Split className="h-3 w-3" /> Split check
+          </button>
+        )}
+        {payable && (
+          <>
+            <button onClick={() => setDiscountOpen((v) => !v)} className={discountOpen ? "btn-primary text-[11px] px-2 py-1" : "btn-ghost text-[11px] px-2 py-1"}>
+              Discount
+            </button>
+            <button onClick={() => pay.mutate("CASH")} disabled={pay.isPending} className="btn-primary text-[11px] px-2 py-1 disabled:opacity-50">
+              Pay cash
+            </button>
+            <button onClick={() => pay.mutate("CARD")} disabled={pay.isPending} className="btn-ghost text-[11px] px-2 py-1 disabled:opacity-50">
+              Pay card
+            </button>
+            <button onClick={() => setMpesaOpen((v) => !v)} className={mpesaOpen ? "btn-primary text-[11px] px-2 py-1" : "btn-ghost text-[11px] px-2 py-1"}>
+              Pay M-Pesa
+            </button>
+          </>
+        )}
+        {(order.status === "OPEN" || order.status === "PREPARING" || order.status === "SERVED") && (
+          <button onClick={onCancel} className="text-subtle hover:text-destructive">
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        )}
+        {(order.status === "SERVED" || order.status === "PAID") && (
+          <button onClick={() => setVoidOpen((v) => !v)} className={voidOpen ? "btn-primary text-[11px] px-2 py-1" : "btn-ghost text-[11px] px-2 py-1 text-destructive"}>
+            Void
+          </button>
+        )}
+      </div>
+    </div>
   );
 }

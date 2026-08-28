@@ -17,6 +17,7 @@ export const Route = createFileRoute("/dashboard/owner/")({
 
 function OwnerPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
 
   // Deliberately unscoped by property — this is the cross-portfolio view,
   // broken out per-property in the table below.
@@ -55,7 +56,7 @@ function OwnerPage() {
   const avgOccupancy = report.data?.occupancy ?? 0;
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div>
           <div className="eyebrow !text-primary">Portfolio</div>

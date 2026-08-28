@@ -38,8 +38,18 @@ model Tenant {
   users                            User[]
   events                           EventLog[]
   guests                           Guest[]
+  menuCategories                   MenuCategory[]
   menuItems                        MenuItem[]
   kitchenOrders                    KitchenOrder[]
+  kitchenStations                  KitchenStation[]
+  restaurantTableReservations      RestaurantTableReservation[]
+  promotions                       Promotion[]
+  promotionRedemptions             PromotionRedemption[]
+  menuItemPriceOverrides           MenuItemPriceOverride[]
+  barOrderItemConsumptions         BarOrderItemConsumption[]
+  coffeeShopOrderItemConsumptions  CoffeeShopOrderItemConsumption[]
+  itemVariants                     ItemVariant[]
+  combos                           Combo[]
   laundryRequests                  LaundryRequest[]
   maintenanceTasks                 MaintenanceTask[]
   lostFoundItems                   LostFoundItem[]
@@ -48,6 +58,8 @@ model Tenant {
   purchaseOrders                   PurchaseOrder[]
   inventoryItems                   InventoryItem[]
   inventoryMovements               InventoryMovement[]
+  recipeIngredients                RecipeIngredient[]
+  kitchenOrderItemConsumptions     KitchenOrderItemConsumption[]
   staffShifts                      StaffShift[]
   leaveRequests                    LeaveRequest[]
   automationRules                  AutomationRule[]
@@ -68,8 +80,6 @@ model Tenant {
   roles                            Role[]
   restaurantDiningAreas            RestaurantDiningArea[]
   restaurantTables                 RestaurantTable[]
-  restaurantMenuCategories         RestaurantMenuCategory[]
-  restaurantMenuItems              RestaurantMenuItem[]
   spaTreatmentCategories           SpaTreatmentCategory[]
   spaTreatments                    SpaTreatment[]
   spaTreatmentRooms                SpaTreatmentRoom[]
@@ -102,6 +112,7 @@ model Tenant {
   conferenceBookings               ConferenceBooking[]
   poolBookings                     PoolBooking[]
   transferBookings                 TransferBooking[]
+  staff                            Staff[]
   laundryServiceCategories         LaundryServiceCategory[]
   laundryServices                  LaundryService[]
   poolAreas                        PoolArea[]
@@ -209,10 +220,15 @@ model Guest {
   passwordResetToken     String?   @unique
   passwordResetExpiresAt DateTime?
 
-  tenant               Tenant                @relation(fields: [tenantId], references: [id])
+  tenant               Tenant                       @relation(fields: [tenantId], references: [id])
   reservations         Reservation[]
   facilityBookings     FacilityBooking[]
   guestServiceRequests GuestServiceRequest[]
+  kitchenOrders        KitchenOrder[]
+  tableReservations    RestaurantTableReservation[]
+  promotionRedemptions PromotionRedemption[]
+  barOrders            BarOrder[]
+  coffeeShopOrders     CoffeeShopOrder[]
 
   @@index([tenantId])
   @@map("guests")
@@ -240,30 +256,32 @@ enum GuestServiceRequestStatus {
 // as MediaAsset.linkedToId: a new request type (e.g. adding "Newspaper
 // delivery" to Concierge) shouldn't need a migration.
 model GuestServiceRequest {
-  id               String                    @id @default(cuid())
-  tenantId         String
-  propertyId       String
-  roomId           String?
-  reservationId    String?
-  guestId          String
-  category         GuestServiceCategory
-  type             String
-  details          String?
-  status           GuestServiceRequestStatus @default(REQUESTED)
+  id                String                    @id @default(cuid())
+  tenantId          String
+  propertyId        String
+  roomId            String?
+  reservationId     String?
+  guestId           String
+  category          GuestServiceCategory
+  type              String
+  details           String?
+  status            GuestServiceRequestStatus @default(REQUESTED)
   // Phase D3 â€” optional work-allocation: a manager can hand this request
   // to a specific staff member instead of it just sitting in the shared
-  // department queue. Matches MaintenanceTask.assignedToUserId's naming
+  // department queue. Matches MaintenanceTask.assignedToStaffId's naming
   // for consistency; unset means "unassigned, anyone in the department
-  // can pick it up," the same as today's behavior.
-  assignedToUserId String?
-  createdAt        DateTime                  @default(now())
+  // can pick it up," the same as today's behavior. Phase D3.1 â€” retargeted
+  // from User to Staff (see Staff model's comment): the assignee is a
+  // workforce fact, not a login fact.
+  assignedToStaffId String?
+  createdAt         DateTime                  @default(now())
 
-  tenant         Tenant       @relation(fields: [tenantId], references: [id])
-  property       Property     @relation(fields: [propertyId], references: [id])
-  room           Room?        @relation(fields: [roomId], references: [id])
-  reservation    Reservation? @relation(fields: [reservationId], references: [id])
-  guest          Guest        @relation(fields: [guestId], references: [id])
-  assignedToUser User?        @relation("GuestServiceRequestAssignee", fields: [assignedToUserId], references: [id])
+  tenant          Tenant       @relation(fields: [tenantId], references: [id])
+  property        Property     @relation(fields: [propertyId], references: [id])
+  room            Room?        @relation(fields: [roomId], references: [id])
+  reservation     Reservation? @relation(fields: [reservationId], references: [id])
+  guest           Guest        @relation(fields: [guestId], references: [id])
+  assignedToStaff Staff?       @relation("GuestServiceRequestAssignee", fields: [assignedToStaffId], references: [id])
 
   @@index([tenantId, category])
   @@map("guest_service_requests")
@@ -341,6 +359,73 @@ model RolePermission {
   @@map("role_permissions")
 }
 
+// Phase D3.1 (Business Unit Operational Completeness Program) — the real
+// workforce entity, separate from login access. A Staff row represents a
+// person who works here; a User row represents login credentials. Most
+// staff never get a User at all (userId stays null) — see the audit this
+// model resolves: before this, "staff" meant "user," so recording that
+// someone works here required issuing them a password whether or not
+// they'd ever sign in. RBAC is untouched by this model — permission
+// checks still run entirely against User/Role, since only someone who
+// *can* log in ever reaches an authenticated route in the first place.
+model Staff {
+  id                    String           @id @default(cuid())
+  tenantId              String
+  // Nullable and unique — at most one Staff row per User, and a Staff row
+  // is complete on its own with this null. Set only when a manager
+  // explicitly grants system access (see staffService.grantSystemAccess).
+  userId                String?          @unique
+  fullName              String
+  employeeNumber        String?
+  jobTitle              String?
+  phone                 String?
+  // Contact email — deliberately separate from User.email (the login
+  // identifier). A login-less staff member can still have a contact
+  // email; a User's login email is not necessarily what they're reached
+  // at day-to-day.
+  email                 String?
+  hireDate              DateTime?
+  employmentStatus      EmploymentStatus @default(ACTIVE)
+  managerId             String?
+  primaryPropertyId     String?
+  primaryBusinessUnitId String?
+  responsibilities      String[]         @default([])
+  createdAt             DateTime         @default(now())
+
+  tenant          Tenant    @relation(fields: [tenantId], references: [id])
+  user            User?     @relation(fields: [userId], references: [id])
+  manager         Staff?    @relation("StaffManager", fields: [managerId], references: [id])
+  directReports   Staff[]   @relation("StaffManager")
+  primaryProperty Property? @relation(fields: [primaryPropertyId], references: [id])
+
+  shifts                       StaffShift[]
+  leaveRequests                LeaveRequest[]        @relation("LeaveRequester")
+  leaveRequestsDecided         LeaveRequest[]        @relation("LeaveApprover")
+  guestServiceRequestsAssigned GuestServiceRequest[] @relation("GuestServiceRequestAssignee")
+  kitchenOrdersAssigned        KitchenOrder[]        @relation("KitchenOrderAssignee")
+  kitchenOrdersTaken           KitchenOrder[]        @relation("KitchenOrderTakenBy")
+  kitchenOrdersDiscounted      KitchenOrder[]        @relation("KitchenOrderDiscountedBy")
+  kitchenOrdersVoided          KitchenOrder[]        @relation("KitchenOrderVoidedBy")
+  paymentsDiscounted           Payment[]             @relation("PaymentDiscountedBy")
+  paymentsRefunded             Payment[]             @relation("PaymentRefundedBy")
+  maintenanceTasksReported     MaintenanceTask[]     @relation("MaintenanceReporter")
+  maintenanceTasksAssigned     MaintenanceTask[]     @relation("MaintenanceAssignee")
+  barOrdersServed              BarOrder[]            @relation("BarOrderStaff")
+  barOrdersDiscounted          BarOrder[]            @relation("BarOrderDiscountedBy")
+  barOrdersVoided              BarOrder[]            @relation("BarOrderVoidedBy")
+  coffeeShopOrdersDiscounted   CoffeeShopOrder[]     @relation("CoffeeShopOrderDiscountedBy")
+  coffeeShopOrdersVoided       CoffeeShopOrder[]     @relation("CoffeeShopOrderVoidedBy")
+  coffeeShopOrdersServed       CoffeeShopOrder[]     @relation("CoffeeShopOrderStaff")
+  spaAppointmentsServed        SpaAppointment[]      @relation("SpaAppointmentStaff")
+  conferenceBookingsHandled    ConferenceBooking[]   @relation("ConferenceBookingStaff")
+  poolBookingsServed           PoolBooking[]         @relation("PoolBookingStaff")
+  transferBookingsHandled      TransferBooking[]     @relation("TransferBookingStaff")
+
+  @@index([tenantId])
+  @@index([tenantId, primaryPropertyId])
+  @@map("staff")
+}
+
 model User {
   id           String   @id @default(cuid())
   tenantId     String
@@ -371,28 +456,25 @@ model User {
   primaryPropertyId     String?
   primaryBusinessUnitId String?
 
-  tenant                       Tenant                @relation(fields: [tenantId], references: [id])
-  primaryProperty              Property?             @relation(fields: [primaryPropertyId], references: [id])
-  manager                      User?                 @relation("StaffManager", fields: [managerId], references: [id])
-  directReports                User[]                @relation("StaffManager")
-  assignedRooms                Room[]                @relation("RoomAssignee")
-  staffActivityLogs            StaffActivityLog[]
-  maintenanceTasksReported     MaintenanceTask[]     @relation("MaintenanceReporter")
-  maintenanceTasksAssigned     MaintenanceTask[]     @relation("MaintenanceAssignee")
-  lostFoundItemsReported       LostFoundItem[]       @relation("LostFoundReporter")
-  lostFoundItemsResolved       LostFoundItem[]       @relation("LostFoundResolver")
-  inventoryMovementsRecorded   InventoryMovement[]
-  staffShifts                  StaffShift[]
-  leaveRequests                LeaveRequest[]        @relation("LeaveRequester")
-  leaveRequestsDecided         LeaveRequest[]        @relation("LeaveApprover")
-  guestServiceRequestsAssigned GuestServiceRequest[] @relation("GuestServiceRequestAssignee")
-  kitchenOrdersAssigned        KitchenOrder[]        @relation("KitchenOrderAssignee")
-  barOrdersServed              BarOrder[]            @relation("BarOrderStaff")
-  coffeeShopOrdersServed       CoffeeShopOrder[]     @relation("CoffeeShopOrderStaff")
-  spaAppointmentsServed        SpaAppointment[]      @relation("SpaAppointmentStaff")
-  conferenceBookingsHandled    ConferenceBooking[]   @relation("ConferenceBookingStaff")
-  poolBookingsServed           PoolBooking[]         @relation("PoolBookingStaff")
-  transferBookingsHandled      TransferBooking[]     @relation("TransferBookingStaff")
+  tenant                     Tenant              @relation(fields: [tenantId], references: [id])
+  primaryProperty            Property?           @relation(fields: [primaryPropertyId], references: [id])
+  manager                    User?               @relation("StaffManager", fields: [managerId], references: [id])
+  directReports              User[]              @relation("StaffManager")
+  assignedRooms              Room[]              @relation("RoomAssignee")
+  staffActivityLogs          StaffActivityLog[]
+  lostFoundItemsReported     LostFoundItem[]     @relation("LostFoundReporter")
+  lostFoundItemsResolved     LostFoundItem[]     @relation("LostFoundResolver")
+  inventoryMovementsRecorded InventoryMovement[]
+  // Phase D3.1 — the new workforce entity this User is optionally linked
+  // from (Staff.userId), not the reverse. Every relation that used to
+  // point staff-attribution FKs at User directly (shifts, leave,
+  // work-allocation, every D3 sales/booking model's staffId) now points
+  // at Staff instead — see the Staff model's own comment. The
+  // deprecated profile fields above (fullName..primaryBusinessUnitId)
+  // and their relations (manager/directReports/primaryProperty) are left
+  // wired but no longer written to by new code; Staff owns these going
+  // forward.
+  staff                      Staff?
 
   @@index([tenantId])
   @@index([primaryPropertyId])
@@ -420,24 +502,31 @@ model Property {
   status    PropertyStatus @default(ACTIVE)
   createdAt DateTime       @default(now())
 
-  tenant                    Tenant                     @relation(fields: [tenantId], references: [id])
-  roomTypes                 RoomType[]
-  rooms                     Room[]
-  reservations              Reservation[]
-  menuItems                 MenuItem[]
-  kitchenOrders             KitchenOrder[]
-  laundryRequests           LaundryRequest[]
-  maintenanceTasks          MaintenanceTask[]
-  lostFoundItems            LostFoundItem[]
-  securityLogs              SecurityLog[]
-  facilities                Facility[]
-  purchaseOrders            PurchaseOrder[]
-  inventoryItems            InventoryItem[]
-  staffShifts               StaffShift[]
-  expenses                  Expense[]
-  staffActivityLogs         StaffActivityLog[]
-  guestServiceRequests      GuestServiceRequest[]
-  businessUnitInstallations BusinessUnitInstallation[]
+  tenant                      Tenant                       @relation(fields: [tenantId], references: [id])
+  roomTypes                   RoomType[]
+  rooms                       Room[]
+  reservations                Reservation[]
+  menuCategories              MenuCategory[]
+  menuItems                   MenuItem[]
+  kitchenOrders               KitchenOrder[]
+  kitchenStations             KitchenStation[]
+  restaurantTableReservations RestaurantTableReservation[]
+  promotions                  Promotion[]
+  itemVariants                ItemVariant[]
+  combos                      Combo[]
+  laundryRequests             LaundryRequest[]
+  maintenanceTasks            MaintenanceTask[]
+  lostFoundItems              LostFoundItem[]
+  securityLogs                SecurityLog[]
+  facilities                  Facility[]
+  purchaseOrders              PurchaseOrder[]
+  inventoryItems              InventoryItem[]
+  recipeIngredients           RecipeIngredient[]
+  staffShifts                 StaffShift[]
+  expenses                    Expense[]
+  staffActivityLogs           StaffActivityLog[]
+  guestServiceRequests        GuestServiceRequest[]
+  businessUnitInstallations   BusinessUnitInstallation[]
 
   // --- Phase D2 - Business Unit operational data back-relations ---
   // One array per model that gained a direct propertyId in the D2
@@ -447,8 +536,6 @@ model Property {
   // requires any particular order.
   restaurantDiningAreas            RestaurantDiningArea[]
   restaurantTables                 RestaurantTable[]
-  restaurantMenuCategories         RestaurantMenuCategory[]
-  restaurantMenuItems              RestaurantMenuItem[]
   spaTreatmentCategories           SpaTreatmentCategory[]
   spaTreatments                    SpaTreatment[]
   spaTreatmentRooms                SpaTreatmentRoom[]
@@ -497,6 +584,7 @@ model Property {
   transferServices                 TransferService[]
   payments                         Payment[]
   staffBasedHere                   User[]
+  staffMembers                     Staff[]
   leaveRequests                    LeaveRequest[]
 
   @@index([tenantId])
@@ -808,6 +896,13 @@ enum PaymentStatus {
   PENDING
   COMPLETED
   FAILED
+  // Restaurant Business Unit Program, Phase 3 (POS lifecycle) — a
+  // completed payment that was later reversed. Every revenue query in
+  // this codebase already filters on status: "COMPLETED" (accountingService,
+  // reportingService), so a refunded payment correctly and automatically
+  // stops counting as revenue the moment its status changes — no other
+  // query needed updating for this.
+  REFUNDED
 }
 
 // Phase D3 — generalized so any Business Unit can record a sale, not just
@@ -823,8 +918,8 @@ enum PaymentStatus {
 // businessUnitId are inferred from the reservation when one is given (see
 // paymentService.ts), so every current call site keeps working unchanged.
 model Payment {
-  id                 String        @id @default(cuid())
-  tenantId           String
+  id                  String        @id @default(cuid())
+  tenantId            String
   // Phase D3 — generalized so any Business Unit can record a sale, not
   // just a room reservation. propertyId/businessUnitId are the primary
   // scope (required, backfilled by
@@ -837,23 +932,47 @@ model Payment {
   // Unit's own order model, matching the same non-FK-integrity tradeoff
   // already accepted for price-snapshot fields elsewhere (e.g.
   // KitchenOrderItem.unitPrice).
-  propertyId         String
-  businessUnitId     String
-  reservationId      String?
-  referenceType      String?
-  referenceId        String?
-  amount             Decimal       @db.Decimal(10, 2)
-  method             PaymentMethod
-  status             PaymentStatus @default(PENDING)
-  phoneNumber        String?
-  checkoutRequestId  String?       @unique
-  merchantRequestId  String?
-  mpesaReceiptNumber String?
-  failureReason      String?
-  createdAt          DateTime      @default(now())
+  propertyId          String
+  businessUnitId      String
+  reservationId       String?
+  referenceType       String?
+  referenceId         String?
+  amount              Decimal       @db.Decimal(10, 2)
+  // Restaurant Business Unit Program, Phase 2 (pricing engine) — an
+  // informative breakdown of `amount`, not a second source of truth:
+  // `amount` remains the actual total charged (unchanged meaning, every
+  // existing caller/query keeps working untouched). All four are
+  // optional/defaulted so every pre-existing Payment row (and every
+  // caller that never computes a breakdown, e.g. Bar/Coffee Shop/Spa/etc.
+  // today) stays valid with no backfill needed — subtotal stays null,
+  // discount/tax/serviceCharge stay 0, exactly like today. Snapshotted at
+  // payment time from whatever the tax/service-charge/discount config
+  // was at that moment — never recomputed later, same reasoning as
+  // KitchenOrderItem.unitPrice.
+  subtotal            Decimal?      @db.Decimal(10, 2)
+  discountAmount      Decimal       @default(0) @db.Decimal(10, 2)
+  discountReason      String?
+  discountedByStaffId String?
+  taxAmount           Decimal       @default(0) @db.Decimal(10, 2)
+  serviceChargeAmount Decimal       @default(0) @db.Decimal(10, 2)
+  method              PaymentMethod
+  status              PaymentStatus @default(PENDING)
+  phoneNumber         String?
+  checkoutRequestId   String?       @unique
+  merchantRequestId   String?
+  mpesaReceiptNumber  String?
+  failureReason       String?
+  // Restaurant Business Unit Program, Phase 3 (POS lifecycle) — set only
+  // when status is REFUNDED; refundPayment is the only writer.
+  refundReason        String?
+  refundedByStaffId   String?
+  refundedAt          DateTime?
+  createdAt           DateTime      @default(now())
 
-  property    Property     @relation(fields: [propertyId], references: [id])
-  reservation Reservation? @relation(fields: [reservationId], references: [id])
+  property          Property     @relation(fields: [propertyId], references: [id])
+  reservation       Reservation? @relation(fields: [reservationId], references: [id])
+  discountedByStaff Staff?       @relation("PaymentDiscountedBy", fields: [discountedByStaffId], references: [id])
+  refundedByStaff   Staff?       @relation("PaymentRefundedBy", fields: [refundedByStaffId], references: [id])
 
   @@index([tenantId, propertyId])
   @@index([tenantId, businessUnitId])
@@ -862,29 +981,235 @@ model Payment {
 
 // --- Kitchen ---
 
-enum MenuItemCategory {
-  FOOD
-  BEVERAGE
-  OTHER
+// Phase D2 (Restaurant/Kitchen unification) — replaces the earlier bare
+// MenuItemCategory enum (FOOD/BEVERAGE/OTHER). Restaurant's admin screens
+// (dashboard.restaurant.menu-categories.tsx) already let an Owner define
+// real named categories with guest-visibility/display order — this model
+// is that capability, now backing the one catalog every order (walk-in
+// dine-in AND guest Room Service) actually reads from, instead of living
+// on a separate, never-orderable RestaurantMenuCategory table.
+model MenuCategory {
+  id             String   @id @default(cuid())
+  tenantId       String
+  propertyId     String
+  name           String
+  description    String?
+  displayOrder   Int      @default(0)
+  isActive       Boolean  @default(true)
+  // Whole category hidden from the Guest Portal's menu/Room Service list
+  // (e.g. "Staff Meals") even while still usable from the staff dashboard.
+  isGuestVisible Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  tenant   Tenant     @relation(fields: [tenantId], references: [id])
+  property Property   @relation(fields: [propertyId], references: [id])
+  items    MenuItem[]
+
+  @@index([tenantId, propertyId])
+  @@map("menu_categories")
+}
+
+// Restaurant Business Unit Program, Phase 5 (kitchen station routing) —
+// Owner-configurable, not a fixed enum (Hot Kitchen/Cold Kitchen/Grill/
+// Pastry/Bakery/Drinks/Dessert are examples, not hardcoded values), same
+// reasoning as MenuCategory being a real table rather than an enum.
+model KitchenStation {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id])
+  property  Property   @relation(fields: [propertyId], references: [id])
+  menuItems MenuItem[]
+
+  @@index([tenantId, propertyId])
+  @@map("kitchen_stations")
+}
+
+// Restaurant Business Unit Program — promo-code promotions, distinct
+// from the existing manual per-order discount (applyKitchenOrderDiscount)
+// the way a scheduled campaign is distinct from a manager's one-off
+// judgment call. Deliberately reuses KitchenOrder.discountAmount/
+// discountReason as the ONE place a discount lands on an order, whatever
+// its origin — a promo code computes a number (possibly scoped to just
+// one category/item's lines) and writes it through the exact same field
+// applyKitchenOrderDiscount already writes, so getKitchenOrderBalance's
+// payment math needs zero changes: the scope only affects HOW the
+// number is computed, never how it's applied afterward. This also means
+// a promo code and a manual discount are mutually exclusive on any one
+// order (whichever was applied more recently wins, same as re-applying
+// a manual discount twice already behaved) — deliberately, not an
+// oversight: stacking a scheduled campaign on top of a manager's
+// separate judgment call is a real product decision with no obvious
+// single right answer, so it's simply not attempted this pass.
+enum PromotionDiscountType {
+  PERCENTAGE
+  FIXED_AMOUNT
+}
+
+// ORDER discounts the whole subtotal; CATEGORY/ITEM discounts only the
+// matching lines' own subtotal (scopeCategoryId/scopeMenuItemId then
+// required) — e.g. "15% off all drinks" without touching the food total.
+enum PromotionScope {
+  ORDER
+  CATEGORY
+  ITEM
+}
+
+// EPIC 1 gap-closure — Promotion/PromotionRedemption were originally
+// hardwired to Restaurant only (scopeCategoryId -> MenuCategory,
+// scopeMenuItemId -> MenuItem, kitchenOrderId required FK to
+// KitchenOrder). Converted here to the same polymorphic convention
+// already established by ItemVariant/Combo/RecipeIngredient
+// (itemType/itemId string pair, no hard FK) so Bar and Coffee Shop can
+// run happy-hour/promo pricing too, without a second Promotion model.
+model Promotion {
+  id             String                @id @default(cuid())
+  tenantId       String
+  propertyId     String
+  // Which Business Unit this promotion belongs to ("restaurant"/"bar"/
+  // "coffee_shop") — same free-string convention as Combo.businessUnitId.
+  // Required (unlike InventoryItem.businessUnitId) because an
+  // ORDER-scoped promotion has no scopeItemType/scopeItemId to infer it
+  // from otherwise — e.g. "20% off the whole bar tab" needs to know it's
+  // a Bar promotion even though it targets no specific item/category.
+  businessUnitId String
+  code           String
+  name           String
+  description    String?
+  discountType   PromotionDiscountType
+  // Percentage (0-100) when discountType is PERCENTAGE; a plain KSh
+  // amount when FIXED_AMOUNT.
+  value          Decimal               @db.Decimal(10, 2)
+  scope          PromotionScope        @default(ORDER)
+  // Polymorphic target for CATEGORY/ITEM scope — e.g. itemType
+  // "menu_item"/"bar_drink"/"coffee_shop_menu_item" for ITEM scope, or
+  // "menu_category"/"bar_drink_category"/"coffee_shop_menu_category" for
+  // CATEGORY scope. Both null when scope is ORDER.
+  scopeItemType  String?
+  scopeItemId    String?
+  // No qualifying order below this subtotal — null means no minimum.
+  minOrderAmount     Decimal?              @db.Decimal(10, 2)
+  startsAt           DateTime?
+  endsAt             DateTime?
+  // Total redemptions allowed across every guest; null means unlimited.
+  usageLimit         Int?
+  // Redemptions allowed per Guest; null means unlimited. Only meaningful
+  // for an order that resolved a real guestId (see KitchenOrder.guestId,
+  // Phase 12) — an anonymous walk-in redemption is never capped by this,
+  // same as it's never linked to a Guest at all today.
+  usageLimitPerGuest Int?
+  timesUsed          Int                   @default(0)
+  isActive           Boolean               @default(true)
+  createdAt          DateTime              @default(now())
+
+  tenant      Tenant                @relation(fields: [tenantId], references: [id])
+  property    Property              @relation(fields: [propertyId], references: [id])
+  redemptions PromotionRedemption[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, propertyId])
+  @@index([tenantId, businessUnitId])
+  @@map("promotions")
+}
+
+// One row per successful redemption — the audit trail a promo code
+// needs that a manual discount never did (which code, which order, which
+// guest, how much it actually saved), and what usageLimitPerGuest counts
+// against. referenceType/referenceId is the same deliberate soft (non-FK)
+// reference Payment.referenceType/referenceId already uses, for the same
+// reason: no single table spans every Business Unit's own order model
+// (e.g. "kitchen_order"/<id>, "bar_order"/<id>, "coffee_shop_order"/<id>).
+model PromotionRedemption {
+  id             String   @id @default(cuid())
+  tenantId       String
+  promotionId    String
+  referenceType  String
+  referenceId    String
+  guestId        String?
+  discountAmount Decimal  @db.Decimal(10, 2)
+  createdAt      DateTime @default(now())
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  promotion Promotion @relation(fields: [promotionId], references: [id])
+  guest     Guest?    @relation(fields: [guestId], references: [id])
+
+  @@index([tenantId])
+  @@index([promotionId])
+  @@index([tenantId, referenceType, referenceId])
+  @@map("promotion_redemptions")
 }
 
 model MenuItem {
-  id         String           @id @default(cuid())
-  tenantId   String
-  propertyId String
-  name       String
-  price      Decimal          @db.Decimal(10, 2)
-  category   MenuItemCategory @default(FOOD)
-  available  Boolean          @default(true)
-  createdAt  DateTime         @default(now())
+  id             String   @id @default(cuid())
+  tenantId       String
+  propertyId     String
+  categoryId     String
+  // Restaurant Business Unit Program, Phase 5 — which station preps this
+  // item by default (e.g. Burger → Grill, Fries → Hot Kitchen). Optional:
+  // an item with no station assigned just doesn't route anywhere specific,
+  // exactly today's (pre-Phase-5) behavior.
+  stationId      String?
+  name           String
+  description    String?
+  price          Decimal  @db.Decimal(10, 2)
+  // In/out of the menu configuration entirely (an Owner archiving an item).
+  isActive       Boolean  @default(true)
+  // Day-to-day "we're out of this today" — operational, never removes the
+  // item from the menu configuration. Named `available` (not `isAvailable`)
+  // for historical reasons — this is the original D1 Kitchen field, kept
+  // as-is rather than renamed to limit the blast radius of the D2 merge.
+  available      Boolean  @default(true)
+  // Shown to guests via the Guest Portal (dining menu + Room Service) once
+  // Restaurant AND Accommodation are both installed/ACTIVE as relevant.
+  // Effective guest visibility also requires the parent category's own
+  // isActive/isGuestVisible — computed in the service layer, not stored here.
+  isGuestVisible Boolean  @default(true)
+  displayOrder   Int      @default(0)
+  createdAt      DateTime @default(now())
 
-  tenant       Tenant                @relation(fields: [tenantId], references: [id])
-  property     Property              @relation(fields: [propertyId], references: [id])
-  orderItems   KitchenOrderItem[]
-  optionGroups MenuItemOptionGroup[]
+  tenant         Tenant                  @relation(fields: [tenantId], references: [id])
+  property       Property                @relation(fields: [propertyId], references: [id])
+  category       MenuCategory            @relation(fields: [categoryId], references: [id])
+  station        KitchenStation?         @relation(fields: [stationId], references: [id])
+  orderItems     KitchenOrderItem[]
+  optionGroups   MenuItemOptionGroup[]
+  priceOverrides MenuItemPriceOverride[]
 
   @@index([tenantId])
+  @@index([tenantId, propertyId])
   @@map("menu_items")
+}
+
+// Restaurant Business Unit Program — a channel-based price level (e.g.
+// "Large Pizza is 1,200 dine-in, 1,300 takeaway, 1,400 room service" —
+// packaging/delivery cost passed through per channel, a real and common
+// restaurant need). Orthogonal to ItemVariant (a SIZE axis the guest
+// picks) rather than composed with it: a variant is a deliberate guest
+// choice that already fully overrides the base price, so
+// kitchenService.resolveOrderItemsData only consults a price override
+// when NO variant was selected on that line — see its own comment for
+// the exact precedence. Only the order types that make pricing sense to
+// vary by are meaningful here (DINE_IN/TAKEAWAY/COUNTER/ROOM_SERVICE —
+// the same KitchenOrderType every order already carries), not a new
+// concept of its own.
+model MenuItemPriceOverride {
+  id         String           @id @default(cuid())
+  tenantId   String
+  menuItemId String
+  orderType  KitchenOrderType
+  price      Decimal          @db.Decimal(10, 2)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id])
+
+  @@unique([menuItemId, orderType])
+  @@index([tenantId])
+  @@map("menu_item_price_overrides")
 }
 
 // A customization axis for one specific menu item â€” e.g. "Size" (required,
@@ -934,37 +1259,112 @@ enum KitchenOrderStatus {
   PREPARING
   READY
   DELIVERED
+  // Phase D2 (Restaurant/Kitchen unification) — settles a walk-in/dine-in
+  // order directly (no reservation involved) through the same generalized
+  // Payment model Bar/Spa/Coffee Shop already use. A room-linked order
+  // (reservationId set) is never paid this way — it stays on DELIVERED and
+  // is settled through the room folio at checkout instead; see
+  // kitchenService.payKitchenOrder's guard.
+  PAID
+  // Restaurant Business Unit Program, Phase 3 (POS lifecycle) — a
+  // reversal AFTER real cost was incurred (already DELIVERED or PAID),
+  // distinct from CANCELLED (struck before any preparation cost). Voiding
+  // a PAID order also refunds its Payment(s) — see voidKitchenOrder.
+  VOIDED
   CANCELLED
 }
 
+// Restaurant Business Unit Program, Phase 3 — explicit, not inferred.
+// Previously "dine-in vs walk-in vs room service" was reverse-engineered
+// from which of roomId/restaurantTableId happened to be set (Phase 0
+// audit finding #1) — this makes it a first-class field instead, set once
+// at creation from the same destination choice the POS UI already offers.
+enum KitchenOrderType {
+  DINE_IN
+  TAKEAWAY
+  ROOM_SERVICE
+  COUNTER
+}
+
 model KitchenOrder {
-  id               String             @id @default(cuid())
-  tenantId         String
-  propertyId       String
-  roomId           String?
+  id                  String             @id @default(cuid())
+  tenantId            String
+  propertyId          String
+  roomId              String?
+  // Phase D2 (Restaurant/Kitchen unification) — the dine-in table this
+  // order belongs to, when it's a walk-in/dine-in order rather than Room
+  // Service. Mutually informative with roomId, never both meaningfully set
+  // at once in practice, but not DB-enforced as exclusive (same relaxed
+  // stance as roomId/guestName already had).
+  restaurantTableId   String?
   // The specific stay this order's charges belong to, so a checkout
   // folio can query directly instead of guessing from room + date range.
   // Nullable and never backfilled for historical rows â€” set automatically
   // at creation time from whichever reservation currently has that room
   // checked in, when one exists.
-  reservationId    String?
-  guestName        String
-  status           KitchenOrderStatus @default(PENDING)
-  notes            String?
+  reservationId       String?
+  guestName           String
+  // Restaurant Business Unit Program, Phase 12 — optional, standalone-
+  // capable link to a real customer identity (Guest carries only
+  // tenantId, no Accommodation dependency — see Guest's own comment).
+  // guestName stays required and independent (the snapshot every other
+  // order-line field in this schema already follows) so a pure anonymous
+  // walk-in with no phone given works exactly as before this field
+  // existed — linking a Guest is opt-in, never required.
+  guestId             String?
+  // Set when this order is how a confirmed table reservation actually
+  // got seated — restaurantReservationService.ts transitions that
+  // reservation to SEATED the moment an order referencing it is created.
+  // Independent of restaurantTableId/guestId above: a walk-in order has
+  // neither this nor a prior reservation at all.
+  tableReservationId  String?
+  status              KitchenOrderStatus @default(PENDING)
+  orderType           KitchenOrderType   @default(DINE_IN)
+  notes               String?
+  // Restaurant Business Unit Program, Phase 3 — an order-level discount
+  // (set once, via applyKitchenOrderDiscount), not a per-payment one. A
+  // bill can be settled across several payments (split payment); the
+  // discount has to apply to the bill as a whole, not be re-appliable on
+  // every individual payment call. Payment.discountAmount/etc (added
+  // Phase 2) is a snapshot of these same values at the moment each
+  // payment was recorded, for that payment's own audit trail.
+  discountAmount      Decimal            @default(0) @db.Decimal(10, 2)
+  discountReason      String?
+  discountedByStaffId String?
+  discountedAt        DateTime?
+  // A void reverses a DELIVERED/PAID order after the fact — see
+  // VOIDED's own comment on KitchenOrderStatus above.
+  voidReason          String?
+  voidedByStaffId     String?
+  voidedAt            DateTime?
+  // Phase D2 (Restaurant/Kitchen unification) — who actually took/placed
+  // this order, resolved from the acting staff member at creation time via
+  // resolveStaffIdForUser, same convention as BarOrder.staffId. Distinct
+  // from assignedToStaffId below (who's working the ticket in the kitchen).
+  takenByStaffId      String?
   // Phase D3 â€” same optional work-allocation as
-  // GuestServiceRequest.assignedToUserId; unset means anyone on kitchen
-  // staff can work the ticket, matching today's behavior.
-  assignedToUserId String?
-  createdAt        DateTime           @default(now())
+  // GuestServiceRequest.assignedToStaffId; unset means anyone on kitchen
+  // staff can work the ticket, matching today's behavior. Phase D3.1 â€”
+  // retargeted from User to Staff.
+  assignedToStaffId   String?
+  createdAt           DateTime           @default(now())
 
-  tenant         Tenant             @relation(fields: [tenantId], references: [id])
-  property       Property           @relation(fields: [propertyId], references: [id])
-  room           Room?              @relation(fields: [roomId], references: [id])
-  reservation    Reservation?       @relation(fields: [reservationId], references: [id])
-  assignedToUser User?              @relation("KitchenOrderAssignee", fields: [assignedToUserId], references: [id])
-  items          KitchenOrderItem[]
+  tenant                 Tenant                        @relation(fields: [tenantId], references: [id])
+  property               Property                      @relation(fields: [propertyId], references: [id])
+  room                   Room?                         @relation(fields: [roomId], references: [id])
+  restaurantTable        RestaurantTable?              @relation(fields: [restaurantTableId], references: [id])
+  reservation            Reservation?                  @relation(fields: [reservationId], references: [id])
+  guest                  Guest?                        @relation(fields: [guestId], references: [id])
+  tableReservation       RestaurantTableReservation?   @relation(fields: [tableReservationId], references: [id])
+  takenByStaff           Staff?                        @relation("KitchenOrderTakenBy", fields: [takenByStaffId], references: [id])
+  assignedToStaff        Staff?                        @relation("KitchenOrderAssignee", fields: [assignedToStaffId], references: [id])
+  discountedByStaff      Staff?                        @relation("KitchenOrderDiscountedBy", fields: [discountedByStaffId], references: [id])
+  voidedByStaff          Staff?                        @relation("KitchenOrderVoidedBy", fields: [voidedByStaffId], references: [id])
+  items                  KitchenOrderItem[]
+  ingredientConsumptions KitchenOrderItemConsumption[]
 
   @@index([tenantId])
+  @@index([tenantId, propertyId])
   @@map("kitchen_orders")
 }
 
@@ -972,19 +1372,74 @@ model KitchenOrderItem {
   id             String  @id @default(cuid())
   tenantId       String
   kitchenOrderId String
-  menuItemId     String
+  // Restaurant Business Unit Program, Phase 2 — exactly one of
+  // menuItemId/comboId is set per line (enforced in kitchenService.ts,
+  // not the DB — Postgres has no portable "exactly one of two nullable
+  // FKs" constraint short of a trigger, and this matches the codebase's
+  // existing convention of enforcing this class of invariant in the
+  // service layer, e.g. RoomPropertyMismatchError). A combo line has no
+  // single MenuItem — see Combo/ComboComponent and
+  // KitchenOrderItemComboSelection below.
+  menuItemId     String?
+  comboId        String?
+  // Snapshot of Combo.name at order time, same reasoning as unitPrice
+  // below — mirrors menuItem (a live relation) for the combo case, where
+  // there's no live relation to fall back on for display once a combo is
+  // renamed or deleted later.
+  comboName      String?
+  // Which ItemVariant was selected, if the item/combo-slot has variants
+  // (e.g. Pizza Small/Medium/Large) — null means no variant applies.
+  // variantName is a snapshot for the same reason comboName is: a later
+  // rename must never change what a past order says was ordered.
+  variantId      String?
+  variantName    String?
+  // Restaurant Business Unit Program, Phase 5 — which station preps this
+  // line, snapshotted from the menu item's station at order time (a later
+  // re-assignment of the item to a different station must never rewrite
+  // where an already-placed order was routed). Never set for a combo line
+  // — a combo can bundle items from several stations, so routing it as a
+  // whole to one station would be wrong; kitchenRoutes.ts's station view
+  // just shows combo lines under every station instead.
+  stationId      String?
+  stationName    String?
   quantity       Int
-  // The menu item's price at the moment this order was placed â€” folio
-  // charges are computed from this, never from MenuItem.price live, so a
-  // later menu price change never silently re-prices a past order.
+  // The item's (or combo's) price at the moment this order was placed —
+  // folio charges are computed from this, never from MenuItem.price/
+  // Combo.price/ItemVariant.priceOverride live, so a later price change
+  // never silently re-prices a past order.
   unitPrice      Decimal @db.Decimal(10, 2)
 
-  kitchenOrder KitchenOrder             @relation(fields: [kitchenOrderId], references: [id])
-  menuItem     MenuItem                 @relation(fields: [menuItemId], references: [id])
-  options      KitchenOrderItemOption[]
+  kitchenOrder           KitchenOrder                     @relation(fields: [kitchenOrderId], references: [id])
+  menuItem               MenuItem?                        @relation(fields: [menuItemId], references: [id])
+  combo                  Combo?                           @relation(fields: [comboId], references: [id])
+  options                KitchenOrderItemOption[]
+  comboSelections        KitchenOrderItemComboSelection[]
+  ingredientConsumptions KitchenOrderItemConsumption[]
 
   @@index([tenantId])
   @@map("kitchen_order_items")
+}
+
+// Which real item (and variant, if any) fulfilled each slot of a combo
+// line — e.g. "Burger Combo" resolves to Burger + Fries + Coke (Large).
+// Snapshotted the same way KitchenOrderItemOption is: itemName/
+// variantName are copied at order time, not a live join, so a later menu
+// change never rewrites what a past combo order actually contained.
+model KitchenOrderItemComboSelection {
+  id                 String  @id @default(cuid())
+  tenantId           String
+  kitchenOrderItemId String
+  itemType           String
+  itemId             String
+  itemName           String
+  variantId          String?
+  variantName        String?
+  quantity           Int     @default(1)
+
+  kitchenOrderItem KitchenOrderItem @relation(fields: [kitchenOrderItemId], references: [id])
+
+  @@index([kitchenOrderItemId])
+  @@map("kitchen_order_item_combo_selections")
 }
 
 // One selected option on one order line â€” name and priceDelta are a
@@ -1003,6 +1458,188 @@ model KitchenOrderItemOption {
 
   @@index([tenantId])
   @@map("kitchen_order_item_options")
+}
+
+// --- Shared Pricing Infrastructure (Restaurant Business Unit Program,
+// Phase 2) ---
+// Built as genuinely shared, not Restaurant-only: any catalog item in any
+// Business Unit can have variants or appear inside a combo via the
+// polymorphic (itemType, itemId) pair below — the same "one shared
+// concept, many owner types" convention Payment.referenceType/referenceId
+// and MediaAsset.category/linkedToId already use in this codebase, chosen
+// over a hard FK per catalog specifically so Bar/Coffee Shop/Spa/etc. can
+// adopt these tables later with zero schema change. itemType values in
+// use today: "menu_item" (Kitchen/Restaurant's MenuItem). Deliberately
+// NOT attempting in this same pass: consolidating Kitchen's existing
+// per-item MenuItemOptionGroup, Coffee Shop's existing reusable
+// CoffeeShopModifierGroup library, and Bar's total absence of a modifier
+// concept into one shared modifier library — that is real, identified
+// technical debt (three incompatible modifier architectures, see the
+// Phase 0 audit), but migrating two already-shipped Business Units' live
+// order data in the same pass as new schema is unnecessary regression
+// risk; it's a deferred, explicitly-tracked follow-up, not an oversight.
+
+model ItemVariant {
+  id              String   @id @default(cuid())
+  tenantId        String
+  propertyId      String
+  itemType        String
+  itemId          String
+  name            String
+  // Absolute price for this variant — not a delta on top of some other
+  // base price, unlike MenuItemOption.priceDelta. A variant (Small/
+  // Medium/Large) genuinely has its own price, cost, and SKU; forcing it
+  // through a "base + delta" shape is exactly the mismodeling the Phase 0
+  // audit flagged.
+  priceOverride   Decimal  @db.Decimal(10, 2)
+  costOverride    Decimal? @db.Decimal(10, 2)
+  sku             String?
+  prepTimeMinutes Int?
+  isActive        Boolean  @default(true)
+  // The variant pre-selected when an item has variants but staff/guest
+  // hasn't picked one explicitly (e.g. a POS quick-add flow). Exactly one
+  // variant per item should be the default — enforced in the service
+  // layer, not the DB (same reasoning as KitchenOrderItem's
+  // exactly-one-of-menuItemId/comboId above).
+  isDefault       Boolean  @default(false)
+  displayOrder    Int      @default(0)
+  createdAt       DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@index([tenantId, itemType, itemId])
+  @@index([tenantId, propertyId])
+  @@map("item_variants")
+}
+
+model Combo {
+  id             String   @id @default(cuid())
+  tenantId       String
+  propertyId     String
+  businessUnitId String
+  name           String
+  description    String?
+  // Fixed combo price — deliberately not derived from summing components
+  // live (a combo is priced as a bundle, usually below the sum of its
+  // parts; recomputing it from current component prices would silently
+  // change a combo's price every time an ingredient item's price moves).
+  price          Decimal  @db.Decimal(10, 2)
+  isActive       Boolean  @default(true)
+  isGuestVisible Boolean  @default(true)
+  displayOrder   Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id])
+  property   Property           @relation(fields: [propertyId], references: [id])
+  components ComboComponent[]
+  orderItems KitchenOrderItem[]
+
+  @@index([tenantId, propertyId])
+  @@map("combos")
+}
+
+// One slot in a combo, resolved to a specific catalog item (and,
+// optionally, a specific variant of it) — e.g. "Burger Combo" = 1x Burger
+// + 1x Fries + 1x Soda is three ComboComponent rows. Rows sharing the same
+// choiceGroupId are alternatives for one slot (e.g. "Soda OR Juice") —
+// exactly one of them is picked per order; a row with choiceGroupId null
+// is fixed/mandatory, no choice involved.
+model ComboComponent {
+  id            String  @id @default(cuid())
+  tenantId      String
+  comboId       String
+  itemType      String
+  itemId        String
+  variantId     String?
+  quantity      Int     @default(1)
+  choiceGroupId String?
+  displayOrder  Int     @default(0)
+
+  combo Combo @relation(fields: [comboId], references: [id])
+
+  @@index([comboId])
+  @@index([tenantId])
+  @@map("combo_components")
+}
+
+// Restaurant Business Unit Program, Phase 11 (inventory/recipe
+// integration) — how many units of one InventoryItem one serving of a
+// catalog item actually uses (e.g. "Grilled Chicken" = 0.3 kg of
+// "Chicken Breast"). Polymorphic (itemType, itemId) rather than a hard FK
+// to MenuItem, for the same reason ItemVariant/ComboComponent already are
+// — so Bar/Coffee Shop drinks can adopt recipes later with zero schema
+// change. itemType values in use today: "menu_item". Deliberately scoped
+// to plain menu-item lines only, not combo lines (a combo's true
+// ingredient cost is the sum of its resolved components' own recipes,
+// each already tracked here individually — recursing through a combo at
+// consumption time is real complexity deferred for a later pass, the
+// same call already made for combo lines and kitchen station routing).
+// propertyId is required (not derived transitively) so a recipe can be
+// validated against its InventoryItem's own propertyId at write time —
+// see RecipePropertyMismatchError in recipeService.ts — the same
+// property-isolation discipline ItemVariant/Combo already follow.
+model RecipeIngredient {
+  id              String   @id @default(cuid())
+  tenantId        String
+  propertyId      String
+  itemType        String
+  itemId          String
+  inventoryItemId String
+  // Quantity of the InventoryItem's own unit consumed per one serving of
+  // the catalog item — e.g. inventoryItem.unit = "kg", quantityPerUnit =
+  // 0.3 means one Grilled Chicken consumes 0.3 kg per order.
+  quantityPerUnit Decimal  @db.Decimal(10, 3)
+  createdAt       DateTime @default(now())
+
+  tenant        Tenant        @relation(fields: [tenantId], references: [id])
+  property      Property      @relation(fields: [propertyId], references: [id])
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+
+  @@unique([itemType, itemId, inventoryItemId])
+  @@index([tenantId, propertyId])
+  @@index([itemType, itemId])
+  @@map("recipe_ingredients")
+}
+
+// One line of the audit trail explaining exactly what a specific
+// KitchenOrderItem consumed from Inventory (and, if the order was later
+// cancelled/voided, that the consumption was reversed) — snapshotted at
+// consumption time (inventoryItemName/unit), same "never a live join
+// later" convention as every other order-line snapshot field in this
+// schema, since a later Inventory rename must never rewrite what a past
+// order's consumption record says. kitchenOrderId is denormalized
+// alongside kitchenOrderItemId purely so cancelOrder/voidKitchenOrder's
+// reversal can query "every consumption row for this order" directly,
+// without joining through kitchen_order_items.
+model KitchenOrderItemConsumption {
+  id                 String    @id @default(cuid())
+  tenantId           String
+  kitchenOrderId     String
+  kitchenOrderItemId String
+  inventoryItemId    String
+  inventoryItemName  String
+  unit               String
+  // Always positive — the amount consumed. Reversal (see reversedAt)
+  // credits this same quantity back rather than storing a second signed
+  // row, so "how much did this order line ever consume" stays a single
+  // unambiguous number.
+  quantity           Decimal   @db.Decimal(10, 3)
+  // Set once this row's consumption has been credited back to stock
+  // (order cancelled or voided) — null means still in effect. Guards
+  // against double-reversal even though the KitchenOrder state machine
+  // already makes cancel/void unreachable twice for the same order.
+  reversedAt         DateTime?
+  createdAt          DateTime  @default(now())
+
+  tenant           Tenant           @relation(fields: [tenantId], references: [id])
+  kitchenOrder     KitchenOrder     @relation(fields: [kitchenOrderId], references: [id])
+  kitchenOrderItem KitchenOrderItem @relation(fields: [kitchenOrderItemId], references: [id])
+  inventoryItem    InventoryItem    @relation(fields: [inventoryItemId], references: [id])
+
+  @@index([tenantId])
+  @@index([kitchenOrderId])
+  @@map("kitchen_order_item_consumptions")
 }
 
 // --- Laundry ---
@@ -1068,37 +1705,38 @@ enum MaintenanceStatus {
 }
 
 model MaintenanceTask {
-  id               String              @id @default(cuid())
-  tenantId         String
-  propertyId       String
+  id                String              @id @default(cuid())
+  tenantId          String
+  propertyId        String
   // Nullable â€” many real maintenance issues aren't about any one room at
   // all (a broken generator, a leaking roof over the lobby, a pool pump).
-  roomId           String?
-  category         MaintenanceCategory @default(OTHER)
-  priority         MaintenancePriority @default(MEDIUM)
-  status           MaintenanceStatus   @default(REPORTED)
-  description      String
-  cost             Decimal?            @db.Decimal(10, 2)
-  resolutionNotes  String?
-  resolvedAt       DateTime?
+  roomId            String?
+  category          MaintenanceCategory @default(OTHER)
+  priority          MaintenancePriority @default(MEDIUM)
+  status            MaintenanceStatus   @default(REPORTED)
+  description       String
+  cost              Decimal?            @db.Decimal(10, 2)
+  resolutionNotes   String?
+  resolvedAt        DateTime?
   // Preventive maintenance: when set, completing this task creates its own
   // successor dated recurAfterDays later â€” a recurring AC service or
   // fire-extinguisher check that shouldn't depend on a person remembering
   // to log the next one by hand. nextDueAt is only ever set on the
   // successor task itself (its own createdAt + recurAfterDays), so a
   // maintenance calendar view can sort/filter on it directly.
-  isRecurring      Boolean             @default(false)
-  recurAfterDays   Int?
-  nextDueAt        DateTime?
-  reportedByUserId String?
-  assignedToUserId String?
-  createdAt        DateTime            @default(now())
+  isRecurring       Boolean             @default(false)
+  recurAfterDays    Int?
+  nextDueAt         DateTime?
+  // Phase D3.1 â€” retargeted from User to Staff (see Staff model's comment).
+  reportedByStaffId String?
+  assignedToStaffId String?
+  createdAt         DateTime            @default(now())
 
   tenant     Tenant   @relation(fields: [tenantId], references: [id])
   property   Property @relation(fields: [propertyId], references: [id])
   room       Room?    @relation(fields: [roomId], references: [id])
-  reportedBy User?    @relation("MaintenanceReporter", fields: [reportedByUserId], references: [id])
-  assignedTo User?    @relation("MaintenanceAssignee", fields: [assignedToUserId], references: [id])
+  reportedBy Staff?   @relation("MaintenanceReporter", fields: [reportedByStaffId], references: [id])
+  assignedTo Staff?   @relation("MaintenanceAssignee", fields: [assignedToStaffId], references: [id])
 
   @@index([tenantId])
   @@map("maintenance_tasks")
@@ -1217,18 +1855,32 @@ enum PurchaseOrderStatus {
 }
 
 model PurchaseOrder {
-  id          String              @id @default(cuid())
-  tenantId    String
-  propertyId  String
-  supplierId  String
-  description String
-  amount      Decimal             @db.Decimal(10, 2)
-  status      PurchaseOrderStatus @default(REQUESTED)
-  createdAt   DateTime            @default(now())
+  id              String              @id @default(cuid())
+  tenantId        String
+  propertyId      String
+  supplierId      String
+  description     String
+  amount          Decimal             @db.Decimal(10, 2)
+  status          PurchaseOrderStatus @default(REQUESTED)
+  // Restaurant Business Unit Program, Phase 11 (inventory/recipe
+  // integration) — both optional, both null for every PO that predates
+  // this field (a free-text-only order with no stock effect, exactly
+  // today's behavior). When both are set, markReceived auto-credits this
+  // quantity onto the linked InventoryItem via the same recordMovement
+  // choke point manual "Receive stock" already uses, instead of staff
+  // double-entering what a PO's own receipt already says arrived.
+  // Deliberately kept single-item (not a line-items table) — this
+  // PurchaseOrder shape has always been one flat description+amount per
+  // order; a real multi-line PO system is a larger, separate redesign,
+  // not attempted in this pass.
+  inventoryItemId String?
+  quantity        Decimal?            @db.Decimal(10, 2)
+  createdAt       DateTime            @default(now())
 
-  tenant   Tenant   @relation(fields: [tenantId], references: [id])
-  property Property @relation(fields: [propertyId], references: [id])
-  supplier Supplier @relation(fields: [supplierId], references: [id])
+  tenant        Tenant         @relation(fields: [tenantId], references: [id])
+  property      Property       @relation(fields: [propertyId], references: [id])
+  supplier      Supplier       @relation(fields: [supplierId], references: [id])
+  inventoryItem InventoryItem? @relation(fields: [inventoryItemId], references: [id])
 
   @@index([tenantId])
   @@map("purchase_orders")
@@ -1260,6 +1912,13 @@ enum InventoryDepartment {
   KITCHEN
   LAUNDRY
   FRONT_DESK
+  // EPIC 1 gap-closure — Bar and Coffee Shop recipe consumption
+  // (consumeRecipeIngredientsForBarOrderItems /
+  // …ForCoffeeShopOrderItems) previously had no correct value to tag
+  // movements with and fell back to OTHER, which made per-department
+  // inventory reporting undercount both.
+  BAR
+  COFFEE_SHOP
   OTHER
 }
 
@@ -1282,12 +1941,28 @@ model InventoryItem {
   parLevel        Decimal           @default(0) @db.Decimal(10, 2)
   reorderQuantity Decimal?          @db.Decimal(10, 2)
   supplierId      String?
+  // EPIC 1 gap-closure — which Business Unit this stock item belongs to
+  // ("restaurant"/"bar"/"coffee_shop"/etc., same free-string convention
+  // as Combo.businessUnitId, not an FK to the BusinessUnitInstallation
+  // registry). Nullable and unbackfilled on purpose: every pre-existing
+  // row (Housekeeping/Laundry/Front Desk items predate this concept
+  // entirely and aren't owned by an F&B Business Unit the way a bag of
+  // coffee beans is) stays valid with no backfill needed, same
+  // "genuinely additive" discipline as every other Phase D migration.
+  // A null value means "shared/ungrouped stock," same as before this
+  // column existed.
+  businessUnitId  String?
   createdAt       DateTime          @default(now())
 
-  tenant    Tenant              @relation(fields: [tenantId], references: [id])
-  property  Property            @relation(fields: [propertyId], references: [id])
-  supplier  Supplier?           @relation(fields: [supplierId], references: [id])
-  movements InventoryMovement[]
+  tenant                 Tenant                           @relation(fields: [tenantId], references: [id])
+  property               Property                         @relation(fields: [propertyId], references: [id])
+  supplier               Supplier?                        @relation(fields: [supplierId], references: [id])
+  movements              InventoryMovement[]
+  recipeUses             RecipeIngredient[]
+  consumptions           KitchenOrderItemConsumption[]
+  barConsumptions        BarOrderItemConsumption[]
+  coffeeShopConsumptions CoffeeShopOrderItemConsumption[]
+  purchaseOrders         PurchaseOrder[]
 
   @@index([tenantId])
   @@map("inventory_items")
@@ -1347,7 +2022,7 @@ model StaffShift {
   id         String                @id @default(cuid())
   tenantId   String
   propertyId String
-  userId     String
+  staffId    String
   date       DateTime              @db.Date
   period     ShiftPeriod
   status     ShiftAttendanceStatus @default(SCHEDULED)
@@ -1371,11 +2046,11 @@ model StaffShift {
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id])
   property Property @relation(fields: [propertyId], references: [id])
-  user     User     @relation(fields: [userId], references: [id])
+  staff    Staff    @relation(fields: [staffId], references: [id])
 
   // The same person can't be scheduled twice for the same period on the
   // same day â€” a real double-booking, not a legitimate edge case to allow.
-  @@unique([userId, date, period])
+  @@unique([staffId, date, period])
   @@index([tenantId, propertyId, date])
   @@map("staff_shifts")
 }
@@ -1401,26 +2076,26 @@ enum LeaveStatus {
 }
 
 model LeaveRequest {
-  id               String      @id @default(cuid())
-  tenantId         String
-  propertyId       String
-  userId           String
-  type             LeaveType
-  startDate        DateTime    @db.Date
-  endDate          DateTime    @db.Date
-  reason           String?
-  status           LeaveStatus @default(PENDING)
-  approvedByUserId String?
-  decidedAt        DateTime?
-  createdAt        DateTime    @default(now())
+  id                String      @id @default(cuid())
+  tenantId          String
+  propertyId        String
+  staffId           String
+  type              LeaveType
+  startDate         DateTime    @db.Date
+  endDate           DateTime    @db.Date
+  reason            String?
+  status            LeaveStatus @default(PENDING)
+  approvedByStaffId String?
+  decidedAt         DateTime?
+  createdAt         DateTime    @default(now())
 
-  tenant     Tenant   @relation(fields: [tenantId], references: [id])
-  property   Property @relation(fields: [propertyId], references: [id])
-  user       User     @relation("LeaveRequester", fields: [userId], references: [id])
-  approvedBy User?    @relation("LeaveApprover", fields: [approvedByUserId], references: [id])
+  tenant          Tenant   @relation(fields: [tenantId], references: [id])
+  property        Property @relation(fields: [propertyId], references: [id])
+  staff           Staff    @relation("LeaveRequester", fields: [staffId], references: [id])
+  approvedByStaff Staff?   @relation("LeaveApprover", fields: [approvedByStaffId], references: [id])
 
   @@index([tenantId, propertyId])
-  @@index([userId])
+  @@index([staffId])
   @@map("leave_requests")
 }
 
@@ -1791,13 +2466,18 @@ model FooterContent {
 }
 
 // --- Restaurant Business Unit (EPIC 2 Phase 1) ---
-// Every model below is tenantId-only â€” deliberately no propertyId anywhere,
-// the strongest available guarantee that Restaurant never depends on
-// Accommodation/Property. Named with a Restaurant prefix specifically to
-// stay distinct from the pre-existing MenuItem/KitchenOrder models (the
-// Room Service system â€” property-scoped, reservation-gated, a genuinely
-// different domain, left untouched) and as a naming discipline every
-// future Business Unit's own domain models should follow.
+// Every model below carries a required propertyId directly (Phase D2's
+// property_boundary_business_units migration, mirroring Room's own
+// precedent) — NOT tenantId-only, despite what an earlier version of this
+// comment claimed. The actual "no dependency on Accommodation" guarantee
+// comes from Property itself being a plain physical-location concept, not
+// an Accommodation-specific one (Property CRUD is mounted always-on,
+// ungated by any Business Unit — see accommodationPropertyRoutes.ts).
+// Named with a Restaurant prefix specifically to stay distinct from the
+// pre-existing MenuItem/KitchenOrder models (the Room Service system —
+// property-scoped, reservation-gated, a genuinely different domain, left
+// untouched) and as a naming discipline every future Business Unit's own
+// domain models should follow.
 
 model RestaurantDiningArea {
   id           String   @id @default(cuid())
@@ -1849,63 +2529,75 @@ model RestaurantTable {
   displayOrder Int                   @default(0)
   createdAt    DateTime              @default(now())
 
-  tenant     Tenant               @relation(fields: [tenantId], references: [id])
-  property   Property             @relation(fields: [propertyId], references: [id])
-  diningArea RestaurantDiningArea @relation(fields: [diningAreaId], references: [id])
+  tenant       Tenant                       @relation(fields: [tenantId], references: [id])
+  property     Property                     @relation(fields: [propertyId], references: [id])
+  diningArea   RestaurantDiningArea         @relation(fields: [diningAreaId], references: [id])
+  // Phase D2 (Restaurant/Kitchen unification) — every KitchenOrder seated
+  // at this table (walk-in/dine-in orders only; Room Service orders never
+  // set this).
+  orders       KitchenOrder[]
+  reservations RestaurantTableReservation[]
 
   @@unique([diningAreaId, name])
   @@index([tenantId, propertyId])
   @@map("restaurant_tables")
 }
 
-model RestaurantMenuCategory {
-  id             String   @id @default(cuid())
-  tenantId       String
-  propertyId     String
-  name           String
-  description    String?
-  displayOrder   Int      @default(0)
-  isActive       Boolean  @default(true)
-  // Whole category hidden from the Guest Portal's read-only menu (e.g.
-  // "Staff Meals") even while still visible/usable in the staff dashboard.
-  isGuestVisible Boolean  @default(true)
-  createdAt      DateTime @default(now())
-
-  tenant   Tenant               @relation(fields: [tenantId], references: [id])
-  property Property             @relation(fields: [propertyId], references: [id])
-  items    RestaurantMenuItem[]
-
-  @@index([tenantId, propertyId])
-  @@map("restaurant_menu_categories")
+// Restaurant Business Unit Program, Phase 12 — a real future-dated
+// booking, distinct from RestaurantTable.status's RESERVED value (which
+// stays exactly what its own comment already says: a manual, live "what's
+// the table doing right now" flag staff toggle directly, untouched by
+// this model). A table's floor status and its reservation book are two
+// separate concerns on purpose — creating a reservation for next Friday
+// doesn't and shouldn't flip today's live status.
+//
+// Double-booking prevention reuses the exact mechanism Reservation
+// (rooms) and FacilityBooking already use — Postgres EXCLUDE USING gist
+// over (tableId, tsrange(startsAt, endsAt)), restricted to CONFIRMED rows
+// so a cancelled reservation frees the slot. A restaurant table, like a
+// room, genuinely cannot seat two different parties at once for the same
+// window — this is a real physical constraint, not just a convenience
+// one, so the hard DB-level guarantee is the correct tool here (matching
+// this project's own "database-level guarantee over application-layer
+// checks" decision — see CLAUDE.md), not a softer advisory check.
+enum RestaurantTableReservationStatus {
+  CONFIRMED
+  SEATED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
 }
 
-model RestaurantMenuItem {
-  id             String   @id @default(cuid())
-  tenantId       String
-  propertyId     String
-  categoryId     String
-  name           String
-  description    String?
-  price          Decimal  @db.Decimal(10, 2)
-  // In/out of the menu configuration entirely (an Owner archiving an item).
-  isActive       Boolean  @default(true)
-  // Day-to-day "we're out of this today" â€” operational, never deletes the
-  // item or removes it from the menu configuration.
-  isAvailable    Boolean  @default(true)
-  // Shown to guests via the Guest Portal once Restaurant AND Accommodation
-  // are both installed and ACTIVE (see restaurantMenuService.listGuestVisibleMenu).
-  // Effective guest visibility also requires the parent category's own
-  // isActive/isGuestVisible â€” computed in the service layer, not stored here.
-  isGuestVisible Boolean  @default(true)
-  displayOrder   Int      @default(0)
-  createdAt      DateTime @default(now())
+model RestaurantTableReservation {
+  id         String                           @id @default(cuid())
+  tenantId   String
+  propertyId String
+  tableId    String
+  // Optional — a reservation taken over the phone from a first-time
+  // caller has no Guest row until a phone number is given; when one is,
+  // restaurantReservationService.ts resolves it through the same
+  // findOrCreateGuest helper Accommodation's own booking flow already
+  // uses, so a repeat customer is one Guest row every booking type
+  // points to, not a name string duplicated per module.
+  guestId    String?
+  guestName  String
+  phone      String?
+  partySize  Int
+  startsAt   DateTime
+  endsAt     DateTime
+  status     RestaurantTableReservationStatus @default(CONFIRMED)
+  notes      String?
+  createdAt  DateTime                         @default(now())
 
-  tenant   Tenant                 @relation(fields: [tenantId], references: [id])
-  property Property               @relation(fields: [propertyId], references: [id])
-  category RestaurantMenuCategory @relation(fields: [categoryId], references: [id])
+  tenant   Tenant          @relation(fields: [tenantId], references: [id])
+  property Property        @relation(fields: [propertyId], references: [id])
+  table    RestaurantTable @relation(fields: [tableId], references: [id])
+  guest    Guest?          @relation(fields: [guestId], references: [id])
+  orders   KitchenOrder[]
 
   @@index([tenantId, propertyId])
-  @@map("restaurant_menu_items")
+  @@index([tableId, startsAt])
+  @@map("restaurant_table_reservations")
 }
 
 // --- Spa & Wellness Business Unit (EPIC 3 Phase 1) ---
@@ -2097,7 +2789,7 @@ model SpaAppointment {
   treatment SpaTreatment      @relation(fields: [treatmentId], references: [id])
   therapist SpaTherapist?     @relation(fields: [therapistId], references: [id])
   room      SpaTreatmentRoom? @relation(fields: [roomId], references: [id])
-  staff     User?             @relation("SpaAppointmentStaff", fields: [staffId], references: [id])
+  staff     Staff?            @relation("SpaAppointmentStaff", fields: [staffId], references: [id])
 
   @@index([tenantId, propertyId])
   @@map("spa_appointments")
@@ -2305,7 +2997,7 @@ model ConferenceBooking {
   property             Property                        @relation(fields: [propertyId], references: [id])
   venue                ConferenceVenue                 @relation(fields: [venueId], references: [id])
   seatingConfiguration ConferenceSeatingConfiguration? @relation(fields: [seatingConfigurationId], references: [id])
-  staff                User?                           @relation("ConferenceBookingStaff", fields: [staffId], references: [id])
+  staff                Staff?                          @relation("ConferenceBookingStaff", fields: [staffId], references: [id])
 
   @@index([tenantId, propertyId])
   @@map("conference_bookings")
@@ -2462,32 +3154,48 @@ model CoffeeShopMenuItemModifierGroup {
 // selections — CoffeeShopOrderItemModifier is that snapshot, validated
 // against CoffeeShopMenuItemModifierGroup's minSelect/maxSelect at
 // order-creation time, never a live FK back to CoffeeShopModifier.
+// Coffee Shop/Cafeteria operational-completeness pass — same VOIDED
+// reversal state as Bar/Kitchen, copied for the identical reasoning
+// (see KitchenOrderStatus's own comment).
 enum CoffeeShopOrderStatus {
   OPEN
   PREPARING
   SERVED
   PAID
+  VOIDED
   CANCELLED
 }
 
 model CoffeeShopOrder {
-  id            String                @id @default(cuid())
-  tenantId      String
-  propertyId    String
-  counterId     String?
-  seatingAreaId String?
-  guestName     String?
-  staffId       String?
-  status        CoffeeShopOrderStatus @default(OPEN)
-  notes         String?
-  createdAt     DateTime              @default(now())
+  id                  String                @id @default(cuid())
+  tenantId            String
+  propertyId          String
+  counterId           String?
+  seatingAreaId       String?
+  guestName           String?
+  guestId             String?
+  staffId             String?
+  status              CoffeeShopOrderStatus @default(OPEN)
+  notes               String?
+  discountAmount      Decimal               @default(0) @db.Decimal(10, 2)
+  discountReason      String?
+  discountedByStaffId String?
+  discountedAt        DateTime?
+  voidReason          String?
+  voidedByStaffId     String?
+  voidedAt            DateTime?
+  createdAt           DateTime              @default(now())
 
-  tenant      Tenant                 @relation(fields: [tenantId], references: [id])
-  property    Property               @relation(fields: [propertyId], references: [id])
-  counter     CoffeeShopCounter?     @relation(fields: [counterId], references: [id])
-  seatingArea CoffeeShopSeatingArea? @relation(fields: [seatingAreaId], references: [id])
-  staff       User?                  @relation("CoffeeShopOrderStaff", fields: [staffId], references: [id])
-  items       CoffeeShopOrderItem[]
+  tenant                 Tenant                           @relation(fields: [tenantId], references: [id])
+  property               Property                         @relation(fields: [propertyId], references: [id])
+  counter                CoffeeShopCounter?               @relation(fields: [counterId], references: [id])
+  seatingArea            CoffeeShopSeatingArea?           @relation(fields: [seatingAreaId], references: [id])
+  guest                  Guest?                           @relation(fields: [guestId], references: [id])
+  staff                  Staff?                           @relation("CoffeeShopOrderStaff", fields: [staffId], references: [id])
+  discountedByStaff      Staff?                           @relation("CoffeeShopOrderDiscountedBy", fields: [discountedByStaffId], references: [id])
+  voidedByStaff          Staff?                           @relation("CoffeeShopOrderVoidedBy", fields: [voidedByStaffId], references: [id])
+  items                  CoffeeShopOrderItem[]
+  ingredientConsumptions CoffeeShopOrderItemConsumption[]
 
   @@index([tenantId, propertyId])
   @@map("coffee_shop_orders")
@@ -2498,17 +3206,47 @@ model CoffeeShopOrderItem {
   tenantId          String
   coffeeShopOrderId String
   menuItemId        String
+  variantId         String?
+  variantName       String?
   quantity          Int     @default(1)
   // Price snapshot at order time, same convention as
   // KitchenOrderItem.unitPrice/BarOrderItem.unitPrice.
   unitPrice         Decimal @db.Decimal(10, 2)
 
-  order     CoffeeShopOrder               @relation(fields: [coffeeShopOrderId], references: [id])
-  menuItem  CoffeeShopMenuItem            @relation(fields: [menuItemId], references: [id])
-  modifiers CoffeeShopOrderItemModifier[]
+  order        CoffeeShopOrder                  @relation(fields: [coffeeShopOrderId], references: [id])
+  menuItem     CoffeeShopMenuItem               @relation(fields: [menuItemId], references: [id])
+  modifiers    CoffeeShopOrderItemModifier[]
+  consumptions CoffeeShopOrderItemConsumption[]
 
   @@index([tenantId])
   @@map("coffee_shop_order_items")
+}
+
+// The Coffee Shop counterpart of KitchenOrderItemConsumption/
+// BarOrderItemConsumption — see KitchenOrderItemConsumption's own schema
+// comment for the full reasoning. itemType "coffee_shop_menu_item" is
+// what RecipeIngredient rows for a coffee shop item's recipe are keyed on
+// (e.g. a Latte = 18g coffee beans + 200ml milk).
+model CoffeeShopOrderItemConsumption {
+  id                    String    @id @default(cuid())
+  tenantId              String
+  coffeeShopOrderId     String
+  coffeeShopOrderItemId String
+  inventoryItemId       String
+  inventoryItemName     String
+  unit                  String
+  quantity              Decimal   @db.Decimal(10, 3)
+  reversedAt            DateTime?
+  createdAt             DateTime  @default(now())
+
+  tenant              Tenant              @relation(fields: [tenantId], references: [id])
+  coffeeShopOrder     CoffeeShopOrder     @relation(fields: [coffeeShopOrderId], references: [id])
+  coffeeShopOrderItem CoffeeShopOrderItem @relation(fields: [coffeeShopOrderItemId], references: [id])
+  inventoryItem       InventoryItem       @relation(fields: [inventoryItemId], references: [id])
+
+  @@index([tenantId])
+  @@index([coffeeShopOrderId])
+  @@map("coffee_shop_order_item_consumptions")
 }
 
 model CoffeeShopOrderItemModifier {
@@ -2651,53 +3389,113 @@ model BarDrink {
 // per-domain-model convention (MaintenanceTask, LostFoundItem,
 // KitchenOrder, LaundryRequest all do the same).
 
+// Restaurant Business Unit Program's POS-lifecycle pattern, brought to
+// Bar (Phase 3 of the four-Business-Unit operational-completeness pass)
+// — VOIDED is a reversal after the fact (a served/paid tab struck off),
+// distinct from CANCELLED (struck before any real cost, OPEN/PREPARING
+// only) — see KitchenOrderStatus's own comment for the identical
+// reasoning, copied here rather than reinvented.
 enum BarOrderStatus {
   OPEN
   PREPARING
   SERVED
   PAID
+  VOIDED
   CANCELLED
 }
 
 model BarOrder {
-  id         String         @id @default(cuid())
-  tenantId   String
-  propertyId String
-  tableId    String?
-  seatId     String?
-  guestName  String?
-  staffId    String?
-  status     BarOrderStatus @default(OPEN)
-  notes      String?
-  createdAt  DateTime       @default(now())
+  id                  String         @id @default(cuid())
+  tenantId            String
+  propertyId          String
+  tableId             String?
+  seatId              String?
+  guestName           String?
+  // Optional real customer identity, same convention as
+  // KitchenOrder.guestId (Phase 12) — resolved via findOrCreateGuest
+  // when a phone number is given at order time; a pure walk-in with no
+  // phone stays unlinked, exactly as before this field existed.
+  guestId             String?
+  staffId             String?
+  status              BarOrderStatus @default(OPEN)
+  notes               String?
+  // Same "order-level, before-first-payment-only" manual discount as
+  // KitchenOrder — see applyKitchenOrderDiscount's own comment for why
+  // it's not per-payment.
+  discountAmount      Decimal        @default(0) @db.Decimal(10, 2)
+  discountReason      String?
+  discountedByStaffId String?
+  discountedAt        DateTime?
+  voidReason          String?
+  voidedByStaffId     String?
+  voidedAt            DateTime?
+  createdAt           DateTime       @default(now())
 
-  tenant   Tenant         @relation(fields: [tenantId], references: [id])
-  property Property       @relation(fields: [propertyId], references: [id])
-  table    BarTable?      @relation(fields: [tableId], references: [id])
-  seat     BarSeat?       @relation(fields: [seatId], references: [id])
-  staff    User?          @relation("BarOrderStaff", fields: [staffId], references: [id])
-  items    BarOrderItem[]
+  tenant                 Tenant                    @relation(fields: [tenantId], references: [id])
+  property               Property                  @relation(fields: [propertyId], references: [id])
+  table                  BarTable?                 @relation(fields: [tableId], references: [id])
+  seat                   BarSeat?                  @relation(fields: [seatId], references: [id])
+  guest                  Guest?                    @relation(fields: [guestId], references: [id])
+  staff                  Staff?                    @relation("BarOrderStaff", fields: [staffId], references: [id])
+  discountedByStaff      Staff?                    @relation("BarOrderDiscountedBy", fields: [discountedByStaffId], references: [id])
+  voidedByStaff          Staff?                    @relation("BarOrderVoidedBy", fields: [voidedByStaffId], references: [id])
+  items                  BarOrderItem[]
+  ingredientConsumptions BarOrderItemConsumption[]
 
   @@index([tenantId, propertyId])
   @@map("bar_orders")
 }
 
 model BarOrderItem {
-  id         String  @id @default(cuid())
-  tenantId   String
-  barOrderId String
-  drinkId    String
-  quantity   Int     @default(1)
+  id          String  @id @default(cuid())
+  tenantId    String
+  barOrderId  String
+  drinkId     String
+  // Which ItemVariant was poured (bottle/glass/shot/portion — see
+  // ItemVariant's own schema comment, itemType "bar_drink"), if the
+  // drink has variants; null means sold at its own flat price. Name is a
+  // snapshot, same reasoning as variantName on KitchenOrderItem.
+  variantId   String?
+  variantName String?
+  quantity    Int     @default(1)
   // Price snapshot at order time, same convention as
   // KitchenOrderItem.unitPrice â€” a later drink price change must never
   // rewrite the price on an order that's already in flight.
-  unitPrice  Decimal @db.Decimal(10, 2)
+  unitPrice   Decimal @db.Decimal(10, 2)
 
-  barOrder BarOrder @relation(fields: [barOrderId], references: [id])
-  drink    BarDrink @relation(fields: [drinkId], references: [id])
+  barOrder     BarOrder                  @relation(fields: [barOrderId], references: [id])
+  drink        BarDrink                  @relation(fields: [drinkId], references: [id])
+  consumptions BarOrderItemConsumption[]
 
   @@index([barOrderId])
   @@map("bar_order_items")
+}
+
+// The Bar counterpart of KitchenOrderItemConsumption — see that model's
+// own schema comment for the full reasoning (snapshot audit trail,
+// reversible on cancel/void). itemType "bar_drink" is what
+// RecipeIngredient rows for a pour recipe (e.g. Mojito = 50ml rum + 25ml
+// lime + ...) are keyed on.
+model BarOrderItemConsumption {
+  id                String    @id @default(cuid())
+  tenantId          String
+  barOrderId        String
+  barOrderItemId    String
+  inventoryItemId   String
+  inventoryItemName String
+  unit              String
+  quantity          Decimal   @db.Decimal(10, 3)
+  reversedAt        DateTime?
+  createdAt         DateTime  @default(now())
+
+  tenant        Tenant        @relation(fields: [tenantId], references: [id])
+  barOrder      BarOrder      @relation(fields: [barOrderId], references: [id])
+  barOrderItem  BarOrderItem  @relation(fields: [barOrderItemId], references: [id])
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+
+  @@index([tenantId])
+  @@index([barOrderId])
+  @@map("bar_order_item_consumptions")
 }
 
 // EPIC 8 Phase 1 â€” a service catalog only (categories/services/pricing/
@@ -2953,7 +3751,7 @@ model PoolBooking {
 
   tenant   Tenant            @relation(fields: [tenantId], references: [id])
   property Property          @relation(fields: [propertyId], references: [id])
-  staff    User?             @relation("PoolBookingStaff", fields: [staffId], references: [id])
+  staff    Staff?            @relation("PoolBookingStaff", fields: [staffId], references: [id])
   items    PoolBookingItem[]
 
   @@index([tenantId, propertyId])
@@ -3162,7 +3960,7 @@ model TransferBooking {
   driver          Driver?           @relation(fields: [driverId], references: [id])
   pickupLocation  TransferLocation? @relation("TransferBookingPickup", fields: [pickupLocationId], references: [id])
   dropoffLocation TransferLocation? @relation("TransferBookingDropoff", fields: [dropoffLocationId], references: [id])
-  staff           User?             @relation("TransferBookingStaff", fields: [staffId], references: [id])
+  staff           Staff?            @relation("TransferBookingStaff", fields: [staffId], references: [id])
 
   @@index([tenantId, propertyId])
   @@map("transfer_bookings")

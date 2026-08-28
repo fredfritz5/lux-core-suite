@@ -19,6 +19,8 @@ export interface CoffeeShopSeatingArea {
   createdAt: string;
 }
 
+export type CoffeeShopOrderStatusForDashboard = "OPEN" | "PREPARING" | "SERVED" | "PAID" | "VOIDED" | "CANCELLED";
+
 export interface CoffeeShopDashboardStats {
   counterCount: number;
   seatingAreaCount: number;
@@ -26,6 +28,11 @@ export interface CoffeeShopDashboardStats {
   itemCount: number;
   activeItemCount: number;
   modifierGroupCount: number;
+  revenueToday: number;
+  averageOrderValueToday: number;
+  ordersTodayCount: number;
+  orderStatusCountsToday: Record<CoffeeShopOrderStatusForDashboard, number>;
+  topItemsToday: { name: string; quantity: number }[];
 }
 
 export function getCoffeeShopDashboard() {

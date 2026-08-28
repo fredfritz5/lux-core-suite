@@ -35,6 +35,7 @@ const EVENT_LABELS: Record<string, string> = Object.fromEntries(AUTOMATION_EVENT
 
 function AutomationPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const queryClient = useQueryClient();
 
   const rules = useQuery({ queryKey: ["automation-rules"], queryFn: listAutomationRules, enabled: isReady });
@@ -59,7 +60,7 @@ function AutomationPage() {
   const all = rules.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Automation · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Automation · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Zap className="h-5 w-5 text-primary" />

@@ -20,6 +20,7 @@ export const Route = createFileRoute("/dashboard/spa/treatments")({
 
 function TreatmentsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const queryClient = useQueryClient();
   const { filterPropertyId } = usePropertyContext();
   const categories = useQuery({
@@ -80,7 +81,7 @@ function TreatmentsPage() {
 
   if (!categories.isLoading && categoryRows.length === 0) {
     return (
-      <OpsShell brand="Hospitality" role={`Spa · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+      <OpsShell brand="Hospitality" role={`Spa · ${user!.email}`} items={navItems} propertySwitcher>
         <div className="flex items-center gap-3">
           <Sparkles className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Treatments</h1>
@@ -96,7 +97,7 @@ function TreatmentsPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Spa · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Spa · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <Sparkles className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Treatments</h1>

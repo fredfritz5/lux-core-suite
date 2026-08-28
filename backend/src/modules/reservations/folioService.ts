@@ -28,7 +28,11 @@ export async function getReservationFolio(tenantId: string, reservationId: strin
     const roomCharge = Number(reservation.room.roomType.basePrice) * nights;
 
     const kitchenOrders = await tx.kitchenOrder.findMany({
-      where: { reservationId, status: { not: "CANCELLED" } },
+      // Phase 3 (POS lifecycle) — VOIDED excluded alongside CANCELLED, same
+      // reasoning as accountingService.getRevenueByDepartment's identical
+      // fix: a voided order was genuinely reversed and must never appear
+      // as a real charge on the guest's folio either.
+      where: { reservationId, status: { notIn: ["CANCELLED", "VOIDED"] } },
       include: { items: { include: { options: true } } },
     });
     // Priced from each item's own unitPrice/option snapshots — taken at the

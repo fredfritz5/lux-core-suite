@@ -29,6 +29,7 @@ interface TransportationSettings {
 
 function TransportationSettingsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const config = useQuery({
     queryKey: ["business-units", "transportation", "config"],
     queryFn: () => getBusinessUnitConfig("transportation"),
@@ -56,7 +57,7 @@ function TransportationSettingsPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Transportation · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Transportation · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <SettingsIcon className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Transportation Settings</h1>

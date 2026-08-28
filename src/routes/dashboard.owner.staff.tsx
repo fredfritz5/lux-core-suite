@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Pencil, Plus, Users } from "lucide-react";
+import { KeyRound, Loader2, Pencil, Plus, Users } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import {
@@ -16,10 +16,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api/client";
-import { createStaff, listStaff, updateStaff, updateStaffStatus } from "@/lib/api/tenants";
+import { createStaff, listStaff, updateStaff, updateStaffStatus, grantStaffSystemAccess } from "@/lib/api/staff";
 import { useNavForRole } from "@/lib/role-nav";
 import { roleLabel } from "@/lib/format";
-import type { EmploymentStatus, StaffUser, UserRole } from "@/lib/api/types";
+import type { EmploymentStatus, Staff, UserRole } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/owner/staff")({
   head: () => ({ meta: [{ title: "Staff — Owner" }, { name: "robots", content: "noindex" }] }),
@@ -37,9 +37,11 @@ const STATUS_TONE: Record<EmploymentStatus, string> = {
 
 function OwnerStaffPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const queryClient = useQueryClient();
   const staff = useQuery({ queryKey: ["staff"], queryFn: () => listStaff(), enabled: isReady });
-  const [editing, setEditing] = useState<StaffUser | null>(null);
+  const [editing, setEditing] = useState<Staff | null>(null);
+  const [grantingAccess, setGrantingAccess] = useState<Staff | null>(null);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["staff"] });
 
@@ -52,7 +54,7 @@ function OwnerStaffPage() {
   }
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Users className="h-5 w-5 text-primary" />
@@ -60,7 +62,9 @@ function OwnerStaffPage() {
         </div>
         <NewStaffDialog onCreated={invalidate} />
       </div>
-      <p className="mt-2 text-sm text-subtle">Staff accounts, profiles, and access across your branches.</p>
+      <p className="mt-2 text-sm text-subtle">
+        Every person who works here — most don't need to log in. Grant system access only to those who do.
+      </p>
 
       <div className="mt-8">
         <Panel title={`Staff · ${(staff.data ?? []).length}`}>
@@ -69,15 +73,15 @@ function OwnerStaffPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : (staff.data ?? []).length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No staff accounts yet.</p>
+            <p className="p-8 text-center text-sm text-subtle">No staff yet.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-[10px] uppercase tracking-widest text-subtle border-b border-hairline">
-                    <th className="px-6 py-3">Name / Email</th>
-                    <th className="px-6 py-3">Role</th>
+                    <th className="px-6 py-3">Name</th>
                     <th className="px-6 py-3">Job title</th>
+                    <th className="px-6 py-3">System access</th>
                     <th className="px-6 py-3">Status</th>
                     <th className="px-6 py-3">Added</th>
                     <th className="px-6 py-3" />
@@ -87,22 +91,31 @@ function OwnerStaffPage() {
                   {(staff.data ?? []).map((s) => (
                     <tr key={s.id} className="hover:bg-stone/60 transition">
                       <td className="px-6 py-3">
-                        <div className="font-medium">{s.fullName ?? s.email}</div>
-                        {s.fullName && <div className="text-[11px] text-subtle">{s.email}</div>}
-                      </td>
-                      <td className="px-6 py-3">
-                        <span
-                          className={`inline-block px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${
-                            s.role === "OWNER" ? "bg-ink text-white" : "bg-stone text-foreground"
-                          }`}
-                        >
-                          {roleLabel(s.role)}
-                        </span>
+                        <div className="font-medium">{s.fullName}</div>
+                        {s.phone && <div className="text-[11px] text-subtle">{s.phone}</div>}
                       </td>
                       <td className="px-6 py-3 text-subtle">{s.jobTitle ?? "—"}</td>
                       <td className="px-6 py-3">
-                        <span className={`inline-block px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[s.employmentStatus ?? "ACTIVE"]}`}>
-                          {STATUS_LABEL[s.employmentStatus ?? "ACTIVE"]}
+                        {s.user ? (
+                          <div>
+                            <span
+                              className={`inline-block px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${
+                                s.user.role === "OWNER" ? "bg-ink text-white" : "bg-stone text-foreground"
+                              }`}
+                            >
+                              {roleLabel(s.user.role)}
+                            </span>
+                            <div className="mt-0.5 text-[11px] text-subtle">{s.user.email}</div>
+                          </div>
+                        ) : (
+                          <button onClick={() => setGrantingAccess(s)} className="btn-ghost text-[11px] px-2 py-1">
+                            <KeyRound className="h-3 w-3" /> Grant access
+                          </button>
+                        )}
+                      </td>
+                      <td className="px-6 py-3">
+                        <span className={`inline-block px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[s.employmentStatus]}`}>
+                          {STATUS_LABEL[s.employmentStatus]}
                         </span>
                       </td>
                       <td className="px-6 py-3 text-subtle">{new Date(s.createdAt).toLocaleDateString()}</td>
@@ -121,15 +134,19 @@ function OwnerStaffPage() {
       </div>
 
       {editing && <EditStaffDialog staff={editing} onClose={() => setEditing(null)} onUpdated={invalidate} />}
+      {grantingAccess && (
+        <GrantAccessDialog staff={grantingAccess} onClose={() => setGrantingAccess(null)} onGranted={invalidate} />
+      )}
     </OpsShell>
   );
 }
 
+// Phase D3.1 — deliberately no email/password here. A staff member is a
+// complete workforce record without a login; access is a separate,
+// explicit step per person (GrantAccessDialog below) for the few who
+// actually need to sign in.
 function NewStaffDialog({ onCreated }: { onCreated: () => void }) {
   const [open, setOpen] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [role, setRole] = useState<UserRole>("FRONT_DESK");
   const [fullName, setFullName] = useState("");
   const [jobTitle, setJobTitle] = useState("");
   const [employeeNumber, setEmployeeNumber] = useState("");
@@ -138,39 +155,24 @@ function NewStaffDialog({ onCreated }: { onCreated: () => void }) {
   const create = useMutation({
     mutationFn: createStaff,
     onSuccess: () => {
-      toast.success("Staff account created");
+      toast.success("Staff member added");
       onCreated();
       setOpen(false);
-      setEmail("");
-      setPassword("");
-      setRole("FRONT_DESK");
       setFullName("");
       setJobTitle("");
       setEmployeeNumber("");
       setPhone("");
     },
-    onError: (error: unknown) =>
-      toast.error(
-        error instanceof ApiError && error.status === 409
-          ? "A user with this email already exists"
-          : "Could not create the staff account.",
-      ),
+    onError: () => toast.error("Could not add this staff member."),
   });
 
   const submit = () => {
-    if (!/.+@.+\..+/.test(email)) {
-      toast.error("Enter a valid email.");
-      return;
-    }
-    if (password.length < 8) {
-      toast.error("Password must be at least 8 characters.");
+    if (!fullName.trim()) {
+      toast.error("Enter their full name.");
       return;
     }
     create.mutate({
-      email,
-      password,
-      role,
-      fullName: fullName || undefined,
+      fullName,
       jobTitle: jobTitle || undefined,
       employeeNumber: employeeNumber || undefined,
       phone: phone || undefined,
@@ -180,45 +182,24 @@ function NewStaffDialog({ onCreated }: { onCreated: () => void }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger className="btn-primary text-sm">
-        <Plus className="h-4 w-4" /> New staff account
+        <Plus className="h-4 w-4" /> Add staff member
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-sans">New staff account</DialogTitle>
+          <DialogTitle className="font-sans">Add a staff member</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-subtle -mt-2">They'll sign in with this email and password at the same login page you use.</p>
+        <p className="text-sm text-subtle -mt-2">
+          Just their profile — most staff never need a login. Grant system access separately, only for the few who do.
+        </p>
         <div className="grid gap-4">
           <div>
-            <Label>Full name (optional)</Label>
-            <Input className="mt-1.5" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Amina Hassan" />
-          </div>
-          <div>
-            <Label>Email</Label>
-            <Input type="email" className="mt-1.5" value={email} onChange={(e) => setEmail(e.target.value)} />
-          </div>
-          <div>
-            <Label>Temporary password</Label>
-            <Input type="password" className="mt-1.5" value={password} onChange={(e) => setPassword(e.target.value)} />
-          </div>
-          <div>
-            <Label>Role</Label>
-            <Select value={role} onValueChange={(v) => setRole(v as UserRole)}>
-              <SelectTrigger className="mt-1.5">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {ASSIGNABLE_ROLES.map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {roleLabel(r)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label>Full name</Label>
+            <Input className="mt-1.5" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Maria Njeri" />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label>Job title (optional)</Label>
-              <Input className="mt-1.5" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder="Front Desk Agent" />
+              <Input className="mt-1.5" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder="Waiter" />
             </div>
             <div>
               <Label>Employee # (optional)</Label>
@@ -229,8 +210,8 @@ function NewStaffDialog({ onCreated }: { onCreated: () => void }) {
             <Label>Phone (optional)</Label>
             <Input className="mt-1.5" value={phone} onChange={(e) => setPhone(e.target.value)} />
           </div>
-          <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
-            {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create account"}
+          <button onClick={submit} disabled={create.isPending || !fullName.trim()} className="btn-primary mt-2 justify-center disabled:opacity-50">
+            {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add staff member"}
           </button>
         </div>
       </DialogContent>
@@ -238,12 +219,12 @@ function NewStaffDialog({ onCreated }: { onCreated: () => void }) {
   );
 }
 
-function EditStaffDialog({ staff, onClose, onUpdated }: { staff: StaffUser; onClose: () => void; onUpdated: () => void }) {
-  const [fullName, setFullName] = useState(staff.fullName ?? "");
+function EditStaffDialog({ staff, onClose, onUpdated }: { staff: Staff; onClose: () => void; onUpdated: () => void }) {
+  const [fullName, setFullName] = useState(staff.fullName);
   const [jobTitle, setJobTitle] = useState(staff.jobTitle ?? "");
   const [employeeNumber, setEmployeeNumber] = useState(staff.employeeNumber ?? "");
   const [phone, setPhone] = useState(staff.phone ?? "");
-  const [status, setStatus] = useState<EmploymentStatus>(staff.employmentStatus ?? "ACTIVE");
+  const [status, setStatus] = useState<EmploymentStatus>(staff.employmentStatus);
 
   const save = useMutation({
     mutationFn: async () => {
@@ -253,7 +234,7 @@ function EditStaffDialog({ staff, onClose, onUpdated }: { staff: StaffUser; onCl
         employeeNumber: employeeNumber || undefined,
         phone: phone || undefined,
       });
-      if (status !== (staff.employmentStatus ?? "ACTIVE")) {
+      if (status !== staff.employmentStatus) {
         await updateStaffStatus(staff.id, status);
       }
     },
@@ -269,7 +250,7 @@ function EditStaffDialog({ staff, onClose, onUpdated }: { staff: StaffUser; onCl
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-sans">Edit — {staff.fullName ?? staff.email}</DialogTitle>
+          <DialogTitle className="font-sans">Edit — {staff.fullName}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-4">
           <div>
@@ -307,6 +288,74 @@ function EditStaffDialog({ staff, onClose, onUpdated }: { staff: StaffUser; onCl
           </div>
           <button onClick={() => save.mutate()} disabled={save.isPending} className="btn-primary mt-2 justify-center">
             {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save changes"}
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function GrantAccessDialog({ staff, onClose, onGranted }: { staff: Staff; onClose: () => void; onGranted: () => void }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [role, setRole] = useState<UserRole>("FRONT_DESK");
+
+  const grant = useMutation({
+    mutationFn: () => grantStaffSystemAccess(staff.id, { email, password, role }),
+    onSuccess: () => {
+      toast.success(`${staff.fullName} can now log in`);
+      onGranted();
+      onClose();
+    },
+    onError: (error: unknown) =>
+      toast.error(error instanceof ApiError ? error.message : "Could not grant system access."),
+  });
+
+  const submit = () => {
+    if (!/.+@.+\..+/.test(email)) {
+      toast.error("Enter a valid email.");
+      return;
+    }
+    if (password.length < 8) {
+      toast.error("Password must be at least 8 characters.");
+      return;
+    }
+    grant.mutate();
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="font-sans">Grant system access — {staff.fullName}</DialogTitle>
+        </DialogHeader>
+        <p className="text-sm text-subtle -mt-2">They'll sign in with this email and password at the same login page you use.</p>
+        <div className="grid gap-4">
+          <div>
+            <Label>Email</Label>
+            <Input type="email" className="mt-1.5" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          <div>
+            <Label>Temporary password</Label>
+            <Input type="password" className="mt-1.5" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          <div>
+            <Label>Role</Label>
+            <Select value={role} onValueChange={(v) => setRole(v as UserRole)}>
+              <SelectTrigger className="mt-1.5">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ASSIGNABLE_ROLES.map((r) => (
+                  <SelectItem key={r} value={r}>
+                    {roleLabel(r)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <button onClick={submit} disabled={grant.isPending} className="btn-primary mt-2 justify-center">
+            {grant.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Grant access"}
           </button>
         </div>
       </DialogContent>

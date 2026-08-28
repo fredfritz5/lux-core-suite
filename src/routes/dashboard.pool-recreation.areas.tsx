@@ -19,6 +19,7 @@ export const Route = createFileRoute("/dashboard/pool-recreation/areas")({
 
 function PoolsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
+  const navItems = useNavForRole(user?.role ?? "OWNER");
   const queryClient = useQueryClient();
   const { filterPropertyId } = usePropertyContext();
   const areas = useQuery({
@@ -67,7 +68,7 @@ function PoolsPage() {
   const rows = areas.data ?? [];
 
   return (
-    <OpsShell brand="Hospitality" role={`Pool & Recreation · ${user!.email}`} items={useNavForRole(user!.role)} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Pool & Recreation · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <Waves className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Pools</h1>

@@ -68,6 +68,10 @@ const createPurchaseOrderSchema = z.object({
   supplierId: z.string(),
   description: z.string().min(1),
   amount: z.coerce.number().positive(),
+  // Restaurant Business Unit Program, Phase 11 — both optional; when both
+  // are set, mark-received auto-credits this stock (see supplierService.ts).
+  inventoryItemId: z.string().min(1).optional(),
+  quantity: z.coerce.number().positive().optional(),
 });
 
 router.post(
