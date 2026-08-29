@@ -102,6 +102,48 @@ export function listMyLaundryRequests() {
   return api.get<LaundryRequest[]>("/guest/laundry-requests");
 }
 
+// --- Conference & Events ---
+
+export interface GuestConferenceVenue {
+  id: string;
+  name: string;
+  description: string | null;
+  capacity: number;
+  seatingConfigurations: { id: string; name: string; capacity: number }[];
+}
+
+export interface GuestConferenceBooking {
+  id: string;
+  clientName: string;
+  startTime: string;
+  endTime: string;
+  status: "INQUIRY" | "QUOTED" | "TENTATIVE" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "PAID" | "CANCELLED";
+  quotedPrice: string;
+  quoteValidUntil: string | null;
+  notes: string | null;
+  createdAt: string;
+  venue?: { id: string; name: string };
+  seatingConfiguration?: { id: string; name: string } | null;
+}
+
+export function listConferenceVenues() {
+  return api.get<GuestConferenceVenue[]>("/guest/conference/venues");
+}
+
+export function createConferenceEnquiry(input: {
+  venueId: string;
+  seatingConfigurationId?: string;
+  startTime: string;
+  endTime: string;
+  notes?: string;
+}) {
+  return api.post<GuestConferenceBooking>("/guest/conference/enquiries", input);
+}
+
+export function listMyConferenceBookings() {
+  return api.get<GuestConferenceBooking[]>("/guest/conference/bookings");
+}
+
 // --- Housekeeping + Concierge requests ---
 
 export function createMyServiceRequest(input: { category: GuestServiceCategory; type: string; details?: string }) {

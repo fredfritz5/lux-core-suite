@@ -425,6 +425,64 @@ export async function getSpaSalesReport(tenantId: string, filters: { propertyId?
   });
 }
 
+// EPIC 1 gap-closure — Conference & Events' first dedicated report.
+// Single-booking shape (like Spa's appointments, not a cart), and the
+// enquiry→quote→tentative→confirm pipeline is itself a first-class
+// metric here — a hotel's events team cares as much about conversion
+// through that funnel as about revenue.
+export async function getConferenceEventsReport(tenantId: string, filters: { propertyId?: string; from: Date; to: Date }) {
+  return withTenant(tenantId, async (tx) => {
+    const { propertyId, from, to } = filters;
+
+    const [bookings, payments] = await Promise.all([
+      tx.conferenceBooking.findMany({
+        where: { tenantId, propertyId, createdAt: { gte: from, lt: to } },
+        include: { venue: { select: { id: true, name: true } } },
+      }),
+      tx.payment.findMany({ where: { tenantId, propertyId, businessUnitId: "conference_events", createdAt: { gte: from, lt: to }, status: { in: ["COMPLETED", "REFUNDED"] } } }),
+    ]);
+
+    const completedPayments = payments.filter((p) => p.status === "COMPLETED");
+    const totalSales = completedPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const totalRefunds = payments.filter((p) => p.status === "REFUNDED").reduce((sum, p) => sum + Number(p.amount), 0);
+
+    const paymentMethodTotals = new Map<string, number>();
+    for (const p of completedPayments) paymentMethodTotals.set(p.method, (paymentMethodTotals.get(p.method) ?? 0) + Number(p.amount));
+
+    const countByStatus: Record<string, number> = {};
+    for (const b of bookings) countByStatus[b.status] = (countByStatus[b.status] ?? 0) + 1;
+
+    const salesByVenue = new Map<string, number>();
+    for (const b of bookings) {
+      if (b.status !== "PAID") continue;
+      const name = b.venue?.name ?? "Venue";
+      salesByVenue.set(name, (salesByVenue.get(name) ?? 0) + Number(b.quotedPrice));
+    }
+
+    const enquiriesCount = bookings.length;
+    const paidCount = countByStatus["PAID"] ?? 0;
+    const cancelledCount = countByStatus["CANCELLED"] ?? 0;
+
+    return {
+      from,
+      to,
+      totalSales: Math.round(totalSales * 100) / 100,
+      totalRefunds: Math.round(totalRefunds * 100) / 100,
+      enquiriesCount,
+      paidCount,
+      cancelledCount,
+      // Of every enquiry that came in, what fraction became a paid
+      // booking — the funnel Conference's brief specifically asked for.
+      conversionRate: enquiriesCount > 0 ? Math.round((paidCount / enquiriesCount) * 1000) / 10 : 0,
+      countByStatus,
+      paymentMethods: [...paymentMethodTotals.entries()].map(([method, amount]) => ({ method, amount: Math.round(amount * 100) / 100 })),
+      salesByVenue: [...salesByVenue.entries()]
+        .map(([name, amount]) => ({ name, amount: Math.round(amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount),
+    };
+  });
+}
+
 export async function getDashboardReport(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, async (tx) => {
     const now = new Date();

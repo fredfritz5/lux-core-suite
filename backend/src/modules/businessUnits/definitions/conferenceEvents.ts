@@ -8,11 +8,10 @@ import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 // conferenceEventsService.ts is tenantId-only, no propertyId, no
 // dependency on Accommodation.
 //
-// Phase 1 scope is genuinely narrow — venues and their seating
-// configurations only. No booking engine, no double-booking logic, no
-// operational event workspace, no POS, no AV/resource management, no
-// Guest Portal integration yet — all later phases (2-7). customerPortal
-// stays empty this phase.
+// EPIC 1 gap-closure — the booking engine is real now (a full
+// INQUIRY→QUOTED→TENTATIVE→CONFIRMED→IN_PROGRESS→COMPLETED→PAID
+// lifecycle, since a quotation is not automatically a confirmed
+// booking), and Guest Portal enquiry submission is wired below.
 //
 // Not to be confused with the pre-existing, unrelated
 // FacilityType.CONFERENCE_ROOM / Facility / FacilityBooking system
@@ -27,6 +26,7 @@ export const conferenceEventsBusinessUnit: BusinessUnitDefinition = {
     { label: "Dashboard", to: "/dashboard/conference-events", icon: "LayoutDashboard", section: "Business Units", roles: ["OWNER", "GM"], resource: "conferenceEvents.dashboard.view" },
     { label: "Venues", to: "/dashboard/conference-events/venues", icon: "CalendarRange", section: "Business Units", roles: ["OWNER", "GM"], resource: "conferenceEvents.venues.view" },
     { label: "Bookings", to: "/dashboard/conference-events/bookings", icon: "CalendarCheck", section: "Business Units", roles: ["OWNER", "GM"], resource: "conferenceEvents.bookings.view" },
+    { label: "Reports", to: "/dashboard/conference-events/reports", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
     { label: "Settings", to: "/dashboard/conference-events/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [
@@ -37,7 +37,11 @@ export const conferenceEventsBusinessUnit: BusinessUnitDefinition = {
     { key: "conferenceEvents.bookings.manage", label: "Conference & Events — bookings (manage)", tier: "manage" },
   ],
   routers: [gateRouter("conference_events", conferenceEventsRoutes), gateRouter("conference_events", conferenceBookingRoutes)],
-  customerPortal: [],
+  // FULL, not READONLY — the guest routes below resolve propertyId from
+  // getActiveReservation, which requires CHECKED_IN (same gate Room
+  // Service/Laundry/Concierge use), so a not-yet-checked-in guest
+  // couldn't actually use this even if the nav link were visible.
+  customerPortal: [{ label: "Events", to: "/account/conference", icon: "CalendarRange", requiredAccessLevel: "FULL" }],
   subscription: { tier: "addon", requiresSubscription: true },
   order: 7,
 };

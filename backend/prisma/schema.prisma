@@ -237,6 +237,7 @@ model Guest {
   spaAppointments      SpaAppointment[]
   spaPackagePurchases  SpaPackagePurchase[]
   spaRetailSales       SpaRetailSale[]
+  conferenceBookings   ConferenceBooking[]
 
   @@index([tenantId])
   @@map("guests")
@@ -3139,6 +3140,8 @@ model ConferenceSeatingConfiguration {
 // staff at booking time, not derived from a catalog row.
 enum ConferenceBookingStatus {
   INQUIRY
+  QUOTED
+  TENTATIVE
   CONFIRMED
   IN_PROGRESS
   COMPLETED
@@ -3153,11 +3156,20 @@ model ConferenceBooking {
   venueId                String
   seatingConfigurationId String?
   clientName             String
+  // EPIC 1 gap-closure — set only when a hotel guest self-submits the
+  // enquiry via the Guest Portal; a staff-entered corporate booking has
+  // no Guest record at all, clientName alone is enough for those.
+  guestId                String?
   staffId                String?
   startTime              DateTime
   endTime                DateTime
   status                 ConferenceBookingStatus @default(INQUIRY)
   quotedPrice            Decimal                 @db.Decimal(10, 2)
+  // EPIC 1 gap-closure — a quotation is a real step, not a bare status
+  // flip: when it was sent and how long it's valid for, so QUOTED means
+  // something beyond a label (see conferenceBookingService.sendQuote).
+  quoteSentAt            DateTime?
+  quoteValidUntil        DateTime?
   notes                  String?
   createdAt              DateTime                @default(now())
 
@@ -3165,6 +3177,7 @@ model ConferenceBooking {
   property             Property                        @relation(fields: [propertyId], references: [id])
   venue                ConferenceVenue                 @relation(fields: [venueId], references: [id])
   seatingConfiguration ConferenceSeatingConfiguration? @relation(fields: [seatingConfigurationId], references: [id])
+  guest                Guest?                          @relation(fields: [guestId], references: [id])
   staff                Staff?                          @relation("ConferenceBookingStaff", fields: [staffId], references: [id])
 
   @@index([tenantId, propertyId])

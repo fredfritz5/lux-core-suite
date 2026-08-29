@@ -75,3 +75,25 @@ export function getSpaSalesReport(input: { from: string; to: string }) {
   const params = new URLSearchParams({ from: input.from, to: input.to });
   return api.get<SpaSalesReport>(`/reports/spa/sales?${params.toString()}`);
 }
+
+// EPIC 1 gap-closure — Conference & Events' first dedicated report.
+// Single-booking shape, and the enquiry→quote→tentative→confirm→paid
+// funnel is a first-class metric here (conversionRate), not just revenue.
+export interface ConferenceEventsReport {
+  from: string;
+  to: string;
+  totalSales: number;
+  totalRefunds: number;
+  enquiriesCount: number;
+  paidCount: number;
+  cancelledCount: number;
+  conversionRate: number;
+  countByStatus: Record<string, number>;
+  paymentMethods: { method: string; amount: number }[];
+  salesByVenue: { name: string; amount: number }[];
+}
+
+export function getConferenceEventsReport(input: { from: string; to: string }) {
+  const params = new URLSearchParams({ from: input.from, to: input.to });
+  return api.get<ConferenceEventsReport>(`/reports/conference-events/sales?${params.toString()}`);
+}

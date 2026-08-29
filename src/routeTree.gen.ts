@@ -72,6 +72,7 @@ import { Route as AccountHousekeepingRouteImport } from './routes/account.housek
 import { Route as AccountForgotPasswordRouteImport } from './routes/account.forgot-password'
 import { Route as AccountFacilitiesRouteImport } from './routes/account.facilities'
 import { Route as AccountDiningRouteImport } from './routes/account.dining'
+import { Route as AccountConferenceRouteImport } from './routes/account.conference'
 import { Route as AccountConciergeRouteImport } from './routes/account.concierge'
 import { Route as AccountActivateRouteImport } from './routes/account.activate'
 import { Route as TenantSlugGuestRouteImport } from './routes/$tenantSlug.guest'
@@ -135,6 +136,7 @@ import { Route as DashboardGymFitnessAreasRouteImport } from './routes/dashboard
 import { Route as DashboardGymEquipmentRouteImport } from './routes/dashboard.gym.equipment'
 import { Route as DashboardConferenceEventsVenuesRouteImport } from './routes/dashboard.conference-events.venues'
 import { Route as DashboardConferenceEventsSettingsRouteImport } from './routes/dashboard.conference-events.settings'
+import { Route as DashboardConferenceEventsReportsRouteImport } from './routes/dashboard.conference-events.reports'
 import { Route as DashboardConferenceEventsBookingsRouteImport } from './routes/dashboard.conference-events.bookings'
 import { Route as DashboardCoffeeShopSettingsRouteImport } from './routes/dashboard.coffee-shop.settings'
 import { Route as DashboardCoffeeShopSeatingAreasRouteImport } from './routes/dashboard.coffee-shop.seating-areas'
@@ -480,6 +482,11 @@ const AccountFacilitiesRoute = AccountFacilitiesRouteImport.update({
 const AccountDiningRoute = AccountDiningRouteImport.update({
   id: '/dining',
   path: '/dining',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountConferenceRoute = AccountConferenceRouteImport.update({
+  id: '/conference',
+  path: '/conference',
   getParentRoute: () => AccountRoute,
 } as any)
 const AccountConciergeRoute = AccountConciergeRouteImport.update({
@@ -837,6 +844,12 @@ const DashboardConferenceEventsSettingsRoute =
     path: '/settings',
     getParentRoute: () => DashboardConferenceEventsRoute,
   } as any)
+const DashboardConferenceEventsReportsRoute =
+  DashboardConferenceEventsReportsRouteImport.update({
+    id: '/reports',
+    path: '/reports',
+    getParentRoute: () => DashboardConferenceEventsRoute,
+  } as any)
 const DashboardConferenceEventsBookingsRoute =
   DashboardConferenceEventsBookingsRouteImport.update({
     id: '/bookings',
@@ -1006,6 +1019,7 @@ export interface FileRoutesByFullPath {
   '/$tenantSlug/guest': typeof TenantSlugGuestRouteWithChildren
   '/account/activate': typeof AccountActivateRoute
   '/account/concierge': typeof AccountConciergeRoute
+  '/account/conference': typeof AccountConferenceRoute
   '/account/dining': typeof AccountDiningRoute
   '/account/facilities': typeof AccountFacilitiesRoute
   '/account/forgot-password': typeof AccountForgotPasswordRoute
@@ -1091,6 +1105,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/coffee-shop/seating-areas': typeof DashboardCoffeeShopSeatingAreasRoute
   '/dashboard/coffee-shop/settings': typeof DashboardCoffeeShopSettingsRoute
   '/dashboard/conference-events/bookings': typeof DashboardConferenceEventsBookingsRoute
+  '/dashboard/conference-events/reports': typeof DashboardConferenceEventsReportsRoute
   '/dashboard/conference-events/settings': typeof DashboardConferenceEventsSettingsRoute
   '/dashboard/conference-events/venues': typeof DashboardConferenceEventsVenuesRoute
   '/dashboard/gym/equipment': typeof DashboardGymEquipmentRoute
@@ -1159,6 +1174,7 @@ export interface FileRoutesByTo {
   '/portal': typeof PortalRoute
   '/account/activate': typeof AccountActivateRoute
   '/account/concierge': typeof AccountConciergeRoute
+  '/account/conference': typeof AccountConferenceRoute
   '/account/dining': typeof AccountDiningRoute
   '/account/facilities': typeof AccountFacilitiesRoute
   '/account/forgot-password': typeof AccountForgotPasswordRoute
@@ -1234,6 +1250,7 @@ export interface FileRoutesByTo {
   '/dashboard/coffee-shop/seating-areas': typeof DashboardCoffeeShopSeatingAreasRoute
   '/dashboard/coffee-shop/settings': typeof DashboardCoffeeShopSettingsRoute
   '/dashboard/conference-events/bookings': typeof DashboardConferenceEventsBookingsRoute
+  '/dashboard/conference-events/reports': typeof DashboardConferenceEventsReportsRoute
   '/dashboard/conference-events/settings': typeof DashboardConferenceEventsSettingsRoute
   '/dashboard/conference-events/venues': typeof DashboardConferenceEventsVenuesRoute
   '/dashboard/gym/equipment': typeof DashboardGymEquipmentRoute
@@ -1307,6 +1324,7 @@ export interface FileRoutesById {
   '/$tenantSlug/guest': typeof TenantSlugGuestRouteWithChildren
   '/account/activate': typeof AccountActivateRoute
   '/account/concierge': typeof AccountConciergeRoute
+  '/account/conference': typeof AccountConferenceRoute
   '/account/dining': typeof AccountDiningRoute
   '/account/facilities': typeof AccountFacilitiesRoute
   '/account/forgot-password': typeof AccountForgotPasswordRoute
@@ -1392,6 +1410,7 @@ export interface FileRoutesById {
   '/dashboard/coffee-shop/seating-areas': typeof DashboardCoffeeShopSeatingAreasRoute
   '/dashboard/coffee-shop/settings': typeof DashboardCoffeeShopSettingsRoute
   '/dashboard/conference-events/bookings': typeof DashboardConferenceEventsBookingsRoute
+  '/dashboard/conference-events/reports': typeof DashboardConferenceEventsReportsRoute
   '/dashboard/conference-events/settings': typeof DashboardConferenceEventsSettingsRoute
   '/dashboard/conference-events/venues': typeof DashboardConferenceEventsVenuesRoute
   '/dashboard/gym/equipment': typeof DashboardGymEquipmentRoute
@@ -1466,6 +1485,7 @@ export interface FileRouteTypes {
     | '/$tenantSlug/guest'
     | '/account/activate'
     | '/account/concierge'
+    | '/account/conference'
     | '/account/dining'
     | '/account/facilities'
     | '/account/forgot-password'
@@ -1551,6 +1571,7 @@ export interface FileRouteTypes {
     | '/dashboard/coffee-shop/seating-areas'
     | '/dashboard/coffee-shop/settings'
     | '/dashboard/conference-events/bookings'
+    | '/dashboard/conference-events/reports'
     | '/dashboard/conference-events/settings'
     | '/dashboard/conference-events/venues'
     | '/dashboard/gym/equipment'
@@ -1619,6 +1640,7 @@ export interface FileRouteTypes {
     | '/portal'
     | '/account/activate'
     | '/account/concierge'
+    | '/account/conference'
     | '/account/dining'
     | '/account/facilities'
     | '/account/forgot-password'
@@ -1694,6 +1716,7 @@ export interface FileRouteTypes {
     | '/dashboard/coffee-shop/seating-areas'
     | '/dashboard/coffee-shop/settings'
     | '/dashboard/conference-events/bookings'
+    | '/dashboard/conference-events/reports'
     | '/dashboard/conference-events/settings'
     | '/dashboard/conference-events/venues'
     | '/dashboard/gym/equipment'
@@ -1766,6 +1789,7 @@ export interface FileRouteTypes {
     | '/$tenantSlug/guest'
     | '/account/activate'
     | '/account/concierge'
+    | '/account/conference'
     | '/account/dining'
     | '/account/facilities'
     | '/account/forgot-password'
@@ -1851,6 +1875,7 @@ export interface FileRouteTypes {
     | '/dashboard/coffee-shop/seating-areas'
     | '/dashboard/coffee-shop/settings'
     | '/dashboard/conference-events/bookings'
+    | '/dashboard/conference-events/reports'
     | '/dashboard/conference-events/settings'
     | '/dashboard/conference-events/venues'
     | '/dashboard/gym/equipment'
@@ -2367,6 +2392,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountDiningRouteImport
       parentRoute: typeof AccountRoute
     }
+    '/account/conference': {
+      id: '/account/conference'
+      path: '/conference'
+      fullPath: '/account/conference'
+      preLoaderRoute: typeof AccountConferenceRouteImport
+      parentRoute: typeof AccountRoute
+    }
     '/account/concierge': {
       id: '/account/concierge'
       path: '/concierge'
@@ -2808,6 +2840,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardConferenceEventsSettingsRouteImport
       parentRoute: typeof DashboardConferenceEventsRoute
     }
+    '/dashboard/conference-events/reports': {
+      id: '/dashboard/conference-events/reports'
+      path: '/reports'
+      fullPath: '/dashboard/conference-events/reports'
+      preLoaderRoute: typeof DashboardConferenceEventsReportsRouteImport
+      parentRoute: typeof DashboardConferenceEventsRoute
+    }
     '/dashboard/conference-events/bookings': {
       id: '/dashboard/conference-events/bookings'
       path: '/bookings'
@@ -3017,6 +3056,7 @@ declare module '@tanstack/react-router' {
 interface AccountRouteChildren {
   AccountActivateRoute: typeof AccountActivateRoute
   AccountConciergeRoute: typeof AccountConciergeRoute
+  AccountConferenceRoute: typeof AccountConferenceRoute
   AccountDiningRoute: typeof AccountDiningRoute
   AccountFacilitiesRoute: typeof AccountFacilitiesRoute
   AccountForgotPasswordRoute: typeof AccountForgotPasswordRoute
@@ -3034,6 +3074,7 @@ interface AccountRouteChildren {
 const AccountRouteChildren: AccountRouteChildren = {
   AccountActivateRoute: AccountActivateRoute,
   AccountConciergeRoute: AccountConciergeRoute,
+  AccountConferenceRoute: AccountConferenceRoute,
   AccountDiningRoute: AccountDiningRoute,
   AccountFacilitiesRoute: AccountFacilitiesRoute,
   AccountForgotPasswordRoute: AccountForgotPasswordRoute,
@@ -3109,6 +3150,7 @@ const DashboardCoffeeShopRouteWithChildren =
 
 interface DashboardConferenceEventsRouteChildren {
   DashboardConferenceEventsBookingsRoute: typeof DashboardConferenceEventsBookingsRoute
+  DashboardConferenceEventsReportsRoute: typeof DashboardConferenceEventsReportsRoute
   DashboardConferenceEventsSettingsRoute: typeof DashboardConferenceEventsSettingsRoute
   DashboardConferenceEventsVenuesRoute: typeof DashboardConferenceEventsVenuesRoute
   DashboardConferenceEventsIndexRoute: typeof DashboardConferenceEventsIndexRoute
@@ -3118,6 +3160,8 @@ const DashboardConferenceEventsRouteChildren: DashboardConferenceEventsRouteChil
   {
     DashboardConferenceEventsBookingsRoute:
       DashboardConferenceEventsBookingsRoute,
+    DashboardConferenceEventsReportsRoute:
+      DashboardConferenceEventsReportsRoute,
     DashboardConferenceEventsSettingsRoute:
       DashboardConferenceEventsSettingsRoute,
     DashboardConferenceEventsVenuesRoute: DashboardConferenceEventsVenuesRoute,

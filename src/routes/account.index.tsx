@@ -71,6 +71,7 @@ const PORTAL_ACCESS_RANK: Record<PortalAccessLevel, number> = { READONLY: 0, LIM
 const PORTAL_ICON_MAP: Record<string, React.ReactNode> = {
   DoorOpen: <DoorOpen className="h-3.5 w-3.5" />,
   UtensilsCrossed: <UtensilsCrossed className="h-3.5 w-3.5" />,
+  CalendarRange: <CalendarRange className="h-3.5 w-3.5" />,
 };
 
 export const Route = createFileRoute("/account/")({

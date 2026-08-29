@@ -8,6 +8,8 @@ import { attachPropertyContext, resolvePropertyOrRespond, PropertyMismatchError 
 import {
   listBookings,
   createBooking,
+  sendQuote,
+  markTentative,
   confirmBooking,
   startBooking,
   completeBooking,
@@ -103,6 +105,37 @@ function transitionRoute(path: string, action: (tenantId: string, id: string, co
   );
 }
 
+const sendQuoteSchema = z.object({ quotedPrice: z.coerce.number().nonnegative().optional(), quoteValidUntil: z.string().optional() });
+
+router.patch(
+  "/conference-events/bookings/:id/send-quote",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("conferenceEvents.bookings.manage"),
+  asyncHandler(async (req, res) => {
+    const parsed = sendQuoteSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const booking = await sendQuote(req.auth!.tenantId, req.params.id, parsed.data, req.propertyContext?.propertyId);
+      res.json(booking);
+    } catch (error) {
+      if (error instanceof InvalidConferenceBookingTransitionError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Booking not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+transitionRoute("/conference-events/bookings/:id/mark-tentative", markTentative);
 transitionRoute("/conference-events/bookings/:id/confirm", confirmBooking);
 transitionRoute("/conference-events/bookings/:id/start", startBooking);
 transitionRoute("/conference-events/bookings/:id/complete", completeBooking);

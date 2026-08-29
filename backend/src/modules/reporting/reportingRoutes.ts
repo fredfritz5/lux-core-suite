@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { getDashboardReport, getOtaChannelReport, getRestaurantSalesReport, getBarSalesReport, getCoffeeShopSalesReport, getSpaSalesReport } from "./reportingService.js";
+import { getDashboardReport, getOtaChannelReport, getRestaurantSalesReport, getBarSalesReport, getCoffeeShopSalesReport, getSpaSalesReport, getConferenceEventsReport } from "./reportingService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
@@ -62,6 +62,18 @@ router.get(
   asyncHandler(async (req, res) => {
     const { from, to } = resolveDateRange(req);
     const report = await getSpaSalesReport(req.auth!.tenantId, { propertyId: req.propertyContext?.propertyId, from, to });
+    res.json(report);
+  }),
+);
+
+router.get(
+  "/reports/conference-events/sales",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("reports"),
+  asyncHandler(async (req, res) => {
+    const { from, to } = resolveDateRange(req);
+    const report = await getConferenceEventsReport(req.auth!.tenantId, { propertyId: req.propertyContext?.propertyId, from, to });
     res.json(report);
   }),
 );

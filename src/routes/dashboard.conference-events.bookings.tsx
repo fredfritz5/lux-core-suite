@@ -11,6 +11,8 @@ import { listVenues } from "@/lib/api/conferenceEvents";
 import {
   listBookings,
   createBooking,
+  sendQuote,
+  markTentative,
   confirmBooking,
   startBooking,
   completeBooking,
@@ -28,6 +30,8 @@ export const Route = createFileRoute("/dashboard/conference-events/bookings")({
 
 const STATUS_LABEL: Record<ConferenceBookingStatus, string> = {
   INQUIRY: "Inquiry",
+  QUOTED: "Quoted",
+  TENTATIVE: "Tentative hold",
   CONFIRMED: "Confirmed",
   IN_PROGRESS: "In progress",
   COMPLETED: "Completed",
@@ -37,6 +41,8 @@ const STATUS_LABEL: Record<ConferenceBookingStatus, string> = {
 
 const STATUS_TONE: Record<ConferenceBookingStatus, string> = {
   INQUIRY: "bg-subtle/20 text-subtle",
+  QUOTED: "bg-sky-500/15 text-sky-600",
+  TENTATIVE: "bg-violet-500/15 text-violet-600",
   CONFIRMED: "bg-ink text-white",
   IN_PROGRESS: "bg-amber-500/15 text-amber-600",
   COMPLETED: "bg-blue-500/15 text-blue-600",
@@ -88,6 +94,17 @@ function ConferenceBookingsPage() {
     onError,
   });
 
+  const [quoteValidUntil, setQuoteValidUntil] = useState<Record<string, string>>({});
+  const quote = useMutation({
+    mutationFn: ({ id, quoteValidUntil: validUntil }: { id: string; quoteValidUntil?: string }) =>
+      sendQuote(id, { quoteValidUntil: validUntil || undefined }),
+    onSuccess: () => {
+      toast.success("Quote sent");
+      invalidate();
+    },
+    onError,
+  });
+  const tentative = useMutation({ mutationFn: markTentative, onSuccess: invalidate, onError });
   const confirm = useMutation({ mutationFn: confirmBooking, onSuccess: invalidate, onError });
   const start = useMutation({ mutationFn: startBooking, onSuccess: invalidate, onError });
   const complete = useMutation({ mutationFn: completeBooking, onSuccess: invalidate, onError });
@@ -202,11 +219,15 @@ function ConferenceBookingsPage() {
                 <div key={b.id} className="p-4">
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <div className="font-medium">{b.clientName} — {b.venue?.name}</div>
+                      <div className="font-medium">
+                        {b.clientName} — {b.venue?.name}
+                        {b.guestId && <span className="ml-1.5 text-[10px] font-normal text-primary" title="Submitted via Guest Portal">· guest enquiry</span>}
+                      </div>
                       <div className="text-[11px] text-subtle">
                         {new Date(b.startTime).toLocaleString()} – {new Date(b.endTime).toLocaleTimeString()}
                         {b.seatingConfiguration ? ` · ${b.seatingConfiguration.name}` : ""} · {currency(Number(b.quotedPrice))}
                       </div>
+                      {b.quoteValidUntil && <div className="text-[11px] text-subtle">Quote valid until {new Date(b.quoteValidUntil).toLocaleDateString()}</div>}
                     </div>
                     <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[b.status]}`}>
                       {STATUS_LABEL[b.status]}
@@ -214,6 +235,28 @@ function ConferenceBookingsPage() {
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {b.status === "INQUIRY" && (
+                      <>
+                        <input
+                          type="date"
+                          value={quoteValidUntil[b.id] ?? ""}
+                          onChange={(e) => setQuoteValidUntil((prev) => ({ ...prev, [b.id]: e.target.value }))}
+                          className="border border-hairline bg-background px-2 py-1 text-xs"
+                          title="Quote valid until (optional)"
+                        />
+                        <button
+                          onClick={() => quote.mutate({ id: b.id, quoteValidUntil: quoteValidUntil[b.id] })}
+                          className="btn-ghost text-xs"
+                        >
+                          Send quote
+                        </button>
+                      </>
+                    )}
+                    {b.status === "QUOTED" && (
+                      <button onClick={() => tentative.mutate(b.id)} className="btn-ghost text-xs">
+                        Mark tentative hold
+                      </button>
+                    )}
+                    {b.status === "TENTATIVE" && (
                       <button onClick={() => confirm.mutate(b.id)} className="btn-ghost text-xs">
                         Confirm
                       </button>
@@ -238,7 +281,7 @@ function ConferenceBookingsPage() {
                         </button>
                       </>
                     )}
-                    {(b.status === "INQUIRY" || b.status === "CONFIRMED" || b.status === "IN_PROGRESS") && (
+                    {(b.status === "INQUIRY" || b.status === "QUOTED" || b.status === "TENTATIVE" || b.status === "CONFIRMED" || b.status === "IN_PROGRESS") && (
                       <button onClick={() => cancel.mutate(b.id)} className="text-subtle hover:text-destructive">
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

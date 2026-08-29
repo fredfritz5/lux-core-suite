@@ -34,6 +34,7 @@ export function listBookings(tenantId: string, propertyId?: string) {
       include: {
         venue: { select: { id: true, name: true } },
         seatingConfiguration: { select: { id: true, name: true } },
+        guest: { select: { id: true, name: true, phone: true } },
       },
       orderBy: { startTime: "desc" },
     }),
@@ -44,6 +45,7 @@ interface CreateConferenceBookingInput {
   venueId: string;
   seatingConfigurationId?: string;
   clientName: string;
+  guestId?: string;
   staffId?: string;
   startTime: string;
   endTime: string;
@@ -72,13 +74,14 @@ export async function createBooking(tenantId: string, propertyId: string, input:
         venueId: input.venueId,
         seatingConfigurationId: input.seatingConfigurationId,
         clientName: input.clientName,
+        guestId: input.guestId,
         staffId: input.staffId,
         startTime: new Date(input.startTime),
         endTime: new Date(input.endTime),
         quotedPrice: input.quotedPrice,
         notes: input.notes,
       },
-      include: { venue: true, seatingConfiguration: true },
+      include: { venue: true, seatingConfiguration: true, guest: true },
     });
   });
 }
@@ -91,6 +94,35 @@ async function transitionBooking(tenantId: string, bookingId: string, to: Confer
     return tx.conferenceBooking.update({ where: { id: bookingId }, data: { status: to } });
   });
 }
+
+// EPIC 1 gap-closure — INQUIRY→QUOTED, carrying real quote information
+// (quotedPrice is already staff-entered at creation; this is the step
+// that actually sends it to the client and records when/how long it's
+// valid for) rather than a bare status flip.
+export async function sendQuote(
+  tenantId: string,
+  bookingId: string,
+  input: { quotedPrice?: number; quoteValidUntil?: string },
+  contextPropertyId?: string,
+) {
+  return withTenant(tenantId, async (tx) => {
+    const booking = await tx.conferenceBooking.findUniqueOrThrow({ where: { id: bookingId } });
+    assertPropertyContextMatch(booking.propertyId, contextPropertyId);
+    assertValidConferenceBookingTransition(booking.status, "QUOTED");
+    return tx.conferenceBooking.update({
+      where: { id: bookingId },
+      data: {
+        status: "QUOTED",
+        quotedPrice: input.quotedPrice ?? undefined,
+        quoteSentAt: new Date(),
+        quoteValidUntil: input.quoteValidUntil ? new Date(input.quoteValidUntil) : undefined,
+      },
+    });
+  });
+}
+
+export const markTentative = (tenantId: string, bookingId: string, contextPropertyId?: string) =>
+  transitionBooking(tenantId, bookingId, "TENTATIVE", contextPropertyId);
 
 export const confirmBooking = (tenantId: string, bookingId: string, contextPropertyId?: string) =>
   transitionBooking(tenantId, bookingId, "CONFIRMED", contextPropertyId);

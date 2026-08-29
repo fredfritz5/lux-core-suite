@@ -25,6 +25,8 @@ import {
 import { createLaundryRequest } from "../laundry/laundryService.js";
 import { listTreatments } from "../spa/spaTreatmentService.js";
 import { createSpaAppointment, TherapistOrRoomPropertyMismatchError, AppointmentOverlapError } from "../spa/spaAppointmentService.js";
+import { listVenues } from "../conferenceEvents/conferenceEventsService.js";
+import { createBooking as createConferenceBooking, VenuePropertyMismatchError } from "../conferenceEvents/conferenceBookingService.js";
 import {
   createGuestServiceRequest,
   listMyGuestServiceRequests,
@@ -649,6 +651,98 @@ router.get(
       }),
     );
     res.json(appointments);
+  }),
+);
+
+// ---------------------------------------------------------------------
+// Conference & Events — EPIC 1 gap-closure. A hotel guest can self-submit
+// a meeting/event enquiry; unlike Bar/Coffee Shop/Spa this never
+// auto-prices or auto-confirms — it lands at INQUIRY (quotedPrice 0,
+// a placeholder until staff actually quotes it) same as any other
+// enquiry, and staff runs it through sendQuote/markTentative/confirm
+// exactly like a phone/walk-in enquiry would be.
+// ---------------------------------------------------------------------
+
+router.get(
+  "/guest/conference/venues",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("conference_events"),
+  asyncHandler(async (req, res) => {
+    try {
+      const venues = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        return listVenues(req.guestAuth!.tenantId, reservation.propertyId);
+      });
+      res.json(venues.filter((v) => v.isActive));
+    } catch (error) {
+      if (error instanceof NoActiveStayError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const createGuestConferenceEnquirySchema = z.object({
+  venueId: z.string().min(1),
+  seatingConfigurationId: z.string().min(1).optional(),
+  startTime: z.string().min(1),
+  endTime: z.string().min(1),
+  notes: z.string().optional(),
+});
+
+router.post(
+  "/guest/conference/enquiries",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("conference_events"),
+  asyncHandler(async (req, res) => {
+    const parsed = createGuestConferenceEnquirySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const booking = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        const guest = await tx.guest.findUniqueOrThrow({ where: { id: req.guestAuth!.guestId } });
+        return createConferenceBooking(req.guestAuth!.tenantId, reservation.propertyId, {
+          venueId: parsed.data.venueId,
+          seatingConfigurationId: parsed.data.seatingConfigurationId,
+          clientName: guest.name,
+          guestId: guest.id,
+          startTime: parsed.data.startTime,
+          endTime: parsed.data.endTime,
+          // Not yet priced — a real INQUIRY, quoted by staff via
+          // sendQuote once they've assessed the request.
+          quotedPrice: 0,
+          notes: parsed.data.notes,
+        });
+      });
+      res.status(201).json(booking);
+    } catch (error) {
+      if (error instanceof NoActiveStayError || error instanceof VenuePropertyMismatchError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.get(
+  "/guest/conference/bookings",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("conference_events"),
+  asyncHandler(async (req, res) => {
+    const bookings = await withTenant(req.guestAuth!.tenantId, (tx) =>
+      tx.conferenceBooking.findMany({
+        where: { guestId: req.guestAuth!.guestId },
+        include: { venue: { select: { id: true, name: true } }, seatingConfiguration: { select: { id: true, name: true } } },
+        orderBy: { startTime: "desc" },
+      }),
+    );
+    res.json(bookings);
   }),
 );
 
