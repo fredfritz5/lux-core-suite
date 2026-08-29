@@ -8,7 +8,7 @@ import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
 import { listPlans } from "@/lib/api/gym";
-import { deleteMember, listMembers, changeMembershipStatus, sellMembership } from "@/lib/api/gymMembers";
+import { deleteMember, listMembers, changeMembershipStatus, sellMembership, activateMembership } from "@/lib/api/gymMembers";
 import type { GymMembershipStatus } from "@/lib/api/gym";
 import { formatDate } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
@@ -19,14 +19,18 @@ export const Route = createFileRoute("/dashboard/gym/members")({
 });
 
 const STATUS_LABEL: Record<GymMembershipStatus, string> = {
+  PENDING: "Pending",
   ACTIVE: "Active",
+  FROZEN: "Frozen",
   EXPIRED: "Expired",
   SUSPENDED: "Suspended",
   CANCELLED: "Cancelled",
 };
 
 const STATUS_TONE: Record<GymMembershipStatus, string> = {
+  PENDING: "bg-sky-500/15 text-sky-600",
   ACTIVE: "bg-primary text-primary-foreground",
+  FROZEN: "bg-violet-500/15 text-violet-600",
   EXPIRED: "bg-subtle/20 text-subtle",
   SUSPENDED: "bg-amber-500/15 text-amber-600",
   CANCELLED: "bg-destructive/15 text-destructive",
@@ -35,9 +39,13 @@ const STATUS_TONE: Record<GymMembershipStatus, string> = {
 // Mirrors the backend's ALLOWED_TRANSITIONS in gymMemberService.ts exactly
 // — kept in sync by hand, since this is only used to decide which buttons
 // to show (the backend's own guard is the real enforcement; this just
-// avoids ever offering a button that would 409).
+// avoids ever offering a button that would 409). PENDING's own
+// transitions are handled separately below via activateMembership (it
+// needs a payment method, not just a bare status flip).
 const ALLOWED_TRANSITIONS: Record<GymMembershipStatus, GymMembershipStatus[]> = {
-  ACTIVE: ["SUSPENDED", "CANCELLED", "EXPIRED"],
+  PENDING: ["CANCELLED"],
+  ACTIVE: ["FROZEN", "CANCELLED", "EXPIRED"],
+  FROZEN: ["ACTIVE", "CANCELLED"],
   SUSPENDED: ["ACTIVE", "CANCELLED"],
   EXPIRED: ["ACTIVE", "CANCELLED"],
   CANCELLED: [],
@@ -92,6 +100,14 @@ function MembersPage() {
   const setStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: GymMembershipStatus }) => changeMembershipStatus(id, status),
     onSuccess: invalidate,
+    onError,
+  });
+  const activate = useMutation({
+    mutationFn: ({ id, method }: { id: string; method: "CASH" | "CARD" }) => activateMembership(id, method),
+    onSuccess: () => {
+      toast.success("Membership activated");
+      invalidate();
+    },
     onError,
   });
   const remove = useMutation({
@@ -211,7 +227,10 @@ function MembersPage() {
               {memberRows.map((member) => (
                 <div key={member.id} className="flex items-center justify-between gap-4 p-4">
                   <div>
-                    <div className="font-medium">{member.fullName}</div>
+                    <div className="font-medium">
+                      {member.fullName}
+                      {member.guestId && <span className="ml-1.5 text-[10px] font-normal text-primary" title="Submitted via Guest Portal">· guest request</span>}
+                    </div>
                     <div className="text-[11px] text-subtle">
                       {member.plan?.name} · {formatDate(member.startDate, "MMM d, yyyy")} – {formatDate(member.endDate, "MMM d, yyyy")}
                     </div>
@@ -220,6 +239,16 @@ function MembersPage() {
                     <span className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[member.status]}`}>
                       {STATUS_LABEL[member.status]}
                     </span>
+                    {member.status === "PENDING" && (
+                      <>
+                        <button onClick={() => activate.mutate({ id: member.id, method: "CASH" })} disabled={activate.isPending} className="btn-primary text-xs disabled:opacity-50">
+                          Activate (cash)
+                        </button>
+                        <button onClick={() => activate.mutate({ id: member.id, method: "CARD" })} disabled={activate.isPending} className="btn-ghost text-xs disabled:opacity-50">
+                          Activate (card)
+                        </button>
+                      </>
+                    )}
                     {ALLOWED_TRANSITIONS[member.status].map((next) => (
                       <button
                         key={next}

@@ -12,8 +12,10 @@ import {
   deleteMember,
   changeMembershipStatus,
   sellMembership,
+  activateMembership,
   InvalidMembershipTransitionError,
   ParentPropertyMismatchError,
+  MemberNotPendingError,
 } from "./gymMemberService.js";
 
 const router = Router();
@@ -157,7 +159,7 @@ router.delete(
 );
 
 const setStatusSchema = z.object({
-  status: z.enum(["ACTIVE", "EXPIRED", "SUSPENDED", "CANCELLED"]),
+  status: z.enum(["PENDING", "ACTIVE", "FROZEN", "EXPIRED", "SUSPENDED", "CANCELLED"]),
 });
 
 router.patch(
@@ -176,6 +178,36 @@ router.patch(
       res.json(member);
     } catch (error) {
       if (error instanceof InvalidMembershipTransitionError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Member not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const activateSchema = z.object({ method: z.enum(["CASH", "CARD"]) });
+
+router.patch(
+  "/gym/members/:id/activate",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("gym.members.manage"),
+  asyncHandler(async (req, res) => {
+    const parsed = activateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const member = await activateMembership(req.auth!.tenantId, req.params.id, parsed.data, req.propertyContext?.propertyId);
+      res.json(member);
+    } catch (error) {
+      if (error instanceof MemberNotPendingError) {
         res.status(409).json({ error: error.message });
         return;
       }

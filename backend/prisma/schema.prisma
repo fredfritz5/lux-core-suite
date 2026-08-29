@@ -92,6 +92,11 @@ model Tenant {
   gymTrainers                      GymTrainer[]
   gymFitnessAreas                  GymFitnessArea[]
   gymEquipment                     GymEquipment[]
+  gymClasses                       GymClass[]
+  gymClassBookings                 GymClassBooking[]
+  gymAttendance                    GymAttendance[]
+  gymPersonalTrainingAppointments  GymPersonalTrainingAppointment[]
+  gymRetailSales                   GymRetailSale[]
   conferenceVenues                 ConferenceVenue[]
   conferenceSeatingConfigurations  ConferenceSeatingConfiguration[]
   coffeeShopCounters               CoffeeShopCounter[]
@@ -238,6 +243,9 @@ model Guest {
   spaPackagePurchases  SpaPackagePurchase[]
   spaRetailSales       SpaRetailSale[]
   conferenceBookings   ConferenceBooking[]
+  gymMembers           GymMember[]
+  gymClassBookings     GymClassBooking[]
+  gymPersonalTrainingAppointments GymPersonalTrainingAppointment[]
 
   @@index([tenantId])
   @@map("guests")
@@ -434,6 +442,8 @@ model Staff {
   spaPackagePurchasesSold      SpaPackagePurchase[]  @relation("SpaPackagePurchaseStaff")
   spaRetailSalesSold           SpaRetailSale[]       @relation("SpaRetailSaleStaff")
   conferenceBookingsHandled    ConferenceBooking[]   @relation("ConferenceBookingStaff")
+  gymTrainerProfile            GymTrainer?           @relation("GymTrainerStaff")
+  gymRetailSalesSold           GymRetailSale[]       @relation("GymRetailSaleStaff")
   poolBookingsServed           PoolBooking[]         @relation("PoolBookingStaff")
   transferBookingsHandled      TransferBooking[]     @relation("TransferBookingStaff")
 
@@ -564,6 +574,11 @@ model Property {
   gymTrainers                      GymTrainer[]
   gymFitnessAreas                  GymFitnessArea[]
   gymEquipment                     GymEquipment[]
+  gymClasses                       GymClass[]
+  gymClassBookings                 GymClassBooking[]
+  gymAttendance                    GymAttendance[]
+  gymPersonalTrainingAppointments  GymPersonalTrainingAppointment[]
+  gymRetailSales                   GymRetailSale[]
   conferenceVenues                 ConferenceVenue[]
   conferenceSeatingConfigurations  ConferenceSeatingConfiguration[]
   coffeeShopCounters               CoffeeShopCounter[]
@@ -1990,6 +2005,9 @@ enum InventoryDepartment {
   // EPIC 1 gap-closure — spa retail sales (sellRetailProduct) previously
   // had no correct value either.
   SPA
+  // EPIC 1 gap-closure — gym retail sales (sellGymRetailProduct), same
+  // reasoning as SPA above.
+  GYM
   OTHER
 }
 
@@ -2034,6 +2052,7 @@ model InventoryItem {
   barConsumptions        BarOrderItemConsumption[]
   coffeeShopConsumptions CoffeeShopOrderItemConsumption[]
   spaRetailSales         SpaRetailSale[]
+  gymRetailSales         GymRetailSale[]
   purchaseOrders         PurchaseOrder[]
 
   @@index([tenantId])
@@ -2996,8 +3015,15 @@ model GymMembershipPlan {
 // explicit membership state machine," so invalid transitions (e.g.
 // CANCELLED -> ACTIVE) are rejected in the service layer, not just any
 // authorized change allowed directly.
+// EPIC 1 gap-closure — PENDING (a guest-submitted membership request,
+// awaiting staff activation) and FROZEN (a temporary pause distinct from
+// SUSPENDED/CANCELLED) added. SUSPENDED itself can't be removed from a
+// live Postgres enum — it's kept as an inert legacy value; new code
+// paths use FROZEN going forward.
 enum GymMembershipStatus {
+  PENDING
   ACTIVE
+  FROZEN
   EXPIRED
   SUSPENDED
   CANCELLED
@@ -3015,10 +3041,20 @@ model GymMember {
   startDate  DateTime
   endDate    DateTime
   createdAt  DateTime            @default(now())
+  // EPIC 1 gap-closure — set when a hotel guest self-submits a
+  // membership request via the Guest Portal (see gymMemberService's
+  // requestMembership); a staff-entered walk-in member has no Guest.
+  guestId String?
 
   tenant   Tenant            @relation(fields: [tenantId], references: [id])
   property Property          @relation(fields: [propertyId], references: [id])
   plan     GymMembershipPlan @relation(fields: [planId], references: [id])
+  guest    Guest?            @relation(fields: [guestId], references: [id])
+
+  classBookings        GymClassBooking[]
+  ptAppointments       GymPersonalTrainingAppointment[]
+  attendance           GymAttendance[]
+  retailSales          GymRetailSale[]
 
   @@index([tenantId, propertyId])
   @@map("gym_members")
@@ -3034,12 +3070,164 @@ model GymTrainer {
   isActive     Boolean  @default(true)
   displayOrder Int      @default(0)
   createdAt    DateTime @default(now())
+  // EPIC 1 gap-closure — same Staff-vs-User separation pattern as
+  // SpaTherapist.staffId: a trainer doesn't need a login to be scheduled,
+  // but linking to Staff is what lets their shifts/attendance/leave be
+  // tracked as real workforce data (see gymTrainerService.linkTrainerToStaff).
+  staffId String? @unique
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id])
   property Property @relation(fields: [propertyId], references: [id])
+  staff    Staff?   @relation("GymTrainerStaff", fields: [staffId], references: [id])
+
+  classes                GymClass[]
+  personalTrainingAppointments GymPersonalTrainingAppointment[]
 
   @@index([tenantId, propertyId])
   @@map("gym_trainers")
+}
+
+// EPIC 1 gap-closure — a real scheduled class, distinct from a one-on-one
+// PT appointment (GymPersonalTrainingAppointment) and from a plain
+// gym-floor check-in (GymAttendance). No double-booking EXCLUDE
+// constraint here — unlike a 1:1 PT slot, a class is a capacity-N
+// resource (enforced at booking time in gymClassService, same
+// application-level pattern Pool & Recreation uses for activity
+// capacity), not a single-resource exclusive hold.
+model GymClass {
+  id           String   @id @default(cuid())
+  tenantId     String
+  propertyId   String
+  name         String
+  description  String?
+  trainerId    String?
+  capacity     Int      @default(10)
+  startTime    DateTime
+  endTime      DateTime
+  price        Decimal? @db.Decimal(10, 2)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant       @relation(fields: [tenantId], references: [id])
+  property Property     @relation(fields: [propertyId], references: [id])
+  trainer  GymTrainer?  @relation(fields: [trainerId], references: [id])
+  bookings GymClassBooking[]
+
+  @@index([tenantId, propertyId, startTime])
+  @@map("gym_classes")
+}
+
+enum GymClassBookingStatus {
+  BOOKED
+  ATTENDED
+  NO_SHOW
+  CANCELLED
+}
+
+model GymClassBooking {
+  id         String                 @id @default(cuid())
+  tenantId   String
+  propertyId String
+  classId    String
+  memberId   String?
+  guestId    String?
+  guestName  String?
+  status     GymClassBookingStatus  @default(BOOKED)
+  createdAt  DateTime               @default(now())
+
+  tenant   Tenant     @relation(fields: [tenantId], references: [id])
+  property Property   @relation(fields: [propertyId], references: [id])
+  class    GymClass   @relation(fields: [classId], references: [id])
+  member   GymMember? @relation(fields: [memberId], references: [id])
+  guest    Guest?     @relation(fields: [guestId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("gym_class_bookings")
+}
+
+// EPIC 1 gap-closure — a plain gym-floor check-in, independent of any
+// class or PT session (the most common daily activity at a gym). Kept
+// deliberately separate from GymClassBooking/GymPersonalTrainingAppointment
+// per the brief's "distinguish membership-sale from attendance from
+// PT-appointment from retail-POS-sale as separate concepts."
+model GymAttendance {
+  id            String    @id @default(cuid())
+  tenantId      String
+  propertyId    String
+  memberId      String
+  checkedInAt   DateTime  @default(now())
+  checkedOutAt  DateTime?
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  property Property  @relation(fields: [propertyId], references: [id])
+  member   GymMember @relation(fields: [memberId], references: [id])
+
+  @@index([tenantId, propertyId, checkedInAt])
+  @@map("gym_attendance")
+}
+
+enum GymPTAppointmentStatus {
+  BOOKED
+  COMPLETED
+  PAID
+  CANCELLED
+  NO_SHOW
+}
+
+// EPIC 1 gap-closure — a one-on-one Personal Training session, the same
+// single-resource-exclusive shape as a Spa appointment, so it gets the
+// same real double-booking guarantee (Postgres EXCLUDE constraint on
+// trainerId + time range, see migration), not just an application-level
+// check.
+model GymPersonalTrainingAppointment {
+  id         String                  @id @default(cuid())
+  tenantId   String
+  propertyId String
+  trainerId  String
+  memberId   String?
+  guestId    String?
+  guestName  String?
+  startTime  DateTime
+  endsAt     DateTime
+  price      Decimal                 @db.Decimal(10, 2)
+  status     GymPTAppointmentStatus  @default(BOOKED)
+  notes      String?
+  createdAt  DateTime                @default(now())
+
+  tenant   Tenant      @relation(fields: [tenantId], references: [id])
+  property Property    @relation(fields: [propertyId], references: [id])
+  trainer  GymTrainer  @relation(fields: [trainerId], references: [id])
+  member   GymMember?  @relation(fields: [memberId], references: [id])
+  guest    Guest?      @relation(fields: [guestId], references: [id])
+
+  @@index([tenantId, propertyId, startTime])
+  @@map("gym_personal_training_appointments")
+}
+
+// EPIC 1 gap-closure — a retail product sale (supplements, gear),
+// distinct from a membership/class/PT sale. Decrements the shared
+// Inventory ledger, same choke point (recordMovement) Spa's
+// sellRetailProduct already uses.
+model GymRetailSale {
+  id              String   @id @default(cuid())
+  tenantId        String
+  propertyId      String
+  inventoryItemId String
+  quantity        Decimal  @db.Decimal(10, 2)
+  unitPrice       Decimal  @db.Decimal(10, 2)
+  memberId        String?
+  guestName       String?
+  staffId         String?
+  createdAt       DateTime @default(now())
+
+  tenant        Tenant        @relation(fields: [tenantId], references: [id])
+  property      Property      @relation(fields: [propertyId], references: [id])
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+  member        GymMember?    @relation(fields: [memberId], references: [id])
+  staff         Staff?        @relation("GymRetailSaleStaff", fields: [staffId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("gym_retail_sales")
 }
 
 model GymFitnessArea {

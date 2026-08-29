@@ -97,3 +97,29 @@ export function getConferenceEventsReport(input: { from: string; to: string }) {
   const params = new URLSearchParams({ from: input.from, to: input.to });
   return api.get<ConferenceEventsReport>(`/reports/conference-events/sales?${params.toString()}`);
 }
+
+// EPIC 1 gap-closure — Gym & Fitness' first dedicated report. Four
+// distinct transaction types sharing only Payment (membership/class/PT/
+// retail), same multi-transaction-type shape as Spa's report.
+export interface GymSalesReport {
+  from: string;
+  to: string;
+  totalSales: number;
+  totalRefunds: number;
+  activeMembers: number;
+  pendingMembers: number;
+  newMembersCount: number;
+  paidPtAppointmentsCount: number;
+  retailSalesCount: number;
+  classBookingsCount: number;
+  classAttendedCount: number;
+  paymentMethods: { method: string; amount: number }[];
+  salesByPlan: { name: string; amount: number; count: number }[];
+  salesByTrainer: { name: string; amount: number }[];
+  salesByProduct: { name: string; amount: number; quantity: number }[];
+}
+
+export function getGymSalesReport(input: { from: string; to: string }) {
+  const params = new URLSearchParams({ from: input.from, to: input.to });
+  return api.get<GymSalesReport>(`/reports/gym/sales?${params.toString()}`);
+}

@@ -7,11 +7,13 @@ export interface GymMember {
   fullName: string;
   email: string | null;
   phone: string | null;
+  guestId: string | null;
   status: GymMembershipStatus;
   startDate: string;
   endDate: string;
   createdAt: string;
   plan?: { id: string; name: string };
+  guest?: { id: string; name: string; phone: string | null } | null;
 }
 
 export function listMembers() {
@@ -47,4 +49,8 @@ export function sellMembership(input: {
   method: "CASH" | "CARD";
 }) {
   return api.post<GymMember>("/gym/members/sell", input);
+}
+
+export function activateMembership(id: string, method: "CASH" | "CARD") {
+  return api.patch<GymMember>(`/gym/members/${id}/activate`, { method });
 }

@@ -9,6 +9,7 @@ import {
   ConciergeBell,
   CreditCard,
   DoorOpen,
+  Dumbbell,
   Loader2,
   LogOut,
   LifeBuoy,
@@ -72,6 +73,7 @@ const PORTAL_ICON_MAP: Record<string, React.ReactNode> = {
   DoorOpen: <DoorOpen className="h-3.5 w-3.5" />,
   UtensilsCrossed: <UtensilsCrossed className="h-3.5 w-3.5" />,
   CalendarRange: <CalendarRange className="h-3.5 w-3.5" />,
+  Dumbbell: <Dumbbell className="h-3.5 w-3.5" />,
 };
 
 export const Route = createFileRoute("/account/")({

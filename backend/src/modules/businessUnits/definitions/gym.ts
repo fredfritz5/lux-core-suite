@@ -3,6 +3,10 @@ import gymMemberRoutes from "../../gym/gymMemberRoutes.js";
 import gymTrainerRoutes from "../../gym/gymTrainerRoutes.js";
 import gymFitnessAreaRoutes from "../../gym/gymFitnessAreaRoutes.js";
 import gymEquipmentRoutes from "../../gym/gymEquipmentRoutes.js";
+import gymClassRoutes from "../../gym/gymClassRoutes.js";
+import gymAttendanceRoutes from "../../gym/gymAttendanceRoutes.js";
+import gymPersonalTrainingRoutes from "../../gym/gymPersonalTrainingRoutes.js";
+import gymRetailSaleRoutes from "../../gym/gymRetailSaleRoutes.js";
 import { gateRouter } from "../businessUnitMiddleware.js";
 import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 
@@ -18,8 +22,11 @@ import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 // allowed directly" — the spec explicitly calls for "an explicit
 // membership state machine" here.
 //
-// No check-in/attendance engine, classes, or POS yet (later phases).
-// customerPortal stays empty this phase — no Guest Portal integration.
+// EPIC 1 gap-closure — check-in/attendance, classes, 1:1 Personal
+// Training (with the same real double-booking guarantee as Spa's
+// appointments), retail POS, and Guest Portal integration are all real
+// now — see gymClassService/gymAttendanceService/
+// gymPersonalTrainingService/gymRetailSaleService.
 //
 // Not to be confused with the pre-existing, unrelated FacilityType.GYM /
 // Facility / FacilityBooking system (propertyId-scoped, guest-bookable) —
@@ -36,6 +43,11 @@ export const gymBusinessUnit: BusinessUnitDefinition = {
     { label: "Trainers", to: "/dashboard/gym/trainers", icon: "Users", section: "Business Units", roles: ["OWNER", "GM"], resource: "gym.trainers.view" },
     { label: "Fitness Areas", to: "/dashboard/gym/fitness-areas", icon: "DoorOpen", section: "Business Units", roles: ["OWNER", "GM"], resource: "gym.fitnessAreas.view" },
     { label: "Equipment", to: "/dashboard/gym/equipment", icon: "Wrench", section: "Business Units", roles: ["OWNER", "GM"], resource: "gym.equipment.view" },
+    { label: "Classes", to: "/dashboard/gym/classes", icon: "CalendarRange", section: "Business Units", roles: ["OWNER", "GM"], resource: "gym.classes.view" },
+    { label: "Attendance", to: "/dashboard/gym/attendance", icon: "IdCard", section: "Business Units", roles: ["OWNER", "GM"], resource: "gym.attendance.view" },
+    { label: "Personal Training", to: "/dashboard/gym/personal-training", icon: "CalendarCheck", section: "Business Units", roles: ["OWNER", "GM"], resource: "gym.personalTraining.view" },
+    { label: "Retail Sales", to: "/dashboard/gym/retail-sales", icon: "ShoppingBag", section: "Business Units", roles: ["OWNER", "GM"], resource: "gym.retail.view" },
+    { label: "Reports", to: "/dashboard/gym/reports", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
     { label: "Settings", to: "/dashboard/gym/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [
@@ -50,6 +62,14 @@ export const gymBusinessUnit: BusinessUnitDefinition = {
     { key: "gym.fitnessAreas.manage", label: "Gym — fitness areas (manage)", tier: "manage" },
     { key: "gym.equipment.view", label: "Gym — equipment (view)", tier: "view" },
     { key: "gym.equipment.manage", label: "Gym — equipment (manage)", tier: "manage" },
+    { key: "gym.classes.view", label: "Gym — classes (view)", tier: "view" },
+    { key: "gym.classes.manage", label: "Gym — classes (manage)", tier: "manage" },
+    { key: "gym.attendance.view", label: "Gym — attendance (view)", tier: "view" },
+    { key: "gym.attendance.manage", label: "Gym — attendance (manage)", tier: "manage" },
+    { key: "gym.personalTraining.view", label: "Gym — personal training (view)", tier: "view" },
+    { key: "gym.personalTraining.manage", label: "Gym — personal training (manage)", tier: "manage" },
+    { key: "gym.retail.view", label: "Gym — retail sales (view)", tier: "view" },
+    { key: "gym.retail.manage", label: "Gym — retail sales (manage)", tier: "manage" },
   ],
   routers: [
     gateRouter("gym", gymRoutes),
@@ -57,8 +77,15 @@ export const gymBusinessUnit: BusinessUnitDefinition = {
     gateRouter("gym", gymTrainerRoutes),
     gateRouter("gym", gymFitnessAreaRoutes),
     gateRouter("gym", gymEquipmentRoutes),
+    gateRouter("gym", gymClassRoutes),
+    gateRouter("gym", gymAttendanceRoutes),
+    gateRouter("gym", gymPersonalTrainingRoutes),
+    gateRouter("gym", gymRetailSaleRoutes),
   ],
-  customerPortal: [],
+  // FULL, not READONLY — the guest routes resolve propertyId from
+  // getActiveReservation (requires CHECKED_IN), same reasoning as
+  // Conference & Events' customerPortal entry.
+  customerPortal: [{ label: "Gym", to: "/account/gym", icon: "Dumbbell", requiredAccessLevel: "FULL" }],
   subscription: { tier: "addon", requiresSubscription: true },
   order: 6,
 };

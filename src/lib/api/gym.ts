@@ -12,7 +12,7 @@ export interface GymMembershipPlan {
   _count?: { members: number };
 }
 
-export type GymMembershipStatus = "ACTIVE" | "EXPIRED" | "SUSPENDED" | "CANCELLED";
+export type GymMembershipStatus = "PENDING" | "ACTIVE" | "FROZEN" | "EXPIRED" | "SUSPENDED" | "CANCELLED";
 
 export interface GymDashboardStats {
   planCount: number;

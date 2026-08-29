@@ -483,6 +483,87 @@ export async function getConferenceEventsReport(tenantId: string, filters: { pro
   });
 }
 
+// EPIC 1 gap-closure — Gym & Fitness' first dedicated report. Four
+// distinct transaction types sharing only Payment (membership sale,
+// class attendance has no direct revenue of its own, PT appointment,
+// retail sale) — same multi-transaction-type shape as Spa's report.
+export async function getGymSalesReport(tenantId: string, filters: { propertyId?: string; from: Date; to: Date }) {
+  return withTenant(tenantId, async (tx) => {
+    const { propertyId, from, to } = filters;
+
+    const [payments, members, ptAppointments, retailSales, classBookings] = await Promise.all([
+      tx.payment.findMany({ where: { tenantId, propertyId, businessUnitId: "gym", createdAt: { gte: from, lt: to }, status: { in: ["COMPLETED", "REFUNDED"] } } }),
+      tx.gymMember.findMany({ where: { tenantId, propertyId, createdAt: { gte: from, lt: to } }, include: { plan: { select: { name: true, price: true } } } }),
+      tx.gymPersonalTrainingAppointment.findMany({
+        where: { tenantId, propertyId, createdAt: { gte: from, lt: to } },
+        include: { trainer: { select: { name: true } } },
+      }),
+      tx.gymRetailSale.findMany({ where: { tenantId, propertyId, createdAt: { gte: from, lt: to } }, include: { inventoryItem: { select: { name: true } } } }),
+      tx.gymClassBooking.findMany({ where: { tenantId, propertyId, createdAt: { gte: from, lt: to } } }),
+    ]);
+
+    const completedPayments = payments.filter((p) => p.status === "COMPLETED");
+    const totalSales = completedPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const totalRefunds = payments.filter((p) => p.status === "REFUNDED").reduce((sum, p) => sum + Number(p.amount), 0);
+
+    const paymentMethodTotals = new Map<string, number>();
+    for (const p of completedPayments) paymentMethodTotals.set(p.method, (paymentMethodTotals.get(p.method) ?? 0) + Number(p.amount));
+
+    const activeMembers = members.filter((m) => m.status === "ACTIVE").length;
+    const pendingMembers = members.filter((m) => m.status === "PENDING").length;
+
+    const salesByPlan = new Map<string, { amount: number; count: number }>();
+    for (const m of members) {
+      if (m.status === "PENDING" || m.status === "CANCELLED") continue;
+      const name = m.plan?.name ?? "Plan";
+      const existing = salesByPlan.get(name) ?? { amount: 0, count: 0 };
+      existing.amount += Number(m.plan?.price ?? 0);
+      existing.count += 1;
+      salesByPlan.set(name, existing);
+    }
+
+    const paidPtAppointments = ptAppointments.filter((a) => a.status === "PAID");
+    const salesByTrainer = new Map<string, number>();
+    for (const a of paidPtAppointments) {
+      const name = a.trainer?.name ?? "Trainer";
+      salesByTrainer.set(name, (salesByTrainer.get(name) ?? 0) + Number(a.price));
+    }
+
+    const salesByProduct = new Map<string, { amount: number; quantity: number }>();
+    for (const sale of retailSales) {
+      const name = sale.inventoryItem?.name ?? "Product";
+      const existing = salesByProduct.get(name) ?? { amount: 0, quantity: 0 };
+      existing.amount += Number(sale.unitPrice) * Number(sale.quantity);
+      existing.quantity += Number(sale.quantity);
+      salesByProduct.set(name, existing);
+    }
+
+    return {
+      from,
+      to,
+      totalSales: Math.round(totalSales * 100) / 100,
+      totalRefunds: Math.round(totalRefunds * 100) / 100,
+      activeMembers,
+      pendingMembers,
+      newMembersCount: members.length,
+      paidPtAppointmentsCount: paidPtAppointments.length,
+      retailSalesCount: retailSales.length,
+      classBookingsCount: classBookings.length,
+      classAttendedCount: classBookings.filter((b) => b.status === "ATTENDED").length,
+      paymentMethods: [...paymentMethodTotals.entries()].map(([method, amount]) => ({ method, amount: Math.round(amount * 100) / 100 })),
+      salesByPlan: [...salesByPlan.entries()]
+        .map(([name, v]) => ({ name, amount: Math.round(v.amount * 100) / 100, count: v.count }))
+        .sort((a, b) => b.amount - a.amount),
+      salesByTrainer: [...salesByTrainer.entries()]
+        .map(([name, amount]) => ({ name, amount: Math.round(amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount),
+      salesByProduct: [...salesByProduct.entries()]
+        .map(([name, v]) => ({ name, amount: Math.round(v.amount * 100) / 100, quantity: v.quantity }))
+        .sort((a, b) => b.amount - a.amount),
+    };
+  });
+}
+
 export async function getDashboardReport(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, async (tx) => {
     const now = new Date();

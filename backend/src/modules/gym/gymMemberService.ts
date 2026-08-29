@@ -10,7 +10,7 @@ export function listMembers(tenantId: string, propertyId?: string) {
     tx.gymMember.findMany({
       where: { tenantId, propertyId },
       orderBy: { createdAt: "desc" },
-      include: { plan: { select: { id: true, name: true } } },
+      include: { plan: { select: { id: true, name: true } }, guest: { select: { id: true, name: true, phone: true } } },
     }),
   );
 }
@@ -78,8 +78,15 @@ export async function deleteMember(tenantId: string, id: string, contextProperty
 // change allowed directly. No automatic date-based expiry this phase (that
 // needs a scheduler, out of scope) — every transition is an explicit admin
 // action validated against this table.
+// EPIC 1 gap-closure — PENDING (a guest-submitted request, see
+// requestMembership below) and FROZEN (a temporary pause distinct from
+// CANCELLED/EXPIRED) added. SUSPENDED is kept as a legacy value (can't be
+// removed from a live Postgres enum) but no new transition produces it —
+// FROZEN is its replacement going forward.
 const ALLOWED_TRANSITIONS: Record<GymMembershipStatus, GymMembershipStatus[]> = {
-  ACTIVE: ["SUSPENDED", "CANCELLED", "EXPIRED"],
+  PENDING: ["ACTIVE", "CANCELLED"],
+  ACTIVE: ["FROZEN", "SUSPENDED", "CANCELLED", "EXPIRED"],
+  FROZEN: ["ACTIVE", "CANCELLED"],
   SUSPENDED: ["ACTIVE", "CANCELLED"],
   EXPIRED: ["ACTIVE", "CANCELLED"],
   CANCELLED: [],
@@ -102,6 +109,65 @@ export async function changeMembershipStatus(tenantId: string, id: string, statu
       throw new InvalidMembershipTransitionError(member.status, status);
     }
     return tx.gymMember.update({ where: { id }, data: { status } });
+  });
+}
+
+// EPIC 1 gap-closure — a hotel guest self-submitting a membership
+// request via the Guest Portal. Distinct from sellMembership: no payment
+// is collected here (the guest hasn't shown up at the desk yet), the
+// member row lands at PENDING, and staff activates it in person via
+// activateMembership once the guest arrives and pays.
+export function requestMembership(
+  tenantId: string,
+  propertyId: string,
+  input: { planId: string; fullName: string; email?: string; phone?: string; guestId?: string; startDate: string; endDate: string },
+) {
+  return withTenant(tenantId, async (tx) => {
+    const plan = await tx.gymMembershipPlan.findUniqueOrThrow({ where: { id: input.planId }, select: { propertyId: true } });
+    if (plan.propertyId !== propertyId) throw new ParentPropertyMismatchError();
+    return tx.gymMember.create({
+      data: {
+        tenantId,
+        propertyId,
+        planId: input.planId,
+        fullName: input.fullName,
+        email: input.email,
+        phone: input.phone,
+        guestId: input.guestId,
+        startDate: new Date(input.startDate),
+        endDate: new Date(input.endDate),
+        status: "PENDING",
+      },
+      include: { plan: true },
+    });
+  });
+}
+
+export class MemberNotPendingError extends Error {
+  constructor() {
+    super("Only a PENDING membership request can be activated.");
+  }
+}
+
+// The staff-side counterpart to requestMembership — collects payment and
+// flips PENDING -> ACTIVE in one step, same shape as sellMembership but
+// for a member row that already exists.
+export async function activateMembership(tenantId: string, id: string, input: { method: "CASH" | "CARD" }, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const member = await tx.gymMember.findUniqueOrThrow({ where: { id }, include: { plan: true } });
+    assertPropertyContextMatch(member.propertyId, contextPropertyId);
+    if (member.status !== "PENDING") throw new MemberNotPendingError();
+
+    await recordGenericPayment(tenantId, {
+      propertyId: member.propertyId,
+      businessUnitId: "gym",
+      amount: Number(member.plan.price),
+      method: input.method,
+      referenceType: "gym_membership",
+      referenceId: member.id,
+    });
+
+    return tx.gymMember.update({ where: { id }, data: { status: "ACTIVE" } });
   });
 }
 

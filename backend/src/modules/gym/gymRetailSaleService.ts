@@ -1,0 +1,69 @@
+import type { Prisma } from "@prisma/client";
+import { withTenant } from "../../shared/db/tenantContext.js";
+import { recordGenericPayment } from "../payments/paymentService.js";
+import { recordMovement } from "../inventory/inventoryService.js";
+
+// EPIC 1 gap-closure — a retail product sale (supplements, gear),
+// distinct from a membership/class/PT sale. Decrements the shared
+// Inventory ledger, same choke point (recordMovement) Spa's
+// sellRetailProduct already uses.
+
+export function listRetailSales(tenantId: string, propertyId?: string) {
+  return withTenant(tenantId, (tx) =>
+    tx.gymRetailSale.findMany({
+      where: propertyId ? { propertyId } : undefined,
+      include: { inventoryItem: { select: { id: true, name: true, unit: true } }, member: { select: { id: true, fullName: true } } },
+      orderBy: { createdAt: "desc" },
+    }),
+  );
+}
+
+export class RetailItemPropertyMismatchError extends Error {
+  constructor(propertyId: string) {
+    super(`The selected product does not belong to property ${propertyId}`);
+  }
+}
+
+interface SellRetailInput {
+  inventoryItemId: string;
+  quantity: number;
+  unitPrice: number;
+  memberId?: string;
+  guestName?: string;
+  staffId?: string;
+  method: "CASH" | "CARD";
+}
+
+export async function sellRetailProduct(tenantId: string, propertyId: string, input: SellRetailInput) {
+  return withTenant(tenantId, async (tx: Prisma.TransactionClient) => {
+    const item = await tx.inventoryItem.findUniqueOrThrow({ where: { id: input.inventoryItemId }, select: { propertyId: true } });
+    if (item.propertyId !== propertyId) throw new RetailItemPropertyMismatchError(propertyId);
+
+    await recordMovement(tx, tenantId, input.inventoryItemId, "CONSUMED", -Math.abs(input.quantity), { department: "GYM", note: "Gym retail sale" }, propertyId);
+
+    const sale = await tx.gymRetailSale.create({
+      data: {
+        tenantId,
+        propertyId,
+        inventoryItemId: input.inventoryItemId,
+        quantity: input.quantity,
+        unitPrice: input.unitPrice,
+        memberId: input.memberId,
+        guestName: input.guestName,
+        staffId: input.staffId,
+      },
+      include: { inventoryItem: true, member: true },
+    });
+
+    await recordGenericPayment(tenantId, {
+      propertyId,
+      businessUnitId: "gym",
+      amount: input.unitPrice * input.quantity,
+      method: input.method,
+      referenceType: "gym_retail_sale",
+      referenceId: sale.id,
+    });
+
+    return sale;
+  });
+}

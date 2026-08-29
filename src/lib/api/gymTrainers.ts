@@ -9,6 +9,8 @@ export interface GymTrainer {
   displayOrder: number;
   createdAt: string;
   imageUrl: string | null;
+  staffId: string | null;
+  staff?: { id: string; fullName: string } | null;
 }
 
 export function listTrainers() {
@@ -25,4 +27,7 @@ export function updateTrainer(
 }
 export function deleteTrainer(id: string) {
   return api.delete<void>(`/gym/trainers/${id}`);
+}
+export function linkTrainerToStaff(id: string, staffId: string | null) {
+  return api.patch<GymTrainer>(`/gym/trainers/${id}/staff`, { staffId });
 }

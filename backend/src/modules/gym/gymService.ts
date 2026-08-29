@@ -74,7 +74,9 @@ export async function getDashboardStats(tenantId: string, propertyId?: string) {
     ]);
 
     const memberStatusCounts: Record<GymMembershipStatus, number> = {
+      PENDING: 0,
       ACTIVE: 0,
+      FROZEN: 0,
       EXPIRED: 0,
       SUSPENDED: 0,
       CANCELLED: 0,

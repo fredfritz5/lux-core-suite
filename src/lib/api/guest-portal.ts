@@ -144,6 +144,81 @@ export function listMyConferenceBookings() {
   return api.get<GuestConferenceBooking[]>("/guest/conference/bookings");
 }
 
+// --- Gym & Fitness ---
+
+export interface GuestGymPlan {
+  id: string;
+  name: string;
+  description: string | null;
+  price: string;
+  durationDays: number;
+}
+
+export interface GuestGymTrainer {
+  id: string;
+  name: string;
+  bio: string | null;
+  specialties: string[];
+  imageUrl: string | null;
+}
+
+export interface GuestGymMembership {
+  id: string;
+  fullName: string;
+  status: "PENDING" | "ACTIVE" | "FROZEN" | "EXPIRED" | "SUSPENDED" | "CANCELLED";
+  startDate: string;
+  endDate: string;
+  createdAt: string;
+  plan?: { id: string; name: string; price: string };
+}
+
+export interface GuestGymClassBooking {
+  id: string;
+  classId: string;
+  status: "BOOKED" | "ATTENDED" | "NO_SHOW" | "CANCELLED";
+  createdAt: string;
+  class?: { id: string; name: string; startTime: string; endTime: string };
+}
+
+export interface GuestGymClass {
+  id: string;
+  name: string;
+  description: string | null;
+  capacity: number;
+  startTime: string;
+  endTime: string;
+  trainer?: { id: string; name: string } | null;
+  bookings?: { id: string; status: string }[];
+}
+
+export function listGymClasses() {
+  return api.get<GuestGymClass[]>("/guest/gym/classes");
+}
+
+export function listGymMembershipPlans() {
+  return api.get<GuestGymPlan[]>("/guest/gym/membership-plans");
+}
+
+export function listGymTrainers() {
+  return api.get<GuestGymTrainer[]>("/guest/gym/trainers");
+}
+
+export function requestGymMembership(input: { planId: string; startDate: string; endDate: string }) {
+  return api.post<GuestGymMembership>("/guest/gym/membership-requests", input);
+}
+
+export function listMyGymMembership() {
+  return api.get<GuestGymMembership[]>("/guest/gym/my-membership");
+}
+
+export function bookGymClass(classId: string) {
+  return api.post<GuestGymClassBooking>(`/guest/gym/classes/${classId}/book`, {});
+}
+
+export function listMyGymBookings() {
+  return api.get<GuestGymClassBooking[]>("/guest/gym/my-bookings");
+}
+
 // --- Housekeeping + Concierge requests ---
 
 export function createMyServiceRequest(input: { category: GuestServiceCategory; type: string; details?: string }) {

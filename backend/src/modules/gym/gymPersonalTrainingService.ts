@@ -1,0 +1,149 @@
+import { GymPTAppointmentStatus } from "@prisma/client";
+import { withTenant } from "../../shared/db/tenantContext.js";
+import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
+import { recordGenericPayment } from "../payments/paymentService.js";
+import { findOrCreateGuest } from "../guests/guestService.js";
+
+// EPIC 1 gap-closure — a one-on-one Personal Training session: the same
+// single-resource-exclusive shape as a Spa appointment (one trainer, one
+// slot), so it gets the same real double-booking guarantee (a Postgres
+// EXCLUDE constraint on trainerId + time range — see migration), not
+// just an application-level check. Deliberately its own model, not a
+// GymClass — a class is capacity-N and needs no such exclusivity.
+
+export class TrainerPropertyMismatchError extends Error {
+  constructor(propertyId: string) {
+    super(`The selected trainer does not belong to property ${propertyId}`);
+  }
+}
+
+export class AppointmentOverlapError extends Error {
+  constructor() {
+    super("This trainer is already booked for an overlapping time.");
+  }
+}
+
+// A Postgres EXCLUDE constraint violation (code 23P01) surfaces through
+// Prisma as an untyped PrismaClientUnknownRequestError — no `.code`/
+// `.meta` to check (those are only populated for errors Prisma itself
+// recognizes, like P2002). The constraint name only shows up in the raw
+// error message text — same fix applied to Spa's identical bug this
+// session (isOverlapConstraintError previously checked a Prisma error
+// code that never occurs for this case, so the real 409 always leaked
+// as an unhandled 500).
+function isOverlapConstraintError(error: unknown): boolean {
+  return error instanceof Error && /no_overlapping_trainer_appointments/.test(error.message);
+}
+
+export function listAppointments(tenantId: string, propertyId?: string) {
+  return withTenant(tenantId, (tx) =>
+    tx.gymPersonalTrainingAppointment.findMany({
+      where: propertyId ? { propertyId } : undefined,
+      include: {
+        trainer: { select: { id: true, name: true } },
+        member: { select: { id: true, fullName: true } },
+        guest: { select: { id: true, name: true, phone: true } },
+      },
+      orderBy: { startTime: "desc" },
+    }),
+  );
+}
+
+interface CreateAppointmentInput {
+  trainerId: string;
+  memberId?: string;
+  guestName?: string;
+  guestPhone?: string;
+  guestId?: string;
+  startTime: string;
+  durationMinutes: number;
+  price: number;
+  notes?: string;
+}
+
+export async function createAppointment(tenantId: string, propertyId: string, input: CreateAppointmentInput) {
+  return withTenant(tenantId, async (tx) => {
+    const trainer = await tx.gymTrainer.findUniqueOrThrow({ where: { id: input.trainerId }, select: { propertyId: true } });
+    if (trainer.propertyId !== propertyId) throw new TrainerPropertyMismatchError(propertyId);
+
+    const guestId = input.guestId ?? (input.guestPhone ? (await findOrCreateGuest(tx, tenantId, { name: input.guestName ?? "Guest", phone: input.guestPhone })).id : undefined);
+    const startTime = new Date(input.startTime);
+    const endsAt = new Date(startTime.getTime() + input.durationMinutes * 60000);
+
+    try {
+      return await tx.gymPersonalTrainingAppointment.create({
+        data: {
+          tenantId,
+          propertyId,
+          trainerId: input.trainerId,
+          memberId: input.memberId,
+          guestId,
+          guestName: input.guestName,
+          startTime,
+          endsAt,
+          price: input.price,
+          notes: input.notes,
+        },
+        include: { trainer: true, member: true, guest: true },
+      });
+    } catch (error) {
+      if (isOverlapConstraintError(error)) throw new AppointmentOverlapError();
+      throw error;
+    }
+  });
+}
+
+export class InvalidAppointmentTransitionError extends Error {
+  constructor(from: GymPTAppointmentStatus, to: GymPTAppointmentStatus) {
+    super(`Cannot move an appointment from ${from} to ${to}`);
+  }
+}
+
+const VALID_TRANSITIONS: Record<GymPTAppointmentStatus, GymPTAppointmentStatus[]> = {
+  BOOKED: ["COMPLETED", "CANCELLED", "NO_SHOW"],
+  COMPLETED: ["PAID"],
+  PAID: [],
+  CANCELLED: [],
+  NO_SHOW: [],
+};
+
+async function transitionAppointment(tenantId: string, id: string, to: GymPTAppointmentStatus, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const appt = await tx.gymPersonalTrainingAppointment.findUniqueOrThrow({ where: { id } });
+    assertPropertyContextMatch(appt.propertyId, contextPropertyId);
+    if (!VALID_TRANSITIONS[appt.status].includes(to)) throw new InvalidAppointmentTransitionError(appt.status, to);
+    return tx.gymPersonalTrainingAppointment.update({ where: { id }, data: { status: to } });
+  });
+}
+
+export const completeAppointment = (tenantId: string, id: string, contextPropertyId?: string) =>
+  transitionAppointment(tenantId, id, "COMPLETED", contextPropertyId);
+export const cancelAppointment = (tenantId: string, id: string, contextPropertyId?: string) =>
+  transitionAppointment(tenantId, id, "CANCELLED", contextPropertyId);
+export const markNoShow = (tenantId: string, id: string, contextPropertyId?: string) =>
+  transitionAppointment(tenantId, id, "NO_SHOW", contextPropertyId);
+
+export class AppointmentNotCompletedForPaymentError extends Error {
+  constructor() {
+    super("Only a COMPLETED appointment can be paid.");
+  }
+}
+
+export async function payAppointment(tenantId: string, id: string, input: { method: "CASH" | "CARD" }, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const appt = await tx.gymPersonalTrainingAppointment.findUniqueOrThrow({ where: { id } });
+    assertPropertyContextMatch(appt.propertyId, contextPropertyId);
+    if (appt.status !== "COMPLETED") throw new AppointmentNotCompletedForPaymentError();
+
+    await recordGenericPayment(tenantId, {
+      propertyId: appt.propertyId,
+      businessUnitId: "gym",
+      amount: Number(appt.price),
+      method: input.method,
+      referenceType: "gym_pt_appointment",
+      referenceId: appt.id,
+    });
+
+    return tx.gymPersonalTrainingAppointment.update({ where: { id }, data: { status: "PAID" } });
+  });
+}

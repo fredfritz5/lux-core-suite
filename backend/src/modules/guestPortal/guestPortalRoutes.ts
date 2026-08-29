@@ -27,6 +27,10 @@ import { listTreatments } from "../spa/spaTreatmentService.js";
 import { createSpaAppointment, TherapistOrRoomPropertyMismatchError, AppointmentOverlapError } from "../spa/spaAppointmentService.js";
 import { listVenues } from "../conferenceEvents/conferenceEventsService.js";
 import { createBooking as createConferenceBooking, VenuePropertyMismatchError } from "../conferenceEvents/conferenceBookingService.js";
+import { listPlans as listGymPlans } from "../gym/gymService.js";
+import { listTrainers as listGymTrainers } from "../gym/gymTrainerService.js";
+import { requestMembership, ParentPropertyMismatchError as GymParentPropertyMismatchError } from "../gym/gymMemberService.js";
+import { listClasses as listGymClasses, bookClass, ClassFullError } from "../gym/gymClassService.js";
 import {
   createGuestServiceRequest,
   listMyGuestServiceRequests,
@@ -740,6 +744,185 @@ router.get(
         where: { guestId: req.guestAuth!.guestId },
         include: { venue: { select: { id: true, name: true } }, seatingConfiguration: { select: { id: true, name: true } } },
         orderBy: { startTime: "desc" },
+      }),
+    );
+    res.json(bookings);
+  }),
+);
+
+// ---------------------------------------------------------------------
+// Gym & Fitness — EPIC 1 gap-closure. Membership plans/trainers are
+// browsable; a guest can self-submit a membership request (lands at
+// PENDING — no payment collected here, same reasoning as Conference's
+// enquiry — staff activates it in person via activateMembership once the
+// guest actually shows up and pays) and self-book into an existing
+// class (subject to the same capacity check staff bookings go through).
+// ---------------------------------------------------------------------
+
+router.get(
+  "/guest/gym/membership-plans",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("gym"),
+  asyncHandler(async (req, res) => {
+    try {
+      const plans = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        return listGymPlans(req.guestAuth!.tenantId, reservation.propertyId);
+      });
+      res.json(plans.filter((p) => p.isActive));
+    } catch (error) {
+      if (error instanceof NoActiveStayError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.get(
+  "/guest/gym/trainers",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("gym"),
+  asyncHandler(async (req, res) => {
+    try {
+      const trainers = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        return listGymTrainers(req.guestAuth!.tenantId, reservation.propertyId);
+      });
+      res.json(trainers.filter((t) => t.isActive));
+    } catch (error) {
+      if (error instanceof NoActiveStayError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const createGuestMembershipRequestSchema = z.object({
+  planId: z.string().min(1),
+  startDate: z.string().min(1),
+  endDate: z.string().min(1),
+});
+
+router.post(
+  "/guest/gym/membership-requests",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("gym"),
+  asyncHandler(async (req, res) => {
+    const parsed = createGuestMembershipRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const member = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        const guest = await tx.guest.findUniqueOrThrow({ where: { id: req.guestAuth!.guestId } });
+        return requestMembership(req.guestAuth!.tenantId, reservation.propertyId, {
+          planId: parsed.data.planId,
+          fullName: guest.name,
+          phone: guest.phone ?? undefined,
+          guestId: guest.id,
+          startDate: parsed.data.startDate,
+          endDate: parsed.data.endDate,
+        });
+      });
+      res.status(201).json(member);
+    } catch (error) {
+      if (error instanceof NoActiveStayError || error instanceof GymParentPropertyMismatchError) {
+        res.status(400).json({ error: error instanceof Error ? error.message : "That plan does not belong to the current property." });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.get(
+  "/guest/gym/my-membership",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("gym"),
+  asyncHandler(async (req, res) => {
+    const members = await withTenant(req.guestAuth!.tenantId, (tx) =>
+      tx.gymMember.findMany({
+        where: { guestId: req.guestAuth!.guestId },
+        include: { plan: { select: { id: true, name: true, price: true } } },
+        orderBy: { createdAt: "desc" },
+      }),
+    );
+    res.json(members);
+  }),
+);
+
+router.get(
+  "/guest/gym/classes",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("gym"),
+  asyncHandler(async (req, res) => {
+    try {
+      const classes = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        return listGymClasses(req.guestAuth!.tenantId, reservation.propertyId);
+      });
+      const now = new Date();
+      const upcoming = classes.filter((c) => c.isActive && new Date(c.startTime) > now);
+      res.json(upcoming);
+    } catch (error) {
+      if (error instanceof NoActiveStayError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const bookGuestClassSchema = z.object({});
+
+router.post(
+  "/guest/gym/classes/:id/book",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("gym"),
+  asyncHandler(async (req, res) => {
+    const parsed = bookGuestClassSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const booking = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        const guest = await tx.guest.findUniqueOrThrow({ where: { id: req.guestAuth!.guestId } });
+        return bookClass(req.guestAuth!.tenantId, req.params.id, { guestId: guest.id, guestName: guest.name }, reservation.propertyId);
+      });
+      res.status(201).json(booking);
+    } catch (error) {
+      if (error instanceof NoActiveStayError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      if (error instanceof ClassFullError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.get(
+  "/guest/gym/my-bookings",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("gym"),
+  asyncHandler(async (req, res) => {
+    const bookings = await withTenant(req.guestAuth!.tenantId, (tx) =>
+      tx.gymClassBooking.findMany({
+        where: { guestId: req.guestAuth!.guestId },
+        include: { class: { select: { id: true, name: true, startTime: true, endTime: true } } },
+        orderBy: { createdAt: "desc" },
       }),
     );
     res.json(bookings);

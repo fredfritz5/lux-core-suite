@@ -69,6 +69,7 @@ import { Route as AccountProfileRouteImport } from './routes/account.profile'
 import { Route as AccountLoginRouteImport } from './routes/account.login'
 import { Route as AccountLaundryRouteImport } from './routes/account.laundry'
 import { Route as AccountHousekeepingRouteImport } from './routes/account.housekeeping'
+import { Route as AccountGymRouteImport } from './routes/account.gym'
 import { Route as AccountForgotPasswordRouteImport } from './routes/account.forgot-password'
 import { Route as AccountFacilitiesRouteImport } from './routes/account.facilities'
 import { Route as AccountDiningRouteImport } from './routes/account.dining'
@@ -130,10 +131,15 @@ import { Route as DashboardLaundryServicesServicesRouteImport } from './routes/d
 import { Route as DashboardLaundryServicesCategoriesRouteImport } from './routes/dashboard.laundry-services.categories'
 import { Route as DashboardGymTrainersRouteImport } from './routes/dashboard.gym.trainers'
 import { Route as DashboardGymSettingsRouteImport } from './routes/dashboard.gym.settings'
+import { Route as DashboardGymRetailSalesRouteImport } from './routes/dashboard.gym.retail-sales'
+import { Route as DashboardGymReportsRouteImport } from './routes/dashboard.gym.reports'
+import { Route as DashboardGymPersonalTrainingRouteImport } from './routes/dashboard.gym.personal-training'
 import { Route as DashboardGymMembershipPlansRouteImport } from './routes/dashboard.gym.membership-plans'
 import { Route as DashboardGymMembersRouteImport } from './routes/dashboard.gym.members'
 import { Route as DashboardGymFitnessAreasRouteImport } from './routes/dashboard.gym.fitness-areas'
 import { Route as DashboardGymEquipmentRouteImport } from './routes/dashboard.gym.equipment'
+import { Route as DashboardGymClassesRouteImport } from './routes/dashboard.gym.classes'
+import { Route as DashboardGymAttendanceRouteImport } from './routes/dashboard.gym.attendance'
 import { Route as DashboardConferenceEventsVenuesRouteImport } from './routes/dashboard.conference-events.venues'
 import { Route as DashboardConferenceEventsSettingsRouteImport } from './routes/dashboard.conference-events.settings'
 import { Route as DashboardConferenceEventsReportsRouteImport } from './routes/dashboard.conference-events.reports'
@@ -467,6 +473,11 @@ const AccountLaundryRoute = AccountLaundryRouteImport.update({
 const AccountHousekeepingRoute = AccountHousekeepingRouteImport.update({
   id: '/housekeeping',
   path: '/housekeeping',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountGymRoute = AccountGymRouteImport.update({
+  id: '/gym',
+  path: '/gym',
   getParentRoute: () => AccountRoute,
 } as any)
 const AccountForgotPasswordRoute = AccountForgotPasswordRouteImport.update({
@@ -810,6 +821,22 @@ const DashboardGymSettingsRoute = DashboardGymSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => DashboardGymRoute,
 } as any)
+const DashboardGymRetailSalesRoute = DashboardGymRetailSalesRouteImport.update({
+  id: '/retail-sales',
+  path: '/retail-sales',
+  getParentRoute: () => DashboardGymRoute,
+} as any)
+const DashboardGymReportsRoute = DashboardGymReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => DashboardGymRoute,
+} as any)
+const DashboardGymPersonalTrainingRoute =
+  DashboardGymPersonalTrainingRouteImport.update({
+    id: '/personal-training',
+    path: '/personal-training',
+    getParentRoute: () => DashboardGymRoute,
+  } as any)
 const DashboardGymMembershipPlansRoute =
   DashboardGymMembershipPlansRouteImport.update({
     id: '/membership-plans',
@@ -830,6 +857,16 @@ const DashboardGymFitnessAreasRoute =
 const DashboardGymEquipmentRoute = DashboardGymEquipmentRouteImport.update({
   id: '/equipment',
   path: '/equipment',
+  getParentRoute: () => DashboardGymRoute,
+} as any)
+const DashboardGymClassesRoute = DashboardGymClassesRouteImport.update({
+  id: '/classes',
+  path: '/classes',
+  getParentRoute: () => DashboardGymRoute,
+} as any)
+const DashboardGymAttendanceRoute = DashboardGymAttendanceRouteImport.update({
+  id: '/attendance',
+  path: '/attendance',
   getParentRoute: () => DashboardGymRoute,
 } as any)
 const DashboardConferenceEventsVenuesRoute =
@@ -1023,6 +1060,7 @@ export interface FileRoutesByFullPath {
   '/account/dining': typeof AccountDiningRoute
   '/account/facilities': typeof AccountFacilitiesRoute
   '/account/forgot-password': typeof AccountForgotPasswordRoute
+  '/account/gym': typeof AccountGymRoute
   '/account/housekeeping': typeof AccountHousekeepingRoute
   '/account/laundry': typeof AccountLaundryRoute
   '/account/login': typeof AccountLoginRoute
@@ -1108,10 +1146,15 @@ export interface FileRoutesByFullPath {
   '/dashboard/conference-events/reports': typeof DashboardConferenceEventsReportsRoute
   '/dashboard/conference-events/settings': typeof DashboardConferenceEventsSettingsRoute
   '/dashboard/conference-events/venues': typeof DashboardConferenceEventsVenuesRoute
+  '/dashboard/gym/attendance': typeof DashboardGymAttendanceRoute
+  '/dashboard/gym/classes': typeof DashboardGymClassesRoute
   '/dashboard/gym/equipment': typeof DashboardGymEquipmentRoute
   '/dashboard/gym/fitness-areas': typeof DashboardGymFitnessAreasRoute
   '/dashboard/gym/members': typeof DashboardGymMembersRoute
   '/dashboard/gym/membership-plans': typeof DashboardGymMembershipPlansRoute
+  '/dashboard/gym/personal-training': typeof DashboardGymPersonalTrainingRoute
+  '/dashboard/gym/reports': typeof DashboardGymReportsRoute
+  '/dashboard/gym/retail-sales': typeof DashboardGymRetailSalesRoute
   '/dashboard/gym/settings': typeof DashboardGymSettingsRoute
   '/dashboard/gym/trainers': typeof DashboardGymTrainersRoute
   '/dashboard/laundry-services/categories': typeof DashboardLaundryServicesCategoriesRoute
@@ -1178,6 +1221,7 @@ export interface FileRoutesByTo {
   '/account/dining': typeof AccountDiningRoute
   '/account/facilities': typeof AccountFacilitiesRoute
   '/account/forgot-password': typeof AccountForgotPasswordRoute
+  '/account/gym': typeof AccountGymRoute
   '/account/housekeeping': typeof AccountHousekeepingRoute
   '/account/laundry': typeof AccountLaundryRoute
   '/account/login': typeof AccountLoginRoute
@@ -1253,10 +1297,15 @@ export interface FileRoutesByTo {
   '/dashboard/conference-events/reports': typeof DashboardConferenceEventsReportsRoute
   '/dashboard/conference-events/settings': typeof DashboardConferenceEventsSettingsRoute
   '/dashboard/conference-events/venues': typeof DashboardConferenceEventsVenuesRoute
+  '/dashboard/gym/attendance': typeof DashboardGymAttendanceRoute
+  '/dashboard/gym/classes': typeof DashboardGymClassesRoute
   '/dashboard/gym/equipment': typeof DashboardGymEquipmentRoute
   '/dashboard/gym/fitness-areas': typeof DashboardGymFitnessAreasRoute
   '/dashboard/gym/members': typeof DashboardGymMembersRoute
   '/dashboard/gym/membership-plans': typeof DashboardGymMembershipPlansRoute
+  '/dashboard/gym/personal-training': typeof DashboardGymPersonalTrainingRoute
+  '/dashboard/gym/reports': typeof DashboardGymReportsRoute
+  '/dashboard/gym/retail-sales': typeof DashboardGymRetailSalesRoute
   '/dashboard/gym/settings': typeof DashboardGymSettingsRoute
   '/dashboard/gym/trainers': typeof DashboardGymTrainersRoute
   '/dashboard/laundry-services/categories': typeof DashboardLaundryServicesCategoriesRoute
@@ -1328,6 +1377,7 @@ export interface FileRoutesById {
   '/account/dining': typeof AccountDiningRoute
   '/account/facilities': typeof AccountFacilitiesRoute
   '/account/forgot-password': typeof AccountForgotPasswordRoute
+  '/account/gym': typeof AccountGymRoute
   '/account/housekeeping': typeof AccountHousekeepingRoute
   '/account/laundry': typeof AccountLaundryRoute
   '/account/login': typeof AccountLoginRoute
@@ -1413,10 +1463,15 @@ export interface FileRoutesById {
   '/dashboard/conference-events/reports': typeof DashboardConferenceEventsReportsRoute
   '/dashboard/conference-events/settings': typeof DashboardConferenceEventsSettingsRoute
   '/dashboard/conference-events/venues': typeof DashboardConferenceEventsVenuesRoute
+  '/dashboard/gym/attendance': typeof DashboardGymAttendanceRoute
+  '/dashboard/gym/classes': typeof DashboardGymClassesRoute
   '/dashboard/gym/equipment': typeof DashboardGymEquipmentRoute
   '/dashboard/gym/fitness-areas': typeof DashboardGymFitnessAreasRoute
   '/dashboard/gym/members': typeof DashboardGymMembersRoute
   '/dashboard/gym/membership-plans': typeof DashboardGymMembershipPlansRoute
+  '/dashboard/gym/personal-training': typeof DashboardGymPersonalTrainingRoute
+  '/dashboard/gym/reports': typeof DashboardGymReportsRoute
+  '/dashboard/gym/retail-sales': typeof DashboardGymRetailSalesRoute
   '/dashboard/gym/settings': typeof DashboardGymSettingsRoute
   '/dashboard/gym/trainers': typeof DashboardGymTrainersRoute
   '/dashboard/laundry-services/categories': typeof DashboardLaundryServicesCategoriesRoute
@@ -1489,6 +1544,7 @@ export interface FileRouteTypes {
     | '/account/dining'
     | '/account/facilities'
     | '/account/forgot-password'
+    | '/account/gym'
     | '/account/housekeeping'
     | '/account/laundry'
     | '/account/login'
@@ -1574,10 +1630,15 @@ export interface FileRouteTypes {
     | '/dashboard/conference-events/reports'
     | '/dashboard/conference-events/settings'
     | '/dashboard/conference-events/venues'
+    | '/dashboard/gym/attendance'
+    | '/dashboard/gym/classes'
     | '/dashboard/gym/equipment'
     | '/dashboard/gym/fitness-areas'
     | '/dashboard/gym/members'
     | '/dashboard/gym/membership-plans'
+    | '/dashboard/gym/personal-training'
+    | '/dashboard/gym/reports'
+    | '/dashboard/gym/retail-sales'
     | '/dashboard/gym/settings'
     | '/dashboard/gym/trainers'
     | '/dashboard/laundry-services/categories'
@@ -1644,6 +1705,7 @@ export interface FileRouteTypes {
     | '/account/dining'
     | '/account/facilities'
     | '/account/forgot-password'
+    | '/account/gym'
     | '/account/housekeeping'
     | '/account/laundry'
     | '/account/login'
@@ -1719,10 +1781,15 @@ export interface FileRouteTypes {
     | '/dashboard/conference-events/reports'
     | '/dashboard/conference-events/settings'
     | '/dashboard/conference-events/venues'
+    | '/dashboard/gym/attendance'
+    | '/dashboard/gym/classes'
     | '/dashboard/gym/equipment'
     | '/dashboard/gym/fitness-areas'
     | '/dashboard/gym/members'
     | '/dashboard/gym/membership-plans'
+    | '/dashboard/gym/personal-training'
+    | '/dashboard/gym/reports'
+    | '/dashboard/gym/retail-sales'
     | '/dashboard/gym/settings'
     | '/dashboard/gym/trainers'
     | '/dashboard/laundry-services/categories'
@@ -1793,6 +1860,7 @@ export interface FileRouteTypes {
     | '/account/dining'
     | '/account/facilities'
     | '/account/forgot-password'
+    | '/account/gym'
     | '/account/housekeeping'
     | '/account/laundry'
     | '/account/login'
@@ -1878,10 +1946,15 @@ export interface FileRouteTypes {
     | '/dashboard/conference-events/reports'
     | '/dashboard/conference-events/settings'
     | '/dashboard/conference-events/venues'
+    | '/dashboard/gym/attendance'
+    | '/dashboard/gym/classes'
     | '/dashboard/gym/equipment'
     | '/dashboard/gym/fitness-areas'
     | '/dashboard/gym/members'
     | '/dashboard/gym/membership-plans'
+    | '/dashboard/gym/personal-training'
+    | '/dashboard/gym/reports'
+    | '/dashboard/gym/retail-sales'
     | '/dashboard/gym/settings'
     | '/dashboard/gym/trainers'
     | '/dashboard/laundry-services/categories'
@@ -2371,6 +2444,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountHousekeepingRouteImport
       parentRoute: typeof AccountRoute
     }
+    '/account/gym': {
+      id: '/account/gym'
+      path: '/gym'
+      fullPath: '/account/gym'
+      preLoaderRoute: typeof AccountGymRouteImport
+      parentRoute: typeof AccountRoute
+    }
     '/account/forgot-password': {
       id: '/account/forgot-password'
       path: '/forgot-password'
@@ -2798,6 +2878,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardGymSettingsRouteImport
       parentRoute: typeof DashboardGymRoute
     }
+    '/dashboard/gym/retail-sales': {
+      id: '/dashboard/gym/retail-sales'
+      path: '/retail-sales'
+      fullPath: '/dashboard/gym/retail-sales'
+      preLoaderRoute: typeof DashboardGymRetailSalesRouteImport
+      parentRoute: typeof DashboardGymRoute
+    }
+    '/dashboard/gym/reports': {
+      id: '/dashboard/gym/reports'
+      path: '/reports'
+      fullPath: '/dashboard/gym/reports'
+      preLoaderRoute: typeof DashboardGymReportsRouteImport
+      parentRoute: typeof DashboardGymRoute
+    }
+    '/dashboard/gym/personal-training': {
+      id: '/dashboard/gym/personal-training'
+      path: '/personal-training'
+      fullPath: '/dashboard/gym/personal-training'
+      preLoaderRoute: typeof DashboardGymPersonalTrainingRouteImport
+      parentRoute: typeof DashboardGymRoute
+    }
     '/dashboard/gym/membership-plans': {
       id: '/dashboard/gym/membership-plans'
       path: '/membership-plans'
@@ -2824,6 +2925,20 @@ declare module '@tanstack/react-router' {
       path: '/equipment'
       fullPath: '/dashboard/gym/equipment'
       preLoaderRoute: typeof DashboardGymEquipmentRouteImport
+      parentRoute: typeof DashboardGymRoute
+    }
+    '/dashboard/gym/classes': {
+      id: '/dashboard/gym/classes'
+      path: '/classes'
+      fullPath: '/dashboard/gym/classes'
+      preLoaderRoute: typeof DashboardGymClassesRouteImport
+      parentRoute: typeof DashboardGymRoute
+    }
+    '/dashboard/gym/attendance': {
+      id: '/dashboard/gym/attendance'
+      path: '/attendance'
+      fullPath: '/dashboard/gym/attendance'
+      preLoaderRoute: typeof DashboardGymAttendanceRouteImport
       parentRoute: typeof DashboardGymRoute
     }
     '/dashboard/conference-events/venues': {
@@ -3060,6 +3175,7 @@ interface AccountRouteChildren {
   AccountDiningRoute: typeof AccountDiningRoute
   AccountFacilitiesRoute: typeof AccountFacilitiesRoute
   AccountForgotPasswordRoute: typeof AccountForgotPasswordRoute
+  AccountGymRoute: typeof AccountGymRoute
   AccountHousekeepingRoute: typeof AccountHousekeepingRoute
   AccountLaundryRoute: typeof AccountLaundryRoute
   AccountLoginRoute: typeof AccountLoginRoute
@@ -3078,6 +3194,7 @@ const AccountRouteChildren: AccountRouteChildren = {
   AccountDiningRoute: AccountDiningRoute,
   AccountFacilitiesRoute: AccountFacilitiesRoute,
   AccountForgotPasswordRoute: AccountForgotPasswordRoute,
+  AccountGymRoute: AccountGymRoute,
   AccountHousekeepingRoute: AccountHousekeepingRoute,
   AccountLaundryRoute: AccountLaundryRoute,
   AccountLoginRoute: AccountLoginRoute,
@@ -3174,20 +3291,30 @@ const DashboardConferenceEventsRouteWithChildren =
   )
 
 interface DashboardGymRouteChildren {
+  DashboardGymAttendanceRoute: typeof DashboardGymAttendanceRoute
+  DashboardGymClassesRoute: typeof DashboardGymClassesRoute
   DashboardGymEquipmentRoute: typeof DashboardGymEquipmentRoute
   DashboardGymFitnessAreasRoute: typeof DashboardGymFitnessAreasRoute
   DashboardGymMembersRoute: typeof DashboardGymMembersRoute
   DashboardGymMembershipPlansRoute: typeof DashboardGymMembershipPlansRoute
+  DashboardGymPersonalTrainingRoute: typeof DashboardGymPersonalTrainingRoute
+  DashboardGymReportsRoute: typeof DashboardGymReportsRoute
+  DashboardGymRetailSalesRoute: typeof DashboardGymRetailSalesRoute
   DashboardGymSettingsRoute: typeof DashboardGymSettingsRoute
   DashboardGymTrainersRoute: typeof DashboardGymTrainersRoute
   DashboardGymIndexRoute: typeof DashboardGymIndexRoute
 }
 
 const DashboardGymRouteChildren: DashboardGymRouteChildren = {
+  DashboardGymAttendanceRoute: DashboardGymAttendanceRoute,
+  DashboardGymClassesRoute: DashboardGymClassesRoute,
   DashboardGymEquipmentRoute: DashboardGymEquipmentRoute,
   DashboardGymFitnessAreasRoute: DashboardGymFitnessAreasRoute,
   DashboardGymMembersRoute: DashboardGymMembersRoute,
   DashboardGymMembershipPlansRoute: DashboardGymMembershipPlansRoute,
+  DashboardGymPersonalTrainingRoute: DashboardGymPersonalTrainingRoute,
+  DashboardGymReportsRoute: DashboardGymReportsRoute,
+  DashboardGymRetailSalesRoute: DashboardGymRetailSalesRoute,
   DashboardGymSettingsRoute: DashboardGymSettingsRoute,
   DashboardGymTrainersRoute: DashboardGymTrainersRoute,
   DashboardGymIndexRoute: DashboardGymIndexRoute,

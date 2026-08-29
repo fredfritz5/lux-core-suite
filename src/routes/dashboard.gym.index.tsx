@@ -14,14 +14,18 @@ export const Route = createFileRoute("/dashboard/gym/")({
 });
 
 const STATUS_LABEL: Record<GymMembershipStatus, string> = {
+  PENDING: "Pending",
   ACTIVE: "Active",
+  FROZEN: "Frozen",
   EXPIRED: "Expired",
   SUSPENDED: "Suspended",
   CANCELLED: "Cancelled",
 };
 
 const STATUS_TONE: Record<GymMembershipStatus, string> = {
+  PENDING: "bg-sky-500/15 text-sky-600",
   ACTIVE: "bg-primary text-primary-foreground",
+  FROZEN: "bg-violet-500/15 text-violet-600",
   EXPIRED: "bg-subtle/20 text-subtle",
   SUSPENDED: "bg-amber-500/15 text-amber-600",
   CANCELLED: "bg-destructive/15 text-destructive",

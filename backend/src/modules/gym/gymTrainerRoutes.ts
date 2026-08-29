@@ -5,7 +5,7 @@ import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, resolvePropertyOrRespond, PropertyMismatchError } from "../../shared/http/propertyContext.js";
-import { listTrainers, createTrainer, updateTrainer, deleteTrainer } from "./gymTrainerService.js";
+import { listTrainers, createTrainer, updateTrainer, deleteTrainer, linkTrainerToStaff, StaffPropertyMismatchError } from "./gymTrainerService.js";
 
 const router = Router();
 
@@ -93,6 +93,36 @@ router.delete(
     } catch (error) {
       if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Trainer not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const linkStaffSchema = z.object({ staffId: z.string().min(1).nullable() });
+
+router.patch(
+  "/gym/trainers/:id/staff",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("gym.trainers.manage"),
+  asyncHandler(async (req, res) => {
+    const parsed = linkStaffSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const trainer = await linkTrainerToStaff(req.auth!.tenantId, req.params.id, parsed.data.staffId, req.propertyContext?.propertyId);
+      res.json(trainer);
+    } catch (error) {
+      if (error instanceof StaffPropertyMismatchError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Trainer or staff member not found" });
         return;
       }
       throw error;
