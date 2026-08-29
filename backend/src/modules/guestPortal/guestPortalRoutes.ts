@@ -36,6 +36,14 @@ import {
   createBooking as createTransferBooking,
   BookingResourcePropertyMismatchError,
 } from "../transportation/transferBookingService.js";
+import { listActivities as listPoolActivities } from "../poolRecreation/poolActivityService.js";
+import { listCabanas as listPoolCabanas, listEquipment as listPoolEquipment } from "../poolRecreation/poolRentalService.js";
+import {
+  createBooking as createPoolBooking,
+  ItemPropertyMismatchError as PoolItemPropertyMismatchError,
+  InvalidBookingItemError as InvalidPoolBookingItemError,
+  ActivityFullError,
+} from "../poolRecreation/poolBookingService.js";
 import {
   createGuestServiceRequest,
   listMyGuestServiceRequests,
@@ -1017,6 +1025,113 @@ router.get(
         where: { guestId: req.guestAuth!.guestId },
         include: { service: { select: { id: true, name: true } }, pickupLocation: true, dropoffLocation: true },
         orderBy: { scheduledTime: "desc" },
+      }),
+    );
+    res.json(bookings);
+  }),
+);
+
+// ---------------------------------------------------------------------
+// Pool & Recreation — EPIC 1 gap-closure. A guest can browse the
+// combined activities+cabanas+equipment catalog and submit a mixed cart
+// in one booking, same createBooking function staff use — capacity
+// checks apply identically.
+// ---------------------------------------------------------------------
+
+router.get(
+  "/guest/pool/catalog",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("pool_recreation"),
+  asyncHandler(async (req, res) => {
+    try {
+      const catalog = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        const [activities, cabanas, equipment] = await Promise.all([
+          listPoolActivities(req.guestAuth!.tenantId, undefined, reservation.propertyId),
+          listPoolCabanas(req.guestAuth!.tenantId, undefined, reservation.propertyId),
+          listPoolEquipment(req.guestAuth!.tenantId, undefined, reservation.propertyId),
+        ]);
+        return { activities, cabanas, equipment };
+      });
+      res.json({
+        activities: catalog.activities.filter((a) => a.isActive && a.isAvailable),
+        cabanas: catalog.cabanas.filter((c) => c.isActive),
+        equipment: catalog.equipment.filter((e) => e.isActive),
+      });
+    } catch (error) {
+      if (error instanceof NoActiveStayError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const createGuestPoolBookingSchema = z.object({
+  notes: z.string().optional(),
+  items: z
+    .array(
+      z.object({
+        kind: z.enum(["ACTIVITY", "CABANA", "EQUIPMENT"]),
+        activityId: z.string().min(1).optional(),
+        cabanaId: z.string().min(1).optional(),
+        equipmentItemId: z.string().min(1).optional(),
+        quantity: z.coerce.number().int().positive(),
+        scheduledTime: z.string().min(1).optional(),
+      }),
+    )
+    .min(1),
+});
+
+router.post(
+  "/guest/pool/bookings",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("pool_recreation"),
+  asyncHandler(async (req, res) => {
+    const parsed = createGuestPoolBookingSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const booking = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        const guest = await tx.guest.findUniqueOrThrow({ where: { id: req.guestAuth!.guestId } });
+        return createPoolBooking(req.guestAuth!.tenantId, reservation.propertyId, {
+          guestName: guest.name,
+          guestId: guest.id,
+          notes: parsed.data.notes,
+          items: parsed.data.items,
+        });
+      });
+      res.status(201).json(booking);
+    } catch (error) {
+      if (error instanceof NoActiveStayError || error instanceof PoolItemPropertyMismatchError || error instanceof InvalidPoolBookingItemError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      if (error instanceof ActivityFullError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.get(
+  "/guest/pool/bookings",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("pool_recreation"),
+  asyncHandler(async (req, res) => {
+    const bookings = await withTenant(req.guestAuth!.tenantId, (tx) =>
+      tx.poolBooking.findMany({
+        where: { guestId: req.guestAuth!.guestId },
+        include: {
+          items: { include: { activity: true, cabana: true, equipmentItem: true } },
+        },
+        orderBy: { createdAt: "desc" },
       }),
     );
     res.json(bookings);

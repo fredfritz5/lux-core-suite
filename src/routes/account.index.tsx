@@ -16,6 +16,7 @@ import {
   Shirt,
   Sparkles,
   Truck,
+  Waves,
   User,
   UtensilsCrossed,
   Utensils,
@@ -76,6 +77,7 @@ const PORTAL_ICON_MAP: Record<string, React.ReactNode> = {
   CalendarRange: <CalendarRange className="h-3.5 w-3.5" />,
   Dumbbell: <Dumbbell className="h-3.5 w-3.5" />,
   Truck: <Truck className="h-3.5 w-3.5" />,
+  Waves: <Waves className="h-3.5 w-3.5" />,
 };
 
 export const Route = createFileRoute("/account/")({

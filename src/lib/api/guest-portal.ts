@@ -262,6 +262,68 @@ export function listMyTransferBookings() {
   return api.get<GuestTransferBooking[]>("/guest/transportation/bookings");
 }
 
+// --- Pool & Recreation ---
+
+export interface GuestPoolActivity {
+  id: string;
+  name: string;
+  description: string | null;
+  price: string;
+  durationMinutes: number | null;
+  capacity: number | null;
+}
+
+export interface GuestPoolCabana {
+  id: string;
+  name: string;
+  capacity: number;
+  price: string;
+}
+
+export interface GuestPoolEquipmentItem {
+  id: string;
+  name: string;
+  rentalPrice: string;
+}
+
+export interface GuestPoolCatalog {
+  activities: GuestPoolActivity[];
+  cabanas: GuestPoolCabana[];
+  equipment: GuestPoolEquipmentItem[];
+}
+
+export interface GuestPoolBooking {
+  id: string;
+  status: "OPEN" | "COMPLETED" | "PAID" | "CANCELLED";
+  notes: string | null;
+  createdAt: string;
+  items: {
+    id: string;
+    kind: "ACTIVITY" | "CABANA" | "EQUIPMENT";
+    quantity: number;
+    unitPrice: string;
+    scheduledTime: string | null;
+    activity?: { id: string; name: string } | null;
+    cabana?: { id: string; name: string } | null;
+    equipmentItem?: { id: string; name: string } | null;
+  }[];
+}
+
+export function getPoolCatalog() {
+  return api.get<GuestPoolCatalog>("/guest/pool/catalog");
+}
+
+export function createPoolBooking(input: {
+  notes?: string;
+  items: { kind: "ACTIVITY" | "CABANA" | "EQUIPMENT"; activityId?: string; cabanaId?: string; equipmentItemId?: string; quantity: number; scheduledTime?: string }[];
+}) {
+  return api.post<GuestPoolBooking>("/guest/pool/bookings", input);
+}
+
+export function listMyPoolBookings() {
+  return api.get<GuestPoolBooking[]>("/guest/pool/bookings");
+}
+
 // --- Housekeeping + Concierge requests ---
 
 export function createMyServiceRequest(input: { category: GuestServiceCategory; type: string; details?: string }) {

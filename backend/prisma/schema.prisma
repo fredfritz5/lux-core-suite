@@ -247,6 +247,7 @@ model Guest {
   gymClassBookings     GymClassBooking[]
   gymPersonalTrainingAppointments GymPersonalTrainingAppointment[]
   transferBookings     TransferBooking[]
+  poolBookings         PoolBooking[]
 
   @@index([tenantId])
   @@map("guests")
@@ -4261,9 +4262,10 @@ model PoolEquipmentItem {
   displayOrder Int      @default(0)
   createdAt    DateTime @default(now())
 
-  tenant   Tenant    @relation(fields: [tenantId], references: [id])
-  property Property  @relation(fields: [propertyId], references: [id])
-  pool     PoolArea? @relation(fields: [poolId], references: [id])
+  tenant       Tenant              @relation(fields: [tenantId], references: [id])
+  property     Property            @relation(fields: [propertyId], references: [id])
+  pool         PoolArea?           @relation(fields: [poolId], references: [id])
+  bookingItems PoolBookingItem[]
 
   @@index([tenantId, propertyId])
   @@map("pool_equipment_items")
@@ -4287,9 +4289,16 @@ enum PoolBookingStatus {
   CANCELLED
 }
 
+// EPIC 1 gap-closure — EQUIPMENT added, closing the gap the earlier
+// comment above deliberately deferred: the brief explicitly calls for a
+// mixed cart of activity + cabana + equipment in one transaction.
+// Equipment is modeled the same structural way as Cabana (a bookable
+// resource with a price), not tied to the InventoryItem/movement ledger
+// — it's rented and returned, not consumed stock.
 enum PoolBookingItemKind {
   ACTIVITY
   CABANA
+  EQUIPMENT
 }
 
 model PoolBooking {
@@ -4297,6 +4306,9 @@ model PoolBooking {
   tenantId   String
   propertyId String
   guestName  String?
+  // EPIC 1 gap-closure — set when a hotel guest self-submits the
+  // booking via the Guest Portal, same pattern as every other BU.
+  guestId    String?
   staffId    String?
   status     PoolBookingStatus @default(OPEN)
   notes      String?
@@ -4304,6 +4316,7 @@ model PoolBooking {
 
   tenant   Tenant            @relation(fields: [tenantId], references: [id])
   property Property          @relation(fields: [propertyId], references: [id])
+  guest    Guest?            @relation(fields: [guestId], references: [id])
   staff    Staff?            @relation("PoolBookingStaff", fields: [staffId], references: [id])
   items    PoolBookingItem[]
 
@@ -4312,21 +4325,30 @@ model PoolBooking {
 }
 
 model PoolBookingItem {
-  id            String              @id @default(cuid())
-  tenantId      String
-  poolBookingId String
-  kind          PoolBookingItemKind
-  activityId    String?
-  cabanaId      String?
-  quantity      Int                 @default(1)
-  // Price snapshot at booking time — from PoolActivity.price or
-  // PoolCabana.price depending on kind, same convention as every other
-  // unit's line-item price snapshot.
-  unitPrice     Decimal             @db.Decimal(10, 2)
+  id              String              @id @default(cuid())
+  tenantId        String
+  poolBookingId   String
+  kind            PoolBookingItemKind
+  activityId      String?
+  cabanaId        String?
+  equipmentItemId String?
+  quantity        Int                 @default(1)
+  // Price snapshot at booking time — from PoolActivity.price/
+  // PoolCabana.price/PoolEquipmentItem.rentalPrice depending on kind,
+  // same convention as every other unit's line-item price snapshot.
+  unitPrice       Decimal             @db.Decimal(10, 2)
+  // EPIC 1 gap-closure — a real session time window for ACTIVITY-kind
+  // lines (PoolActivity itself is a static catalog row with no
+  // date/time of its own — this is what makes a booking a real
+  // scheduled session, not just "some quantity of this catalog item").
+  // Nullable — cabana/equipment lines aren't required to carry one.
+  scheduledTime   DateTime?
+  endsAt          DateTime?
 
-  booking  PoolBooking   @relation(fields: [poolBookingId], references: [id])
-  activity PoolActivity? @relation(fields: [activityId], references: [id])
-  cabana   PoolCabana?   @relation(fields: [cabanaId], references: [id])
+  booking       PoolBooking         @relation(fields: [poolBookingId], references: [id])
+  activity      PoolActivity?       @relation(fields: [activityId], references: [id])
+  cabana        PoolCabana?         @relation(fields: [cabanaId], references: [id])
+  equipmentItem PoolEquipmentItem?  @relation(fields: [equipmentItemId], references: [id])
 
   @@index([tenantId])
   @@map("pool_booking_items")

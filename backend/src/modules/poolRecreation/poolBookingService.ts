@@ -1,21 +1,28 @@
-import { PoolBookingStatus } from "@prisma/client";
+import { PoolBookingStatus, type Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { assertValidPoolBookingTransition } from "./poolBookingStateMachine.js";
-import { recordGenericPayment } from "../payments/paymentService.js";
+import { recordGenericPayment, initiateGenericMpesaPayment } from "../payments/paymentService.js";
+import { registerOrderSettlementHandler } from "../payments/orderSettlementRegistry.js";
 
 // Phase D3 — Pool & Recreation's own Order model: a flat cart of
-// activity slots and/or cabana rentals, closer to Bar/Coffee Shop's
-// shape than Spa's single appointment (see schema.prisma's PoolBooking
-// comment for why loungers/equipment are out of this first slice).
+// activity slots, cabana rentals, and (EPIC 1 gap-closure) equipment
+// rentals, closer to Bar/Coffee Shop's shape than Spa's single
+// appointment.
 
 export class ItemPropertyMismatchError extends Error {
   constructor(propertyId: string) {
-    super(`One of the selected activities or cabanas does not belong to property ${propertyId}`);
+    super(`One of the selected activities, cabanas, or equipment does not belong to property ${propertyId}`);
   }
 }
 
 export class InvalidBookingItemError extends Error {}
+
+export class ActivityFullError extends Error {
+  constructor() {
+    super("This activity session is fully booked for that time.");
+  }
+}
 
 export class BookingNotCompletedForPaymentError extends Error {
   constructor() {
@@ -32,19 +39,31 @@ export function listBookings(tenantId: string, propertyId?: string) {
           include: {
             activity: { select: { id: true, name: true } },
             cabana: { select: { id: true, name: true } },
+            equipmentItem: { select: { id: true, name: true } },
           },
         },
+        guest: { select: { id: true, name: true, phone: true } },
       },
       orderBy: { createdAt: "desc" },
     }),
   );
 }
 
+interface CreatePoolBookingItemInput {
+  kind: "ACTIVITY" | "CABANA" | "EQUIPMENT";
+  activityId?: string;
+  cabanaId?: string;
+  equipmentItemId?: string;
+  quantity: number;
+  scheduledTime?: string;
+}
+
 interface CreatePoolBookingInput {
   guestName?: string;
+  guestId?: string;
   staffId?: string;
   notes?: string;
-  items: { kind: "ACTIVITY" | "CABANA"; activityId?: string; cabanaId?: string; quantity: number }[];
+  items: CreatePoolBookingItemInput[];
 }
 
 export async function createBooking(tenantId: string, propertyId: string, input: CreatePoolBookingInput) {
@@ -53,14 +72,57 @@ export async function createBooking(tenantId: string, propertyId: string, input:
       input.items.map(async (item) => {
         if (item.kind === "ACTIVITY") {
           if (!item.activityId) throw new InvalidBookingItemError("An ACTIVITY item requires activityId.");
-          const activity = await tx.poolActivity.findUniqueOrThrow({ where: { id: item.activityId }, select: { propertyId: true, price: true } });
+          const activity = await tx.poolActivity.findUniqueOrThrow({
+            where: { id: item.activityId },
+            select: { propertyId: true, price: true, capacity: true, durationMinutes: true },
+          });
           if (activity.propertyId !== propertyId) throw new ItemPropertyMismatchError(propertyId);
-          return { tenantId, kind: item.kind, activityId: item.activityId, quantity: item.quantity, unitPrice: activity.price };
+
+          let scheduledTime: Date | undefined;
+          let endsAt: Date | undefined;
+          if (item.scheduledTime) {
+            scheduledTime = new Date(item.scheduledTime);
+            endsAt = new Date(scheduledTime.getTime() + (activity.durationMinutes ?? 60) * 60000);
+
+            // Capacity check inside the same transaction — application-
+            // level (not a DB EXCLUDE constraint): a capacity-N resource
+            // doesn't fit the 1-resource EXCLUDE pattern Spa/Gym-PT use.
+            if (activity.capacity != null) {
+              const overlapping = await tx.poolBookingItem.findMany({
+                where: {
+                  activityId: item.activityId,
+                  kind: "ACTIVITY",
+                  scheduledTime: { not: null },
+                  booking: { status: { not: "CANCELLED" } },
+                  AND: [{ scheduledTime: { lt: endsAt } }, { endsAt: { gt: scheduledTime } }],
+                },
+                select: { quantity: true },
+              });
+              const bookedCount = overlapping.reduce((sum, i) => sum + i.quantity, 0);
+              if (bookedCount + item.quantity > activity.capacity) throw new ActivityFullError();
+            }
+          }
+
+          return {
+            tenantId,
+            kind: item.kind,
+            activityId: item.activityId,
+            quantity: item.quantity,
+            unitPrice: activity.price,
+            scheduledTime,
+            endsAt,
+          };
         }
-        if (!item.cabanaId) throw new InvalidBookingItemError("A CABANA item requires cabanaId.");
-        const cabana = await tx.poolCabana.findUniqueOrThrow({ where: { id: item.cabanaId }, select: { propertyId: true, price: true } });
-        if (cabana.propertyId !== propertyId) throw new ItemPropertyMismatchError(propertyId);
-        return { tenantId, kind: item.kind, cabanaId: item.cabanaId, quantity: item.quantity, unitPrice: cabana.price };
+        if (item.kind === "CABANA") {
+          if (!item.cabanaId) throw new InvalidBookingItemError("A CABANA item requires cabanaId.");
+          const cabana = await tx.poolCabana.findUniqueOrThrow({ where: { id: item.cabanaId }, select: { propertyId: true, price: true } });
+          if (cabana.propertyId !== propertyId) throw new ItemPropertyMismatchError(propertyId);
+          return { tenantId, kind: item.kind, cabanaId: item.cabanaId, quantity: item.quantity, unitPrice: cabana.price };
+        }
+        if (!item.equipmentItemId) throw new InvalidBookingItemError("An EQUIPMENT item requires equipmentItemId.");
+        const equipment = await tx.poolEquipmentItem.findUniqueOrThrow({ where: { id: item.equipmentItemId }, select: { propertyId: true, rentalPrice: true } });
+        if (equipment.propertyId !== propertyId) throw new ItemPropertyMismatchError(propertyId);
+        return { tenantId, kind: item.kind, equipmentItemId: item.equipmentItemId, quantity: item.quantity, unitPrice: equipment.rentalPrice };
       }),
     );
 
@@ -69,11 +131,12 @@ export async function createBooking(tenantId: string, propertyId: string, input:
         tenantId,
         propertyId,
         guestName: input.guestName,
+        guestId: input.guestId,
         staffId: input.staffId,
         notes: input.notes,
         items: { create: itemsData },
       },
-      include: { items: { include: { activity: true, cabana: true } } },
+      include: { items: { include: { activity: true, cabana: true, equipmentItem: true } }, guest: true },
     });
   });
 }
@@ -93,13 +156,17 @@ export const completeBooking = (tenantId: string, bookingId: string, contextProp
 export const cancelBooking = (tenantId: string, bookingId: string, contextPropertyId?: string) =>
   transitionBooking(tenantId, bookingId, "CANCELLED", contextPropertyId);
 
+function computeBookingAmount(items: { unitPrice: Prisma.Decimal; quantity: number }[]): number {
+  return items.reduce((sum, item) => sum + Number(item.unitPrice) * item.quantity, 0);
+}
+
 export async function payBooking(tenantId: string, bookingId: string, input: { method: "CASH" | "CARD" }, contextPropertyId?: string) {
   return withTenant(tenantId, async (tx) => {
     const booking = await tx.poolBooking.findUniqueOrThrow({ where: { id: bookingId }, include: { items: true } });
     assertPropertyContextMatch(booking.propertyId, contextPropertyId);
     if (booking.status !== "COMPLETED") throw new BookingNotCompletedForPaymentError();
 
-    const amount = booking.items.reduce((sum, item) => sum + Number(item.unitPrice) * item.quantity, 0);
+    const amount = computeBookingAmount(booking.items);
 
     await recordGenericPayment(tenantId, {
       propertyId: booking.propertyId,
@@ -113,3 +180,52 @@ export async function payBooking(tenantId: string, bookingId: string, input: { m
     return tx.poolBooking.update({ where: { id: bookingId }, data: { status: "PAID" } });
   });
 }
+
+export class MpesaPhoneRequiredError extends Error {
+  constructor() {
+    super("A phone number and callback URL are required for M-Pesa.");
+  }
+}
+
+// EPIC 1 gap-closure — M-Pesa, matching precedent by shape: Pool is a
+// cart-shaped BU (PoolBooking/PoolBookingItem) like Kitchen/Bar/Coffee
+// Shop, all of which have M-Pesa; single-item-shaped BUs (Spa/
+// Conference/Gym membership+PT/Transportation) don't.
+export async function initiateMpesaPaymentForBooking(
+  tenantId: string,
+  bookingId: string,
+  input: { phoneNumber: string; callbackBaseUrl: string },
+  contextPropertyId?: string,
+) {
+  return withTenant(tenantId, async (tx) => {
+    const booking = await tx.poolBooking.findUniqueOrThrow({ where: { id: bookingId }, include: { items: true } });
+    assertPropertyContextMatch(booking.propertyId, contextPropertyId);
+    if (booking.status !== "COMPLETED") throw new BookingNotCompletedForPaymentError();
+    if (!input.phoneNumber || !input.callbackBaseUrl) throw new MpesaPhoneRequiredError();
+
+    const amount = computeBookingAmount(booking.items);
+
+    return initiateGenericMpesaPayment({
+      tenantId,
+      propertyId: booking.propertyId,
+      businessUnitId: "pool_recreation",
+      referenceType: "pool_booking",
+      referenceId: booking.id,
+      amount,
+      phoneNumber: input.phoneNumber,
+      callbackBaseUrl: input.callbackBaseUrl,
+      transactionDesc: "Pool & Recreation booking",
+    });
+  });
+}
+
+// Invoked by the M-Pesa callback (via orderSettlementRegistry) once the
+// STK push completes — idempotent and defensive, same shape as
+// settleCoffeeShopOrderIfFullyPaid/settleBarOrderIfFullyPaid.
+export async function settlePoolBookingIfPaid(tx: Prisma.TransactionClient, _tenantId: string, bookingId: string): Promise<void> {
+  const booking = await tx.poolBooking.findUnique({ where: { id: bookingId } });
+  if (!booking || booking.status !== "COMPLETED") return;
+  await tx.poolBooking.update({ where: { id: bookingId }, data: { status: "PAID" } });
+}
+
+registerOrderSettlementHandler("pool_booking", settlePoolBookingIfPaid);

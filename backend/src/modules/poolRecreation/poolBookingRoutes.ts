@@ -5,15 +5,19 @@ import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, resolvePropertyOrRespond, PropertyMismatchError } from "../../shared/http/propertyContext.js";
+import { env } from "../../config/env.js";
 import {
   listBookings,
   createBooking,
   completeBooking,
   cancelBooking,
   payBooking,
+  initiateMpesaPaymentForBooking,
   ItemPropertyMismatchError,
   InvalidBookingItemError,
+  ActivityFullError,
   BookingNotCompletedForPaymentError,
+  MpesaPhoneRequiredError,
 } from "./poolBookingService.js";
 import { InvalidPoolBookingTransitionError } from "./poolBookingStateMachine.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
@@ -41,10 +45,12 @@ const createSchema = z.object({
   items: z
     .array(
       z.object({
-        kind: z.enum(["ACTIVITY", "CABANA"]),
+        kind: z.enum(["ACTIVITY", "CABANA", "EQUIPMENT"]),
         activityId: z.string().min(1).optional(),
         cabanaId: z.string().min(1).optional(),
+        equipmentItemId: z.string().min(1).optional(),
         quantity: z.coerce.number().int().positive(),
+        scheduledTime: z.string().min(1).optional(),
       }),
     )
     .min(1),
@@ -74,6 +80,10 @@ router.post(
       }
       if (error instanceof InvalidBookingItemError) {
         res.status(400).json({ error: error.message });
+        return;
+      }
+      if (error instanceof ActivityFullError) {
+        res.status(409).json({ error: error.message });
         return;
       }
       throw error;
@@ -109,7 +119,10 @@ function transitionRoute(path: string, action: (tenantId: string, id: string, co
 transitionRoute("/pool-recreation/bookings/:id/complete", completeBooking);
 transitionRoute("/pool-recreation/bookings/:id/cancel", cancelBooking);
 
-const paySchema = z.object({ method: z.enum(["CASH", "CARD"]) });
+const paySchema = z.object({
+  method: z.enum(["CASH", "CARD", "MPESA"]),
+  phoneNumber: z.string().regex(/^254\d{9}$/, "Phone number must be in format 2547XXXXXXXX").optional(),
+});
 
 router.patch(
   "/pool-recreation/bookings/:id/pay",
@@ -123,10 +136,21 @@ router.patch(
       return;
     }
     try {
-      const booking = await payBooking(req.auth!.tenantId, req.params.id, parsed.data, req.propertyContext?.propertyId);
+      if (parsed.data.method === "MPESA") {
+        if (!parsed.data.phoneNumber) throw new MpesaPhoneRequiredError();
+        const payment = await initiateMpesaPaymentForBooking(
+          req.auth!.tenantId,
+          req.params.id,
+          { phoneNumber: parsed.data.phoneNumber, callbackBaseUrl: env.mpesa.callbackBaseUrl },
+          req.propertyContext?.propertyId,
+        );
+        res.json(payment);
+        return;
+      }
+      const booking = await payBooking(req.auth!.tenantId, req.params.id, { method: parsed.data.method }, req.propertyContext?.propertyId);
       res.json(booking);
     } catch (error) {
-      if (error instanceof BookingNotCompletedForPaymentError) {
+      if (error instanceof BookingNotCompletedForPaymentError || error instanceof MpesaPhoneRequiredError) {
         res.status(409).json({ error: error.message });
         return;
       }

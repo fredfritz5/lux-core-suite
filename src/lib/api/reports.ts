@@ -145,3 +145,25 @@ export function getTransportationSalesReport(input: { from: string; to: string }
   const params = new URLSearchParams({ from: input.from, to: input.to });
   return api.get<TransportationSalesReport>(`/reports/transportation/sales?${params.toString()}`);
 }
+
+// EPIC 1 gap-closure — Pool & Recreation's first dedicated report.
+// Cart-shaped, like Bar/Coffee Shop.
+export interface PoolRecreationSalesReport {
+  from: string;
+  to: string;
+  totalSales: number;
+  totalRefunds: number;
+  bookingsCount: number;
+  activeBookingsCount: number;
+  cancelledCount: number;
+  averageBookingValue: number;
+  paymentMethods: { method: string; amount: number }[];
+  salesByActivity: { name: string; amount: number }[];
+  salesByCabana: { name: string; amount: number }[];
+  salesByEquipment: { name: string; amount: number }[];
+}
+
+export function getPoolRecreationSalesReport(input: { from: string; to: string }) {
+  const params = new URLSearchParams({ from: input.from, to: input.to });
+  return api.get<PoolRecreationSalesReport>(`/reports/pool-recreation/sales?${params.toString()}`);
+}

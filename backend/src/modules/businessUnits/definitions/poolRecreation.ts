@@ -33,9 +33,11 @@ import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 // split — see poolAreaService.ts's PoolAreaHasContentError for why all
 // four child types block their pool's deletion).
 //
-// No booking engine, no POS, no equipment/safety-inspection
-// maintenance, no Guest Portal exposure yet — all later phases (2-6).
-// customerPortal stays empty this phase.
+// EPIC 1 gap-closure — the booking engine, POS (incl. M-Pesa), and Guest
+// Portal exposure are all real now (see poolBookingService.ts and the
+// guest routes in guestPortalRoutes.ts). PoolBookingItemKind gained
+// EQUIPMENT and ACTIVITY lines gained a real scheduledTime/endsAt
+// session window with application-level capacity enforcement.
 export const poolRecreationBusinessUnit: BusinessUnitDefinition = {
   id: "pool_recreation",
   name: "Pool & Recreation",
@@ -49,6 +51,7 @@ export const poolRecreationBusinessUnit: BusinessUnitDefinition = {
     { label: "Instructors", to: "/dashboard/pool-recreation/instructors", icon: "Users", section: "Business Units", roles: ["OWNER", "GM"], resource: "poolRecreation.instructors.view" },
     { label: "Rentals", to: "/dashboard/pool-recreation/rentals", icon: "Armchair", section: "Business Units", roles: ["OWNER", "GM"], resource: "poolRecreation.rentals.view" },
     { label: "Bookings", to: "/dashboard/pool-recreation/bookings", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM"], resource: "poolRecreation.bookings.view" },
+    { label: "Reports", to: "/dashboard/pool-recreation/reports", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
     { label: "Settings", to: "/dashboard/pool-recreation/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [
@@ -71,7 +74,10 @@ export const poolRecreationBusinessUnit: BusinessUnitDefinition = {
     gateRouter("pool_recreation", poolRentalRoutes),
     gateRouter("pool_recreation", poolBookingRoutes),
   ],
-  customerPortal: [],
+  // FULL, not READONLY — the guest routes resolve propertyId from
+  // getActiveReservation (requires CHECKED_IN), same reasoning as
+  // Conference/Gym/Transportation's customerPortal entries.
+  customerPortal: [{ label: "Pool & Recreation", to: "/account/pool", icon: "Waves", requiredAccessLevel: "FULL" }],
   subscription: { tier: "addon", requiresSubscription: true },
   order: 9,
 };

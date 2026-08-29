@@ -8,13 +8,14 @@ import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
 import { listActivities } from "@/lib/api/poolActivities";
-import { listCabanas } from "@/lib/api/poolRentals";
+import { listCabanas, listEquipment } from "@/lib/api/poolRentals";
 import {
   listBookings,
   createBooking,
   completeBooking,
   cancelBooking,
   payBooking,
+  payBookingWithMpesa,
   type PoolBooking,
   type PoolBookingItemKind,
   type PoolBookingStatus,
@@ -45,7 +46,7 @@ function bookingTotal(booking: PoolBooking) {
   return booking.items.reduce((sum, item) => sum + Number(item.unitPrice) * item.quantity, 0);
 }
 
-type CartLine = { kind: PoolBookingItemKind; id: string; name: string; unitPrice: number; quantity: number };
+type CartLine = { kind: PoolBookingItemKind; id: string; name: string; unitPrice: number; quantity: number; scheduledTime?: string };
 
 function PoolBookingsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
@@ -55,6 +56,7 @@ function PoolBookingsPage() {
 
   const activities = useQuery({ queryKey: ["pool-recreation", "activities", filterPropertyId], queryFn: () => listActivities(), enabled: isReady });
   const cabanas = useQuery({ queryKey: ["pool-recreation", "cabanas", filterPropertyId], queryFn: () => listCabanas(), enabled: isReady });
+  const equipment = useQuery({ queryKey: ["pool-recreation", "equipment", filterPropertyId], queryFn: () => listEquipment(), enabled: isReady });
   const bookings = useQuery({ queryKey: ["pool-recreation", "bookings", filterPropertyId], queryFn: listBookings, enabled: isReady });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["pool-recreation", "bookings"] });
@@ -64,6 +66,7 @@ function PoolBookingsPage() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [kindToAdd, setKindToAdd] = useState<PoolBookingItemKind>("ACTIVITY");
   const [itemToAdd, setItemToAdd] = useState("");
+  const [scheduledTimeToAdd, setScheduledTimeToAdd] = useState("");
 
   const create = useMutation({
     mutationFn: () =>
@@ -73,7 +76,9 @@ function PoolBookingsPage() {
           kind: c.kind,
           activityId: c.kind === "ACTIVITY" ? c.id : undefined,
           cabanaId: c.kind === "CABANA" ? c.id : undefined,
+          equipmentItemId: c.kind === "EQUIPMENT" ? c.id : undefined,
           quantity: c.quantity,
+          scheduledTime: c.scheduledTime ? new Date(c.scheduledTime).toISOString() : undefined,
         })),
       }),
     onSuccess: () => {
@@ -95,6 +100,15 @@ function PoolBookingsPage() {
     },
     onError,
   });
+  const [mpesaPhoneById, setMpesaPhoneById] = useState<Record<string, string>>({});
+  const payMpesa = useMutation({
+    mutationFn: ({ id, phoneNumber }: { id: string; phoneNumber: string }) => payBookingWithMpesa(id, phoneNumber),
+    onSuccess: () => {
+      toast.success("M-Pesa prompt sent — booking settles once the guest enters their PIN");
+      invalidate();
+    },
+    onError,
+  });
 
   if (isLoading || !isReady) {
     return (
@@ -106,17 +120,22 @@ function PoolBookingsPage() {
 
   const activityRows = (activities.data ?? []).filter((a) => a.isAvailable);
   const cabanaRows = cabanas.data ?? [];
+  const equipmentRows = equipment.data ?? [];
   const bookingRows = bookings.data ?? [];
-  const optionsForKind = kindToAdd === "ACTIVITY" ? activityRows : cabanaRows;
+  const optionsForKind = kindToAdd === "ACTIVITY" ? activityRows : kindToAdd === "CABANA" ? cabanaRows : equipmentRows;
   const cartTotal = cart.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
 
   const addToCart = () => {
     if (!itemToAdd) return;
-    const source = kindToAdd === "ACTIVITY" ? activityRows : cabanaRows;
-    const item = source.find((i) => i.id === itemToAdd);
+    const item = optionsForKind.find((i) => i.id === itemToAdd);
     if (!item) return;
-    setCart((prev) => [...prev, { kind: kindToAdd, id: item.id, name: item.name, unitPrice: Number(item.price), quantity: 1 }]);
+    const unitPrice = "rentalPrice" in item ? Number(item.rentalPrice) : Number(item.price);
+    setCart((prev) => [
+      ...prev,
+      { kind: kindToAdd, id: item.id, name: item.name, unitPrice, quantity: 1, scheduledTime: kindToAdd === "ACTIVITY" ? scheduledTimeToAdd || undefined : undefined },
+    ]);
     setItemToAdd("");
+    setScheduledTimeToAdd("");
   };
   const removeFromCart = (index: number) => setCart((prev) => prev.filter((_, i) => i !== index));
 
@@ -158,12 +177,13 @@ function PoolBookingsPage() {
                 >
                   <option value="ACTIVITY">Activity</option>
                   <option value="CABANA">Cabana</option>
+                  <option value="EQUIPMENT">Equipment</option>
                 </select>
                 <select value={itemToAdd} onChange={(e) => setItemToAdd(e.target.value)} className="flex-1 border border-hairline bg-background px-3 py-2 text-sm">
                   <option value="">Select…</option>
                   {optionsForKind.map((i) => (
                     <option key={i.id} value={i.id}>
-                      {i.name} — {currency(Number(i.price))}
+                      {i.name} — {currency(Number("rentalPrice" in i ? i.rentalPrice : i.price))}
                     </option>
                   ))}
                 </select>
@@ -171,12 +191,24 @@ function PoolBookingsPage() {
                   <Plus className="h-4 w-4" />
                 </button>
               </div>
+              {kindToAdd === "ACTIVITY" && (
+                <label className="mt-2 grid gap-1 text-xs">
+                  <span className="text-subtle">Session time (optional — enables capacity check)</span>
+                  <input
+                    type="datetime-local"
+                    value={scheduledTimeToAdd}
+                    onChange={(e) => setScheduledTimeToAdd(e.target.value)}
+                    className="border border-hairline bg-background px-2 py-1"
+                  />
+                </label>
+              )}
               {cart.length > 0 && (
                 <div className="mt-3 grid gap-1.5">
                   {cart.map((line, index) => (
                     <div key={index} className="flex items-center justify-between text-xs">
                       <span>
-                        {line.kind === "ACTIVITY" ? "Activity" : "Cabana"}: {line.name}
+                        {line.kind === "ACTIVITY" ? "Activity" : line.kind === "CABANA" ? "Cabana" : "Equipment"}: {line.name}
+                        {line.scheduledTime && ` @ ${new Date(line.scheduledTime).toLocaleString()}`}
                       </span>
                       <div className="flex items-center gap-2">
                         <span className="text-subtle">{currency(line.unitPrice * line.quantity)}</span>
@@ -213,9 +245,12 @@ function PoolBookingsPage() {
                 <div key={b.id} className="p-4">
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <div className="font-medium">{b.guestName ?? "Walk-in"}</div>
+                      <div className="font-medium">
+                        {b.guestName ?? b.guest?.name ?? "Walk-in"}
+                        {b.guestId && <span className="ml-1.5 text-[10px] font-normal text-primary" title="Submitted via Guest Portal">· guest booking</span>}
+                      </div>
                       <div className="text-[11px] text-subtle">
-                        {b.items.map((i) => `${i.quantity}× ${i.activity?.name ?? i.cabana?.name ?? "Item"}`).join(", ")} · {currency(bookingTotal(b))}
+                        {b.items.map((i) => `${i.quantity}× ${i.activity?.name ?? i.cabana?.name ?? i.equipmentItem?.name ?? "Item"}`).join(", ")} · {currency(bookingTotal(b))}
                       </div>
                     </div>
                     <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[b.status]}`}>
@@ -235,6 +270,19 @@ function PoolBookingsPage() {
                         </button>
                         <button onClick={() => pay.mutate({ id: b.id, method: "CARD" })} disabled={pay.isPending} className="btn-ghost text-xs disabled:opacity-50">
                           Pay card
+                        </button>
+                        <input
+                          value={mpesaPhoneById[b.id] ?? ""}
+                          onChange={(e) => setMpesaPhoneById((prev) => ({ ...prev, [b.id]: e.target.value }))}
+                          placeholder="2547XXXXXXXX"
+                          className="w-32 border border-hairline bg-background px-2 py-1 text-xs"
+                        />
+                        <button
+                          onClick={() => mpesaPhoneById[b.id] && payMpesa.mutate({ id: b.id, phoneNumber: mpesaPhoneById[b.id] })}
+                          disabled={payMpesa.isPending || !mpesaPhoneById[b.id]}
+                          className="btn-ghost text-xs disabled:opacity-40"
+                        >
+                          Pay M-Pesa
                         </button>
                       </>
                     )}

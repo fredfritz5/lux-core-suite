@@ -1,28 +1,34 @@
 import { api } from "./client";
 
 export type PoolBookingStatus = "OPEN" | "COMPLETED" | "PAID" | "CANCELLED";
-export type PoolBookingItemKind = "ACTIVITY" | "CABANA";
+export type PoolBookingItemKind = "ACTIVITY" | "CABANA" | "EQUIPMENT";
 
 export interface PoolBookingItem {
   id: string;
   kind: PoolBookingItemKind;
   activityId: string | null;
   cabanaId: string | null;
+  equipmentItemId: string | null;
   quantity: number;
   unitPrice: string;
+  scheduledTime: string | null;
+  endsAt: string | null;
   activity?: { id: string; name: string } | null;
   cabana?: { id: string; name: string } | null;
+  equipmentItem?: { id: string; name: string } | null;
 }
 
 export interface PoolBooking {
   id: string;
   propertyId: string;
   guestName: string | null;
+  guestId: string | null;
   staffId: string | null;
   status: PoolBookingStatus;
   notes: string | null;
   createdAt: string;
   items: PoolBookingItem[];
+  guest?: { id: string; name: string; phone: string | null } | null;
 }
 
 export function listBookings() {
@@ -32,7 +38,7 @@ export function listBookings() {
 export function createBooking(input: {
   guestName?: string;
   notes?: string;
-  items: { kind: PoolBookingItemKind; activityId?: string; cabanaId?: string; quantity: number }[];
+  items: { kind: PoolBookingItemKind; activityId?: string; cabanaId?: string; equipmentItemId?: string; quantity: number; scheduledTime?: string }[];
 }) {
   return api.post<PoolBooking>("/pool-recreation/bookings", input);
 }
@@ -45,4 +51,7 @@ export function cancelBooking(id: string) {
 }
 export function payBooking(id: string, method: "CASH" | "CARD") {
   return api.patch<PoolBooking>(`/pool-recreation/bookings/${id}/pay`, { method });
+}
+export function payBookingWithMpesa(id: string, phoneNumber: string) {
+  return api.patch<{ id: string }>(`/pool-recreation/bookings/${id}/pay`, { method: "MPESA", phoneNumber });
 }

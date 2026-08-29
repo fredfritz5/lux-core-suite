@@ -67,6 +67,7 @@ import { Route as AccountRoomServiceRouteImport } from './routes/account.room-se
 import { Route as AccountRoomRouteImport } from './routes/account.room'
 import { Route as AccountRegisterRouteImport } from './routes/account.register'
 import { Route as AccountProfileRouteImport } from './routes/account.profile'
+import { Route as AccountPoolRouteImport } from './routes/account.pool'
 import { Route as AccountLoginRouteImport } from './routes/account.login'
 import { Route as AccountLaundryRouteImport } from './routes/account.laundry'
 import { Route as AccountHousekeepingRouteImport } from './routes/account.housekeeping'
@@ -117,6 +118,7 @@ import { Route as DashboardRestaurantMenuRouteImport } from './routes/dashboard.
 import { Route as DashboardRestaurantDiningAreasRouteImport } from './routes/dashboard.restaurant.dining-areas'
 import { Route as DashboardRestaurantCombosRouteImport } from './routes/dashboard.restaurant.combos'
 import { Route as DashboardPoolRecreationSettingsRouteImport } from './routes/dashboard.pool-recreation.settings'
+import { Route as DashboardPoolRecreationReportsRouteImport } from './routes/dashboard.pool-recreation.reports'
 import { Route as DashboardPoolRecreationRentalsRouteImport } from './routes/dashboard.pool-recreation.rentals'
 import { Route as DashboardPoolRecreationInstructorsRouteImport } from './routes/dashboard.pool-recreation.instructors'
 import { Route as DashboardPoolRecreationBookingsRouteImport } from './routes/dashboard.pool-recreation.bookings'
@@ -467,6 +469,11 @@ const AccountProfileRoute = AccountProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => AccountRoute,
 } as any)
+const AccountPoolRoute = AccountPoolRouteImport.update({
+  id: '/pool',
+  path: '/pool',
+  getParentRoute: () => AccountRoute,
+} as any)
 const AccountLoginRoute = AccountLoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -742,6 +749,12 @@ const DashboardPoolRecreationSettingsRoute =
   DashboardPoolRecreationSettingsRouteImport.update({
     id: '/settings',
     path: '/settings',
+    getParentRoute: () => DashboardPoolRecreationRoute,
+  } as any)
+const DashboardPoolRecreationReportsRoute =
+  DashboardPoolRecreationReportsRouteImport.update({
+    id: '/reports',
+    path: '/reports',
     getParentRoute: () => DashboardPoolRecreationRoute,
   } as any)
 const DashboardPoolRecreationRentalsRoute =
@@ -1077,6 +1090,7 @@ export interface FileRoutesByFullPath {
   '/account/housekeeping': typeof AccountHousekeepingRoute
   '/account/laundry': typeof AccountLaundryRoute
   '/account/login': typeof AccountLoginRoute
+  '/account/pool': typeof AccountPoolRoute
   '/account/profile': typeof AccountProfileRoute
   '/account/register': typeof AccountRegisterRoute
   '/account/room': typeof AccountRoomRoute
@@ -1185,6 +1199,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/pool-recreation/bookings': typeof DashboardPoolRecreationBookingsRoute
   '/dashboard/pool-recreation/instructors': typeof DashboardPoolRecreationInstructorsRoute
   '/dashboard/pool-recreation/rentals': typeof DashboardPoolRecreationRentalsRoute
+  '/dashboard/pool-recreation/reports': typeof DashboardPoolRecreationReportsRoute
   '/dashboard/pool-recreation/settings': typeof DashboardPoolRecreationSettingsRoute
   '/dashboard/restaurant/combos': typeof DashboardRestaurantCombosRoute
   '/dashboard/restaurant/dining-areas': typeof DashboardRestaurantDiningAreasRoute
@@ -1240,6 +1255,7 @@ export interface FileRoutesByTo {
   '/account/housekeeping': typeof AccountHousekeepingRoute
   '/account/laundry': typeof AccountLaundryRoute
   '/account/login': typeof AccountLoginRoute
+  '/account/pool': typeof AccountPoolRoute
   '/account/profile': typeof AccountProfileRoute
   '/account/register': typeof AccountRegisterRoute
   '/account/room': typeof AccountRoomRoute
@@ -1338,6 +1354,7 @@ export interface FileRoutesByTo {
   '/dashboard/pool-recreation/bookings': typeof DashboardPoolRecreationBookingsRoute
   '/dashboard/pool-recreation/instructors': typeof DashboardPoolRecreationInstructorsRoute
   '/dashboard/pool-recreation/rentals': typeof DashboardPoolRecreationRentalsRoute
+  '/dashboard/pool-recreation/reports': typeof DashboardPoolRecreationReportsRoute
   '/dashboard/pool-recreation/settings': typeof DashboardPoolRecreationSettingsRoute
   '/dashboard/restaurant/combos': typeof DashboardRestaurantCombosRoute
   '/dashboard/restaurant/dining-areas': typeof DashboardRestaurantDiningAreasRoute
@@ -1398,6 +1415,7 @@ export interface FileRoutesById {
   '/account/housekeeping': typeof AccountHousekeepingRoute
   '/account/laundry': typeof AccountLaundryRoute
   '/account/login': typeof AccountLoginRoute
+  '/account/pool': typeof AccountPoolRoute
   '/account/profile': typeof AccountProfileRoute
   '/account/register': typeof AccountRegisterRoute
   '/account/room': typeof AccountRoomRoute
@@ -1506,6 +1524,7 @@ export interface FileRoutesById {
   '/dashboard/pool-recreation/bookings': typeof DashboardPoolRecreationBookingsRoute
   '/dashboard/pool-recreation/instructors': typeof DashboardPoolRecreationInstructorsRoute
   '/dashboard/pool-recreation/rentals': typeof DashboardPoolRecreationRentalsRoute
+  '/dashboard/pool-recreation/reports': typeof DashboardPoolRecreationReportsRoute
   '/dashboard/pool-recreation/settings': typeof DashboardPoolRecreationSettingsRoute
   '/dashboard/restaurant/combos': typeof DashboardRestaurantCombosRoute
   '/dashboard/restaurant/dining-areas': typeof DashboardRestaurantDiningAreasRoute
@@ -1567,6 +1586,7 @@ export interface FileRouteTypes {
     | '/account/housekeeping'
     | '/account/laundry'
     | '/account/login'
+    | '/account/pool'
     | '/account/profile'
     | '/account/register'
     | '/account/room'
@@ -1675,6 +1695,7 @@ export interface FileRouteTypes {
     | '/dashboard/pool-recreation/bookings'
     | '/dashboard/pool-recreation/instructors'
     | '/dashboard/pool-recreation/rentals'
+    | '/dashboard/pool-recreation/reports'
     | '/dashboard/pool-recreation/settings'
     | '/dashboard/restaurant/combos'
     | '/dashboard/restaurant/dining-areas'
@@ -1730,6 +1751,7 @@ export interface FileRouteTypes {
     | '/account/housekeeping'
     | '/account/laundry'
     | '/account/login'
+    | '/account/pool'
     | '/account/profile'
     | '/account/register'
     | '/account/room'
@@ -1828,6 +1850,7 @@ export interface FileRouteTypes {
     | '/dashboard/pool-recreation/bookings'
     | '/dashboard/pool-recreation/instructors'
     | '/dashboard/pool-recreation/rentals'
+    | '/dashboard/pool-recreation/reports'
     | '/dashboard/pool-recreation/settings'
     | '/dashboard/restaurant/combos'
     | '/dashboard/restaurant/dining-areas'
@@ -1887,6 +1910,7 @@ export interface FileRouteTypes {
     | '/account/housekeeping'
     | '/account/laundry'
     | '/account/login'
+    | '/account/pool'
     | '/account/profile'
     | '/account/register'
     | '/account/room'
@@ -1995,6 +2019,7 @@ export interface FileRouteTypes {
     | '/dashboard/pool-recreation/bookings'
     | '/dashboard/pool-recreation/instructors'
     | '/dashboard/pool-recreation/rentals'
+    | '/dashboard/pool-recreation/reports'
     | '/dashboard/pool-recreation/settings'
     | '/dashboard/restaurant/combos'
     | '/dashboard/restaurant/dining-areas'
@@ -2455,6 +2480,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountProfileRouteImport
       parentRoute: typeof AccountRoute
     }
+    '/account/pool': {
+      id: '/account/pool'
+      path: '/pool'
+      fullPath: '/account/pool'
+      preLoaderRoute: typeof AccountPoolRouteImport
+      parentRoute: typeof AccountRoute
+    }
     '/account/login': {
       id: '/account/login'
       path: '/login'
@@ -2803,6 +2835,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/dashboard/pool-recreation/settings'
       preLoaderRoute: typeof DashboardPoolRecreationSettingsRouteImport
+      parentRoute: typeof DashboardPoolRecreationRoute
+    }
+    '/dashboard/pool-recreation/reports': {
+      id: '/dashboard/pool-recreation/reports'
+      path: '/reports'
+      fullPath: '/dashboard/pool-recreation/reports'
+      preLoaderRoute: typeof DashboardPoolRecreationReportsRouteImport
       parentRoute: typeof DashboardPoolRecreationRoute
     }
     '/dashboard/pool-recreation/rentals': {
@@ -3218,6 +3257,7 @@ interface AccountRouteChildren {
   AccountHousekeepingRoute: typeof AccountHousekeepingRoute
   AccountLaundryRoute: typeof AccountLaundryRoute
   AccountLoginRoute: typeof AccountLoginRoute
+  AccountPoolRoute: typeof AccountPoolRoute
   AccountProfileRoute: typeof AccountProfileRoute
   AccountRegisterRoute: typeof AccountRegisterRoute
   AccountRoomRoute: typeof AccountRoomRoute
@@ -3238,6 +3278,7 @@ const AccountRouteChildren: AccountRouteChildren = {
   AccountHousekeepingRoute: AccountHousekeepingRoute,
   AccountLaundryRoute: AccountLaundryRoute,
   AccountLoginRoute: AccountLoginRoute,
+  AccountPoolRoute: AccountPoolRoute,
   AccountProfileRoute: AccountProfileRoute,
   AccountRegisterRoute: AccountRegisterRoute,
   AccountRoomRoute: AccountRoomRoute,
@@ -3417,6 +3458,7 @@ interface DashboardPoolRecreationRouteChildren {
   DashboardPoolRecreationBookingsRoute: typeof DashboardPoolRecreationBookingsRoute
   DashboardPoolRecreationInstructorsRoute: typeof DashboardPoolRecreationInstructorsRoute
   DashboardPoolRecreationRentalsRoute: typeof DashboardPoolRecreationRentalsRoute
+  DashboardPoolRecreationReportsRoute: typeof DashboardPoolRecreationReportsRoute
   DashboardPoolRecreationSettingsRoute: typeof DashboardPoolRecreationSettingsRoute
   DashboardPoolRecreationIndexRoute: typeof DashboardPoolRecreationIndexRoute
 }
@@ -3432,6 +3474,7 @@ const DashboardPoolRecreationRouteChildren: DashboardPoolRecreationRouteChildren
     DashboardPoolRecreationInstructorsRoute:
       DashboardPoolRecreationInstructorsRoute,
     DashboardPoolRecreationRentalsRoute: DashboardPoolRecreationRentalsRoute,
+    DashboardPoolRecreationReportsRoute: DashboardPoolRecreationReportsRoute,
     DashboardPoolRecreationSettingsRoute: DashboardPoolRecreationSettingsRoute,
     DashboardPoolRecreationIndexRoute: DashboardPoolRecreationIndexRoute,
   }

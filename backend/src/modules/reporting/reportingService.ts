@@ -621,6 +621,82 @@ export async function getTransportationSalesReport(tenantId: string, filters: { 
   });
 }
 
+// EPIC 1 gap-closure — Pool & Recreation's first dedicated report.
+// Cart-shaped, like Bar/Coffee Shop — reuses that report's pattern with
+// resource-type breakdowns instead of by-table.
+export async function getPoolRecreationSalesReport(tenantId: string, filters: { propertyId?: string; from: Date; to: Date }) {
+  return withTenant(tenantId, async (tx) => {
+    const { propertyId, from, to } = filters;
+    const orderWhere = { tenantId, propertyId, createdAt: { gte: from, lt: to } };
+
+    const [bookings, payments] = await Promise.all([
+      tx.poolBooking.findMany({
+        where: orderWhere,
+        include: {
+          items: {
+            include: {
+              activity: { select: { id: true, name: true } },
+              cabana: { select: { id: true, name: true } },
+              equipmentItem: { select: { id: true, name: true } },
+            },
+          },
+        },
+      }),
+      tx.payment.findMany({ where: { tenantId, propertyId, businessUnitId: "pool_recreation", createdAt: { gte: from, lt: to }, status: { in: ["COMPLETED", "REFUNDED"] } } }),
+    ]);
+
+    const completedPayments = payments.filter((p) => p.status === "COMPLETED");
+    const totalSales = completedPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const totalRefunds = payments.filter((p) => p.status === "REFUNDED").reduce((sum, p) => sum + Number(p.amount), 0);
+
+    const paymentMethodTotals = new Map<string, number>();
+    for (const p of completedPayments) paymentMethodTotals.set(p.method, (paymentMethodTotals.get(p.method) ?? 0) + Number(p.amount));
+
+    const cancelledCount = bookings.filter((b) => b.status === "CANCELLED").length;
+    const activeBookings = bookings.filter((b) => b.status !== "CANCELLED");
+
+    const salesByActivity = new Map<string, number>();
+    const salesByCabana = new Map<string, number>();
+    const salesByEquipment = new Map<string, number>();
+    for (const booking of activeBookings) {
+      for (const item of booking.items) {
+        const lineTotal = Number(item.unitPrice) * item.quantity;
+        if (item.kind === "ACTIVITY") {
+          const name = item.activity?.name ?? "Activity";
+          salesByActivity.set(name, (salesByActivity.get(name) ?? 0) + lineTotal);
+        } else if (item.kind === "CABANA") {
+          const name = item.cabana?.name ?? "Cabana";
+          salesByCabana.set(name, (salesByCabana.get(name) ?? 0) + lineTotal);
+        } else {
+          const name = item.equipmentItem?.name ?? "Equipment";
+          salesByEquipment.set(name, (salesByEquipment.get(name) ?? 0) + lineTotal);
+        }
+      }
+    }
+
+    return {
+      from,
+      to,
+      totalSales: Math.round(totalSales * 100) / 100,
+      totalRefunds: Math.round(totalRefunds * 100) / 100,
+      bookingsCount: bookings.length,
+      activeBookingsCount: activeBookings.length,
+      cancelledCount,
+      averageBookingValue: activeBookings.length > 0 ? Math.round((totalSales / activeBookings.length) * 100) / 100 : 0,
+      paymentMethods: [...paymentMethodTotals.entries()].map(([method, amount]) => ({ method, amount: Math.round(amount * 100) / 100 })),
+      salesByActivity: [...salesByActivity.entries()]
+        .map(([name, amount]) => ({ name, amount: Math.round(amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount),
+      salesByCabana: [...salesByCabana.entries()]
+        .map(([name, amount]) => ({ name, amount: Math.round(amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount),
+      salesByEquipment: [...salesByEquipment.entries()]
+        .map(([name, amount]) => ({ name, amount: Math.round(amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount),
+    };
+  });
+}
+
 export async function getDashboardReport(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, async (tx) => {
     const now = new Date();
