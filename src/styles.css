@@ -6,17 +6,19 @@
 
 /*
  * Hospitality Core — Design System
- * Warm white base, forest green accent, luxury serif display + refined sans.
+ * Warm neutral canvas, deep evergreen primary, restrained brass/gold accent.
+ * Calm, premium, human, operational, consistent. See progress_razzo.html for
+ * the full rationale behind this palette/type system.
  */
 
 @theme inline {
-  --font-display: "Cormorant Garamond", ui-serif, Georgia, serif;
+  --font-display: "Manrope", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
 
-  --radius-sm: 2px;
-  --radius-md: 4px;
-  --radius-lg: 8px;
-  --radius-xl: 14px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
   --radius-2xl: 22px;
   --radius-3xl: 32px;
   --radius-4xl: 48px;
@@ -27,9 +29,18 @@
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-wash: var(--primary-wash);
+
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-gold-dark: var(--gold-dark);
+
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -38,18 +49,41 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-error: var(--error);
+  --color-error-bg: var(--error-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --color-neutral: var(--neutral);
+  --color-neutral-bg: var(--neutral-bg);
+
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
   --color-stone: var(--stone);
   --color-ink: var(--ink);
   --color-subtle: var(--subtle);
+  --color-text-muted: var(--text-muted);
+  --color-text-faint: var(--text-faint);
+  --color-text-disabled: var(--text-disabled);
   --color-hairline: var(--hairline);
+
+  --color-surface-secondary: var(--surface-secondary);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-muted: var(--surface-muted);
+
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -61,58 +95,107 @@
 }
 
 :root {
-  --radius: 4px;
+  --radius: 8px;
 
-  /* Brand palette (hex, per spec) */
-  --background: #F7F8F6;   /* warm white */
-  --stone: #EEF1EC;        /* soft stone */
-  --card: #FFFFFF;
+  /* Surfaces — warm neutral, never pure white as the page canvas */
+  --background: #F5F5F2;       /* page canvas */
+  --card: #FFFFFF;              /* primary surface */
   --popover: #FFFFFF;
-  --ink: #1F2933;          /* dark surface */
-  --foreground: #1F2937;   /* text */
-  --subtle: #64748B;       /* secondary text */
-  --hairline: #E5E7EB;
+  --surface-secondary: #FAFAF8;
+  --surface-subtle: #F0F1ED;
+  --surface-muted: #EAECE7;
+  --stone: #F0F1ED;             /* soft neutral backdrop — hover states, icon tiles */
+  --ink: #17201C;                /* dark surface (near-black green-gray, not pure black) */
 
-  --primary: #2F6B4F;      /* forest green */
-  --primary-hover: #3B7B59;
-  --primary-foreground: #F7F8F6;
+  /* Borders */
+  --hairline: #E2E4DE;
+  --border: #E2E4DE;
+  --border-strong: #D5D8D1;
+  --input: #DADDD7;
 
-  --secondary: #EEF1EC;
-  --secondary-foreground: #1F2933;
+  /* Text — near-black green-gray scale, never pure black */
+  --foreground: #17201C;         /* primary text */
+  --subtle: #58635D;             /* secondary text */
+  --text-muted: #7A827D;         /* muted text */
+  --text-faint: #9AA19C;         /* very muted text */
+  --text-disabled: #B3B8B4;      /* disabled text */
 
-  --muted: #EEF1EC;
-  --muted-foreground: #64748B;
+  /* Primary brand — deep forest/evergreen */
+  --primary: #174C3C;
+  --primary-hover: #123D31;
+  --primary-active: #0E3328;
+  --primary-foreground: #FFFFFF;
+  --primary-soft: #E8F0EC;
+  --primary-wash: #F1F6F3;
 
-  --accent: #2F6B4F;
-  --accent-foreground: #F7F8F6;
+  /* Secondary accent — restrained warm brass/gold. Sparing use only:
+     subscription/VIP/premium indicators — never the dominant color. */
+  --gold: #B18A4A;
+  --gold-soft: #F3EBDD;
+  --gold-dark: #8D6D37;
 
-  --card-foreground: #1F2937;
-  --popover-foreground: #1F2937;
+  --secondary: #EAECE7;
+  --secondary-foreground: #17201C;
 
-  --destructive: #B4321F;
-  --destructive-foreground: #F7F8F6;
+  --muted: #F0F1ED;
+  --muted-foreground: #7A827D;
 
-  --border: #E5E7EB;
-  --input: #E5E7EB;
-  --ring: #2F6B4F;
+  /* Accent = soft primary wash, used for subtle hover/selected backgrounds
+     (not a full-color fill) so ghost/outline controls stay calm. */
+  --accent: #E8F0EC;
+  --accent-foreground: #174C3C;
 
-  --chart-1: #2F6B4F;
-  --chart-2: #3B7B59;
-  --chart-3: #1F2933;
-  --chart-4: #64748B;
-  --chart-5: #C4B79A;
+  --card-foreground: #17201C;
+  --popover-foreground: #17201C;
 
-  --sidebar: #FFFFFF;
-  --sidebar-foreground: #1F2937;
-  --sidebar-primary: #2F6B4F;
-  --sidebar-primary-foreground: #F7F8F6;
-  --sidebar-accent: #EEF1EC;
-  --sidebar-accent-foreground: #1F2933;
-  --sidebar-border: #E5E7EB;
-  --sidebar-ring: #2F6B4F;
+  --destructive: #B54444;
+  --destructive-foreground: #FFFFFF;
 
-  --shadow-soft: 0 1px 2px rgba(31,41,51,0.04), 0 8px 24px rgba(31,41,51,0.06);
-  --shadow-lift: 0 2px 6px rgba(31,41,51,0.06), 0 24px 48px -12px rgba(31,41,51,0.14);
+  --ring: #174C3C;
+
+  /* Semantic status colors — used consistently for reservations, orders,
+     payments, inventory, attendance, leave, maintenance, housekeeping,
+     every Business Unit's transaction/booking states, and subscription
+     status. */
+  --success: #237A55;
+  --success-bg: #E8F4ED;
+  --warning: #A66A18;
+  --warning-bg: #FBF0DB;
+  --error: #B54444;
+  --error-bg: #FBEAEA;
+  --info: #356A91;
+  --info-bg: #EAF2F8;
+  --neutral: #68736D;
+  --neutral-bg: #EFF1EF;
+
+  /* Charts — primary green dominant, gold/blue/gray secondary. Never
+     rainbow. */
+  --chart-1: #174C3C;
+  --chart-2: #B18A4A;
+  --chart-3: #356A91;
+  --chart-4: #68736D;
+  --chart-5: #9AA19C;
+
+  --sidebar: #FBFBF9;
+  --sidebar-foreground: #17201C;
+  --sidebar-primary: #174C3C;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #E7F0EB;
+  --sidebar-accent-foreground: #174C3C;
+  --sidebar-border: #E3E5E0;
+  --sidebar-ring: #174C3C;
+
+  /* Shadows — architectural, not decorative. Keep both the legacy names
+     (still referenced via inline style={{boxShadow:'var(--shadow-soft)'}}
+     in a few places) and the design-system's canonical sm/md pair. */
+  --shadow-sm: 0 1px 2px rgba(23, 32, 28, 0.04);
+  --shadow-md: 0 4px 16px rgba(23, 32, 28, 0.06);
+  --shadow-soft: var(--shadow-sm);
+  --shadow-lift: var(--shadow-md);
+
+  /* Motion — subtle, calm. 150–200ms for hover/menus, ~200ms for cards. */
+  --transition-fast: 160ms ease-out;
+  --transition-normal: 200ms ease-out;
 }
 
 .dark {
@@ -160,7 +243,7 @@
 
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
-    font-weight: 500;
+    font-weight: 600;
     letter-spacing: -0.01em;
   }
 }
@@ -178,7 +261,7 @@
   font-family: var(--font-sans);
   font-size: 0.75rem;
   font-weight: 500;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--color-primary);
 }
@@ -189,52 +272,57 @@
   background: var(--color-hairline);
 }
 
+/* Guest-facing / marketing button language. Deliberately distinct in tone
+   (tracked uppercase) from the dashboard's shadcn Button — same palette,
+   same 8px radius, same ~44px height, but a warmer "hospitality brochure"
+   voice for guest booking pages and the landing page. */
 @utility btn-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 0.9rem 1.6rem;
+  padding: 0.8125rem 1.6rem;
   background: var(--color-primary);
   color: var(--color-primary-foreground);
   font-size: 0.8125rem;
   font-weight: 500;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  border-radius: 2px;
-  transition: background 200ms ease, transform 200ms ease;
-  &:hover { background: var(--color-primary-hover); transform: translateY(-1px); }
+  border-radius: var(--radius-md);
+  transition: background var(--transition-fast), transform var(--transition-fast);
+  &:hover { background: var(--color-primary-hover); }
+  &:active { background: var(--color-primary-active); }
 }
 
 @utility btn-ghost {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.9rem 1.6rem;
-  border: 1px solid var(--color-hairline);
+  padding: 0.8125rem 1.6rem;
+  border: 1px solid var(--color-border);
   color: var(--color-foreground);
   font-size: 0.8125rem;
   font-weight: 500;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  border-radius: 2px;
-  transition: background 200ms ease, border-color 200ms ease;
-  &:hover { background: var(--color-stone); border-color: transparent; }
+  border-radius: var(--radius-md);
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+  &:hover { background: var(--color-stone); border-color: var(--color-border-strong); }
 }
 
 @utility btn-inverse {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.9rem 1.6rem;
+  padding: 0.8125rem 1.6rem;
   border: 1px solid rgba(255,255,255,0.35);
   color: #fff;
   font-size: 0.8125rem;
   font-weight: 500;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  border-radius: 2px;
-  transition: background 200ms ease, border-color 200ms ease;
+  border-radius: var(--radius-md);
+  transition: background var(--transition-fast), border-color var(--transition-fast);
   &:hover { background: rgba(255,255,255,0.1); border-color: #fff; }
 }
 
@@ -277,7 +365,7 @@
 }
 
 @layer base {
-  .display-xl { font-family: var(--font-display); font-weight: 400; font-size: clamp(3rem, 7vw, 6.5rem); line-height: 0.98; letter-spacing: -0.02em; }
-  .display-lg { font-family: var(--font-display); font-weight: 400; font-size: clamp(2.5rem, 5vw, 4.5rem); line-height: 1.02; letter-spacing: -0.015em; }
-  .display-md { font-family: var(--font-display); font-weight: 400; font-size: clamp(2rem, 3.5vw, 3rem); line-height: 1.1; letter-spacing: -0.01em; }
+  .display-xl { font-family: var(--font-display); font-weight: 600; font-size: clamp(2.75rem, 6vw, 4.25rem); line-height: 1.05; letter-spacing: -0.02em; }
+  .display-lg { font-family: var(--font-display); font-weight: 600; font-size: clamp(2.25rem, 4.5vw, 3rem); line-height: 1.1; letter-spacing: -0.015em; }
+  .display-md { font-family: var(--font-display); font-weight: 600; font-size: clamp(1.75rem, 3vw, 2.25rem); line-height: 1.15; letter-spacing: -0.01em; }
 }
