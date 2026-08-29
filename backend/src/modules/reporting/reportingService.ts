@@ -697,6 +697,60 @@ export async function getPoolRecreationSalesReport(tenantId: string, filters: { 
   });
 }
 
+// EPIC 1 gap-closure — Laundry Services' first dedicated report.
+// Cart-shaped, like Bar/Coffee Shop/Pool.
+export async function getLaundryServicesSalesReport(tenantId: string, filters: { propertyId?: string; from: Date; to: Date }) {
+  return withTenant(tenantId, async (tx) => {
+    const { propertyId, from, to } = filters;
+
+    const [orders, payments] = await Promise.all([
+      tx.laundryOrder.findMany({
+        where: { tenantId, propertyId, createdAt: { gte: from, lt: to } },
+        include: { items: { include: { service: { select: { id: true, name: true } } } } },
+      }),
+      tx.payment.findMany({ where: { tenantId, propertyId, businessUnitId: "laundry_services", createdAt: { gte: from, lt: to }, status: { in: ["COMPLETED", "REFUNDED"] } } }),
+    ]);
+
+    const completedPayments = payments.filter((p) => p.status === "COMPLETED");
+    const totalSales = completedPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const totalRefunds = payments.filter((p) => p.status === "REFUNDED").reduce((sum, p) => sum + Number(p.amount), 0);
+
+    const paymentMethodTotals = new Map<string, number>();
+    for (const p of completedPayments) paymentMethodTotals.set(p.method, (paymentMethodTotals.get(p.method) ?? 0) + Number(p.amount));
+
+    const countByStatus: Record<string, number> = {};
+    for (const o of orders) countByStatus[o.status] = (countByStatus[o.status] ?? 0) + 1;
+
+    const cancelledCount = countByStatus["CANCELLED"] ?? 0;
+    const roomChargeCount = orders.filter((o) => o.reservationId).length;
+    const activeOrders = orders.filter((o) => o.status !== "CANCELLED");
+
+    const salesByService = new Map<string, number>();
+    for (const order of activeOrders) {
+      for (const item of order.items) {
+        const name = item.service?.name ?? "Service";
+        salesByService.set(name, (salesByService.get(name) ?? 0) + Number(item.unitPrice) * item.quantity);
+      }
+    }
+
+    return {
+      from,
+      to,
+      totalSales: Math.round(totalSales * 100) / 100,
+      totalRefunds: Math.round(totalRefunds * 100) / 100,
+      ordersCount: orders.length,
+      activeOrdersCount: activeOrders.length,
+      cancelledCount,
+      roomChargeCount,
+      countByStatus,
+      paymentMethods: [...paymentMethodTotals.entries()].map(([method, amount]) => ({ method, amount: Math.round(amount * 100) / 100 })),
+      salesByService: [...salesByService.entries()]
+        .map(([name, amount]) => ({ name, amount: Math.round(amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount),
+    };
+  });
+}
+
 export async function getDashboardReport(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, async (tx) => {
     const now = new Date();

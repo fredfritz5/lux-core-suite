@@ -41,7 +41,6 @@ import { Route as DashboardOwnerRouteImport } from './routes/dashboard.owner'
 import { Route as DashboardMaintenanceRouteImport } from './routes/dashboard.maintenance'
 import { Route as DashboardLostFoundRouteImport } from './routes/dashboard.lost-found'
 import { Route as DashboardLaundryServicesRouteImport } from './routes/dashboard.laundry-services'
-import { Route as DashboardLaundryRouteImport } from './routes/dashboard.laundry'
 import { Route as DashboardKitchenRouteImport } from './routes/dashboard.kitchen'
 import { Route as DashboardInvoicesRouteImport } from './routes/dashboard.invoices'
 import { Route as DashboardInventoryRouteImport } from './routes/dashboard.inventory'
@@ -69,7 +68,7 @@ import { Route as AccountRegisterRouteImport } from './routes/account.register'
 import { Route as AccountProfileRouteImport } from './routes/account.profile'
 import { Route as AccountPoolRouteImport } from './routes/account.pool'
 import { Route as AccountLoginRouteImport } from './routes/account.login'
-import { Route as AccountLaundryRouteImport } from './routes/account.laundry'
+import { Route as AccountLaundryServicesRouteImport } from './routes/account.laundry-services'
 import { Route as AccountHousekeepingRouteImport } from './routes/account.housekeeping'
 import { Route as AccountGymRouteImport } from './routes/account.gym'
 import { Route as AccountForgotPasswordRouteImport } from './routes/account.forgot-password'
@@ -132,6 +131,8 @@ import { Route as DashboardOwnerForecastRouteImport } from './routes/dashboard.o
 import { Route as DashboardOwnerAnalyticsRouteImport } from './routes/dashboard.owner.analytics'
 import { Route as DashboardLaundryServicesSettingsRouteImport } from './routes/dashboard.laundry-services.settings'
 import { Route as DashboardLaundryServicesServicesRouteImport } from './routes/dashboard.laundry-services.services'
+import { Route as DashboardLaundryServicesReportsRouteImport } from './routes/dashboard.laundry-services.reports'
+import { Route as DashboardLaundryServicesOrdersRouteImport } from './routes/dashboard.laundry-services.orders'
 import { Route as DashboardLaundryServicesCategoriesRouteImport } from './routes/dashboard.laundry-services.categories'
 import { Route as DashboardGymTrainersRouteImport } from './routes/dashboard.gym.trainers'
 import { Route as DashboardGymSettingsRouteImport } from './routes/dashboard.gym.settings'
@@ -338,11 +339,6 @@ const DashboardLaundryServicesRoute =
     path: '/laundry-services',
     getParentRoute: () => DashboardRoute,
   } as any)
-const DashboardLaundryRoute = DashboardLaundryRouteImport.update({
-  id: '/laundry',
-  path: '/laundry',
-  getParentRoute: () => DashboardRoute,
-} as any)
 const DashboardKitchenRoute = DashboardKitchenRouteImport.update({
   id: '/kitchen',
   path: '/kitchen',
@@ -479,9 +475,9 @@ const AccountLoginRoute = AccountLoginRouteImport.update({
   path: '/login',
   getParentRoute: () => AccountRoute,
 } as any)
-const AccountLaundryRoute = AccountLaundryRouteImport.update({
-  id: '/laundry',
-  path: '/laundry',
+const AccountLaundryServicesRoute = AccountLaundryServicesRouteImport.update({
+  id: '/laundry-services',
+  path: '/laundry-services',
   getParentRoute: () => AccountRoute,
 } as any)
 const AccountHousekeepingRoute = AccountHousekeepingRouteImport.update({
@@ -831,6 +827,18 @@ const DashboardLaundryServicesServicesRoute =
     path: '/services',
     getParentRoute: () => DashboardLaundryServicesRoute,
   } as any)
+const DashboardLaundryServicesReportsRoute =
+  DashboardLaundryServicesReportsRouteImport.update({
+    id: '/reports',
+    path: '/reports',
+    getParentRoute: () => DashboardLaundryServicesRoute,
+  } as any)
+const DashboardLaundryServicesOrdersRoute =
+  DashboardLaundryServicesOrdersRouteImport.update({
+    id: '/orders',
+    path: '/orders',
+    getParentRoute: () => DashboardLaundryServicesRoute,
+  } as any)
 const DashboardLaundryServicesCategoriesRoute =
   DashboardLaundryServicesCategoriesRouteImport.update({
     id: '/categories',
@@ -1088,7 +1096,7 @@ export interface FileRoutesByFullPath {
   '/account/forgot-password': typeof AccountForgotPasswordRoute
   '/account/gym': typeof AccountGymRoute
   '/account/housekeeping': typeof AccountHousekeepingRoute
-  '/account/laundry': typeof AccountLaundryRoute
+  '/account/laundry-services': typeof AccountLaundryServicesRoute
   '/account/login': typeof AccountLoginRoute
   '/account/pool': typeof AccountPoolRoute
   '/account/profile': typeof AccountProfileRoute
@@ -1116,7 +1124,6 @@ export interface FileRoutesByFullPath {
   '/dashboard/inventory': typeof DashboardInventoryRoute
   '/dashboard/invoices': typeof DashboardInvoicesRoute
   '/dashboard/kitchen': typeof DashboardKitchenRoute
-  '/dashboard/laundry': typeof DashboardLaundryRoute
   '/dashboard/laundry-services': typeof DashboardLaundryServicesRouteWithChildren
   '/dashboard/lost-found': typeof DashboardLostFoundRoute
   '/dashboard/maintenance': typeof DashboardMaintenanceRoute
@@ -1186,6 +1193,8 @@ export interface FileRoutesByFullPath {
   '/dashboard/gym/settings': typeof DashboardGymSettingsRoute
   '/dashboard/gym/trainers': typeof DashboardGymTrainersRoute
   '/dashboard/laundry-services/categories': typeof DashboardLaundryServicesCategoriesRoute
+  '/dashboard/laundry-services/orders': typeof DashboardLaundryServicesOrdersRoute
+  '/dashboard/laundry-services/reports': typeof DashboardLaundryServicesReportsRoute
   '/dashboard/laundry-services/services': typeof DashboardLaundryServicesServicesRoute
   '/dashboard/laundry-services/settings': typeof DashboardLaundryServicesSettingsRoute
   '/dashboard/owner/analytics': typeof DashboardOwnerAnalyticsRoute
@@ -1253,7 +1262,7 @@ export interface FileRoutesByTo {
   '/account/forgot-password': typeof AccountForgotPasswordRoute
   '/account/gym': typeof AccountGymRoute
   '/account/housekeeping': typeof AccountHousekeepingRoute
-  '/account/laundry': typeof AccountLaundryRoute
+  '/account/laundry-services': typeof AccountLaundryServicesRoute
   '/account/login': typeof AccountLoginRoute
   '/account/pool': typeof AccountPoolRoute
   '/account/profile': typeof AccountProfileRoute
@@ -1277,7 +1286,6 @@ export interface FileRoutesByTo {
   '/dashboard/inventory': typeof DashboardInventoryRoute
   '/dashboard/invoices': typeof DashboardInvoicesRoute
   '/dashboard/kitchen': typeof DashboardKitchenRoute
-  '/dashboard/laundry': typeof DashboardLaundryRoute
   '/dashboard/lost-found': typeof DashboardLostFoundRoute
   '/dashboard/maintenance': typeof DashboardMaintenanceRoute
   '/dashboard/payments': typeof DashboardPaymentsRoute
@@ -1341,6 +1349,8 @@ export interface FileRoutesByTo {
   '/dashboard/gym/settings': typeof DashboardGymSettingsRoute
   '/dashboard/gym/trainers': typeof DashboardGymTrainersRoute
   '/dashboard/laundry-services/categories': typeof DashboardLaundryServicesCategoriesRoute
+  '/dashboard/laundry-services/orders': typeof DashboardLaundryServicesOrdersRoute
+  '/dashboard/laundry-services/reports': typeof DashboardLaundryServicesReportsRoute
   '/dashboard/laundry-services/services': typeof DashboardLaundryServicesServicesRoute
   '/dashboard/laundry-services/settings': typeof DashboardLaundryServicesSettingsRoute
   '/dashboard/owner/analytics': typeof DashboardOwnerAnalyticsRoute
@@ -1413,7 +1423,7 @@ export interface FileRoutesById {
   '/account/forgot-password': typeof AccountForgotPasswordRoute
   '/account/gym': typeof AccountGymRoute
   '/account/housekeeping': typeof AccountHousekeepingRoute
-  '/account/laundry': typeof AccountLaundryRoute
+  '/account/laundry-services': typeof AccountLaundryServicesRoute
   '/account/login': typeof AccountLoginRoute
   '/account/pool': typeof AccountPoolRoute
   '/account/profile': typeof AccountProfileRoute
@@ -1441,7 +1451,6 @@ export interface FileRoutesById {
   '/dashboard/inventory': typeof DashboardInventoryRoute
   '/dashboard/invoices': typeof DashboardInvoicesRoute
   '/dashboard/kitchen': typeof DashboardKitchenRoute
-  '/dashboard/laundry': typeof DashboardLaundryRoute
   '/dashboard/laundry-services': typeof DashboardLaundryServicesRouteWithChildren
   '/dashboard/lost-found': typeof DashboardLostFoundRoute
   '/dashboard/maintenance': typeof DashboardMaintenanceRoute
@@ -1511,6 +1520,8 @@ export interface FileRoutesById {
   '/dashboard/gym/settings': typeof DashboardGymSettingsRoute
   '/dashboard/gym/trainers': typeof DashboardGymTrainersRoute
   '/dashboard/laundry-services/categories': typeof DashboardLaundryServicesCategoriesRoute
+  '/dashboard/laundry-services/orders': typeof DashboardLaundryServicesOrdersRoute
+  '/dashboard/laundry-services/reports': typeof DashboardLaundryServicesReportsRoute
   '/dashboard/laundry-services/services': typeof DashboardLaundryServicesServicesRoute
   '/dashboard/laundry-services/settings': typeof DashboardLaundryServicesSettingsRoute
   '/dashboard/owner/analytics': typeof DashboardOwnerAnalyticsRoute
@@ -1584,7 +1595,7 @@ export interface FileRouteTypes {
     | '/account/forgot-password'
     | '/account/gym'
     | '/account/housekeeping'
-    | '/account/laundry'
+    | '/account/laundry-services'
     | '/account/login'
     | '/account/pool'
     | '/account/profile'
@@ -1612,7 +1623,6 @@ export interface FileRouteTypes {
     | '/dashboard/inventory'
     | '/dashboard/invoices'
     | '/dashboard/kitchen'
-    | '/dashboard/laundry'
     | '/dashboard/laundry-services'
     | '/dashboard/lost-found'
     | '/dashboard/maintenance'
@@ -1682,6 +1692,8 @@ export interface FileRouteTypes {
     | '/dashboard/gym/settings'
     | '/dashboard/gym/trainers'
     | '/dashboard/laundry-services/categories'
+    | '/dashboard/laundry-services/orders'
+    | '/dashboard/laundry-services/reports'
     | '/dashboard/laundry-services/services'
     | '/dashboard/laundry-services/settings'
     | '/dashboard/owner/analytics'
@@ -1749,7 +1761,7 @@ export interface FileRouteTypes {
     | '/account/forgot-password'
     | '/account/gym'
     | '/account/housekeeping'
-    | '/account/laundry'
+    | '/account/laundry-services'
     | '/account/login'
     | '/account/pool'
     | '/account/profile'
@@ -1773,7 +1785,6 @@ export interface FileRouteTypes {
     | '/dashboard/inventory'
     | '/dashboard/invoices'
     | '/dashboard/kitchen'
-    | '/dashboard/laundry'
     | '/dashboard/lost-found'
     | '/dashboard/maintenance'
     | '/dashboard/payments'
@@ -1837,6 +1848,8 @@ export interface FileRouteTypes {
     | '/dashboard/gym/settings'
     | '/dashboard/gym/trainers'
     | '/dashboard/laundry-services/categories'
+    | '/dashboard/laundry-services/orders'
+    | '/dashboard/laundry-services/reports'
     | '/dashboard/laundry-services/services'
     | '/dashboard/laundry-services/settings'
     | '/dashboard/owner/analytics'
@@ -1908,7 +1921,7 @@ export interface FileRouteTypes {
     | '/account/forgot-password'
     | '/account/gym'
     | '/account/housekeeping'
-    | '/account/laundry'
+    | '/account/laundry-services'
     | '/account/login'
     | '/account/pool'
     | '/account/profile'
@@ -1936,7 +1949,6 @@ export interface FileRouteTypes {
     | '/dashboard/inventory'
     | '/dashboard/invoices'
     | '/dashboard/kitchen'
-    | '/dashboard/laundry'
     | '/dashboard/laundry-services'
     | '/dashboard/lost-found'
     | '/dashboard/maintenance'
@@ -2006,6 +2018,8 @@ export interface FileRouteTypes {
     | '/dashboard/gym/settings'
     | '/dashboard/gym/trainers'
     | '/dashboard/laundry-services/categories'
+    | '/dashboard/laundry-services/orders'
+    | '/dashboard/laundry-services/reports'
     | '/dashboard/laundry-services/services'
     | '/dashboard/laundry-services/settings'
     | '/dashboard/owner/analytics'
@@ -2298,13 +2312,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardLaundryServicesRouteImport
       parentRoute: typeof DashboardRoute
     }
-    '/dashboard/laundry': {
-      id: '/dashboard/laundry'
-      path: '/laundry'
-      fullPath: '/dashboard/laundry'
-      preLoaderRoute: typeof DashboardLaundryRouteImport
-      parentRoute: typeof DashboardRoute
-    }
     '/dashboard/kitchen': {
       id: '/dashboard/kitchen'
       path: '/kitchen'
@@ -2494,11 +2501,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountLoginRouteImport
       parentRoute: typeof AccountRoute
     }
-    '/account/laundry': {
-      id: '/account/laundry'
-      path: '/laundry'
-      fullPath: '/account/laundry'
-      preLoaderRoute: typeof AccountLaundryRouteImport
+    '/account/laundry-services': {
+      id: '/account/laundry-services'
+      path: '/laundry-services'
+      fullPath: '/account/laundry-services'
+      preLoaderRoute: typeof AccountLaundryServicesRouteImport
       parentRoute: typeof AccountRoute
     }
     '/account/housekeeping': {
@@ -2935,6 +2942,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardLaundryServicesServicesRouteImport
       parentRoute: typeof DashboardLaundryServicesRoute
     }
+    '/dashboard/laundry-services/reports': {
+      id: '/dashboard/laundry-services/reports'
+      path: '/reports'
+      fullPath: '/dashboard/laundry-services/reports'
+      preLoaderRoute: typeof DashboardLaundryServicesReportsRouteImport
+      parentRoute: typeof DashboardLaundryServicesRoute
+    }
+    '/dashboard/laundry-services/orders': {
+      id: '/dashboard/laundry-services/orders'
+      path: '/orders'
+      fullPath: '/dashboard/laundry-services/orders'
+      preLoaderRoute: typeof DashboardLaundryServicesOrdersRouteImport
+      parentRoute: typeof DashboardLaundryServicesRoute
+    }
     '/dashboard/laundry-services/categories': {
       id: '/dashboard/laundry-services/categories'
       path: '/categories'
@@ -3255,7 +3276,7 @@ interface AccountRouteChildren {
   AccountForgotPasswordRoute: typeof AccountForgotPasswordRoute
   AccountGymRoute: typeof AccountGymRoute
   AccountHousekeepingRoute: typeof AccountHousekeepingRoute
-  AccountLaundryRoute: typeof AccountLaundryRoute
+  AccountLaundryServicesRoute: typeof AccountLaundryServicesRoute
   AccountLoginRoute: typeof AccountLoginRoute
   AccountPoolRoute: typeof AccountPoolRoute
   AccountProfileRoute: typeof AccountProfileRoute
@@ -3276,7 +3297,7 @@ const AccountRouteChildren: AccountRouteChildren = {
   AccountForgotPasswordRoute: AccountForgotPasswordRoute,
   AccountGymRoute: AccountGymRoute,
   AccountHousekeepingRoute: AccountHousekeepingRoute,
-  AccountLaundryRoute: AccountLaundryRoute,
+  AccountLaundryServicesRoute: AccountLaundryServicesRoute,
   AccountLoginRoute: AccountLoginRoute,
   AccountPoolRoute: AccountPoolRoute,
   AccountProfileRoute: AccountProfileRoute,
@@ -3408,6 +3429,8 @@ const DashboardGymRouteWithChildren = DashboardGymRoute._addFileChildren(
 
 interface DashboardLaundryServicesRouteChildren {
   DashboardLaundryServicesCategoriesRoute: typeof DashboardLaundryServicesCategoriesRoute
+  DashboardLaundryServicesOrdersRoute: typeof DashboardLaundryServicesOrdersRoute
+  DashboardLaundryServicesReportsRoute: typeof DashboardLaundryServicesReportsRoute
   DashboardLaundryServicesServicesRoute: typeof DashboardLaundryServicesServicesRoute
   DashboardLaundryServicesSettingsRoute: typeof DashboardLaundryServicesSettingsRoute
   DashboardLaundryServicesIndexRoute: typeof DashboardLaundryServicesIndexRoute
@@ -3417,6 +3440,8 @@ const DashboardLaundryServicesRouteChildren: DashboardLaundryServicesRouteChildr
   {
     DashboardLaundryServicesCategoriesRoute:
       DashboardLaundryServicesCategoriesRoute,
+    DashboardLaundryServicesOrdersRoute: DashboardLaundryServicesOrdersRoute,
+    DashboardLaundryServicesReportsRoute: DashboardLaundryServicesReportsRoute,
     DashboardLaundryServicesServicesRoute:
       DashboardLaundryServicesServicesRoute,
     DashboardLaundryServicesSettingsRoute:
@@ -3598,7 +3623,6 @@ interface DashboardRouteChildren {
   DashboardInventoryRoute: typeof DashboardInventoryRoute
   DashboardInvoicesRoute: typeof DashboardInvoicesRoute
   DashboardKitchenRoute: typeof DashboardKitchenRoute
-  DashboardLaundryRoute: typeof DashboardLaundryRoute
   DashboardLaundryServicesRoute: typeof DashboardLaundryServicesRouteWithChildren
   DashboardLostFoundRoute: typeof DashboardLostFoundRoute
   DashboardMaintenanceRoute: typeof DashboardMaintenanceRoute
@@ -3642,7 +3666,6 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardInventoryRoute: DashboardInventoryRoute,
   DashboardInvoicesRoute: DashboardInvoicesRoute,
   DashboardKitchenRoute: DashboardKitchenRoute,
-  DashboardLaundryRoute: DashboardLaundryRoute,
   DashboardLaundryServicesRoute: DashboardLaundryServicesRouteWithChildren,
   DashboardLostFoundRoute: DashboardLostFoundRoute,
   DashboardMaintenanceRoute: DashboardMaintenanceRoute,

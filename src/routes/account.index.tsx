@@ -78,6 +78,7 @@ const PORTAL_ICON_MAP: Record<string, React.ReactNode> = {
   Dumbbell: <Dumbbell className="h-3.5 w-3.5" />,
   Truck: <Truck className="h-3.5 w-3.5" />,
   Waves: <Waves className="h-3.5 w-3.5" />,
+  Shirt: <Shirt className="h-3.5 w-3.5" />,
 };
 
 export const Route = createFileRoute("/account/")({
@@ -217,19 +218,21 @@ function GuestPage() {
               this link now checks businessUnits.data the same way
               unitPortalSections above does — not just accessLevel — so a
               guest at a property where Restaurant isn't active never sees a
-              link that would 400 when clicked. Laundry/Housekeeping/
-              Concierge/Facilities stay gated on accessLevel alone: they're
-              Accommodation-native guest-service categories (GuestServiceRequest,
-              the guest-facing LaundryRequest system, and the generic
-              cross-Business-Unit Facility booking model), not separately
-              installable Business Units with their own active/inactive
-              state to check against. */}
+              link that would 400 when clicked. Housekeeping/Concierge/
+              Facilities stay gated on accessLevel alone: they're
+              Accommodation-native guest-service categories
+              (GuestServiceRequest and the generic cross-Business-Unit
+              Facility booking model), not separately installable Business
+              Units with their own active/inactive state to check against.
+              EPIC 1 gap-closure — the old static Laundry link (pointing at
+              the now-retired ungated LaundryRequest system) is gone; Laundry
+              is now a real Business Unit and appears via the dynamic
+              unitPortalSections list above like Spa/Bar/Coffee Shop/etc. */}
           {accessLevel === "FULL" && businessUnits.data?.some((u) => u.id === "restaurant") && (
             <Link to="/account/room-service" className="btn-ghost text-xs"><UtensilsCrossed className="h-3.5 w-3.5" /> Room Service</Link>
           )}
           {accessLevel === "FULL" && (
             <>
-              <Link to="/account/laundry" className="btn-ghost text-xs"><Shirt className="h-3.5 w-3.5" /> Laundry</Link>
               <Link to="/account/housekeeping" className="btn-ghost text-xs"><Sparkles className="h-3.5 w-3.5" /> Housekeeping</Link>
               <Link to="/account/concierge" className="btn-ghost text-xs"><ConciergeBell className="h-3.5 w-3.5" /> Concierge</Link>
               <Link to="/account/facilities" className="btn-ghost text-xs"><CalendarRange className="h-3.5 w-3.5" /> Facilities</Link>

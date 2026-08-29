@@ -22,7 +22,8 @@ import {
   InvalidModifierSelectionError as InvalidCoffeeShopModifierError,
   InvalidComboSelectionError as InvalidCoffeeShopComboSelectionError,
 } from "../coffeeShop/coffeeShopOrderService.js";
-import { createLaundryRequest } from "../laundry/laundryService.js";
+import { listServices as listLaundryServices } from "../laundryServices/laundryServiceService.js";
+import { createOrder as createLaundryOrder, ItemPropertyMismatchError as LaundryItemPropertyMismatchError } from "../laundryServices/laundryOrderService.js";
 import { listTreatments } from "../spa/spaTreatmentService.js";
 import { createSpaAppointment, TherapistOrRoomPropertyMismatchError, AppointmentOverlapError } from "../spa/spaAppointmentService.js";
 import { listVenues } from "../conferenceEvents/conferenceEventsService.js";
@@ -1139,33 +1140,27 @@ router.get(
 );
 
 // ---------------------------------------------------------------------
-// Laundry — same reuse pattern: createLaundryRequest already existed for
-// staff, this just supplies it with the guest's own active room/stay.
+// Laundry Services — EPIC 1 gap-closure, full rework. Retires the old
+// ungated /guest/laundry-requests routes (LaundryRequest is left
+// untouched in the database — historical data only, no longer
+// reachable). A guest selects services + quantities directly (the new
+// catalog has real prices, unlike the old free-text itemsDescription)
+// and it's auto-billed to their room — createOrder lands it at
+// REQUESTED, staff receives it into the real production pipeline via
+// receiveOrder.
 // ---------------------------------------------------------------------
 
-const createGuestLaundryRequestSchema = z.object({
-  itemsDescription: z.string().min(1),
-});
-
-router.post(
-  "/guest/laundry-requests",
+router.get(
+  "/guest/laundry-services/catalog",
   requireGuestAuth,
+  requireGuestBusinessUnitActive("laundry_services"),
   asyncHandler(async (req, res) => {
-    const parsed = createGuestLaundryRequestSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.flatten() });
-      return;
-    }
     try {
-      const request = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+      const services = await withTenant(req.guestAuth!.tenantId, async (tx) => {
         const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
-        return createLaundryRequest(req.guestAuth!.tenantId, {
-          propertyId: reservation.propertyId,
-          roomId: reservation.roomId,
-          itemsDescription: parsed.data.itemsDescription,
-        });
+        return listLaundryServices(req.guestAuth!.tenantId, undefined, reservation.propertyId);
       });
-      res.status(201).json(request);
+      res.json(services.filter((s) => s.isActive && s.isAvailable));
     } catch (error) {
       if (error instanceof NoActiveStayError) {
         res.status(400).json({ error: error.message });
@@ -1176,17 +1171,64 @@ router.post(
   }),
 );
 
-router.get(
-  "/guest/laundry-requests",
+const createGuestLaundryOrderSchema = z.object({
+  notes: z.string().optional(),
+  items: z
+    .array(
+      z.object({
+        serviceId: z.string().min(1),
+        quantity: z.coerce.number().int().positive(),
+      }),
+    )
+    .min(1),
+});
+
+router.post(
+  "/guest/laundry-services/orders",
   requireGuestAuth,
+  requireGuestBusinessUnitActive("laundry_services"),
   asyncHandler(async (req, res) => {
-    const requests = await withTenant(req.guestAuth!.tenantId, (tx) =>
-      tx.laundryRequest.findMany({
-        where: { reservation: { guestId: req.guestAuth!.guestId } },
+    const parsed = createGuestLaundryOrderSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const order = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        const guest = await tx.guest.findUniqueOrThrow({ where: { id: req.guestAuth!.guestId } });
+        return createLaundryOrder(req.guestAuth!.tenantId, reservation.propertyId, {
+          guestName: guest.name,
+          guestId: guest.id,
+          notes: parsed.data.notes,
+          items: parsed.data.items,
+          roomId: reservation.roomId,
+        });
+      });
+      res.status(201).json(order);
+    } catch (error) {
+      if (error instanceof NoActiveStayError || error instanceof LaundryItemPropertyMismatchError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.get(
+  "/guest/laundry-services/orders",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("laundry_services"),
+  asyncHandler(async (req, res) => {
+    const orders = await withTenant(req.guestAuth!.tenantId, (tx) =>
+      tx.laundryOrder.findMany({
+        where: { guestId: req.guestAuth!.guestId },
+        include: { items: { include: { service: { select: { id: true, name: true } } } } },
         orderBy: { createdAt: "desc" },
       }),
     );
-    res.json(requests);
+    res.json(orders);
   }),
 );
 

@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { getDashboardReport, getOtaChannelReport, getRestaurantSalesReport, getBarSalesReport, getCoffeeShopSalesReport, getSpaSalesReport, getConferenceEventsReport, getGymSalesReport, getTransportationSalesReport, getPoolRecreationSalesReport } from "./reportingService.js";
+import { getDashboardReport, getOtaChannelReport, getRestaurantSalesReport, getBarSalesReport, getCoffeeShopSalesReport, getSpaSalesReport, getConferenceEventsReport, getGymSalesReport, getTransportationSalesReport, getPoolRecreationSalesReport, getLaundryServicesSalesReport } from "./reportingService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
@@ -110,6 +110,18 @@ router.get(
   asyncHandler(async (req, res) => {
     const { from, to } = resolveDateRange(req);
     const report = await getPoolRecreationSalesReport(req.auth!.tenantId, { propertyId: req.propertyContext?.propertyId, from, to });
+    res.json(report);
+  }),
+);
+
+router.get(
+  "/reports/laundry-services/sales",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("reports"),
+  asyncHandler(async (req, res) => {
+    const { from, to } = resolveDateRange(req);
+    const report = await getLaundryServicesSalesReport(req.auth!.tenantId, { propertyId: req.propertyContext?.propertyId, from, to });
     res.json(report);
   }),
 );

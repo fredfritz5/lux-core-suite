@@ -97,6 +97,7 @@ model Tenant {
   gymAttendance                    GymAttendance[]
   gymPersonalTrainingAppointments  GymPersonalTrainingAppointment[]
   gymRetailSales                   GymRetailSale[]
+  laundryOrders                    LaundryOrder[]
   conferenceVenues                 ConferenceVenue[]
   conferenceSeatingConfigurations  ConferenceSeatingConfiguration[]
   coffeeShopCounters               CoffeeShopCounter[]
@@ -248,6 +249,7 @@ model Guest {
   gymPersonalTrainingAppointments GymPersonalTrainingAppointment[]
   transferBookings     TransferBooking[]
   poolBookings         PoolBooking[]
+  laundryOrders        LaundryOrder[]
 
   @@index([tenantId])
   @@map("guests")
@@ -447,6 +449,7 @@ model Staff {
   gymTrainerProfile            GymTrainer?           @relation("GymTrainerStaff")
   gymRetailSalesSold           GymRetailSale[]       @relation("GymRetailSaleStaff")
   driverProfile                Driver?               @relation("DriverStaff")
+  laundryOrdersHandled         LaundryOrder[]        @relation("LaundryOrderStaff")
   poolBookingsServed           PoolBooking[]         @relation("PoolBookingStaff")
   transferBookingsHandled      TransferBooking[]     @relation("TransferBookingStaff")
 
@@ -582,6 +585,7 @@ model Property {
   gymAttendance                    GymAttendance[]
   gymPersonalTrainingAppointments  GymPersonalTrainingAppointment[]
   gymRetailSales                   GymRetailSale[]
+  laundryOrders                    LaundryOrder[]
   conferenceVenues                 ConferenceVenue[]
   conferenceSeatingConfigurations  ConferenceSeatingConfiguration[]
   coffeeShopCounters               CoffeeShopCounter[]
@@ -849,6 +853,7 @@ model Room {
   assignedTo           User?                 @relation("RoomAssignee", fields: [assignedToUserId], references: [id])
   guestServiceRequests GuestServiceRequest[]
   transferBookings     TransferBooking[]
+  laundryOrders        LaundryOrder[]
 
   @@index([tenantId])
   @@map("rooms")
@@ -926,6 +931,7 @@ model Reservation {
   laundryRequests      LaundryRequest[]
   guestServiceRequests GuestServiceRequest[]
   transferBookings     TransferBooking[]
+  laundryOrders        LaundryOrder[]
 
   @@index([tenantId])
   @@map("reservations")
@@ -3896,6 +3902,73 @@ enum BarOrderStatus {
   CANCELLED
 }
 
+// EPIC 1 gap-closure — Laundry Services' real order model, replacing the
+// old ungated LaundryRequest (left untouched, historical data only, no
+// longer reachable — see the retired laundry module). Distinguishes the
+// guest-facing "request" from the operational "order" as one row with a
+// phase boundary, not two separate tables: REQUESTED is the request
+// phase (a guest submitted it, staff hasn't picked it up), RECEIVED
+// onward is the real production pipeline the brief calls for.
+enum LaundryOrderStatus {
+  REQUESTED
+  RECEIVED
+  INSPECTION
+  SORTING
+  WASHING
+  DRYING
+  IRONING
+  FOLDING
+  QUALITY_CHECK
+  READY
+  COLLECTED
+  DELIVERED
+  CANCELLED
+}
+
+model LaundryOrder {
+  id            String             @id @default(cuid())
+  tenantId      String
+  propertyId    String
+  guestName     String?
+  guestId       String?
+  // Room-charge — same roomId->reservationId auto-resolve + pay-guard
+  // mechanism as Kitchen/Bar/Coffee Shop/Transportation.
+  roomId        String?
+  reservationId String?
+  staffId       String?
+  status        LaundryOrderStatus @default(REQUESTED)
+  notes         String?
+  createdAt     DateTime           @default(now())
+
+  tenant      Tenant             @relation(fields: [tenantId], references: [id])
+  property    Property           @relation(fields: [propertyId], references: [id])
+  guest       Guest?             @relation(fields: [guestId], references: [id])
+  room        Room?              @relation(fields: [roomId], references: [id])
+  reservation Reservation?       @relation(fields: [reservationId], references: [id])
+  staff       Staff?             @relation("LaundryOrderStaff", fields: [staffId], references: [id])
+  items       LaundryOrderItem[]
+
+  @@index([tenantId, propertyId])
+  @@map("laundry_orders")
+}
+
+model LaundryOrderItem {
+  id             String  @id @default(cuid())
+  tenantId       String
+  laundryOrderId String
+  serviceId      String
+  quantity       Int     @default(1)
+  // Price snapshot at order time, same convention as every other unit's
+  // line-item price snapshot.
+  unitPrice      Decimal @db.Decimal(10, 2)
+
+  order   LaundryOrder    @relation(fields: [laundryOrderId], references: [id])
+  service LaundryService  @relation(fields: [serviceId], references: [id])
+
+  @@index([tenantId])
+  @@map("laundry_order_items")
+}
+
 model BarOrder {
   id                  String         @id @default(cuid())
   tenantId            String
@@ -4096,9 +4169,10 @@ model LaundryService {
   displayOrder    Int      @default(0)
   createdAt       DateTime @default(now())
 
-  tenant   Tenant                 @relation(fields: [tenantId], references: [id])
-  property Property               @relation(fields: [propertyId], references: [id])
-  category LaundryServiceCategory @relation(fields: [categoryId], references: [id])
+  tenant     Tenant                 @relation(fields: [tenantId], references: [id])
+  property   Property               @relation(fields: [propertyId], references: [id])
+  category   LaundryServiceCategory @relation(fields: [categoryId], references: [id])
+  orderItems LaundryOrderItem[]
 
   @@index([tenantId, propertyId])
   @@map("laundry_services")

@@ -176,7 +176,6 @@ const NAV: NavEntry[] = [
   // actually discoverable from inside the Restaurant section, instead of
   // living here as a static platform-level entry with no connection to
   // whether Restaurant is even installed.
-  { label: "Laundry", to: "/dashboard/laundry", icon: <Shirt className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "LAUNDRY", "FRONT_DESK"], resource: "laundry_request" },
   { label: "Security", to: "/dashboard/security", icon: <ShieldAlert className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "SECURITY"], resource: "security" },
   { label: "Maintenance", to: "/dashboard/maintenance", icon: <Wrench className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING", "SECURITY"], resource: "maintenance_report" },
   { label: "Lost & Found", to: "/dashboard/lost-found", icon: <PackageSearch className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING", "SECURITY"], resource: "lost_found_report" },

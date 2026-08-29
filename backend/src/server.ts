@@ -13,7 +13,6 @@ import guestRoutes from "./modules/guests/guestRoutes.js";
 import reportingRoutes from "./modules/reporting/reportingRoutes.js";
 import publicRoutes from "./modules/public/publicRoutes.js";
 import kitchenRoutes from "./modules/kitchen/kitchenRoutes.js";
-import laundryRoutes from "./modules/laundry/laundryRoutes.js";
 import securityRoutes from "./modules/security/securityRoutes.js";
 import supplierRoutes from "./modules/suppliers/supplierRoutes.js";
 import accountingRoutes from "./modules/accounting/accountingRoutes.js";
@@ -127,7 +126,6 @@ async function main() {
   app.use(reportingRoutes);
   app.use(publicRoutes);
   app.use(kitchenRoutes);
-  app.use(laundryRoutes);
   app.use(securityRoutes);
   app.use(supplierRoutes);
   app.use(accountingRoutes);

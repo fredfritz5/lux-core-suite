@@ -1,56 +1,55 @@
 import laundryServiceRoutes from "../../laundryServices/laundryServiceRoutes.js";
+import laundryOrderRoutes from "../../laundryServices/laundryOrderRoutes.js";
 import { gateRouter } from "../businessUnitMiddleware.js";
 import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 
 // EPIC 8 Phase 1 — another Business Unit built with no pre-existing
-// placeholder to convert (same situation as Bar & Lounge, EPIC 7):
-// confirmed via Glob/Grep that no definitions/laundryServices.ts, no
-// registry.ts entry, and no dashboard.laundry-services.* route existed
-// before this build.
+// placeholder to convert (same situation as Bar & Lounge, EPIC 7).
+// Namespaced "laundry_services" (not "laundry") because an older,
+// ungated LaundryRequest module used to occupy that name — EPIC 1
+// retired it (see below), but the id/route/resource prefix are kept
+// distinct rather than renamed, to avoid unnecessary churn.
 //
-// This unit is deliberately namespaced "laundry_services" — not
-// "laundry" — because a genuinely separate, pre-existing Laundry system
-// already occupies that name: LaundryRequest (guest room-pickup requests
-// tied to a reservation/room, its own REQUESTED→IN_PROGRESS→READY→
-// DELIVERED lifecycle, free-text itemsDescription, no service catalog),
-// living at routes /laundry-requests/*, resources laundry_request/
-// laundry_manage, and nav entry "Laundry" → /dashboard/laundry. That
-// system is left completely untouched — same unmerged-coexistence
-// pattern as Restaurant/Kitchen (EPIC 2), except here the plain names
-// would have collided, so id/route/resource prefix are all deliberately
-// different: id "laundry_services", routes /dashboard/laundry-services,
-// resources laundryServices.*.
+// Every model in laundryServiceService.ts/laundryOrderService.ts is
+// tenantId-only except LaundryOrder itself (propertyId-scoped, since it
+// carries real per-property operational state). No FacilityType
+// collision exists for laundry in the pre-existing generic Facility
+// system, and InventoryDepartment.LAUNDRY is an unrelated internal enum
+// (which department consumed stock) with no bearing on this unit.
 //
-// Every model in laundryServiceService.ts is tenantId-only, no
-// propertyId, no dependency on Accommodation. No FacilityType collision
-// exists for laundry in the pre-existing generic Facility system, and
-// InventoryDepartment.LAUNDRY is an unrelated internal enum (which
-// department consumed stock) with no bearing on this unit.
-//
-// Phase 1 is a service catalog only: categories → services with price
-// and turnaroundHours (the one genuinely new field this Epic
-// introduces). No physical-space model, no photos (not showcase-
-// relevant the way a cocktail or treatment is) — see this unit's plan
-// for the full reasoning. No pickup/order flow, no Guest Portal
-// exposure yet — later phases. customerPortal stays empty this phase.
+// EPIC 1 gap-closure — per explicit user instruction, this is now the
+// one real Laundry system: a full production order/pipeline (see
+// laundryOrderService.ts — LaundryOrder/LaundryOrderItem, the real
+// Received->Inspection->Sorting->Washing->Drying->Ironing->Folding->
+// Quality Check->Ready->Collected/Delivered workflow, room-charge,
+// M-Pesa, Guest Portal booking). The old ungated `laundry` module
+// (LaundryRequest) is retired from reachability — its table and
+// historical rows are left untouched, no data migrated into this model.
 export const laundryServicesBusinessUnit: BusinessUnitDefinition = {
   id: "laundry_services",
   name: "Laundry Services",
-  description: "A service catalog — categories, services, pricing, and turnaround times — for organizations that offer laundry as a paid service, with or without Accommodation.",
+  description: "A real production pipeline — catalog, orders, pricing, and turnaround times — for organizations that offer laundry as a paid service, with or without Accommodation.",
   icon: "Shirt",
   navigation: [
     { label: "Dashboard", to: "/dashboard/laundry-services", icon: "LayoutDashboard", section: "Business Units", roles: ["OWNER", "GM"], resource: "laundryServices.dashboard.view" },
-    { label: "Services", to: "/dashboard/laundry-services/services", icon: "Shirt", section: "Business Units", roles: ["OWNER", "GM"], resource: "laundryServices.services.view" },
+    { label: "Orders", to: "/dashboard/laundry-services/orders", icon: "Shirt", section: "Business Units", roles: ["OWNER", "GM"], resource: "laundryServices.orders.view" },
+    { label: "Services", to: "/dashboard/laundry-services/services", icon: "Tags", section: "Business Units", roles: ["OWNER", "GM"], resource: "laundryServices.services.view" },
     { label: "Service Categories", to: "/dashboard/laundry-services/categories", icon: "Tags", section: "Business Units", roles: ["OWNER", "GM"], resource: "laundryServices.services.view" },
+    { label: "Reports", to: "/dashboard/laundry-services/reports", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
     { label: "Settings", to: "/dashboard/laundry-services/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [
     { key: "laundryServices.dashboard.view", label: "Laundry Services — dashboard", tier: "view" },
     { key: "laundryServices.services.view", label: "Laundry Services — catalog (view)", tier: "view" },
     { key: "laundryServices.services.manage", label: "Laundry Services — catalog (manage)", tier: "manage" },
+    { key: "laundryServices.orders.view", label: "Laundry Services — orders (view)", tier: "view" },
+    { key: "laundryServices.orders.manage", label: "Laundry Services — orders (manage)", tier: "manage" },
   ],
-  routers: [gateRouter("laundry_services", laundryServiceRoutes)],
-  customerPortal: [],
+  routers: [gateRouter("laundry_services", laundryServiceRoutes), gateRouter("laundry_services", laundryOrderRoutes)],
+  // FULL, not READONLY — the guest routes resolve propertyId from
+  // getActiveReservation (requires CHECKED_IN), same reasoning as every
+  // other guest-transactional BU's customerPortal entry this session.
+  customerPortal: [{ label: "Laundry", to: "/account/laundry-services", icon: "Shirt", requiredAccessLevel: "FULL" }],
   subscription: { tier: "addon", requiresSubscription: true },
   order: 8,
 };

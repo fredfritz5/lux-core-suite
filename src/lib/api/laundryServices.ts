@@ -81,3 +81,81 @@ export function updateService(
 export function deleteService(id: string) {
   return api.delete<void>(`/laundry-services/services/${id}`);
 }
+
+// --- Orders (EPIC 1 gap-closure) ---
+
+export type LaundryOrderStatus =
+  | "REQUESTED"
+  | "RECEIVED"
+  | "INSPECTION"
+  | "SORTING"
+  | "WASHING"
+  | "DRYING"
+  | "IRONING"
+  | "FOLDING"
+  | "QUALITY_CHECK"
+  | "READY"
+  | "COLLECTED"
+  | "DELIVERED"
+  | "CANCELLED";
+
+export interface LaundryOrderItem {
+  id: string;
+  serviceId: string;
+  quantity: number;
+  unitPrice: string;
+  service?: { id: string; name: string };
+}
+
+export interface LaundryOrder {
+  id: string;
+  propertyId: string;
+  guestName: string | null;
+  guestId: string | null;
+  roomId: string | null;
+  reservationId: string | null;
+  staffId: string | null;
+  status: LaundryOrderStatus;
+  notes: string | null;
+  createdAt: string;
+  items: LaundryOrderItem[];
+  guest?: { id: string; name: string; phone: string | null } | null;
+  room?: { id: string; label: string } | null;
+}
+
+export function listOrders() {
+  return api.get<LaundryOrder[]>("/laundry-services/orders");
+}
+
+export function createOrder(input: {
+  guestName?: string;
+  guestPhone?: string;
+  notes?: string;
+  roomId?: string;
+  startAtReceived?: boolean;
+  items: { serviceId: string; quantity: number }[];
+}) {
+  return api.post<LaundryOrder>("/laundry-services/orders", input);
+}
+
+export function receiveOrder(id: string) {
+  return api.patch<LaundryOrder>(`/laundry-services/orders/${id}/receive`, {});
+}
+export function advanceStage(id: string) {
+  return api.patch<LaundryOrder>(`/laundry-services/orders/${id}/advance`, {});
+}
+export function markCollected(id: string) {
+  return api.patch<LaundryOrder>(`/laundry-services/orders/${id}/collected`, {});
+}
+export function markDelivered(id: string) {
+  return api.patch<LaundryOrder>(`/laundry-services/orders/${id}/delivered`, {});
+}
+export function cancelOrder(id: string) {
+  return api.patch<LaundryOrder>(`/laundry-services/orders/${id}/cancel`, {});
+}
+export function payOrder(id: string, method: "CASH" | "CARD") {
+  return api.patch<LaundryOrder>(`/laundry-services/orders/${id}/pay`, { method });
+}
+export function payOrderWithMpesa(id: string, phoneNumber: string) {
+  return api.patch<{ id: string }>(`/laundry-services/orders/${id}/pay`, { method: "MPESA", phoneNumber });
+}

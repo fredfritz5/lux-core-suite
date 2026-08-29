@@ -7,11 +7,10 @@ import { facilityBookingAmount, nightsBetween } from "../../shared/billing/charg
 // guessed: kitchen/bar/coffee shop/transportation/laundry charges are
 // only counted when they're genuinely linked to this reservation (set
 // automatically from whichever stay currently occupies the room — see
-// each BU's own roomId->reservationId auto-resolve), and an unpriced
-// laundry request is honestly excluded, not treated as free. Facility
-// bookings have no direct reservation link (they're tied to the guest,
-// not a specific stay), so they're correlated by the same guest whose
-// booking falls within this stay's date range — the closest honest
+// each BU's own roomId->reservationId auto-resolve). Facility bookings
+// have no direct reservation link (they're tied to the guest, not a
+// specific stay), so they're correlated by the same guest whose booking
+// falls within this stay's date range — the closest honest
 // approximation available without a schema change to Facility itself.
 export async function getReservationFolio(tenantId: string, reservationId: string) {
   return withTenant(tenantId, async (tx) => {
@@ -93,11 +92,21 @@ export async function getReservationFolio(tenantId: string, reservationId: strin
       amount: Number(b.price),
     }));
 
-    const laundryRequests = await tx.laundryRequest.findMany({ where: { reservationId } });
-    const laundryLineItems = laundryRequests
-      .filter((r) => r.price !== null)
-      .map((r) => ({ id: r.id, label: `Laundry: ${r.itemsDescription}`, amount: Number(r.price) }));
-    const laundryUnpriced = laundryRequests.filter((r) => r.price === null).length;
+    // EPIC 1 gap-closure — sourced from the real LaundryOrder production
+    // pipeline now (the old LaundryRequest module is retired; its table
+    // is left untouched but is no longer written to, so it would only
+    // ever surface stale historical charges here). Every line has a real
+    // catalog price snapshot, so there's no "unpriced" case anymore —
+    // unlike the old free-text/nullable-price LaundryRequest.
+    const laundryOrders = await tx.laundryOrder.findMany({
+      where: { reservationId, status: { notIn: ["CANCELLED"] } },
+      include: { items: { include: { service: { select: { name: true } } } } },
+    });
+    const laundryLineItems = laundryOrders.map((order) => ({
+      id: order.id,
+      label: `Laundry order (${order.items.length} item${order.items.length === 1 ? "" : "s"})`,
+      amount: order.items.reduce((sum, item) => sum + Number(item.unitPrice) * item.quantity, 0),
+    }));
 
     const facilityBookings = await tx.facilityBooking.findMany({
       where: {
@@ -143,10 +152,12 @@ export async function getReservationFolio(tenantId: string, reservationId: strin
       totalCharges: Math.round(totalCharges * 100) / 100,
       totalPaid: Math.round(totalPaid * 100) / 100,
       outstanding: Math.round((totalCharges - totalPaid) * 100) / 100,
-      // Honest flag, not a silently-wrong total — the UI should say
-      // "N laundry item(s) not yet priced" rather than implying the bill
-      // is complete when it isn't.
-      unpricedLaundryCount: laundryUnpriced,
+      // Always 0 now — every LaundryOrder line is a real catalog price
+      // snapshot (see laundry_order_items.unitPrice), unlike the old
+      // LaundryRequest's nullable free-text price. Field kept (not
+      // removed) so existing frontend consumers of this shape don't
+      // need a breaking change; it's simply never non-zero anymore.
+      unpricedLaundryCount: 0,
     };
   });
 }

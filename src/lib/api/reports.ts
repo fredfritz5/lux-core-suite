@@ -167,3 +167,24 @@ export function getPoolRecreationSalesReport(input: { from: string; to: string }
   const params = new URLSearchParams({ from: input.from, to: input.to });
   return api.get<PoolRecreationSalesReport>(`/reports/pool-recreation/sales?${params.toString()}`);
 }
+
+// EPIC 1 gap-closure — Laundry Services' first dedicated report.
+// Cart-shaped, like Bar/Coffee Shop/Pool.
+export interface LaundryServicesSalesReport {
+  from: string;
+  to: string;
+  totalSales: number;
+  totalRefunds: number;
+  ordersCount: number;
+  activeOrdersCount: number;
+  cancelledCount: number;
+  roomChargeCount: number;
+  countByStatus: Record<string, number>;
+  paymentMethods: { method: string; amount: number }[];
+  salesByService: { name: string; amount: number }[];
+}
+
+export function getLaundryServicesSalesReport(input: { from: string; to: string }) {
+  const params = new URLSearchParams({ from: input.from, to: input.to });
+  return api.get<LaundryServicesSalesReport>(`/reports/laundry-services/sales?${params.toString()}`);
+}

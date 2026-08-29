@@ -324,6 +324,50 @@ export function listMyPoolBookings() {
   return api.get<GuestPoolBooking[]>("/guest/pool/bookings");
 }
 
+// --- Laundry Services (new, real system — retires the old /guest/laundry-requests) ---
+
+export interface GuestLaundryService {
+  id: string;
+  name: string;
+  description: string | null;
+  price: string;
+  turnaroundHours: number;
+  category?: { id: string; name: string };
+}
+
+export interface GuestLaundryOrder {
+  id: string;
+  status:
+    | "REQUESTED"
+    | "RECEIVED"
+    | "INSPECTION"
+    | "SORTING"
+    | "WASHING"
+    | "DRYING"
+    | "IRONING"
+    | "FOLDING"
+    | "QUALITY_CHECK"
+    | "READY"
+    | "COLLECTED"
+    | "DELIVERED"
+    | "CANCELLED";
+  notes: string | null;
+  createdAt: string;
+  items: { id: string; quantity: number; unitPrice: string; service?: { id: string; name: string } }[];
+}
+
+export function getLaundryServicesCatalog() {
+  return api.get<GuestLaundryService[]>("/guest/laundry-services/catalog");
+}
+
+export function createLaundryServicesOrder(input: { notes?: string; items: { serviceId: string; quantity: number }[] }) {
+  return api.post<GuestLaundryOrder>("/guest/laundry-services/orders", input);
+}
+
+export function listMyLaundryServicesOrders() {
+  return api.get<GuestLaundryOrder[]>("/guest/laundry-services/orders");
+}
+
 // --- Housekeeping + Concierge requests ---
 
 export function createMyServiceRequest(input: { category: GuestServiceCategory; type: string; details?: string }) {
