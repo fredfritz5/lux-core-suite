@@ -11,8 +11,10 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ChevronRight, ExternalLink, Loader2, RefreshCw, Sparkles } from "lucide-react";
+import { ChevronRight, ExternalLink, Loader2, RefreshCw, Sparkles, DoorOpen, Users } from "lucide-react";
 import { OpsShell, StatCard, Panel } from "@/components/ops/OpsShell";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { getDashboardReport } from "@/lib/api/reports";
@@ -32,13 +34,20 @@ export const Route = createFileRoute("/dashboard/")({
 
 const ROOM_TILE: Record<RoomStatus, string> = {
   OCCUPIED: "bg-primary text-primary-foreground",
-  READY: "bg-hairline text-foreground",
-  DIRTY: "bg-destructive/15 text-destructive",
-  CLEANING: "bg-destructive/15 text-destructive",
-  INSPECTION: "bg-ink text-white",
-  OUT_OF_SERVICE: "bg-stone text-subtle",
-  OUT_OF_ORDER: "bg-stone text-subtle",
+  READY: "bg-success-bg text-success",
+  DIRTY: "bg-warning-bg text-warning",
+  CLEANING: "bg-warning-bg text-warning",
+  INSPECTION: "bg-info-bg text-info",
+  OUT_OF_SERVICE: "bg-error-bg text-error",
+  OUT_OF_ORDER: "bg-error-bg text-error",
 };
+
+function timeBasedGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
 
 function AdminPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "ACCOUNTING", "AI_SERVICE"]);
@@ -84,17 +93,15 @@ function AdminPage() {
 
   return (
     <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={navItems} propertySwitcher>
-      <div className="flex items-baseline justify-between flex-wrap gap-4">
-        <div>
-          <div className="eyebrow">Today</div>
-          <h1 className="font-sans text-2xl font-semibold tracking-tight mt-2">Operations dashboard</h1>
-        </div>
-        <div className="flex items-center gap-3">
+      <PageHeader
+        title={timeBasedGreeting()}
+        subtitle={tenant.data ? `Here's what's happening across ${tenant.data.name}.` : undefined}
+        actions={
           <button onClick={handleRefresh} className="btn-ghost text-xs">
             <RefreshCw className="h-3.5 w-3.5" /> Refresh
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {report.isLoading || reservations.isLoading || rooms.isLoading ? (
         <div className="mt-16 grid h-64 place-items-center">
@@ -151,12 +158,12 @@ function AdminPage() {
 
             <Panel title={`Arrivals · ${arrivals.length}`}>
               {arrivals.length === 0 ? (
-                <p className="p-6 text-sm text-subtle">No confirmed arrivals for today.</p>
+                <EmptyState icon={Users} title="No confirmed arrivals for today" description="Confirmed check-ins for today will show up here as they come in." />
               ) : (
                 <ul className="divide-y divide-hairline">
                   {arrivals.map((r) => (
-                    <li key={r.id} className="flex items-center gap-3 p-4 hover:bg-stone/60 transition">
-                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-stone text-xs font-medium">
+                    <li key={r.id} className="flex items-center gap-3 p-4 hover:bg-surface-subtle transition-colors duration-150">
+                      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary text-xs font-semibold">
                         {(r.guest?.name ?? "?").split(" ").map((s) => s[0]).slice(0, 2).join("")}
                       </div>
                       <div className="min-w-0 flex-1">
@@ -176,14 +183,14 @@ function AdminPage() {
           <div className="mt-8">
             <Panel title="Room board">
               {(rooms.data ?? []).length === 0 ? (
-                <p className="p-6 text-sm text-subtle">No rooms set up yet.</p>
+                <EmptyState icon={DoorOpen} title="No rooms set up yet" description="Add rooms under Branch → Facilities to see live room status here." />
               ) : (
                 <div className="p-6 grid grid-cols-6 md:grid-cols-8 gap-2">
                   {(rooms.data ?? []).map((r) => (
                     <div
                       key={r.id}
                       title={`${r.label} · ${r.status}`}
-                      className={`aspect-square grid place-items-center text-xs font-medium ${ROOM_TILE[r.status]}`}
+                      className={`aspect-square grid place-items-center rounded-sm text-xs font-medium ${ROOM_TILE[r.status]}`}
                     >
                       {r.label}
                     </div>

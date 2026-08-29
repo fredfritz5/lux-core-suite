@@ -2,8 +2,9 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Building2, Loader2, Lock, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Loader2, Lock, Plus, Sparkles, Trash2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { MediaUploader } from "@/components/ops/MediaUploader";
 import { RoomTypeFormDialog } from "@/components/rooms/RoomTypeFormDialog";
 import { BulkCreateRoomsDialog } from "@/components/rooms/BulkCreateRoomsDialog";
@@ -433,10 +434,7 @@ function PropertiesPage() {
 
   return (
     <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={navItems} propertySwitcher>
-      <div className="flex items-center gap-3">
-        <Building2 className="h-5 w-5 text-primary" />
-        <h1 className="font-sans text-2xl font-semibold tracking-tight">Branches</h1>
-      </div>
+      <PageHeader title="Branches" subtitle="Manage your branches, their facilities, and which Business Units are active at each one." />
 
       <div className="mt-8">
         <Panel title="Add a branch">
