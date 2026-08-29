@@ -8,7 +8,8 @@ import { MediaUploader } from "@/components/ops/MediaUploader";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
-import { createDriver, deleteDriver, listDrivers, updateDriver } from "@/lib/api/transportationDrivers";
+import { createDriver, deleteDriver, listDrivers, updateDriver, linkDriverToStaff } from "@/lib/api/transportationDrivers";
+import { listStaff } from "@/lib/api/staff";
 import { ApiError } from "@/lib/api/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
@@ -27,6 +28,7 @@ function DriversPage() {
     queryFn: listDrivers,
     enabled: isReady,
   });
+  const staff = useQuery({ queryKey: ["staff", filterPropertyId], queryFn: () => listStaff(filterPropertyId), enabled: isReady });
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [licenseNumber, setLicenseNumber] = useState("");
@@ -63,6 +65,14 @@ function DriversPage() {
     },
     onError,
   });
+  const linkStaff = useMutation({
+    mutationFn: ({ id, staffId }: { id: string; staffId: string | null }) => linkDriverToStaff(id, staffId),
+    onSuccess: () => {
+      toast.success("Staff link updated");
+      invalidate();
+    },
+    onError,
+  });
 
   if (isLoading || !isReady) {
     return (
@@ -73,6 +83,7 @@ function DriversPage() {
   }
 
   const rows = drivers.data ?? [];
+  const staffRows = staff.data ?? [];
 
   return (
     <OpsShell brand="Hospitality" role={`Transportation · ${user!.email}`} items={navItems} propertySwitcher>
@@ -127,6 +138,21 @@ function DriversPage() {
                       {driver.phone ?? "No phone"}
                       {driver.licenseNumber ? ` · License ${driver.licenseNumber}` : ""}
                     </div>
+                    <label className="mt-2 flex items-center gap-2 text-[11px] text-subtle">
+                      <span>Staff record:</span>
+                      <select
+                        value={driver.staffId ?? ""}
+                        onChange={(e) => linkStaff.mutate({ id: driver.id, staffId: e.target.value || null })}
+                        className="border border-hairline bg-background px-1.5 py-0.5"
+                      >
+                        <option value="">Not linked (no login/workforce tracking)</option>
+                        {staffRows.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.fullName}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                   </div>
                   <div className="flex items-center gap-2">
                     <Dialog>

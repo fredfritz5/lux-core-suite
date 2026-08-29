@@ -1,13 +1,17 @@
 import { TransferBookingStatus } from "@prisma/client";
 
 // A trip's real-world lifecycle: requested -> confirmed by dispatch ->
-// en route -> completed -> paid. EN_ROUTE is the one state with no
-// analogue in Bar/Coffee Shop/Spa/Conference — Transportation is the
-// only unit where the "order" itself physically moves.
+// assigned a driver+vehicle -> en route to pickup -> arrived at pickup ->
+// in progress (guest aboard) -> completed -> paid. EPIC 1 gap-closure —
+// ASSIGNED/ARRIVED/IN_PROGRESS added; the old REQUESTED->CONFIRMED->
+// EN_ROUTE->COMPLETED chain collapsed 3 real dispatch states into one.
 const VALID_TRANSITIONS: Record<TransferBookingStatus, TransferBookingStatus[]> = {
   REQUESTED: ["CONFIRMED", "CANCELLED"],
-  CONFIRMED: ["EN_ROUTE", "CANCELLED"],
-  EN_ROUTE: ["COMPLETED", "CANCELLED"],
+  CONFIRMED: ["ASSIGNED", "CANCELLED"],
+  ASSIGNED: ["EN_ROUTE", "CANCELLED"],
+  EN_ROUTE: ["ARRIVED", "CANCELLED"],
+  ARRIVED: ["IN_PROGRESS", "CANCELLED"],
+  IN_PROGRESS: ["COMPLETED", "CANCELLED"],
   COMPLETED: ["PAID"],
   PAID: [],
   CANCELLED: [],

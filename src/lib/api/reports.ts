@@ -123,3 +123,25 @@ export function getGymSalesReport(input: { from: string; to: string }) {
   const params = new URLSearchParams({ from: input.from, to: input.to });
   return api.get<GymSalesReport>(`/reports/gym/sales?${params.toString()}`);
 }
+
+// EPIC 1 gap-closure — Airport Transfers & Transportation's first
+// dedicated report. Single-booking shape, like Conference/Spa.
+export interface TransportationSalesReport {
+  from: string;
+  to: string;
+  totalSales: number;
+  totalRefunds: number;
+  bookingsCount: number;
+  paidCount: number;
+  cancelledCount: number;
+  roomChargeCount: number;
+  countByStatus: Record<string, number>;
+  paymentMethods: { method: string; amount: number }[];
+  salesByService: { name: string; amount: number }[];
+  salesByDriver: { name: string; amount: number }[];
+}
+
+export function getTransportationSalesReport(input: { from: string; to: string }) {
+  const params = new URLSearchParams({ from: input.from, to: input.to });
+  return api.get<TransportationSalesReport>(`/reports/transportation/sales?${params.toString()}`);
+}

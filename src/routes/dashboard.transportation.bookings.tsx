@@ -11,11 +11,15 @@ import { listServices } from "@/lib/api/transportationServices";
 import { listVehicles } from "@/lib/api/transportationVehicles";
 import { listDrivers } from "@/lib/api/transportationDrivers";
 import { listLocations } from "@/lib/api/transportationLocations";
+import { listRooms } from "@/lib/api/tenants";
 import {
   listBookings,
   createBooking,
   confirmBooking,
+  assignBooking,
   startTrip,
+  markArrived,
+  startProgress,
   completeTrip,
   cancelBooking,
   payBooking,
@@ -32,7 +36,10 @@ export const Route = createFileRoute("/dashboard/transportation/bookings")({
 const STATUS_LABEL: Record<TransferBookingStatus, string> = {
   REQUESTED: "Requested",
   CONFIRMED: "Confirmed",
+  ASSIGNED: "Assigned",
   EN_ROUTE: "En route",
+  ARRIVED: "Arrived",
+  IN_PROGRESS: "In progress",
   COMPLETED: "Completed",
   PAID: "Paid",
   CANCELLED: "Cancelled",
@@ -41,7 +48,10 @@ const STATUS_LABEL: Record<TransferBookingStatus, string> = {
 const STATUS_TONE: Record<TransferBookingStatus, string> = {
   REQUESTED: "bg-subtle/20 text-subtle",
   CONFIRMED: "bg-ink text-white",
+  ASSIGNED: "bg-sky-500/15 text-sky-600",
   EN_ROUTE: "bg-amber-500/15 text-amber-600",
+  ARRIVED: "bg-violet-500/15 text-violet-600",
+  IN_PROGRESS: "bg-amber-500/15 text-amber-600",
   COMPLETED: "bg-blue-500/15 text-blue-600",
   PAID: "bg-primary text-primary-foreground",
   CANCELLED: "bg-destructive/15 text-destructive",
@@ -57,6 +67,7 @@ function TransferBookingsPage() {
   const vehicles = useQuery({ queryKey: ["transportation", "vehicles", filterPropertyId], queryFn: listVehicles, enabled: isReady });
   const drivers = useQuery({ queryKey: ["transportation", "drivers", filterPropertyId], queryFn: listDrivers, enabled: isReady });
   const locations = useQuery({ queryKey: ["transportation", "locations", filterPropertyId], queryFn: listLocations, enabled: isReady });
+  const rooms = useQuery({ queryKey: ["rooms", filterPropertyId], queryFn: () => listRooms(), enabled: isReady });
   const bookings = useQuery({ queryKey: ["transportation", "bookings", filterPropertyId], queryFn: listBookings, enabled: isReady });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["transportation", "bookings"] });
@@ -68,7 +79,9 @@ function TransferBookingsPage() {
   const [pickupLocationId, setPickupLocationId] = useState("");
   const [dropoffLocationId, setDropoffLocationId] = useState("");
   const [guestName, setGuestName] = useState("");
+  const [guestPhone, setGuestPhone] = useState("");
   const [scheduledTime, setScheduledTime] = useState("");
+  const [roomId, setRoomId] = useState("");
 
   const create = useMutation({
     mutationFn: () =>
@@ -79,7 +92,9 @@ function TransferBookingsPage() {
         pickupLocationId: pickupLocationId || undefined,
         dropoffLocationId: dropoffLocationId || undefined,
         guestName: guestName || undefined,
+        guestPhone: guestPhone || undefined,
         scheduledTime: new Date(scheduledTime).toISOString(),
+        roomId: roomId || undefined,
       }),
     onSuccess: () => {
       toast.success("Trip booked");
@@ -89,14 +104,24 @@ function TransferBookingsPage() {
       setPickupLocationId("");
       setDropoffLocationId("");
       setGuestName("");
+      setGuestPhone("");
       setScheduledTime("");
+      setRoomId("");
       invalidate();
     },
     onError,
   });
 
   const confirm = useMutation({ mutationFn: confirmBooking, onSuccess: invalidate, onError });
+  const assign = useMutation({
+    mutationFn: ({ id, vehicleId: vId, driverId: dId }: { id: string; vehicleId?: string; driverId?: string }) =>
+      assignBooking(id, { vehicleId: vId, driverId: dId }),
+    onSuccess: invalidate,
+    onError,
+  });
   const enRoute = useMutation({ mutationFn: startTrip, onSuccess: invalidate, onError });
+  const arrived = useMutation({ mutationFn: markArrived, onSuccess: invalidate, onError });
+  const inProgress = useMutation({ mutationFn: startProgress, onSuccess: invalidate, onError });
   const complete = useMutation({ mutationFn: completeTrip, onSuccess: invalidate, onError });
   const cancel = useMutation({ mutationFn: cancelBooking, onSuccess: invalidate, onError });
   const pay = useMutation({
@@ -122,6 +147,7 @@ function TransferBookingsPage() {
   const locationRows = locations.data ?? [];
   const bookingRows = bookings.data ?? [];
   const canSubmit = serviceId && scheduledTime;
+  const availableVehicles = vehicleRows.filter((v) => v.status === "AVAILABLE");
 
   return (
     <OpsShell brand="Hospitality" role={`Transportation · ${user!.email}`} items={navItems} propertySwitcher>
@@ -207,8 +233,24 @@ function TransferBookingsPage() {
               <input value={guestName} onChange={(e) => setGuestName(e.target.value)} className="border border-hairline bg-background px-3 py-2" />
             </label>
             <label className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Guest phone (optional — links to guest record)</span>
+              <input value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} placeholder="254..." className="border border-hairline bg-background px-3 py-2" />
+            </label>
+            <label className="grid gap-1.5 text-sm">
               <span className="text-subtle">Scheduled time</span>
               <input type="datetime-local" value={scheduledTime} onChange={(e) => setScheduledTime(e.target.value)} className="border border-hairline bg-background px-3 py-2" />
+            </label>
+            <label className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Bill to room (optional)</span>
+              <select value={roomId} onChange={(e) => setRoomId(e.target.value)} className="border border-hairline bg-background px-3 py-2">
+                <option value="">Pay directly</option>
+                {(rooms.data ?? []).map((r) => (
+                  <option key={r.id} value={r.id}>
+                    Room {r.label}
+                  </option>
+                ))}
+              </select>
+              <span className="text-[11px] text-subtle">Only resolves if that room currently has a checked-in guest.</span>
             </label>
 
             <button type="submit" disabled={create.isPending || !canSubmit} className="btn-primary justify-center disabled:opacity-50">
@@ -230,11 +272,12 @@ function TransferBookingsPage() {
                 <div key={b.id} className="p-4">
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <div className="font-medium">{b.service?.name} — {b.guestName ?? "Walk-in"}</div>
+                      <div className="font-medium">{b.service?.name} — {b.guestName ?? b.guest?.name ?? "Walk-in"}</div>
                       <div className="text-[11px] text-subtle">
                         {new Date(b.scheduledTime).toLocaleString()}
                         {b.vehicle ? ` · ${b.vehicle.plateNumber}` : ""} {b.driver ? ` · ${b.driver.name}` : ""} · {currency(Number(b.price))}
                       </div>
+                      {b.reservationId && <div className="text-[11px] text-primary">Billed to room {b.room?.label ?? ""} · settles at checkout</div>}
                     </div>
                     <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[b.status]}`}>
                       {STATUS_LABEL[b.status]}
@@ -247,16 +290,45 @@ function TransferBookingsPage() {
                       </button>
                     )}
                     {b.status === "CONFIRMED" && (
+                      <>
+                        <select
+                          value={b.vehicleId ?? ""}
+                          onChange={(e) => assign.mutate({ id: b.id, vehicleId: e.target.value || undefined, driverId: b.driverId ?? undefined })}
+                          className="border border-hairline bg-background px-2 py-1 text-xs"
+                        >
+                          <option value="">No vehicle</option>
+                          {(b.vehicle ? [b.vehicle, ...availableVehicles] : availableVehicles).map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.plateNumber}
+                            </option>
+                          ))}
+                        </select>
+                        <button onClick={() => assign.mutate({ id: b.id, vehicleId: b.vehicleId ?? undefined, driverId: b.driverId ?? undefined })} className="btn-ghost text-xs">
+                          Assign &amp; dispatch
+                        </button>
+                      </>
+                    )}
+                    {b.status === "ASSIGNED" && (
                       <button onClick={() => enRoute.mutate(b.id)} className="btn-ghost text-xs">
                         En route
                       </button>
                     )}
                     {b.status === "EN_ROUTE" && (
+                      <button onClick={() => arrived.mutate(b.id)} className="btn-ghost text-xs">
+                        Arrived
+                      </button>
+                    )}
+                    {b.status === "ARRIVED" && (
+                      <button onClick={() => inProgress.mutate(b.id)} className="btn-ghost text-xs">
+                        Guest aboard
+                      </button>
+                    )}
+                    {b.status === "IN_PROGRESS" && (
                       <button onClick={() => complete.mutate(b.id)} className="btn-ghost text-xs">
                         Mark completed
                       </button>
                     )}
-                    {b.status === "COMPLETED" && (
+                    {b.status === "COMPLETED" && !b.reservationId && (
                       <>
                         <button onClick={() => pay.mutate({ id: b.id, method: "CASH" })} disabled={pay.isPending} className="btn-primary text-xs disabled:opacity-50">
                           Pay cash
@@ -266,7 +338,12 @@ function TransferBookingsPage() {
                         </button>
                       </>
                     )}
-                    {(b.status === "REQUESTED" || b.status === "CONFIRMED" || b.status === "EN_ROUTE") && (
+                    {(b.status === "REQUESTED" ||
+                      b.status === "CONFIRMED" ||
+                      b.status === "ASSIGNED" ||
+                      b.status === "EN_ROUTE" ||
+                      b.status === "ARRIVED" ||
+                      b.status === "IN_PROGRESS") && (
                       <button onClick={() => cancel.mutate(b.id)} className="text-subtle hover:text-destructive">
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

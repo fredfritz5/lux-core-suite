@@ -10,6 +10,8 @@ export interface Driver {
   displayOrder: number;
   createdAt: string;
   imageUrl: string | null;
+  staffId: string | null;
+  staff?: { id: string; fullName: string } | null;
 }
 
 export function listDrivers() {
@@ -26,4 +28,7 @@ export function updateDriver(
 }
 export function deleteDriver(id: string) {
   return api.delete<void>(`/transportation/drivers/${id}`);
+}
+export function linkDriverToStaff(id: string, staffId: string | null) {
+  return api.patch<Driver>(`/transportation/drivers/${id}/staff`, { staffId });
 }

@@ -246,6 +246,7 @@ model Guest {
   gymMembers           GymMember[]
   gymClassBookings     GymClassBooking[]
   gymPersonalTrainingAppointments GymPersonalTrainingAppointment[]
+  transferBookings     TransferBooking[]
 
   @@index([tenantId])
   @@map("guests")
@@ -444,6 +445,7 @@ model Staff {
   conferenceBookingsHandled    ConferenceBooking[]   @relation("ConferenceBookingStaff")
   gymTrainerProfile            GymTrainer?           @relation("GymTrainerStaff")
   gymRetailSalesSold           GymRetailSale[]       @relation("GymRetailSaleStaff")
+  driverProfile                Driver?               @relation("DriverStaff")
   poolBookingsServed           PoolBooking[]         @relation("PoolBookingStaff")
   transferBookingsHandled      TransferBooking[]     @relation("TransferBookingStaff")
 
@@ -845,6 +847,7 @@ model Room {
   channels             Channel[]
   assignedTo           User?                 @relation("RoomAssignee", fields: [assignedToUserId], references: [id])
   guestServiceRequests GuestServiceRequest[]
+  transferBookings     TransferBooking[]
 
   @@index([tenantId])
   @@map("rooms")
@@ -921,6 +924,7 @@ model Reservation {
   coffeeShopOrders     CoffeeShopOrder[]
   laundryRequests      LaundryRequest[]
   guestServiceRequests GuestServiceRequest[]
+  transferBookings     TransferBooking[]
 
   @@index([tenantId])
   @@map("reservations")
@@ -4384,9 +4388,16 @@ model Driver {
   isActive      Boolean   @default(true)
   displayOrder  Int       @default(0)
   createdAt     DateTime  @default(now())
+  // EPIC 1 gap-closure — same Staff-vs-User separation pattern as
+  // SpaTherapist.staffId/GymTrainer.staffId: a driver doesn't need a
+  // login to be dispatched, but linking to Staff is what lets their
+  // shifts/attendance/leave be tracked as real workforce data (see
+  // transportationDriverService.linkDriverToStaff).
+  staffId String? @unique
 
   tenant   Tenant            @relation(fields: [tenantId], references: [id])
   property Property          @relation(fields: [propertyId], references: [id])
+  staff    Staff?            @relation("DriverStaff", fields: [staffId], references: [id])
   bookings TransferBooking[]
 
   @@index([tenantId, propertyId])
@@ -4469,17 +4480,20 @@ model TransferService {
 }
 
 // Phase D3 — Transportation's own Order model: a scheduled trip booking.
-// vehicleId/driverId are optional and deliberately not auto-assigned or
-// status-flipped by this model — Vehicle.status's own comment already
-// says "no booking+dispatch engine yet, every transition is an explicit
-// admin action," so a booking referencing a vehicle doesn't reach in and
-// flip VehicleStatus itself; a dispatcher still does that by hand via
-// the existing Vehicle status action, avoiding a double-booking-detection
-// problem this slice doesn't attempt to solve.
+// EPIC 1 gap-closure — vehicleId/driverId ARE now auto-driven: assigning
+// both flips the Vehicle to ASSIGNED, and COMPLETED/CANCELLED releases
+// it back to AVAILABLE (transferBookingService), replacing the old
+// "dispatcher does it by hand" model. Still no EXCLUDE-constraint
+// double-booking guarantee for the vehicle — an application-level guard
+// inside the same transaction instead (trips are short discrete jobs,
+// not long overlapping windows the way a Spa/PT appointment is).
 enum TransferBookingStatus {
   REQUESTED
   CONFIRMED
+  ASSIGNED
   EN_ROUTE
+  ARRIVED
+  IN_PROGRESS
   COMPLETED
   PAID
   CANCELLED
@@ -4495,11 +4509,20 @@ model TransferBooking {
   pickupLocationId  String?
   dropoffLocationId String?
   guestName         String?
+  // EPIC 1 gap-closure — set when a hotel guest self-submits the
+  // booking via the Guest Portal.
+  guestId           String?
   staffId           String?
   scheduledTime     DateTime
   status            TransferBookingStatus @default(REQUESTED)
   price             Decimal               @db.Decimal(10, 2)
   notes             String?
+  // EPIC 1 gap-closure — room-charge support, same roomId->reservationId
+  // auto-resolve + pay-guard mechanism Kitchen/Bar/Coffee Shop use: a
+  // guest can charge an airport transfer to their room instead of
+  // paying directly.
+  roomId            String?
+  reservationId     String?
   createdAt         DateTime              @default(now())
 
   tenant          Tenant            @relation(fields: [tenantId], references: [id])
@@ -4509,7 +4532,10 @@ model TransferBooking {
   driver          Driver?           @relation(fields: [driverId], references: [id])
   pickupLocation  TransferLocation? @relation("TransferBookingPickup", fields: [pickupLocationId], references: [id])
   dropoffLocation TransferLocation? @relation("TransferBookingDropoff", fields: [dropoffLocationId], references: [id])
+  guest           Guest?            @relation(fields: [guestId], references: [id])
   staff           Staff?            @relation("TransferBookingStaff", fields: [staffId], references: [id])
+  room            Room?             @relation(fields: [roomId], references: [id])
+  reservation     Reservation?      @relation(fields: [reservationId], references: [id])
 
   @@index([tenantId, propertyId])
   @@map("transfer_bookings")

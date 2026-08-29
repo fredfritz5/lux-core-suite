@@ -219,6 +219,49 @@ export function listMyGymBookings() {
   return api.get<GuestGymClassBooking[]>("/guest/gym/my-bookings");
 }
 
+// --- Airport Transfers & Transportation ---
+
+export interface GuestTransferService {
+  id: string;
+  name: string;
+  description: string | null;
+  price: string;
+  estimatedDurationMinutes: number | null;
+  category?: { id: string; name: string };
+  pickupLocation?: { id: string; name: string } | null;
+  dropoffLocation?: { id: string; name: string } | null;
+}
+
+export interface GuestTransferBooking {
+  id: string;
+  scheduledTime: string;
+  status: "REQUESTED" | "CONFIRMED" | "ASSIGNED" | "EN_ROUTE" | "ARRIVED" | "IN_PROGRESS" | "COMPLETED" | "PAID" | "CANCELLED";
+  price: string;
+  notes: string | null;
+  createdAt: string;
+  service?: { id: string; name: string };
+  pickupLocation?: { id: string; name: string } | null;
+  dropoffLocation?: { id: string; name: string } | null;
+}
+
+export function listTransferServices() {
+  return api.get<GuestTransferService[]>("/guest/transportation/services");
+}
+
+export function createTransferBooking(input: {
+  serviceId: string;
+  pickupLocationId?: string;
+  dropoffLocationId?: string;
+  scheduledTime: string;
+  notes?: string;
+}) {
+  return api.post<GuestTransferBooking>("/guest/transportation/bookings", input);
+}
+
+export function listMyTransferBookings() {
+  return api.get<GuestTransferBooking[]>("/guest/transportation/bookings");
+}
+
 // --- Housekeeping + Concierge requests ---
 
 export function createMyServiceRequest(input: { category: GuestServiceCategory; type: string; details?: string }) {

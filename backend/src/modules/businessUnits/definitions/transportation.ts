@@ -20,11 +20,11 @@ import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 //
 // Vehicle.status is this codebase's second real state-machine guard
 // (GymMember was the first) — AVAILABLE/ASSIGNED/IN_TRIP/MAINTENANCE/
-// OUT_OF_SERVICE, transitioned only via the dedicated
-// PATCH /transportation/vehicles/:id/status endpoint, never via the
-// general update route. Nothing automatically drives ASSIGNED/IN_TRIP
-// yet — no booking+dispatch engine exists until Phase 2, so every
-// transition this phase is an explicit admin action.
+// OUT_OF_SERVICE. EPIC 1 gap-closure — ASSIGNED/IN_TRIP are now really
+// driven by the booking lifecycle (transferBookingService.assignBooking/
+// syncVehicleStatus), not just the standalone manual status endpoint;
+// the manual endpoint still exists for MAINTENANCE/OUT_OF_SERVICE, which
+// nothing else drives.
 //
 // TransferService.pickupLocationId/dropoffLocationId are both
 // nullable — a charter service has no fixed route — matching
@@ -32,9 +32,10 @@ import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 // (e.g. "JKIA Airport") can be referenced as either a pickup or a
 // dropoff point depending on trip direction, not locked to one.
 //
-// No booking+dispatch engine, no POS, no vehicle/driver maintenance
-// ops, no Guest Portal exposure yet — all later phases (2-7).
-// customerPortal stays empty this phase.
+// EPIC 1 gap-closure — the full REQUESTED..PAID dispatch lifecycle,
+// driver-to-Staff linking, room-charge, and Guest Portal booking are
+// all real now (see transferBookingService.ts and the guest routes in
+// guestPortalRoutes.ts).
 export const transportationBusinessUnit: BusinessUnitDefinition = {
   id: "transportation",
   name: "Airport Transfers & Transportation",
@@ -48,6 +49,7 @@ export const transportationBusinessUnit: BusinessUnitDefinition = {
     { label: "Services", to: "/dashboard/transportation/services", icon: "Route", section: "Business Units", roles: ["OWNER", "GM"], resource: "transportation.services.view" },
     { label: "Locations", to: "/dashboard/transportation/locations", icon: "MapPin", section: "Business Units", roles: ["OWNER", "GM"], resource: "transportation.locations.view" },
     { label: "Bookings", to: "/dashboard/transportation/bookings", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM"], resource: "transportation.bookings.view" },
+    { label: "Reports", to: "/dashboard/transportation/reports", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
     { label: "Settings", to: "/dashboard/transportation/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [
@@ -70,7 +72,10 @@ export const transportationBusinessUnit: BusinessUnitDefinition = {
     gateRouter("transportation", transportationLocationRoutes),
     gateRouter("transportation", transferBookingRoutes),
   ],
-  customerPortal: [],
+  // FULL, not READONLY — the guest routes resolve propertyId from
+  // getActiveReservation (requires CHECKED_IN), same reasoning as
+  // Conference & Events'/Gym's customerPortal entries.
+  customerPortal: [{ label: "Airport Transfers", to: "/account/transportation", icon: "Truck", requiredAccessLevel: "FULL" }],
   subscription: { tier: "addon", requiresSubscription: true },
   order: 10,
 };

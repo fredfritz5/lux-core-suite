@@ -61,6 +61,7 @@ import { Route as DashboardBarRouteImport } from './routes/dashboard.bar'
 import { Route as DashboardAutomationRouteImport } from './routes/dashboard.automation'
 import { Route as DashboardAnalyticsRouteImport } from './routes/dashboard.analytics'
 import { Route as DashboardAccountingRouteImport } from './routes/dashboard.accounting'
+import { Route as AccountTransportationRouteImport } from './routes/account.transportation'
 import { Route as AccountSupportRouteImport } from './routes/account.support'
 import { Route as AccountRoomServiceRouteImport } from './routes/account.room-service'
 import { Route as AccountRoomRouteImport } from './routes/account.room'
@@ -92,6 +93,7 @@ import { Route as DashboardTransportationVehiclesRouteImport } from './routes/da
 import { Route as DashboardTransportationSettingsRouteImport } from './routes/dashboard.transportation.settings'
 import { Route as DashboardTransportationServicesRouteImport } from './routes/dashboard.transportation.services'
 import { Route as DashboardTransportationServiceCategoriesRouteImport } from './routes/dashboard.transportation.service-categories'
+import { Route as DashboardTransportationReportsRouteImport } from './routes/dashboard.transportation.reports'
 import { Route as DashboardTransportationLocationsRouteImport } from './routes/dashboard.transportation.locations'
 import { Route as DashboardTransportationDriversRouteImport } from './routes/dashboard.transportation.drivers'
 import { Route as DashboardTransportationBookingsRouteImport } from './routes/dashboard.transportation.bookings'
@@ -435,6 +437,11 @@ const DashboardAccountingRoute = DashboardAccountingRouteImport.update({
   path: '/accounting',
   getParentRoute: () => DashboardRoute,
 } as any)
+const AccountTransportationRoute = AccountTransportationRouteImport.update({
+  id: '/transportation',
+  path: '/transportation',
+  getParentRoute: () => AccountRoute,
+} as any)
 const AccountSupportRoute = AccountSupportRouteImport.update({
   id: '/support',
   path: '/support',
@@ -598,6 +605,12 @@ const DashboardTransportationServiceCategoriesRoute =
   DashboardTransportationServiceCategoriesRouteImport.update({
     id: '/service-categories',
     path: '/service-categories',
+    getParentRoute: () => DashboardTransportationRoute,
+  } as any)
+const DashboardTransportationReportsRoute =
+  DashboardTransportationReportsRouteImport.update({
+    id: '/reports',
+    path: '/reports',
     getParentRoute: () => DashboardTransportationRoute,
   } as any)
 const DashboardTransportationLocationsRoute =
@@ -1069,6 +1082,7 @@ export interface FileRoutesByFullPath {
   '/account/room': typeof AccountRoomRoute
   '/account/room-service': typeof AccountRoomServiceRoute
   '/account/support': typeof AccountSupportRoute
+  '/account/transportation': typeof AccountTransportationRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
@@ -1194,6 +1208,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/transportation/bookings': typeof DashboardTransportationBookingsRoute
   '/dashboard/transportation/drivers': typeof DashboardTransportationDriversRoute
   '/dashboard/transportation/locations': typeof DashboardTransportationLocationsRoute
+  '/dashboard/transportation/reports': typeof DashboardTransportationReportsRoute
   '/dashboard/transportation/service-categories': typeof DashboardTransportationServiceCategoriesRoute
   '/dashboard/transportation/services': typeof DashboardTransportationServicesRoute
   '/dashboard/transportation/settings': typeof DashboardTransportationSettingsRoute
@@ -1230,6 +1245,7 @@ export interface FileRoutesByTo {
   '/account/room': typeof AccountRoomRoute
   '/account/room-service': typeof AccountRoomServiceRoute
   '/account/support': typeof AccountSupportRoute
+  '/account/transportation': typeof AccountTransportationRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
@@ -1345,6 +1361,7 @@ export interface FileRoutesByTo {
   '/dashboard/transportation/bookings': typeof DashboardTransportationBookingsRoute
   '/dashboard/transportation/drivers': typeof DashboardTransportationDriversRoute
   '/dashboard/transportation/locations': typeof DashboardTransportationLocationsRoute
+  '/dashboard/transportation/reports': typeof DashboardTransportationReportsRoute
   '/dashboard/transportation/service-categories': typeof DashboardTransportationServiceCategoriesRoute
   '/dashboard/transportation/services': typeof DashboardTransportationServicesRoute
   '/dashboard/transportation/settings': typeof DashboardTransportationSettingsRoute
@@ -1386,6 +1403,7 @@ export interface FileRoutesById {
   '/account/room': typeof AccountRoomRoute
   '/account/room-service': typeof AccountRoomServiceRoute
   '/account/support': typeof AccountSupportRoute
+  '/account/transportation': typeof AccountTransportationRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
@@ -1511,6 +1529,7 @@ export interface FileRoutesById {
   '/dashboard/transportation/bookings': typeof DashboardTransportationBookingsRoute
   '/dashboard/transportation/drivers': typeof DashboardTransportationDriversRoute
   '/dashboard/transportation/locations': typeof DashboardTransportationLocationsRoute
+  '/dashboard/transportation/reports': typeof DashboardTransportationReportsRoute
   '/dashboard/transportation/service-categories': typeof DashboardTransportationServiceCategoriesRoute
   '/dashboard/transportation/services': typeof DashboardTransportationServicesRoute
   '/dashboard/transportation/settings': typeof DashboardTransportationSettingsRoute
@@ -1553,6 +1572,7 @@ export interface FileRouteTypes {
     | '/account/room'
     | '/account/room-service'
     | '/account/support'
+    | '/account/transportation'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
     | '/dashboard/automation'
@@ -1678,6 +1698,7 @@ export interface FileRouteTypes {
     | '/dashboard/transportation/bookings'
     | '/dashboard/transportation/drivers'
     | '/dashboard/transportation/locations'
+    | '/dashboard/transportation/reports'
     | '/dashboard/transportation/service-categories'
     | '/dashboard/transportation/services'
     | '/dashboard/transportation/settings'
@@ -1714,6 +1735,7 @@ export interface FileRouteTypes {
     | '/account/room'
     | '/account/room-service'
     | '/account/support'
+    | '/account/transportation'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
     | '/dashboard/automation'
@@ -1829,6 +1851,7 @@ export interface FileRouteTypes {
     | '/dashboard/transportation/bookings'
     | '/dashboard/transportation/drivers'
     | '/dashboard/transportation/locations'
+    | '/dashboard/transportation/reports'
     | '/dashboard/transportation/service-categories'
     | '/dashboard/transportation/services'
     | '/dashboard/transportation/settings'
@@ -1869,6 +1892,7 @@ export interface FileRouteTypes {
     | '/account/room'
     | '/account/room-service'
     | '/account/support'
+    | '/account/transportation'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
     | '/dashboard/automation'
@@ -1994,6 +2018,7 @@ export interface FileRouteTypes {
     | '/dashboard/transportation/bookings'
     | '/dashboard/transportation/drivers'
     | '/dashboard/transportation/locations'
+    | '/dashboard/transportation/reports'
     | '/dashboard/transportation/service-categories'
     | '/dashboard/transportation/services'
     | '/dashboard/transportation/settings'
@@ -2388,6 +2413,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAccountingRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/account/transportation': {
+      id: '/account/transportation'
+      path: '/transportation'
+      fullPath: '/account/transportation'
+      preLoaderRoute: typeof AccountTransportationRouteImport
+      parentRoute: typeof AccountRoute
+    }
     '/account/support': {
       id: '/account/support'
       path: '/support'
@@ -2603,6 +2635,13 @@ declare module '@tanstack/react-router' {
       path: '/service-categories'
       fullPath: '/dashboard/transportation/service-categories'
       preLoaderRoute: typeof DashboardTransportationServiceCategoriesRouteImport
+      parentRoute: typeof DashboardTransportationRoute
+    }
+    '/dashboard/transportation/reports': {
+      id: '/dashboard/transportation/reports'
+      path: '/reports'
+      fullPath: '/dashboard/transportation/reports'
+      preLoaderRoute: typeof DashboardTransportationReportsRouteImport
       parentRoute: typeof DashboardTransportationRoute
     }
     '/dashboard/transportation/locations': {
@@ -3184,6 +3223,7 @@ interface AccountRouteChildren {
   AccountRoomRoute: typeof AccountRoomRoute
   AccountRoomServiceRoute: typeof AccountRoomServiceRoute
   AccountSupportRoute: typeof AccountSupportRoute
+  AccountTransportationRoute: typeof AccountTransportationRoute
   AccountIndexRoute: typeof AccountIndexRoute
 }
 
@@ -3203,6 +3243,7 @@ const AccountRouteChildren: AccountRouteChildren = {
   AccountRoomRoute: AccountRoomRoute,
   AccountRoomServiceRoute: AccountRoomServiceRoute,
   AccountSupportRoute: AccountSupportRoute,
+  AccountTransportationRoute: AccountTransportationRoute,
   AccountIndexRoute: AccountIndexRoute,
 }
 
@@ -3466,6 +3507,7 @@ interface DashboardTransportationRouteChildren {
   DashboardTransportationBookingsRoute: typeof DashboardTransportationBookingsRoute
   DashboardTransportationDriversRoute: typeof DashboardTransportationDriversRoute
   DashboardTransportationLocationsRoute: typeof DashboardTransportationLocationsRoute
+  DashboardTransportationReportsRoute: typeof DashboardTransportationReportsRoute
   DashboardTransportationServiceCategoriesRoute: typeof DashboardTransportationServiceCategoriesRoute
   DashboardTransportationServicesRoute: typeof DashboardTransportationServicesRoute
   DashboardTransportationSettingsRoute: typeof DashboardTransportationSettingsRoute
@@ -3479,6 +3521,7 @@ const DashboardTransportationRouteChildren: DashboardTransportationRouteChildren
     DashboardTransportationDriversRoute: DashboardTransportationDriversRoute,
     DashboardTransportationLocationsRoute:
       DashboardTransportationLocationsRoute,
+    DashboardTransportationReportsRoute: DashboardTransportationReportsRoute,
     DashboardTransportationServiceCategoriesRoute:
       DashboardTransportationServiceCategoriesRoute,
     DashboardTransportationServicesRoute: DashboardTransportationServicesRoute,

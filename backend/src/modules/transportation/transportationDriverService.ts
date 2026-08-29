@@ -7,6 +7,7 @@ export async function listDrivers(tenantId: string, propertyId?: string) {
     tx.driver.findMany({
       where: { tenantId, propertyId },
       orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }],
+      include: { staff: { select: { id: true, fullName: true } } },
     }),
   );
 
@@ -67,5 +68,29 @@ export async function deleteDriver(tenantId: string, id: string, contextProperty
     const existing = await tx.driver.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
     assertPropertyContextMatch(existing.propertyId, contextPropertyId);
     return tx.driver.delete({ where: { id } });
+  });
+}
+
+export class StaffPropertyMismatchError extends Error {
+  constructor(propertyId: string) {
+    super(`That staff member is not assigned to property ${propertyId}`);
+  }
+}
+
+// EPIC 1 gap-closure — same Staff-vs-User separation pattern as
+// spaTherapistService.linkTherapistToStaff/gymTrainerService.linkTrainerToStaff.
+export async function linkDriverToStaff(tenantId: string, driverId: string, staffId: string | null, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const driver = await tx.driver.findUniqueOrThrow({ where: { id: driverId }, select: { propertyId: true } });
+    assertPropertyContextMatch(driver.propertyId, contextPropertyId);
+
+    if (staffId) {
+      const staff = await tx.staff.findUniqueOrThrow({ where: { id: staffId }, select: { primaryPropertyId: true } });
+      if (staff.primaryPropertyId && staff.primaryPropertyId !== driver.propertyId) {
+        throw new StaffPropertyMismatchError(driver.propertyId);
+      }
+    }
+
+    return tx.driver.update({ where: { id: driverId }, data: { staffId } });
   });
 }

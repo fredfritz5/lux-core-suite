@@ -31,6 +31,11 @@ import { listPlans as listGymPlans } from "../gym/gymService.js";
 import { listTrainers as listGymTrainers } from "../gym/gymTrainerService.js";
 import { requestMembership, ParentPropertyMismatchError as GymParentPropertyMismatchError } from "../gym/gymMemberService.js";
 import { listClasses as listGymClasses, bookClass, ClassFullError } from "../gym/gymClassService.js";
+import { listServices as listTransferServices } from "../transportation/transportationServiceService.js";
+import {
+  createBooking as createTransferBooking,
+  BookingResourcePropertyMismatchError,
+} from "../transportation/transferBookingService.js";
 import {
   createGuestServiceRequest,
   listMyGuestServiceRequests,
@@ -923,6 +928,95 @@ router.get(
         where: { guestId: req.guestAuth!.guestId },
         include: { class: { select: { id: true, name: true, startTime: true, endTime: true } } },
         orderBy: { createdAt: "desc" },
+      }),
+    );
+    res.json(bookings);
+  }),
+);
+
+// ---------------------------------------------------------------------
+// Airport Transfers & Transportation — EPIC 1 gap-closure. A guest can
+// self-book a transfer, charged to their room by default (same
+// roomId->reservationId auto-resolve every other guest-ordering BU
+// uses) — lands at REQUESTED, dispatch runs it through the real
+// lifecycle from there exactly like a phone-in booking would.
+// ---------------------------------------------------------------------
+
+router.get(
+  "/guest/transportation/services",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("transportation"),
+  asyncHandler(async (req, res) => {
+    try {
+      const services = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        return listTransferServices(req.guestAuth!.tenantId, undefined, reservation.propertyId);
+      });
+      res.json(services.filter((s) => s.isActive && s.isAvailable));
+    } catch (error) {
+      if (error instanceof NoActiveStayError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const createGuestTransferBookingSchema = z.object({
+  serviceId: z.string().min(1),
+  pickupLocationId: z.string().min(1).optional(),
+  dropoffLocationId: z.string().min(1).optional(),
+  scheduledTime: z.string().min(1),
+  notes: z.string().optional(),
+});
+
+router.post(
+  "/guest/transportation/bookings",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("transportation"),
+  asyncHandler(async (req, res) => {
+    const parsed = createGuestTransferBookingSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const booking = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        const guest = await tx.guest.findUniqueOrThrow({ where: { id: req.guestAuth!.guestId } });
+        return createTransferBooking(req.guestAuth!.tenantId, reservation.propertyId, {
+          serviceId: parsed.data.serviceId,
+          pickupLocationId: parsed.data.pickupLocationId,
+          dropoffLocationId: parsed.data.dropoffLocationId,
+          guestName: guest.name,
+          guestId: guest.id,
+          scheduledTime: parsed.data.scheduledTime,
+          notes: parsed.data.notes,
+          roomId: reservation.roomId,
+        });
+      });
+      res.status(201).json(booking);
+    } catch (error) {
+      if (error instanceof NoActiveStayError || error instanceof BookingResourcePropertyMismatchError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.get(
+  "/guest/transportation/bookings",
+  requireGuestAuth,
+  requireGuestBusinessUnitActive("transportation"),
+  asyncHandler(async (req, res) => {
+    const bookings = await withTenant(req.guestAuth!.tenantId, (tx) =>
+      tx.transferBooking.findMany({
+        where: { guestId: req.guestAuth!.guestId },
+        include: { service: { select: { id: true, name: true } }, pickupLocation: true, dropoffLocation: true },
+        orderBy: { scheduledTime: "desc" },
       }),
     );
     res.json(bookings);

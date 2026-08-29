@@ -9,12 +9,17 @@ import {
   listBookings,
   createBooking,
   confirmBooking,
+  assignBooking,
   startTrip,
+  markArrived,
+  startProgress,
   completeTrip,
   cancelBooking,
   payBooking,
   BookingResourcePropertyMismatchError,
   BookingNotCompletedForPaymentError,
+  OrderNotPayableError,
+  VehicleUnavailableError,
 } from "./transferBookingService.js";
 import { InvalidTransferBookingTransitionError } from "./transferBookingStateMachine.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
@@ -43,8 +48,10 @@ const createSchema = z.object({
   pickupLocationId: z.string().min(1).optional(),
   dropoffLocationId: z.string().min(1).optional(),
   guestName: z.string().optional(),
+  guestPhone: z.string().min(1).optional(),
   scheduledTime: z.string().min(1),
   notes: z.string().optional(),
+  roomId: z.string().min(1).optional(),
 });
 
 router.post(
@@ -89,6 +96,10 @@ function transitionRoute(path: string, action: (tenantId: string, id: string, co
           res.status(409).json({ error: error.message });
           return;
         }
+        if (error instanceof VehicleUnavailableError) {
+          res.status(409).json({ error: error.message });
+          return;
+        }
         if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
           res.status(404).json({ error: "Booking not found" });
           return;
@@ -101,8 +112,44 @@ function transitionRoute(path: string, action: (tenantId: string, id: string, co
 
 transitionRoute("/transportation/bookings/:id/confirm", confirmBooking);
 transitionRoute("/transportation/bookings/:id/en-route", startTrip);
+transitionRoute("/transportation/bookings/:id/arrived", markArrived);
+transitionRoute("/transportation/bookings/:id/in-progress", startProgress);
 transitionRoute("/transportation/bookings/:id/complete", completeTrip);
 transitionRoute("/transportation/bookings/:id/cancel", cancelBooking);
+
+const assignSchema = z.object({ vehicleId: z.string().min(1).optional(), driverId: z.string().min(1).optional() });
+
+router.patch(
+  "/transportation/bookings/:id/assign",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("transportation.bookings.manage"),
+  asyncHandler(async (req, res) => {
+    const parsed = assignSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const booking = await assignBooking(req.auth!.tenantId, req.params.id, parsed.data, req.propertyContext?.propertyId);
+      res.json(booking);
+    } catch (error) {
+      if (error instanceof InvalidTransferBookingTransitionError || error instanceof VehicleUnavailableError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (error instanceof BookingResourcePropertyMismatchError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Booking not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
 
 const paySchema = z.object({ method: z.enum(["CASH", "CARD"]) });
 
@@ -121,7 +168,7 @@ router.patch(
       const booking = await payBooking(req.auth!.tenantId, req.params.id, parsed.data, req.propertyContext?.propertyId);
       res.json(booking);
     } catch (error) {
-      if (error instanceof BookingNotCompletedForPaymentError) {
+      if (error instanceof BookingNotCompletedForPaymentError || error instanceof OrderNotPayableError) {
         res.status(409).json({ error: error.message });
         return;
       }

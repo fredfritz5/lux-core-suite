@@ -564,6 +564,63 @@ export async function getGymSalesReport(tenantId: string, filters: { propertyId?
   });
 }
 
+// EPIC 1 gap-closure — Airport Transfers & Transportation's first
+// dedicated report. Single-booking shape, like Conference/Spa.
+export async function getTransportationSalesReport(tenantId: string, filters: { propertyId?: string; from: Date; to: Date }) {
+  return withTenant(tenantId, async (tx) => {
+    const { propertyId, from, to } = filters;
+
+    const [bookings, payments] = await Promise.all([
+      tx.transferBooking.findMany({
+        where: { tenantId, propertyId, createdAt: { gte: from, lt: to } },
+        include: { service: { select: { id: true, name: true } }, driver: { select: { id: true, name: true } } },
+      }),
+      tx.payment.findMany({ where: { tenantId, propertyId, businessUnitId: "transportation", createdAt: { gte: from, lt: to }, status: { in: ["COMPLETED", "REFUNDED"] } } }),
+    ]);
+
+    const completedPayments = payments.filter((p) => p.status === "COMPLETED");
+    const totalSales = completedPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const totalRefunds = payments.filter((p) => p.status === "REFUNDED").reduce((sum, p) => sum + Number(p.amount), 0);
+
+    const paymentMethodTotals = new Map<string, number>();
+    for (const p of completedPayments) paymentMethodTotals.set(p.method, (paymentMethodTotals.get(p.method) ?? 0) + Number(p.amount));
+
+    const countByStatus: Record<string, number> = {};
+    for (const b of bookings) countByStatus[b.status] = (countByStatus[b.status] ?? 0) + 1;
+
+    const paidBookings = bookings.filter((b) => b.status === "PAID");
+    const roomChargeCount = bookings.filter((b) => b.reservationId).length;
+
+    const salesByService = new Map<string, number>();
+    const salesByDriver = new Map<string, number>();
+    for (const b of paidBookings) {
+      const amount = Number(b.price);
+      const serviceName = b.service?.name ?? "Service";
+      salesByService.set(serviceName, (salesByService.get(serviceName) ?? 0) + amount);
+      if (b.driver) salesByDriver.set(b.driver.name, (salesByDriver.get(b.driver.name) ?? 0) + amount);
+    }
+
+    return {
+      from,
+      to,
+      totalSales: Math.round(totalSales * 100) / 100,
+      totalRefunds: Math.round(totalRefunds * 100) / 100,
+      bookingsCount: bookings.length,
+      paidCount: paidBookings.length,
+      cancelledCount: countByStatus["CANCELLED"] ?? 0,
+      roomChargeCount,
+      countByStatus,
+      paymentMethods: [...paymentMethodTotals.entries()].map(([method, amount]) => ({ method, amount: Math.round(amount * 100) / 100 })),
+      salesByService: [...salesByService.entries()]
+        .map(([name, amount]) => ({ name, amount: Math.round(amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount),
+      salesByDriver: [...salesByDriver.entries()]
+        .map(([name, amount]) => ({ name, amount: Math.round(amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount),
+    };
+  });
+}
+
 export async function getDashboardReport(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, async (tx) => {
     const now = new Date();

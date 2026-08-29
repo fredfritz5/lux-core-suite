@@ -4,15 +4,15 @@ import { facilityBookingAmount, nightsBetween } from "../../shared/billing/charg
 // The real "outstanding bill" a front desk checkout needs — room charge
 // plus every department's real charges against this exact stay, minus
 // what's already been paid. Built from data that actually exists, not
-// guessed: kitchen/laundry charges are only counted when they're
-// genuinely linked to this reservation (see kitchenService/laundryService
-// — set automatically from whichever stay currently occupies the room),
-// and an unpriced laundry request is honestly excluded, not treated as
-// free. Facility bookings have no direct reservation link (they're tied
-// to the guest, not a specific stay), so they're correlated by the same
-// guest whose booking falls within this stay's date range — the closest
-// honest approximation available without a schema change to Facility
-// itself.
+// guessed: kitchen/bar/coffee shop/transportation/laundry charges are
+// only counted when they're genuinely linked to this reservation (set
+// automatically from whichever stay currently occupies the room — see
+// each BU's own roomId->reservationId auto-resolve), and an unpriced
+// laundry request is honestly excluded, not treated as free. Facility
+// bookings have no direct reservation link (they're tied to the guest,
+// not a specific stay), so they're correlated by the same guest whose
+// booking falls within this stay's date range — the closest honest
+// approximation available without a schema change to Facility itself.
 export async function getReservationFolio(tenantId: string, reservationId: string) {
   return withTenant(tenantId, async (tx) => {
     const reservation = await tx.reservation.findUniqueOrThrow({
@@ -48,6 +48,51 @@ export async function getReservationFolio(tenantId: string, reservationId: strin
       }, 0),
     }));
 
+    // EPIC 1 gap-closure — Bar/Coffee Shop/Transportation all gained
+    // roomId->reservationId room-charge support (mirroring Kitchen's own
+    // mechanism) but this folio never actually surfaced their charges —
+    // the guest's bill silently excluded them, even though the pay
+    // functions correctly refused to let them be paid directly. Same
+    // exclusion convention as kitchenOrders: a voided order/line was
+    // genuinely reversed and must never appear as a real charge.
+    const barOrders = await tx.barOrder.findMany({
+      where: { reservationId, status: { notIn: ["CANCELLED", "VOIDED"] } },
+      include: { items: { include: { modifiers: true } } },
+    });
+    const barLineItems = barOrders.map((order) => ({
+      id: order.id,
+      label: `Bar order (${order.items.length} item${order.items.length === 1 ? "" : "s"})`,
+      amount: order.items.reduce((sum, item) => {
+        if (item.voidedAt) return sum;
+        const modifiersTotal = item.modifiers.reduce((s, m) => s + Number(m.priceDelta), 0);
+        return sum + (Number(item.unitPrice) + modifiersTotal) * item.quantity;
+      }, 0),
+    }));
+
+    const coffeeShopOrders = await tx.coffeeShopOrder.findMany({
+      where: { reservationId, status: { notIn: ["CANCELLED", "VOIDED"] } },
+      include: { items: { include: { modifiers: true } } },
+    });
+    const coffeeShopLineItems = coffeeShopOrders.map((order) => ({
+      id: order.id,
+      label: `Coffee Shop order (${order.items.length} item${order.items.length === 1 ? "" : "s"})`,
+      amount: order.items.reduce((sum, item) => {
+        if (item.voidedAt) return sum;
+        const modifiersTotal = item.modifiers.reduce((s, m) => s + Number(m.priceDelta), 0);
+        return sum + (Number(item.unitPrice) + modifiersTotal) * item.quantity;
+      }, 0),
+    }));
+
+    const transferBookings = await tx.transferBooking.findMany({
+      where: { reservationId, status: { notIn: ["CANCELLED"] } },
+      include: { service: { select: { name: true } } },
+    });
+    const transferLineItems = transferBookings.map((b) => ({
+      id: b.id,
+      label: `Transfer: ${b.service?.name ?? "Trip"}`,
+      amount: Number(b.price),
+    }));
+
     const laundryRequests = await tx.laundryRequest.findMany({ where: { reservationId } });
     const laundryLineItems = laundryRequests
       .filter((r) => r.price !== null)
@@ -74,6 +119,9 @@ export async function getReservationFolio(tenantId: string, reservationId: strin
     const charges = {
       room: { label: `Room (${nights} night${nights === 1 ? "" : "s"})`, amount: roomCharge },
       kitchen: kitchenLineItems,
+      bar: barLineItems,
+      coffeeShop: coffeeShopLineItems,
+      transportation: transferLineItems,
       laundry: laundryLineItems,
       facilities: facilityLineItems,
     };
@@ -81,6 +129,9 @@ export async function getReservationFolio(tenantId: string, reservationId: strin
     const totalCharges =
       roomCharge +
       kitchenLineItems.reduce((s, i) => s + i.amount, 0) +
+      barLineItems.reduce((s, i) => s + i.amount, 0) +
+      coffeeShopLineItems.reduce((s, i) => s + i.amount, 0) +
+      transferLineItems.reduce((s, i) => s + i.amount, 0) +
       laundryLineItems.reduce((s, i) => s + i.amount, 0) +
       facilityLineItems.reduce((s, i) => s + i.amount, 0);
 
