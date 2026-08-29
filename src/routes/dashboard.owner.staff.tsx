@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { KeyRound, Loader2, Pencil, Plus, Users } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
+import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -29,10 +30,10 @@ export const Route = createFileRoute("/dashboard/owner/staff")({
 const ASSIGNABLE_ROLES: UserRole[] = ["GM", "FRONT_DESK", "HOUSEKEEPING", "KITCHEN", "LAUNDRY", "SECURITY", "ACCOUNTING"];
 
 const STATUS_LABEL: Record<EmploymentStatus, string> = { ACTIVE: "Active", ON_LEAVE: "On leave", TERMINATED: "Terminated" };
-const STATUS_TONE: Record<EmploymentStatus, string> = {
-  ACTIVE: "bg-primary text-primary-foreground",
-  ON_LEAVE: "bg-amber-500/15 text-amber-600",
-  TERMINATED: "bg-destructive/15 text-destructive",
+const STATUS_VARIANT: Record<EmploymentStatus, "success" | "warning" | "error"> = {
+  ACTIVE: "success",
+  ON_LEAVE: "warning",
+  TERMINATED: "error",
 };
 
 function OwnerStaffPage() {
@@ -114,9 +115,7 @@ function OwnerStaffPage() {
                         )}
                       </td>
                       <td className="px-6 py-3">
-                        <span className={`inline-block px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[s.employmentStatus]}`}>
-                          {STATUS_LABEL[s.employmentStatus]}
-                        </span>
+                        <Badge variant={STATUS_VARIANT[s.employmentStatus]}>{STATUS_LABEL[s.employmentStatus]}</Badge>
                       </td>
                       <td className="px-6 py-3 text-subtle">{new Date(s.createdAt).toLocaleDateString()}</td>
                       <td className="px-6 py-3 text-right">

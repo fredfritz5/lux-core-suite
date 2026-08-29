@@ -28,18 +28,19 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/dashboard/restaurant/reservations")({
   head: () => ({ meta: [{ title: "Reservations — Restaurant" }, { name: "robots", content: "noindex" }] }),
   component: ReservationsPage,
 });
 
-const STATUS_TONE: Record<TableReservationStatus, string> = {
-  CONFIRMED: "bg-primary/15 text-primary",
-  SEATED: "bg-primary text-primary-foreground",
-  COMPLETED: "bg-hairline text-subtle",
-  CANCELLED: "bg-destructive/15 text-destructive",
-  NO_SHOW: "bg-amber-500/15 text-amber-600",
+const STATUS_VARIANT: Record<TableReservationStatus, "success" | "info" | "error"> = {
+  CONFIRMED: "info",
+  SEATED: "success",
+  COMPLETED: "success",
+  CANCELLED: "error",
+  NO_SHOW: "error",
 };
 
 function ReservationsPage() {
@@ -111,7 +112,7 @@ function ReservationsPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[r.status]}`}>{r.status}</span>
+                    <Badge variant={STATUS_VARIANT[r.status]} className="text-[10px] uppercase tracking-wide">{r.status}</Badge>
                     {r.status === "CONFIRMED" && (
                       <>
                         <Link
@@ -150,7 +151,7 @@ function ReservationsPage() {
                     <span className="font-medium">{r.guestName}</span>
                     <span className="text-[11px] text-subtle"> · {formatDate(r.startsAt, "MMM d, yyyy · h:mm a")} · Table {r.table?.name}</span>
                   </div>
-                  <span className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[r.status]}`}>{r.status}</span>
+                  <Badge variant={STATUS_VARIANT[r.status]} className="text-[10px] uppercase tracking-wide">{r.status}</Badge>
                 </div>
               ))}
             </div>

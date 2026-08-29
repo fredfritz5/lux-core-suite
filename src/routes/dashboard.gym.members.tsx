@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, Trash2, Users } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
@@ -27,13 +28,15 @@ const STATUS_LABEL: Record<GymMembershipStatus, string> = {
   CANCELLED: "Cancelled",
 };
 
-const STATUS_TONE: Record<GymMembershipStatus, string> = {
-  PENDING: "bg-sky-500/15 text-sky-600",
-  ACTIVE: "bg-primary text-primary-foreground",
-  FROZEN: "bg-violet-500/15 text-violet-600",
-  EXPIRED: "bg-subtle/20 text-subtle",
-  SUSPENDED: "bg-amber-500/15 text-amber-600",
-  CANCELLED: "bg-destructive/15 text-destructive",
+type BadgeVariant = NonNullable<BadgeProps["variant"]>;
+
+const STATUS_VARIANT: Record<GymMembershipStatus, BadgeVariant> = {
+  PENDING: "warning",
+  ACTIVE: "success",
+  FROZEN: "warning",
+  EXPIRED: "error",
+  SUSPENDED: "warning",
+  CANCELLED: "error",
 };
 
 // Mirrors the backend's ALLOWED_TRANSITIONS in gymMemberService.ts exactly
@@ -236,9 +239,9 @@ function MembersPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[member.status]}`}>
+                    <Badge variant={STATUS_VARIANT[member.status]}>
                       {STATUS_LABEL[member.status]}
-                    </span>
+                    </Badge>
                     {member.status === "PENDING" && (
                       <>
                         <button onClick={() => activate.mutate({ id: member.id, method: "CASH" })} disabled={activate.isPending} className="btn-primary text-xs disabled:opacity-50">

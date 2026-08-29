@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, Receipt, Trash2, X } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { Badge } from "@/components/ui/badge";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
@@ -35,11 +36,11 @@ const STATUS_LABEL: Record<PoolBookingStatus, string> = {
   CANCELLED: "Cancelled",
 };
 
-const STATUS_TONE: Record<PoolBookingStatus, string> = {
-  OPEN: "bg-subtle/20 text-subtle",
-  COMPLETED: "bg-blue-500/15 text-blue-600",
-  PAID: "bg-primary text-primary-foreground",
-  CANCELLED: "bg-destructive/15 text-destructive",
+const STATUS_VARIANT: Record<PoolBookingStatus, "info" | "warning" | "success" | "error"> = {
+  OPEN: "info",
+  COMPLETED: "warning",
+  PAID: "success",
+  CANCELLED: "error",
 };
 
 function bookingTotal(booking: PoolBooking) {
@@ -253,9 +254,9 @@ function PoolBookingsPage() {
                         {b.items.map((i) => `${i.quantity}× ${i.activity?.name ?? i.cabana?.name ?? i.equipmentItem?.name ?? "Item"}`).join(", ")} · {currency(bookingTotal(b))}
                       </div>
                     </div>
-                    <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[b.status]}`}>
+                    <Badge variant={STATUS_VARIANT[b.status]} className="shrink-0">
                       {STATUS_LABEL[b.status]}
-                    </span>
+                    </Badge>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {b.status === "OPEN" && (

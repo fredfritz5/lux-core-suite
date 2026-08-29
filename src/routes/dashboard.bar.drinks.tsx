@@ -18,6 +18,7 @@ import { ApiError } from "@/lib/api/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import type { BarDrink } from "@/lib/api/barDrinks";
 
 export const Route = createFileRoute("/dashboard/bar/drinks")({
@@ -178,7 +179,7 @@ function DrinksPage() {
                   <div>
                     <div className="font-medium">
                       {drink.name}
-                      {!drink.isAlcoholic && <span className="ml-2 px-1.5 py-0.5 text-[9px] uppercase tracking-wide bg-stone text-subtle">Non-alcoholic</span>}
+                      {!drink.isAlcoholic && <Badge variant="neutral" className="ml-2 text-[9px] uppercase tracking-wide">Non-alcoholic</Badge>}
                     </div>
                     <div className="text-[11px] text-subtle">
                       {currency(Number(drink.price))} · {drink.category?.name}

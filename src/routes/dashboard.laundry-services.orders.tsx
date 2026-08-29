@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, Shirt, Trash2, X } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
@@ -48,20 +49,22 @@ const STATUS_LABEL: Record<LaundryOrderStatus, string> = {
   CANCELLED: "Cancelled",
 };
 
-const STATUS_TONE: Record<LaundryOrderStatus, string> = {
-  REQUESTED: "bg-sky-500/15 text-sky-600",
-  RECEIVED: "bg-subtle/20 text-subtle",
-  INSPECTION: "bg-subtle/20 text-subtle",
-  SORTING: "bg-subtle/20 text-subtle",
-  WASHING: "bg-amber-500/15 text-amber-600",
-  DRYING: "bg-amber-500/15 text-amber-600",
-  IRONING: "bg-amber-500/15 text-amber-600",
-  FOLDING: "bg-amber-500/15 text-amber-600",
-  QUALITY_CHECK: "bg-violet-500/15 text-violet-600",
-  READY: "bg-blue-500/15 text-blue-600",
-  COLLECTED: "bg-primary text-primary-foreground",
-  DELIVERED: "bg-primary text-primary-foreground",
-  CANCELLED: "bg-destructive/15 text-destructive",
+type BadgeVariant = NonNullable<BadgeProps["variant"]>;
+
+const STATUS_VARIANT: Record<LaundryOrderStatus, BadgeVariant> = {
+  REQUESTED: "neutral",
+  RECEIVED: "info",
+  INSPECTION: "info",
+  SORTING: "info",
+  WASHING: "info",
+  DRYING: "info",
+  IRONING: "info",
+  FOLDING: "info",
+  QUALITY_CHECK: "info",
+  READY: "success",
+  COLLECTED: "success",
+  DELIVERED: "success",
+  CANCELLED: "error",
 };
 
 function orderTotal(items: { unitPrice: string; quantity: number }[]) {
@@ -261,9 +264,9 @@ function LaundryOrdersPage() {
                         </div>
                         {o.reservationId && <div className="text-[11px] text-primary">Billed to room {o.room?.label ?? ""} · settles at checkout</div>}
                       </div>
-                      <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[o.status]}`}>
+                      <Badge variant={STATUS_VARIANT[o.status]} className="shrink-0">
                         {STATUS_LABEL[o.status]}
-                      </span>
+                      </Badge>
                     </div>
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       {o.status === "REQUESTED" && (

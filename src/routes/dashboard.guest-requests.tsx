@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Inbox } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
+import { Badge } from "@/components/ui/badge";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { listGuestRequestsQueue } from "@/lib/api/guestRequests";
@@ -29,6 +30,18 @@ const SOURCE_TONE: Record<GuestRequestSource, string> = {
 };
 
 const SOURCES: GuestRequestSource[] = ["HOUSEKEEPING", "CONCIERGE", "KITCHEN", "LAUNDRY"];
+
+// GuestRequestQueueItem.status is a free-text string aggregated from several
+// modules' own status enums (kitchen, laundry, guest service) — no single
+// Record<Status, ...> map applies, so tone is derived from the status text
+// with isOpen as the fallback signal.
+function requestStatusVariant(status: string, isOpen: boolean): "success" | "warning" | "error" | "info" {
+  const normalized = status.toUpperCase();
+  if (normalized === "CANCELLED" || normalized === "VOIDED") return "error";
+  if (normalized === "COMPLETED" || normalized === "DELIVERED" || normalized === "PAID") return "success";
+  if (normalized === "READY") return "info";
+  return isOpen ? "warning" : "success";
+}
 
 // Read-only by design: this page aggregates requests that already have a
 // real place to be worked (Housekeeping/Concierge on their own panels,
@@ -136,9 +149,9 @@ function RequestRow({ item }: { item: GuestRequestQueueItem }) {
           {item.roomLabel ? ` · Room ${item.roomLabel}` : ""} · {new Date(item.createdAt).toLocaleString()}
         </div>
       </div>
-      <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${item.isOpen ? "bg-primary/15 text-primary" : "bg-hairline text-subtle"}`}>
+      <Badge variant={requestStatusVariant(item.status, item.isOpen)} className="shrink-0">
         {item.status.replace(/_/g, " ")}
-      </span>
+      </Badge>
     </div>
   );
 }

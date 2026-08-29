@@ -6,6 +6,7 @@ import { Loader2, Plus, ShieldAlert } from "lucide-react";
 import { OpsShell, StatCard } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
+import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -96,13 +97,9 @@ function SecurityPage() {
                   <div className="flex items-center gap-2">
                     <span className={`px-2 py-0.5 text-[10px] uppercase tracking-wide font-medium ${TYPE_TONE[log.type]}`}>{log.type}</span>
                     {log.type === "INCIDENT" && (
-                      <span
-                        className={`px-2 py-0.5 text-[10px] uppercase tracking-wide font-medium ${
-                          log.resolvedAt ? "bg-primary text-primary-foreground" : "bg-primary/15 text-primary"
-                        }`}
-                      >
+                      <Badge variant={log.resolvedAt ? "success" : "warning"}>
                         {log.resolvedAt ? "Resolved" : "Open"}
-                      </span>
+                      </Badge>
                     )}
                   </div>
                   <p className="mt-1.5 truncate text-sm">{log.description}</p>

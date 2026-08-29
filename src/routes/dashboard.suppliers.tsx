@@ -6,6 +6,7 @@ import { Loader2, Plus, Truck } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
+import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -34,11 +35,11 @@ export const Route = createFileRoute("/dashboard/suppliers")({
   component: () => <SuppliersPage />,
 });
 
-const PO_TONE: Record<PurchaseOrderStatus, string> = {
-  REQUESTED: "bg-primary/15 text-primary",
-  ORDERED: "bg-ink text-white",
-  RECEIVED: "bg-primary text-primary-foreground",
-  PAID: "bg-hairline text-subtle",
+const PO_VARIANT: Record<PurchaseOrderStatus, "neutral" | "info" | "warning" | "success"> = {
+  REQUESTED: "neutral",
+  ORDERED: "info",
+  RECEIVED: "warning",
+  PAID: "success",
 };
 
 function SuppliersPage() {
@@ -133,9 +134,7 @@ function SuppliersPage() {
                     </div>
                     <div className="flex shrink-0 items-center gap-3">
                       <span className="font-semibold tabular-nums">{currency(Number(po.amount))}</span>
-                      <span className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${PO_TONE[po.status]}`}>
-                        {po.status}
-                      </span>
+                      <Badge variant={PO_VARIANT[po.status]}>{po.status}</Badge>
                       {po.status === "REQUESTED" && (
                         <button onClick={() => doMarkOrdered.mutate(po.id)} className="btn-ghost text-xs">
                           Mark ordered

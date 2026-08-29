@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, Receipt, Trash2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { Badge } from "@/components/ui/badge";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
@@ -45,16 +46,16 @@ const STATUS_LABEL: Record<TransferBookingStatus, string> = {
   CANCELLED: "Cancelled",
 };
 
-const STATUS_TONE: Record<TransferBookingStatus, string> = {
-  REQUESTED: "bg-subtle/20 text-subtle",
-  CONFIRMED: "bg-ink text-white",
-  ASSIGNED: "bg-sky-500/15 text-sky-600",
-  EN_ROUTE: "bg-amber-500/15 text-amber-600",
-  ARRIVED: "bg-violet-500/15 text-violet-600",
-  IN_PROGRESS: "bg-amber-500/15 text-amber-600",
-  COMPLETED: "bg-blue-500/15 text-blue-600",
-  PAID: "bg-primary text-primary-foreground",
-  CANCELLED: "bg-destructive/15 text-destructive",
+const STATUS_VARIANT: Record<TransferBookingStatus, "neutral" | "success" | "info" | "warning" | "error"> = {
+  REQUESTED: "neutral",
+  CONFIRMED: "success",
+  ASSIGNED: "info",
+  EN_ROUTE: "warning",
+  ARRIVED: "warning",
+  IN_PROGRESS: "warning",
+  COMPLETED: "success",
+  PAID: "success",
+  CANCELLED: "error",
 };
 
 function TransferBookingsPage() {
@@ -279,9 +280,9 @@ function TransferBookingsPage() {
                       </div>
                       {b.reservationId && <div className="text-[11px] text-primary">Billed to room {b.room?.label ?? ""} · settles at checkout</div>}
                     </div>
-                    <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[b.status]}`}>
+                    <Badge variant={STATUS_VARIANT[b.status]} className="shrink-0">
                       {STATUS_LABEL[b.status]}
-                    </span>
+                    </Badge>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {b.status === "REQUESTED" && (

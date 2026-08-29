@@ -12,6 +12,7 @@ import { createVehicle, deleteVehicle, listVehicles, setVehicleStatus } from "@/
 import type { VehicleStatus } from "@/lib/api/transportationVehicles";
 import { ApiError } from "@/lib/api/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/dashboard/transportation/vehicles")({
   head: () => ({ meta: [{ title: "Vehicles — Transportation" }, { name: "robots", content: "noindex" }] }),
@@ -26,12 +27,12 @@ const STATUS_LABEL: Record<VehicleStatus, string> = {
   OUT_OF_SERVICE: "Out of Service",
 };
 
-const STATUS_TONE: Record<VehicleStatus, string> = {
-  AVAILABLE: "bg-primary text-primary-foreground",
-  ASSIGNED: "bg-blue-500/15 text-blue-600",
-  IN_TRIP: "bg-amber-500/15 text-amber-600",
-  MAINTENANCE: "bg-subtle/20 text-subtle",
-  OUT_OF_SERVICE: "bg-destructive/15 text-destructive",
+const STATUS_VARIANT: Record<VehicleStatus, "success" | "info" | "warning" | "neutral" | "error"> = {
+  AVAILABLE: "success",
+  ASSIGNED: "info",
+  IN_TRIP: "warning",
+  MAINTENANCE: "neutral",
+  OUT_OF_SERVICE: "error",
 };
 
 // Mirrors the backend's ALLOWED_TRANSITIONS in
@@ -170,9 +171,9 @@ function VehiclesPage() {
                         <MediaUploader category="VEHICLE" linkedToId={vehicle.id} label="Photo" />
                       </DialogContent>
                     </Dialog>
-                    <span className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[vehicle.status]}`}>
+                    <Badge variant={STATUS_VARIANT[vehicle.status]}>
                       {STATUS_LABEL[vehicle.status]}
-                    </span>
+                    </Badge>
                     {ALLOWED_TRANSITIONS[vehicle.status].map((next) => (
                       <button key={next} onClick={() => changeStatus.mutate({ id: vehicle.id, status: next })} className="btn-ghost text-xs">
                         {STATUS_LABEL[next]}

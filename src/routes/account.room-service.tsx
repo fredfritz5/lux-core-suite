@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Minus, Plus, Settings2, Trash2, UtensilsCrossed } from "lucide-react";
 import { SiteShell } from "@/components/site/SiteShell";
+import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
@@ -36,14 +37,14 @@ const STATUS_LABEL: Record<KitchenOrderStatus, string> = {
   VOIDED: "Cancelled by staff",
   CANCELLED: "Cancelled",
 };
-const STATUS_TONE: Record<KitchenOrderStatus, string> = {
-  PENDING: "bg-stone text-foreground",
-  PREPARING: "bg-primary/15 text-primary",
-  READY: "bg-primary text-primary-foreground",
-  DELIVERED: "bg-stone text-subtle",
-  PAID: "bg-stone text-subtle",
-  VOIDED: "bg-destructive/15 text-destructive",
-  CANCELLED: "bg-destructive/15 text-destructive",
+const STATUS_VARIANT: Record<KitchenOrderStatus, "neutral" | "info" | "success" | "error"> = {
+  PENDING: "neutral",
+  PREPARING: "info",
+  READY: "success",
+  DELIVERED: "success",
+  PAID: "success",
+  VOIDED: "error",
+  CANCELLED: "error",
 };
 
 export const Route = createFileRoute("/account/room-service")({
@@ -260,9 +261,9 @@ function RoomServicePage() {
                         </div>
                         <div className="mt-1 text-[11px] text-subtle">{formatDate(o.createdAt)}</div>
                       </div>
-                      <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[o.status]}`}>
+                      <Badge variant={STATUS_VARIANT[o.status]} className="shrink-0">
                         {STATUS_LABEL[o.status]}
-                      </span>
+                      </Badge>
                     </li>
                   ))}
                 </ul>

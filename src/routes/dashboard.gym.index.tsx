@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Dumbbell, Loader2 } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
@@ -22,13 +23,15 @@ const STATUS_LABEL: Record<GymMembershipStatus, string> = {
   CANCELLED: "Cancelled",
 };
 
-const STATUS_TONE: Record<GymMembershipStatus, string> = {
-  PENDING: "bg-sky-500/15 text-sky-600",
-  ACTIVE: "bg-primary text-primary-foreground",
-  FROZEN: "bg-violet-500/15 text-violet-600",
-  EXPIRED: "bg-subtle/20 text-subtle",
-  SUSPENDED: "bg-amber-500/15 text-amber-600",
-  CANCELLED: "bg-destructive/15 text-destructive",
+type BadgeVariant = NonNullable<BadgeProps["variant"]>;
+
+const STATUS_VARIANT: Record<GymMembershipStatus, BadgeVariant> = {
+  PENDING: "warning",
+  ACTIVE: "success",
+  FROZEN: "warning",
+  EXPIRED: "error",
+  SUSPENDED: "warning",
+  CANCELLED: "error",
 };
 
 function GymDashboardPage() {
@@ -84,9 +87,9 @@ function GymDashboardPage() {
                 <div className="grid grid-cols-2 gap-3 p-6 sm:grid-cols-4">
                   {(Object.keys(STATUS_LABEL) as GymMembershipStatus[]).map((status) => (
                     <div key={status} className="border border-hairline p-4 text-center">
-                      <span className={`inline-block px-2 py-0.5 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[status]}`}>
+                      <Badge variant={STATUS_VARIANT[status]}>
                         {STATUS_LABEL[status]}
-                      </span>
+                      </Badge>
                       <div className="mt-2 font-sans text-2xl font-semibold tabular-nums">{data.memberStatusCounts[status]}</div>
                     </div>
                   ))}

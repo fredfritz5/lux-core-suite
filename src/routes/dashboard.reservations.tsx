@@ -23,6 +23,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import {
   activateGuestPortal,
   beginCheckIn,
@@ -45,13 +46,13 @@ export const Route = createFileRoute("/dashboard/reservations")({
   component: () => <ReservationsPage />,
 });
 
-const STATUS_TONE: Record<ReservationStatus, string> = {
-  CONFIRMED: "bg-stone text-foreground",
-  CHECKING_IN: "bg-primary/15 text-primary",
-  CHECKED_IN: "bg-primary text-primary-foreground",
-  CHECKED_OUT: "bg-hairline text-subtle",
-  CANCELLED: "bg-destructive/15 text-destructive",
-  NO_SHOW: "bg-destructive/15 text-destructive",
+const STATUS_VARIANT: Record<ReservationStatus, "success" | "warning" | "neutral" | "error"> = {
+  CONFIRMED: "success",
+  CHECKING_IN: "warning",
+  CHECKED_IN: "success",
+  CHECKED_OUT: "neutral",
+  CANCELLED: "error",
+  NO_SHOW: "error",
 };
 
 const tabs = ["All", "Arrivals", "In-house", "Departures", "Cancelled"] as const;
@@ -225,9 +226,9 @@ function ReservationsPage() {
                         <td className="px-6 py-3 tabular-nums">{n}</td>
                         <td className="px-6 py-3 text-subtle">{r.source.replace(/_/g, " ")}</td>
                         <td className="px-6 py-3">
-                          <span className={`inline-block px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[r.status]}`}>
+                          <Badge variant={STATUS_VARIANT[r.status]}>
                             {r.status.replace(/_/g, " ")}
-                          </span>
+                          </Badge>
                         </td>
                         <td className="px-6 py-3 text-right font-semibold tabular-nums">{currency(basePrice * n)}</td>
                         <td className="px-6 py-3">

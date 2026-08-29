@@ -35,6 +35,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/dashboard/bar/orders")({
   head: () => ({ meta: [{ title: "Orders — Bar & Lounge" }, { name: "robots", content: "noindex" }] }),
@@ -50,13 +51,13 @@ const STATUS_LABEL: Record<BarOrderStatus, string> = {
   CANCELLED: "Cancelled",
 };
 
-const STATUS_TONE: Record<BarOrderStatus, string> = {
-  OPEN: "bg-subtle/20 text-subtle",
-  PREPARING: "bg-amber-500/15 text-amber-600",
-  SERVED: "bg-blue-500/15 text-blue-600",
-  PAID: "bg-primary text-primary-foreground",
-  VOIDED: "bg-destructive/15 text-destructive",
-  CANCELLED: "bg-destructive/15 text-destructive",
+const STATUS_VARIANT: Record<BarOrderStatus, "neutral" | "warning" | "info" | "success" | "error"> = {
+  OPEN: "neutral",
+  PREPARING: "warning",
+  SERVED: "info",
+  PAID: "success",
+  VOIDED: "error",
+  CANCELLED: "error",
 };
 
 function orderTotal(order: BarOrder) {
@@ -495,11 +496,11 @@ function BarOrderRow({
           <div className="font-medium">
             {order.table?.name ?? order.guestName ?? "Walk-in"}
             {order.guestId && <span className="ml-1.5 text-[10px] font-normal text-primary">· known guest</span>}
-            {order.isOnHold && <span className="ml-1.5 px-1.5 py-0.5 text-[9px] uppercase tracking-wide font-medium bg-destructive/15 text-destructive">On hold</span>}
+            {order.isOnHold && <Badge variant="warning" className="ml-1.5 text-[9px] uppercase tracking-wide">On hold</Badge>}
           </div>
           <div className="mt-0.5 text-[11px] text-subtle">Total: {currency(orderTotal(order))}</div>
         </div>
-        <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[order.status]}`}>{STATUS_LABEL[order.status]}</span>
+        <Badge variant={STATUS_VARIANT[order.status]} className="shrink-0 text-[10px] uppercase tracking-wide">{STATUS_LABEL[order.status]}</Badge>
       </div>
 
       {(() => {

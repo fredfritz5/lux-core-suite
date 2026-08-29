@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CalendarCheck, LayoutDashboard, Loader2, MapPinned, Table2, TrendingUp, UtensilsCrossed } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
+import { Badge } from "@/components/ui/badge";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
@@ -22,12 +23,12 @@ const STATUS_LABEL: Record<RestaurantTableStatus, string> = {
   OUT_OF_SERVICE: "Out of service",
 };
 
-const STATUS_TONE: Record<RestaurantTableStatus, string> = {
-  AVAILABLE: "bg-primary text-primary-foreground",
-  OCCUPIED: "bg-destructive/15 text-destructive",
-  RESERVED: "bg-amber-500/15 text-amber-600",
-  CLEANING: "bg-blue-500/15 text-blue-600",
-  OUT_OF_SERVICE: "bg-subtle/20 text-subtle",
+const STATUS_VARIANT: Record<RestaurantTableStatus, "success" | "warning" | "info" | "error"> = {
+  AVAILABLE: "success",
+  OCCUPIED: "warning",
+  RESERVED: "info",
+  CLEANING: "warning",
+  OUT_OF_SERVICE: "error",
 };
 
 const ORDER_STATUS_LABEL: Record<KitchenOrderStatusForDashboard, string> = {
@@ -123,9 +124,9 @@ function RestaurantDashboardPage() {
                 <div className="grid grid-cols-2 gap-3 p-6 sm:grid-cols-3">
                   {(Object.keys(STATUS_LABEL) as RestaurantTableStatus[]).map((status) => (
                     <div key={status} className="border border-hairline p-4 text-center">
-                      <span className={`inline-block px-2 py-0.5 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[status]}`}>
+                      <Badge variant={STATUS_VARIANT[status]} className="text-[10px] uppercase tracking-wide">
                         {STATUS_LABEL[status]}
-                      </span>
+                      </Badge>
                       <div className="mt-2 font-sans text-2xl font-semibold tabular-nums">{data.tableStatusCounts[status]}</div>
                     </div>
                   ))}

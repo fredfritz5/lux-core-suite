@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { CalendarOff, Check, Loader2, Plus, X } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
+import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -33,10 +34,10 @@ const TYPE_LABEL: Record<LeaveType, string> = {
   OTHER: "Other",
 };
 
-const STATUS_TONE: Record<LeaveStatus, string> = {
-  PENDING: "bg-stone text-foreground",
-  APPROVED: "bg-primary text-primary-foreground",
-  REJECTED: "bg-destructive/15 text-destructive",
+const STATUS_VARIANT: Record<LeaveStatus, "warning" | "success" | "error"> = {
+  PENDING: "warning",
+  APPROVED: "success",
+  REJECTED: "error",
 };
 
 function formatDate(iso: string) {
@@ -128,9 +129,7 @@ function LeaveRow({ request, onDecide }: { request: LeaveRequest; onDecide?: (st
         {request.reason && <p className="mt-1 text-[11px] text-subtle">{request.reason}</p>}
       </div>
       <div className="flex items-center gap-2">
-        <span className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[request.status]}`}>
-          {request.status}
-        </span>
+        <Badge variant={STATUS_VARIANT[request.status]}>{request.status}</Badge>
         {onDecide && (
           <>
             <button onClick={() => onDecide("APPROVED")} className="text-subtle hover:text-primary" aria-label="Approve">

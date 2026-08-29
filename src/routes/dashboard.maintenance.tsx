@@ -6,6 +6,7 @@ import { Loader2, Plus, Wrench } from "lucide-react";
 import { OpsShell } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
+import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -48,19 +49,19 @@ const CATEGORY_LABELS: Record<MaintenanceCategory, string> = {
   OTHER: "Other",
 };
 
-const PRIORITY_TONE: Record<MaintenancePriority, string> = {
-  LOW: "bg-hairline text-subtle",
-  MEDIUM: "bg-stone text-foreground",
-  HIGH: "bg-primary/15 text-primary",
-  URGENT: "bg-destructive text-destructive-foreground",
+const PRIORITY_VARIANT: Record<MaintenancePriority, "neutral" | "warning" | "error"> = {
+  LOW: "neutral",
+  MEDIUM: "warning",
+  HIGH: "error",
+  URGENT: "error",
 };
 
-const COLUMNS: { key: MaintenanceStatus; label: string; tone: string }[] = [
-  { key: "REPORTED", label: "Reported", tone: "bg-primary/15 text-primary" },
-  { key: "ASSIGNED", label: "Assigned", tone: "bg-stone text-foreground" },
-  { key: "IN_PROGRESS", label: "In progress", tone: "bg-ink text-white" },
-  { key: "COMPLETED", label: "Completed", tone: "bg-primary text-primary-foreground" },
-  { key: "CANCELLED", label: "Cancelled", tone: "bg-hairline text-subtle" },
+const COLUMNS: { key: MaintenanceStatus; label: string; variant: "neutral" | "info" | "warning" | "success" | "error" }[] = [
+  { key: "REPORTED", label: "Reported", variant: "neutral" },
+  { key: "ASSIGNED", label: "Assigned", variant: "info" },
+  { key: "IN_PROGRESS", label: "In progress", variant: "warning" },
+  { key: "COMPLETED", label: "Completed", variant: "success" },
+  { key: "CANCELLED", label: "Cancelled", variant: "error" },
 ];
 
 function MaintenancePage() {
@@ -124,7 +125,7 @@ function MaintenancePage() {
             return (
               <div key={col.key} className="border border-hairline bg-card p-4">
                 <div className="mb-4 flex items-center justify-between border-b border-hairline pb-3">
-                  <span className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${col.tone}`}>{col.label}</span>
+                  <Badge variant={col.variant}>{col.label}</Badge>
                   <span className="text-xs text-subtle">{items.length}</span>
                 </div>
                 <div className="grid gap-3">
@@ -176,9 +177,9 @@ function TaskCard({
     <div className="border border-hairline p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="text-sm font-semibold">{task.room?.label ? `Room ${task.room.label}` : "Branch-wide"}</div>
-        <span className={`shrink-0 px-1.5 py-0.5 text-[9px] uppercase tracking-wide font-medium ${PRIORITY_TONE[task.priority]}`}>
+        <Badge variant={PRIORITY_VARIANT[task.priority]} className="shrink-0">
           {task.priority}
-        </span>
+        </Badge>
       </div>
       <div className="mt-0.5 text-[10px] uppercase tracking-wide text-subtle">{CATEGORY_LABELS[task.category]}</div>
       <div className="mt-1 text-[11px] text-subtle">{task.description}</div>

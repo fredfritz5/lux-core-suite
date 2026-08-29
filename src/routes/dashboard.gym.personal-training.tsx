@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CalendarCheck, Loader2, Plus, Trash2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
@@ -33,12 +34,14 @@ const STATUS_LABEL: Record<GymPTAppointmentStatus, string> = {
   NO_SHOW: "No-show",
 };
 
-const STATUS_TONE: Record<GymPTAppointmentStatus, string> = {
-  BOOKED: "bg-subtle/20 text-subtle",
-  COMPLETED: "bg-blue-500/15 text-blue-600",
-  PAID: "bg-primary text-primary-foreground",
-  CANCELLED: "bg-destructive/15 text-destructive",
-  NO_SHOW: "bg-destructive/15 text-destructive",
+type BadgeVariant = NonNullable<BadgeProps["variant"]>;
+
+const STATUS_VARIANT: Record<GymPTAppointmentStatus, BadgeVariant> = {
+  BOOKED: "neutral",
+  COMPLETED: "success",
+  PAID: "success",
+  CANCELLED: "error",
+  NO_SHOW: "error",
 };
 
 function PersonalTrainingPage() {
@@ -189,9 +192,9 @@ function PersonalTrainingPage() {
                         {new Date(a.startTime).toLocaleString()} – {new Date(a.endsAt).toLocaleTimeString()} · {currency(Number(a.price))}
                       </div>
                     </div>
-                    <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[a.status]}`}>
+                    <Badge variant={STATUS_VARIANT[a.status]} className="shrink-0">
                       {STATUS_LABEL[a.status]}
-                    </span>
+                    </Badge>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {a.status === "BOOKED" && (

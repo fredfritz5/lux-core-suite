@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CalendarCheck, Loader2, Plus, Trash2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
@@ -39,15 +40,17 @@ const STATUS_LABEL: Record<ConferenceBookingStatus, string> = {
   CANCELLED: "Cancelled",
 };
 
-const STATUS_TONE: Record<ConferenceBookingStatus, string> = {
-  INQUIRY: "bg-subtle/20 text-subtle",
-  QUOTED: "bg-sky-500/15 text-sky-600",
-  TENTATIVE: "bg-violet-500/15 text-violet-600",
-  CONFIRMED: "bg-ink text-white",
-  IN_PROGRESS: "bg-amber-500/15 text-amber-600",
-  COMPLETED: "bg-blue-500/15 text-blue-600",
-  PAID: "bg-primary text-primary-foreground",
-  CANCELLED: "bg-destructive/15 text-destructive",
+type BadgeVariant = NonNullable<BadgeProps["variant"]>;
+
+const STATUS_VARIANT: Record<ConferenceBookingStatus, BadgeVariant> = {
+  INQUIRY: "neutral",
+  QUOTED: "info",
+  TENTATIVE: "warning",
+  CONFIRMED: "success",
+  IN_PROGRESS: "warning",
+  COMPLETED: "success",
+  PAID: "success",
+  CANCELLED: "error",
 };
 
 function ConferenceBookingsPage() {
@@ -229,9 +232,9 @@ function ConferenceBookingsPage() {
                       </div>
                       {b.quoteValidUntil && <div className="text-[11px] text-subtle">Quote valid until {new Date(b.quoteValidUntil).toLocaleDateString()}</div>}
                     </div>
-                    <span className={`shrink-0 px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[b.status]}`}>
+                    <Badge variant={STATUS_VARIANT[b.status]} className="shrink-0">
                       {STATUS_LABEL[b.status]}
-                    </span>
+                    </Badge>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {b.status === "INQUIRY" && (

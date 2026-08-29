@@ -6,6 +6,7 @@ import { CreditCard, Loader2, Plus } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
+import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -27,11 +28,11 @@ export const Route = createFileRoute("/dashboard/payments")({
   component: () => <PaymentsPage />,
 });
 
-const STATUS_TONE: Record<PaymentStatus, string> = {
-  COMPLETED: "bg-primary text-primary-foreground",
-  PENDING: "bg-primary/15 text-primary",
-  FAILED: "bg-destructive/15 text-destructive",
-  REFUNDED: "bg-subtle/20 text-subtle",
+const STATUS_VARIANT: Record<PaymentStatus, "success" | "warning" | "error" | "neutral"> = {
+  COMPLETED: "success",
+  PENDING: "warning",
+  FAILED: "error",
+  REFUNDED: "neutral",
 };
 
 // Same word-prettify transform the backend already applies to
@@ -173,9 +174,7 @@ function PaymentsPage() {
                       <td className="px-6 py-3 font-mono text-[11px] text-subtle">{p.mpesaReceiptNumber ?? "—"}</td>
                       <td className="px-6 py-3 text-subtle">{new Date(p.createdAt).toLocaleDateString()}</td>
                       <td className="px-6 py-3">
-                        <span className={`inline-block px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${STATUS_TONE[p.status]}`}>
-                          {p.status}
-                        </span>
+                        <Badge variant={STATUS_VARIANT[p.status]}>{p.status}</Badge>
                       </td>
                       <td className="px-6 py-3 text-right font-semibold tabular-nums">{currency(Number(p.amount))}</td>
                     </tr>
