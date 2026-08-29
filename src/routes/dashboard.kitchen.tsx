@@ -603,11 +603,11 @@ function OrderCard({
       )}
 
       {payable && due !== undefined && (
-        <div className="mt-2 flex items-center justify-between text-[11px]">
-          <span className="text-subtle">Balance due</span>
-          <span className={`font-semibold tabular-nums ${balance.data!.totalPaid > 0 ? "text-primary" : ""}`}>
+        <div className="mt-3 flex items-center justify-between rounded-md bg-primary-wash px-3 py-2">
+          <span className="text-[11px] uppercase tracking-wide text-subtle">Balance due</span>
+          <span className={`text-base font-semibold tabular-nums ${balance.data!.totalPaid > 0 ? "text-primary" : "text-foreground"}`}>
             {currency(due)}
-            {balance.data!.totalPaid > 0 && <span className="text-subtle font-normal"> ({currency(balance.data!.totalPaid)} paid)</span>}
+            {balance.data!.totalPaid > 0 && <span className="ml-1 text-[11px] font-normal text-subtle">({currency(balance.data!.totalPaid)} paid)</span>}
           </span>
         </div>
       )}
@@ -826,26 +826,12 @@ function OrderCard({
           </button>
         )}
         {payable && (
-          <>
-            <button
-              onClick={() => setDiscountOpen((v) => !v)}
-              className={discountOpen ? "btn-primary text-[11px] px-2 py-1" : "btn-ghost text-[11px] px-2 py-1"}
-            >
-              Discount
-            </button>
-            <button onClick={() => pay.mutate("CASH")} disabled={pay.isPending} className="btn-primary text-[11px] px-2 py-1 disabled:opacity-50">
-              Pay cash
-            </button>
-            <button onClick={() => pay.mutate("CARD")} disabled={pay.isPending} className="btn-ghost text-[11px] px-2 py-1 disabled:opacity-50">
-              Pay card
-            </button>
-            <button
-              onClick={() => setMpesaOpen((v) => !v)}
-              className={mpesaOpen ? "btn-primary text-[11px] px-2 py-1" : "btn-ghost text-[11px] px-2 py-1"}
-            >
-              Pay M-Pesa
-            </button>
-          </>
+          <button
+            onClick={() => setDiscountOpen((v) => !v)}
+            className={discountOpen ? "btn-primary text-[11px] px-2 py-1" : "btn-ghost text-[11px] px-2 py-1"}
+          >
+            Discount
+          </button>
         )}
         {onCancel && (
           <button onClick={onCancel} className="btn-ghost text-[11px] px-2 py-1">
@@ -861,6 +847,37 @@ function OrderCard({
           </button>
         )}
       </div>
+
+      {/* Payment is the moment that closes the sale — a visually distinct,
+          larger-touch-target row separated from the compact management
+          actions above, per the design system's "payment actions should be
+          prominent" rule. */}
+      {payable && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
+          <button
+            onClick={() => pay.mutate("CASH")}
+            disabled={pay.isPending}
+            className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50"
+          >
+            Pay cash
+          </button>
+          <button
+            onClick={() => pay.mutate("CARD")}
+            disabled={pay.isPending}
+            className="inline-flex h-9 items-center justify-center rounded-md border border-input px-4 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+          >
+            Pay card
+          </button>
+          <button
+            onClick={() => setMpesaOpen((v) => !v)}
+            className={`inline-flex h-9 items-center justify-center rounded-md border px-4 text-xs font-medium transition-colors ${
+              mpesaOpen ? "border-primary bg-primary-soft text-primary" : "border-input text-foreground hover:bg-accent"
+            }`}
+          >
+            Pay M-Pesa
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -1552,9 +1569,9 @@ function NewOrderDialog({
                     </div>
                   </div>
                 ))}
-                <div className="mt-1 flex items-center justify-between border-t border-hairline pt-1.5 text-xs font-semibold">
-                  <span>Total</span>
-                  <span>{currency(cartTotal)}</span>
+                <div className="mt-2 flex items-center justify-between rounded-md bg-primary-wash px-3 py-2">
+                  <span className="text-xs font-medium text-subtle">Total</span>
+                  <span className="text-base font-semibold tabular-nums text-foreground">{currency(cartTotal)}</span>
                 </div>
               </div>
             </div>

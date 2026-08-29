@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Plus, Receipt, Split, Trash2, X } from "lucide-react";
+import { Loader2, Plus, Split, Trash2, X } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
@@ -36,6 +36,7 @@ import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/shared/PageHeader";
 
 export const Route = createFileRoute("/dashboard/bar/orders")({
   head: () => ({ meta: [{ title: "Orders — Bar & Lounge" }, { name: "robots", content: "noindex" }] }),
@@ -165,13 +166,7 @@ const selectedDrink = drinkRows.find((d) => d.id === drinkToAdd);
 
   return (
     <OpsShell brand="Hospitality" role={`Bar & Lounge · ${user!.email}`} items={navItems} propertySwitcher>
-      <div className="flex items-center gap-3">
-        <Receipt className="h-5 w-5 text-primary" />
-        <h1 className="font-sans text-2xl font-semibold tracking-tight">Orders</h1>
-      </div>
-      <p className="mt-2 text-sm text-subtle">
-        Open a tab, add rounds as they order, split checks, settle with cash, card, or M-Pesa.
-      </p>
+      <PageHeader title="Orders" subtitle="Open a tab, add rounds as they order, split checks, settle with cash, card, or M-Pesa." />
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
         <Panel title="New order">
@@ -290,9 +285,9 @@ const selectedDrink = drinkRows.find((d) => d.id === drinkToAdd);
                       </div>
                     </div>
                   ))}
-                  <div className="mt-1 flex items-center justify-between border-t border-hairline pt-1.5 text-xs font-semibold">
-                    <span>Total</span>
-                    <span>{currency(cartTotal)}</span>
+                  <div className="mt-2 flex items-center justify-between rounded-md bg-primary-wash px-3 py-2">
+                    <span className="text-xs font-medium text-subtle">Total</span>
+                    <span className="text-base font-semibold tabular-nums text-foreground">{currency(cartTotal)}</span>
                   </div>
                 </div>
               )}
@@ -526,11 +521,11 @@ function BarOrderRow({
       })()}
 
       {payable && due !== undefined && (
-        <div className="mt-2 flex items-center justify-between text-[11px]">
-          <span className="text-subtle">Balance due</span>
-          <span className={`font-semibold tabular-nums ${balance.data!.totalPaid > 0 ? "text-primary" : ""}`}>
+        <div className="mt-3 flex items-center justify-between rounded-md bg-primary-wash px-3 py-2">
+          <span className="text-[11px] uppercase tracking-wide text-subtle">Balance due</span>
+          <span className={`text-base font-semibold tabular-nums ${balance.data!.totalPaid > 0 ? "text-primary" : "text-foreground"}`}>
             {currency(due)}
-            {balance.data!.totalPaid > 0 && <span className="text-subtle font-normal"> ({currency(balance.data!.totalPaid)} paid)</span>}
+            {balance.data!.totalPaid > 0 && <span className="ml-1 text-[11px] font-normal text-subtle">({currency(balance.data!.totalPaid)} paid)</span>}
           </span>
         </div>
       )}
@@ -689,20 +684,9 @@ function BarOrderRow({
           </button>
         )}
         {payable && (
-          <>
-            <button onClick={() => setDiscountOpen((v) => !v)} className={discountOpen ? "btn-primary text-[11px] px-2 py-1" : "btn-ghost text-[11px] px-2 py-1"}>
-              Discount
-            </button>
-            <button onClick={() => pay.mutate("CASH")} disabled={pay.isPending} className="btn-primary text-[11px] px-2 py-1 disabled:opacity-50">
-              Pay cash
-            </button>
-            <button onClick={() => pay.mutate("CARD")} disabled={pay.isPending} className="btn-ghost text-[11px] px-2 py-1 disabled:opacity-50">
-              Pay card
-            </button>
-            <button onClick={() => setMpesaOpen((v) => !v)} className={mpesaOpen ? "btn-primary text-[11px] px-2 py-1" : "btn-ghost text-[11px] px-2 py-1"}>
-              Pay M-Pesa
-            </button>
-          </>
+          <button onClick={() => setDiscountOpen((v) => !v)} className={discountOpen ? "btn-primary text-[11px] px-2 py-1" : "btn-ghost text-[11px] px-2 py-1"}>
+            Discount
+          </button>
         )}
         {(order.status === "OPEN" || order.status === "PREPARING" || order.status === "SERVED") && (
           <button onClick={onCancel} className="text-subtle hover:text-destructive">
@@ -715,6 +699,37 @@ function BarOrderRow({
           </button>
         )}
       </div>
+
+      {/* Payment is the moment that closes the sale — a visually distinct,
+          larger-touch-target row separated from the compact management
+          actions above, per the design system's "payment actions should be
+          prominent" rule. */}
+      {payable && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
+          <button
+            onClick={() => pay.mutate("CASH")}
+            disabled={pay.isPending}
+            className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50"
+          >
+            Pay cash
+          </button>
+          <button
+            onClick={() => pay.mutate("CARD")}
+            disabled={pay.isPending}
+            className="inline-flex h-9 items-center justify-center rounded-md border border-input px-4 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+          >
+            Pay card
+          </button>
+          <button
+            onClick={() => setMpesaOpen((v) => !v)}
+            className={`inline-flex h-9 items-center justify-center rounded-md border px-4 text-xs font-medium transition-colors ${
+              mpesaOpen ? "border-primary bg-primary-soft text-primary" : "border-input text-foreground hover:bg-accent"
+            }`}
+          >
+            Pay M-Pesa
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Plus, Shirt, Trash2, X } from "lucide-react";
+import { Loader2, Plus, Trash2, X } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { useRequireAuth } from "@/hooks/use-auth";
@@ -24,6 +24,7 @@ import {
 import { listRooms } from "@/lib/api/tenants";
 import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
+import { PageHeader } from "@/components/shared/PageHeader";
 
 export const Route = createFileRoute("/dashboard/laundry-services/orders")({
   head: () => ({ meta: [{ title: "Orders — Laundry Services" }, { name: "robots", content: "noindex" }] }),
@@ -156,13 +157,10 @@ function LaundryOrdersPage() {
 
   return (
     <OpsShell brand="Hospitality" role={`Laundry Services · ${user!.email}`} items={navItems} propertySwitcher>
-      <div className="flex items-center gap-3">
-        <Shirt className="h-5 w-5 text-primary" />
-        <h1 className="font-sans text-2xl font-semibold tracking-tight">Orders</h1>
-      </div>
-      <p className="mt-2 text-sm text-subtle">
-        A real production pipeline, not just a drop-off log — Received → Inspection → Sorting → Washing → Drying → Ironing → Folding → Quality Check → Ready.
-      </p>
+      <PageHeader
+        title="Orders"
+        subtitle="A real production pipeline, not just a drop-off log — Received → Inspection → Sorting → Washing → Drying → Ironing → Folding → Quality Check → Ready."
+      />
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
         <Panel title="Log a walk-in drop-off">
@@ -226,9 +224,9 @@ function LaundryOrdersPage() {
                       </div>
                     </div>
                   ))}
-                  <div className="mt-1 flex items-center justify-between border-t border-hairline pt-1.5 text-xs font-semibold">
-                    <span>Total</span>
-                    <span>{currency(cartTotal)}</span>
+                  <div className="mt-2 flex items-center justify-between rounded-md bg-primary-wash px-3 py-2">
+                    <span className="text-xs font-medium text-subtle">Total</span>
+                    <span className="text-base font-semibold tabular-nums text-foreground">{currency(cartTotal)}</span>
                   </div>
                 </div>
               )}
@@ -268,6 +266,14 @@ function LaundryOrdersPage() {
                         {STATUS_LABEL[o.status]}
                       </Badge>
                     </div>
+
+                    {payable && !o.reservationId && (
+                      <div className="mt-3 flex items-center justify-between rounded-md bg-primary-wash px-3 py-2">
+                        <span className="text-[11px] uppercase tracking-wide text-subtle">Balance due</span>
+                        <span className="text-base font-semibold tabular-nums text-foreground">{currency(orderTotal(o.items))}</span>
+                      </div>
+                    )}
+
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       {o.status === "REQUESTED" && (
                         <button onClick={() => receive.mutate(o.id)} className="btn-ghost text-xs">
@@ -289,35 +295,48 @@ function LaundryOrdersPage() {
                           </button>
                         </>
                       )}
-                      {payable && !o.reservationId && (
-                        <>
-                          <button onClick={() => pay.mutate({ id: o.id, method: "CASH" })} disabled={pay.isPending} className="btn-primary text-xs disabled:opacity-50">
-                            Pay cash
-                          </button>
-                          <button onClick={() => pay.mutate({ id: o.id, method: "CARD" })} disabled={pay.isPending} className="btn-ghost text-xs disabled:opacity-50">
-                            Pay card
-                          </button>
-                          <input
-                            value={mpesaPhoneById[o.id] ?? ""}
-                            onChange={(e) => setMpesaPhoneById((prev) => ({ ...prev, [o.id]: e.target.value }))}
-                            placeholder="2547XXXXXXXX"
-                            className="w-32 border border-hairline bg-background px-2 py-1 text-xs"
-                          />
-                          <button
-                            onClick={() => mpesaPhoneById[o.id] && payMpesa.mutate({ id: o.id, phoneNumber: mpesaPhoneById[o.id] })}
-                            disabled={payMpesa.isPending || !mpesaPhoneById[o.id]}
-                            className="btn-ghost text-xs disabled:opacity-40"
-                          >
-                            Pay M-Pesa
-                          </button>
-                        </>
-                      )}
                       {o.status !== "COLLECTED" && o.status !== "DELIVERED" && o.status !== "CANCELLED" && (
                         <button onClick={() => cancel.mutate(o.id)} className="text-subtle hover:text-destructive">
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       )}
                     </div>
+
+                    {/* Payment is the moment that closes the sale — a visually
+                        distinct, larger-touch-target row separated from the
+                        compact management actions above, per the design
+                        system's "payment actions should be prominent" rule. */}
+                    {payable && !o.reservationId && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
+                        <button
+                          onClick={() => pay.mutate({ id: o.id, method: "CASH" })}
+                          disabled={pay.isPending}
+                          className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50"
+                        >
+                          Pay cash
+                        </button>
+                        <button
+                          onClick={() => pay.mutate({ id: o.id, method: "CARD" })}
+                          disabled={pay.isPending}
+                          className="inline-flex h-9 items-center justify-center rounded-md border border-input px-4 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+                        >
+                          Pay card
+                        </button>
+                        <input
+                          value={mpesaPhoneById[o.id] ?? ""}
+                          onChange={(e) => setMpesaPhoneById((prev) => ({ ...prev, [o.id]: e.target.value }))}
+                          placeholder="2547XXXXXXXX"
+                          className="h-9 w-32 border border-hairline bg-background px-2 text-xs"
+                        />
+                        <button
+                          onClick={() => mpesaPhoneById[o.id] && payMpesa.mutate({ id: o.id, phoneNumber: mpesaPhoneById[o.id] })}
+                          disabled={payMpesa.isPending || !mpesaPhoneById[o.id]}
+                          className="inline-flex h-9 items-center justify-center rounded-md border border-input px-4 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-40"
+                        >
+                          Pay M-Pesa
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}

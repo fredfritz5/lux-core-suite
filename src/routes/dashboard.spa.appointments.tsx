@@ -2,8 +2,9 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CalendarCheck, Loader2, Plus, Trash2 } from "lucide-react";
+import { Loader2, Plus, Trash2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
@@ -141,13 +142,10 @@ function SpaAppointmentsPage() {
 
   return (
     <OpsShell brand="Hospitality" role={`Spa · ${user!.email}`} items={navItems} propertySwitcher>
-      <div className="flex items-center gap-3">
-        <CalendarCheck className="h-5 w-5 text-primary" />
-        <h1 className="font-sans text-2xl font-semibold tracking-tight">Appointments</h1>
-      </div>
-      <p className="mt-2 text-sm text-subtle">
-        Book a treatment, run it through to payment — works whether or not this property runs Accommodation.
-      </p>
+      <PageHeader
+        title="Appointments"
+        subtitle="Book a treatment, run it through to payment — works whether or not this property runs Accommodation."
+      />
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
         <Panel title="New appointment">
@@ -239,6 +237,14 @@ function SpaAppointmentsPage() {
                       {STATUS_LABEL[a.status]}
                     </Badge>
                   </div>
+
+                  {a.status === "COMPLETED" && (
+                    <div className="mt-3 flex items-center justify-between rounded-md bg-primary-wash px-3 py-2">
+                      <span className="text-[11px] uppercase tracking-wide text-subtle">Amount due</span>
+                      <span className="text-base font-semibold tabular-nums text-foreground">{currency(Number(a.price))}</span>
+                    </div>
+                  )}
+
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {a.status === "BOOKED" && (
                       <>
@@ -279,16 +285,6 @@ function SpaAppointmentsPage() {
                         Mark completed
                       </button>
                     )}
-                    {a.status === "COMPLETED" && (
-                      <>
-                        <button onClick={() => pay.mutate({ id: a.id, method: "CASH" })} disabled={pay.isPending} className="btn-primary text-xs disabled:opacity-50">
-                          Pay cash
-                        </button>
-                        <button onClick={() => pay.mutate({ id: a.id, method: "CARD" })} disabled={pay.isPending} className="btn-ghost text-xs disabled:opacity-50">
-                          Pay card
-                        </button>
-                      </>
-                    )}
                     {a.status === "PAID" && (
                       <button
                         onClick={() => {
@@ -307,6 +303,29 @@ function SpaAppointmentsPage() {
                       </button>
                     )}
                   </div>
+
+                  {/* Payment is the moment that closes the sale — a visually
+                      distinct, larger-touch-target row separated from the
+                      compact management actions above, per the design
+                      system's "payment actions should be prominent" rule. */}
+                  {a.status === "COMPLETED" && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
+                      <button
+                        onClick={() => pay.mutate({ id: a.id, method: "CASH" })}
+                        disabled={pay.isPending}
+                        className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50"
+                      >
+                        Pay cash
+                      </button>
+                      <button
+                        onClick={() => pay.mutate({ id: a.id, method: "CARD" })}
+                        disabled={pay.isPending}
+                        className="inline-flex h-9 items-center justify-center rounded-md border border-input px-4 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+                      >
+                        Pay card
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

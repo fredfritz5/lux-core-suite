@@ -2,8 +2,9 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Plus, Receipt, Trash2, X } from "lucide-react";
+import { Loader2, Plus, Trash2, X } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
@@ -142,13 +143,10 @@ function PoolBookingsPage() {
 
   return (
     <OpsShell brand="Hospitality" role={`Pool & Recreation · ${user!.email}`} items={navItems} propertySwitcher>
-      <div className="flex items-center gap-3">
-        <Receipt className="h-5 w-5 text-primary" />
-        <h1 className="font-sans text-2xl font-semibold tracking-tight">Bookings</h1>
-      </div>
-      <p className="mt-2 text-sm text-subtle">
-        Sell activity access and cabana rentals, settle with cash or card — works whether or not this property runs Accommodation.
-      </p>
+      <PageHeader
+        title="Bookings"
+        subtitle="Sell activity access and cabana rentals, settle with cash or card — works whether or not this property runs Accommodation."
+      />
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
         <Panel title="New booking">
@@ -219,9 +217,9 @@ function PoolBookingsPage() {
                       </div>
                     </div>
                   ))}
-                  <div className="mt-1 flex items-center justify-between border-t border-hairline pt-1.5 text-xs font-semibold">
-                    <span>Total</span>
-                    <span>{currency(cartTotal)}</span>
+                  <div className="mt-2 flex items-center justify-between rounded-md bg-primary-wash px-3 py-2">
+                    <span className="text-xs font-medium text-subtle">Total</span>
+                    <span className="text-base font-semibold tabular-nums text-foreground">{currency(cartTotal)}</span>
                   </div>
                 </div>
               )}
@@ -258,34 +256,19 @@ function PoolBookingsPage() {
                       {STATUS_LABEL[b.status]}
                     </Badge>
                   </div>
+
+                  {b.status === "COMPLETED" && (
+                    <div className="mt-3 flex items-center justify-between rounded-md bg-primary-wash px-3 py-2">
+                      <span className="text-[11px] uppercase tracking-wide text-subtle">Amount due</span>
+                      <span className="text-base font-semibold tabular-nums text-foreground">{currency(bookingTotal(b))}</span>
+                    </div>
+                  )}
+
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {b.status === "OPEN" && (
                       <button onClick={() => complete.mutate(b.id)} className="btn-ghost text-xs">
                         Mark completed
                       </button>
-                    )}
-                    {b.status === "COMPLETED" && (
-                      <>
-                        <button onClick={() => pay.mutate({ id: b.id, method: "CASH" })} disabled={pay.isPending} className="btn-primary text-xs disabled:opacity-50">
-                          Pay cash
-                        </button>
-                        <button onClick={() => pay.mutate({ id: b.id, method: "CARD" })} disabled={pay.isPending} className="btn-ghost text-xs disabled:opacity-50">
-                          Pay card
-                        </button>
-                        <input
-                          value={mpesaPhoneById[b.id] ?? ""}
-                          onChange={(e) => setMpesaPhoneById((prev) => ({ ...prev, [b.id]: e.target.value }))}
-                          placeholder="2547XXXXXXXX"
-                          className="w-32 border border-hairline bg-background px-2 py-1 text-xs"
-                        />
-                        <button
-                          onClick={() => mpesaPhoneById[b.id] && payMpesa.mutate({ id: b.id, phoneNumber: mpesaPhoneById[b.id] })}
-                          disabled={payMpesa.isPending || !mpesaPhoneById[b.id]}
-                          className="btn-ghost text-xs disabled:opacity-40"
-                        >
-                          Pay M-Pesa
-                        </button>
-                      </>
                     )}
                     {(b.status === "OPEN" || b.status === "COMPLETED") && (
                       <button onClick={() => cancel.mutate(b.id)} className="text-subtle hover:text-destructive">
@@ -293,6 +276,42 @@ function PoolBookingsPage() {
                       </button>
                     )}
                   </div>
+
+                  {/* Payment is the moment that closes the sale — a visually
+                      distinct, larger-touch-target row separated from the
+                      compact management actions above, per the design
+                      system's "payment actions should be prominent" rule. */}
+                  {b.status === "COMPLETED" && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
+                      <button
+                        onClick={() => pay.mutate({ id: b.id, method: "CASH" })}
+                        disabled={pay.isPending}
+                        className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50"
+                      >
+                        Pay cash
+                      </button>
+                      <button
+                        onClick={() => pay.mutate({ id: b.id, method: "CARD" })}
+                        disabled={pay.isPending}
+                        className="inline-flex h-9 items-center justify-center rounded-md border border-input px-4 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+                      >
+                        Pay card
+                      </button>
+                      <input
+                        value={mpesaPhoneById[b.id] ?? ""}
+                        onChange={(e) => setMpesaPhoneById((prev) => ({ ...prev, [b.id]: e.target.value }))}
+                        placeholder="2547XXXXXXXX"
+                        className="h-9 w-32 rounded-md border border-input bg-background px-3 text-xs"
+                      />
+                      <button
+                        onClick={() => mpesaPhoneById[b.id] && payMpesa.mutate({ id: b.id, phoneNumber: mpesaPhoneById[b.id] })}
+                        disabled={payMpesa.isPending || !mpesaPhoneById[b.id]}
+                        className="inline-flex h-9 items-center justify-center rounded-md border border-input px-4 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-40"
+                      >
+                        Pay M-Pesa
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
