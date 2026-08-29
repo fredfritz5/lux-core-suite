@@ -1,44 +1,66 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   BedDouble,
   Building2,
-  Calculator,
-  CalendarCheck,
-  ChefHat,
+  CalendarRange,
+  CheckCircle2,
   ClipboardList,
+  Coffee,
   CreditCard,
+  Dumbbell,
+  LineChart,
   Lock,
-  Radio,
+  Martini,
+  Menu,
+  Package,
   ShieldCheck,
-  ShieldOff,
   Shirt,
-  Smartphone,
-  Truck,
+  Sparkles,
   UserCircle2,
   Users,
+  UtensilsCrossed,
+  Waves,
+  Wallet,
+  X,
+  type LucideIcon,
 } from "lucide-react";
-import heroAerial from "@/assets/hero-aerial.jpg";
 import { SectionHeading } from "@/components/site/SectionHeading";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Hospitality Core — The Operating System for Modern Hotels" },
+      { title: "Hospitality.Core — One Platform for Every Part of Your Hospitality Business" },
       {
         name: "description",
         content:
-          "One platform for reservations, front desk, housekeeping, dining, spa, payments, and ownership — built for hotels, resorts, and lodges.",
+          "Hospitality.Core brings accommodation, dining, wellness, events, recreation, transport and day-to-day operations into one connected system — whether you run one Business Unit or an entire hospitality operation.",
       },
-      { property: "og:title", content: "Hospitality Core — The Operating System for Modern Hotels" },
+      { property: "og:title", content: "Hospitality.Core — Hospitality Operations, Connected" },
       {
         property: "og:description",
-        content: "Bookings, operations, and guest experience unified in one quiet, powerful platform.",
+        content: "Start with what you need. Add more as your business grows.",
       },
     ],
   }),
   component: LandingPage,
 });
+
+/* ---------------------------------- BUSINESS UNITS (shared data) ---------------------------------- */
+
+const BUSINESS_UNITS: { icon: LucideIcon; name: string; desc: string }[] = [
+  { icon: BedDouble, name: "Accommodation", desc: "Reservations, rooms, guests, housekeeping and the complete stay." },
+  { icon: UtensilsCrossed, name: "Restaurant", desc: "Menus, tables, orders, kitchen operations, POS and service." },
+  { icon: Martini, name: "Bar & Lounge", desc: "Tabs, tables, drinks, orders, POS, inventory and service." },
+  { icon: Coffee, name: "Coffee Shop / Cafeteria", desc: "Fast service, menus, modifiers, orders, POS and inventory." },
+  { icon: Sparkles, name: "Spa & Wellness", desc: "Appointments, treatments, therapists, packages, clients and POS." },
+  { icon: Dumbbell, name: "Gym & Fitness", desc: "Memberships, members, services, attendance and payments." },
+  { icon: CalendarRange, name: "Conference & Events", desc: "Venues, enquiries, bookings, quotations, events and payments." },
+  { icon: Shirt, name: "Laundry Services", desc: "Laundry operations, requests, processing, tracking and billing." },
+  { icon: Waves, name: "Pool & Recreation", desc: "Activities, facilities, bookings, rentals and payments." },
+  { icon: Building2, name: "Airport Transfers", desc: "Transport requests, vehicles, trips, dispatch and payments." },
+];
 
 function LandingPage() {
   return (
@@ -46,11 +68,21 @@ function LandingPage() {
       <MarketingHeader />
       <main>
         <Hero />
-        <Modules />
+        <BusinessUnitStrip />
+        <StandaloneOrConnected />
+        <ConnectedEcosystem />
+        <MasterPOS />
+        <Branches />
+        <GuestExperience />
+        <Operations />
+        <StaffManagement />
+        <InventoryFinance />
+        <Analytics />
         <WhyHospitalityCore />
         <HowItWorks />
-        <Plans />
-        <CTA />
+        <PricingPreview />
+        <Trust />
+        <FinalCTA />
       </main>
       <MarketingFooter />
     </div>
@@ -59,31 +91,59 @@ function LandingPage() {
 
 /* ---------------------------------- HEADER ---------------------------------- */
 
+const NAV_LINKS = [
+  { label: "Platform", href: "#platform" },
+  { label: "Business Units", href: "#business-units" },
+  { label: "How It Works", href: "#how-it-works" },
+  { label: "Pricing", href: "#pricing" },
+  { label: "About", href: "#about" },
+];
+
 function MarketingHeader() {
+  const [open, setOpen] = useState(false);
   return (
-    <header className="absolute inset-x-0 top-0 z-50">
+    <header className="sticky top-0 z-50 border-b border-hairline bg-background/90 backdrop-blur-md">
       <div className="container-page flex h-20 items-center justify-between">
-        <Link to="/" className="font-display text-2xl text-white">
+        <Link to="/" className="font-display text-2xl tracking-tight text-foreground">
           Hospitality<span className="text-primary">.</span>Core
         </Link>
-        <div className="hidden items-center gap-8 sm:flex">
-          <a href="#modules" className="link-underline text-[13px] tracking-[0.12em] uppercase font-medium text-white/90 hover:text-white">
-            Modules
-          </a>
-          <a href="#plans" className="link-underline text-[13px] tracking-[0.12em] uppercase font-medium text-white/90 hover:text-white">
-            Plans
-          </a>
-          <Link to="/dashboard-login" className="link-underline text-[13px] tracking-[0.12em] uppercase font-medium text-white/90 hover:text-white">
+        <nav className="hidden items-center gap-8 lg:flex">
+          {NAV_LINKS.map((n) => (
+            <a key={n.href} href={n.href} className="link-underline text-[13px] tracking-[0.1em] uppercase font-medium text-foreground/75 hover:text-foreground">
+              {n.label}
+            </a>
+          ))}
+        </nav>
+        <div className="hidden items-center gap-4 lg:flex">
+          <Link to="/dashboard-login" className="text-[13px] tracking-[0.1em] uppercase font-medium link-underline text-foreground">
             Sign in
           </Link>
-          <Link to="/portal" className="btn-inverse">
+          <Link to="/portal" className="btn-primary">
             Get started
           </Link>
         </div>
-        <Link to="/portal" className="btn-inverse sm:hidden">
-          Get started
-        </Link>
+        <button onClick={() => setOpen((v) => !v)} className="p-2 text-foreground lg:hidden" aria-label="Menu">
+          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        </button>
       </div>
+      {open && (
+        <div className="border-t border-hairline bg-background lg:hidden">
+          <div className="container-page flex flex-col gap-5 py-6">
+            {NAV_LINKS.map((n) => (
+              <a key={n.href} href={n.href} onClick={() => setOpen(false)} className="text-sm uppercase tracking-[0.1em] text-foreground">
+                {n.label}
+              </a>
+            ))}
+            <div className="hairline my-1" />
+            <Link to="/dashboard-login" onClick={() => setOpen(false)} className="text-sm uppercase tracking-[0.1em] text-foreground">
+              Sign in
+            </Link>
+            <Link to="/portal" onClick={() => setOpen(false)} className="btn-primary self-start">
+              Get started
+            </Link>
+          </div>
+        </div>
+      )}
     </header>
   );
 }
@@ -92,70 +152,123 @@ function MarketingHeader() {
 
 function Hero() {
   return (
-    <section className="relative h-[100svh] min-h-[640px] w-full overflow-hidden">
-      <img src={heroAerial} alt="" className="absolute inset-0 h-full w-full object-cover ken-burns" fetchPriority="high" />
-      <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/35 to-black/75" />
-      <div className="relative z-10 h-full container-page flex flex-col justify-end pb-32">
-        <div className="max-w-3xl reveal">
-          <div className="eyebrow !text-white/80">Hospitality Operations Platform</div>
-          <h1 className="mt-6 display-xl text-white">
-            One system to run <em className="italic font-light">every</em> part of your property.
+    <section className="relative overflow-hidden py-20 md:py-28 lg:py-32">
+      <div className="container-page grid gap-16 lg:grid-cols-[1.05fr_1fr] lg:items-center">
+        <div className="reveal">
+          <div className="eyebrow">Hospitality Operations, Connected</div>
+          <h1 className="mt-6 display-xl text-foreground">
+            One platform.
+            <br />
+            Every part of your hospitality business.
           </h1>
-          <p className="mt-8 max-w-xl text-white/85 text-lg leading-relaxed">
-            Reservations, front desk, housekeeping, kitchen, laundry, security, payments, and a
-            guest-facing booking site — for one property or a whole portfolio, with no
-            double-booking, ever.
+          <p className="mt-8 max-w-xl text-[17px] leading-relaxed text-subtle">
+            Hospitality.Core brings your accommodation, dining, wellness, events, recreation,
+            transport and day-to-day operations into one connected system — whether you run one
+            Business Unit or an entire hospitality operation.
           </p>
           <div className="mt-10 flex flex-wrap gap-4">
             <Link to="/portal" className="btn-primary">
               Get started <ArrowRight className="h-4 w-4" />
             </Link>
-            <Link to="/dashboard-login" className="btn-inverse">
-              Sign in
-            </Link>
+            <a href="#platform" className="btn-ghost">
+              Explore the platform
+            </a>
           </div>
+          <p className="mt-6 text-sm text-subtle">Start with what you need. Add more as your business grows.</p>
         </div>
+
+        <HeroVisual />
       </div>
     </section>
   );
 }
 
-/* ---------------------------------- MODULES ---------------------------------- */
-
-function Modules() {
-  const mods = [
-    { icon: UserCircle2, name: "Front Desk" },
-    { icon: CalendarCheck, name: "Reservations" },
-    { icon: BedDouble, name: "Rooms & Housekeeping" },
-    { icon: ChefHat, name: "Kitchen" },
-    { icon: Shirt, name: "Laundry" },
-    { icon: ShieldOff, name: "Security" },
-    { icon: Truck, name: "Suppliers" },
-    { icon: Calculator, name: "Accounting" },
-    { icon: CreditCard, name: "Payments · M-Pesa" },
-    { icon: Building2, name: "Facilities" },
-    { icon: Radio, name: "OTA Sync" },
-    { icon: Users, name: "Guest Portal" },
+// A refined product visualization instead of a hotel photograph — a
+// dashboard panel with real metric/chart shapes, surrounded by smaller
+// connected panels for a few Business Units, communicating "everything
+// connects into one system" without claiming any specific numbers.
+function HeroVisual() {
+  const metrics = [
+    { label: "Revenue", value: "KSh 248,500" },
+    { label: "Occupancy", value: "74%" },
+    { label: "Orders", value: "128" },
+    { label: "Guests", value: "84" },
   ];
+  const bars = [38, 52, 44, 61, 49, 70, 58];
+  const chips: { icon: LucideIcon; label: string }[] = [
+    { icon: UtensilsCrossed, label: "Restaurant" },
+    { icon: Sparkles, label: "Spa" },
+    { icon: CalendarRange, label: "Events" },
+  ];
+
   return (
-    <section id="modules" className="py-24 md:py-32">
+    <div className="reveal relative" style={{ animationDelay: "120ms" }}>
+      <div className="relative rounded-lg border border-hairline bg-card p-6 shadow-[var(--shadow-md)] sm:p-8">
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="text-[11px] uppercase tracking-[0.1em] text-subtle">Today</div>
+            <div className="mt-1 font-display text-lg font-semibold text-foreground">Operations dashboard</div>
+          </div>
+          <div className="hidden h-9 w-9 items-center justify-center rounded-full bg-primary-soft text-primary sm:flex">
+            <Building2 className="h-4 w-4" />
+          </div>
+        </div>
+
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {metrics.map((m) => (
+            <div key={m.label} className="rounded-md border border-hairline bg-background p-3">
+              <div className="text-[10px] uppercase tracking-[0.1em] text-subtle">{m.label}</div>
+              <div className="mt-1 text-base font-semibold tabular-nums text-foreground">{m.value}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-6 flex h-24 items-end gap-2 rounded-md border border-hairline bg-background p-4">
+          {bars.map((h, i) => (
+            <div key={i} className="flex-1 rounded-sm bg-primary/25" style={{ height: `${h}%` }}>
+              <div className="h-full w-full rounded-sm bg-gradient-to-t from-primary to-primary/40" style={{ height: "60%", marginTop: "40%" }} />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Connected Business Unit chips — hidden on small screens to keep the
+          hero uncluttered on mobile, per the mobile-first spec. */}
+      <div className="pointer-events-none absolute -bottom-6 -left-8 hidden flex-col gap-3 lg:flex">
+        {chips.map((c) => (
+          <div key={c.label} className="pointer-events-auto flex items-center gap-2 rounded-md border border-hairline bg-card px-3 py-2 shadow-[var(--shadow-sm)]">
+            <c.icon className="h-3.5 w-3.5 text-primary" />
+            <span className="text-xs font-medium text-foreground">{c.label}</span>
+          </div>
+        ))}
+      </div>
+      <div className="pointer-events-none absolute -right-4 -top-4 hidden rounded-md border border-gold bg-gold-soft px-3 py-1.5 shadow-[var(--shadow-sm)] lg:block">
+        <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-gold-dark">Live &amp; connected</span>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------- BUSINESS UNIT STRIP ---------------------------------- */
+
+function BusinessUnitStrip() {
+  return (
+    <section id="business-units" className="border-t border-hairline py-24 md:py-32">
       <div className="container-page">
         <SectionHeading
-          eyebrow="Modules"
-          title="Every department, already built in."
-          intro="Not a booking widget with an admin panel bolted on — a complete operations platform, department by department."
+          eyebrow="Business Units"
+          title="Built around the way your business operates."
+          intro="Choose the operations you need today. Connect more as your business grows."
           align="center"
         />
-        <div className="mt-14 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-          {mods.map((m) => (
-            <div
-              key={m.name}
-              className="flex items-center gap-3 border border-hairline bg-card px-4 py-4 transition hover:border-primary/40"
-            >
-              <span className="grid h-9 w-9 shrink-0 place-items-center bg-stone text-primary">
-                <m.icon className="h-4 w-4" />
+        <div className="mt-14 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {BUSINESS_UNITS.map((u) => (
+            <div key={u.name} className="border border-hairline bg-card p-5 transition-colors duration-150 hover:border-primary/40">
+              <span className="grid h-9 w-9 place-items-center rounded-md bg-primary-soft text-primary">
+                <u.icon className="h-4 w-4" />
               </span>
-              <span className="text-sm font-medium">{m.name}</span>
+              <div className="mt-4 text-sm font-semibold text-foreground">{u.name}</div>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-subtle">{u.desc}</p>
             </div>
           ))}
         </div>
@@ -164,46 +277,428 @@ function Modules() {
   );
 }
 
-/* ---------------------------------- WHY ---------------------------------- */
+/* ---------------------------------- STANDALONE OR CONNECTED ---------------------------------- */
+
+function StandaloneOrConnected() {
+  const examples: { label: string; title: string; pages: string[] }[] = [
+    { label: "Standalone Restaurant", title: "Restaurant", pages: ["Restaurant POS", "Menu", "Orders", "Kitchen", "Inventory", "Staff", "Reports"] },
+    { label: "Standalone Spa", title: "Spa", pages: ["Appointments", "Treatments", "Therapists", "Clients", "POS", "Staff", "Reports"] },
+    { label: "Connected Hospitality Operation", title: "Hotel", pages: ["Accommodation", "Restaurant", "Bar", "Spa", "Pool", "Events", "Laundry", "Transport"] },
+  ];
+  return (
+    <section id="platform" className="bg-surface-secondary py-24 md:py-32">
+      <div className="container-page">
+        <SectionHeading eyebrow="Platform" title="Start with one. Connect everything." align="center" />
+        <p className="mx-auto mt-5 max-w-2xl text-center text-[15px] leading-relaxed text-subtle">
+          Hospitality.Core does not force you into a full hotel system. Run a standalone
+          Restaurant POS. Manage a Spa on its own. Operate a Gym independently. Or connect
+          multiple Business Units into one hospitality operation.
+        </p>
+        <div className="mt-14 grid gap-6 lg:grid-cols-3">
+          {examples.map((e) => (
+            <div key={e.label} className="flex h-full flex-col border border-hairline bg-card p-7">
+              <div className="eyebrow">{e.title}</div>
+              <ul className="mt-5 flex-1 space-y-2.5">
+                {e.pages.map((p) => (
+                  <li key={p} className="flex items-center gap-2.5 text-sm text-foreground/85">
+                    <span className="h-1 w-1 shrink-0 rounded-full bg-primary" />
+                    {p}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-6 border-t border-hairline pt-4 text-[13px] font-medium text-subtle">{e.label}</div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-10 text-center text-sm text-subtle">Your system grows with the way you operate.</p>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------- CONNECTED ECOSYSTEM ---------------------------------- */
+
+function ConnectedEcosystem() {
+  const nodes: { icon: LucideIcon; label: string }[] = [
+    { icon: BedDouble, label: "Accommodation" },
+    { icon: UtensilsCrossed, label: "Restaurant" },
+    { icon: Martini, label: "Bar" },
+    { icon: Coffee, label: "Coffee Shop" },
+    { icon: Sparkles, label: "Spa" },
+    { icon: Dumbbell, label: "Gym" },
+    { icon: CalendarRange, label: "Events" },
+    { icon: Shirt, label: "Laundry" },
+    { icon: Waves, label: "Pool" },
+    { icon: Building2, label: "Transport" },
+  ];
+  const radius = 42;
+
+  return (
+    <section className="py-24 md:py-32">
+      <div className="container-page">
+        <SectionHeading
+          eyebrow="One connected system"
+          title="Everything works better when it works together."
+          intro="A guest may book a room, order from the restaurant, visit the bar, use the spa, book an activity and request airport transportation — all during the same stay. Hospitality.Core connects these operations while allowing each Business Unit to operate independently."
+          align="center"
+        />
+
+        <div className="relative mx-auto mt-16 aspect-square w-full max-w-[560px]">
+          <div className="absolute left-1/2 top-1/2 grid h-32 w-32 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-primary/25 bg-primary-soft text-center shadow-[var(--shadow-sm)]">
+            <div>
+              <div className="font-display text-sm font-semibold leading-tight text-primary">
+                Hospitality
+                <br />
+                .Core
+              </div>
+            </div>
+          </div>
+          {nodes.map((n, i) => {
+            const angle = (360 / nodes.length) * i - 90;
+            const rad = (angle * Math.PI) / 180;
+            const x = 50 + radius * Math.cos(rad);
+            const y = 50 + radius * Math.sin(rad);
+            return (
+              <div
+                key={n.label}
+                className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1.5"
+                style={{ left: `${x}%`, top: `${y}%` }}
+              >
+                <div className="grid h-11 w-11 place-items-center rounded-full border border-hairline bg-card text-primary shadow-[var(--shadow-sm)]">
+                  <n.icon className="h-4 w-4" />
+                </div>
+                <span className="whitespace-nowrap text-[11px] font-medium text-subtle">{n.label}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------- MASTER POS ---------------------------------- */
+
+function MasterPOS() {
+  const categories = ["All", "Coffee", "Food", "Bar", "Spa"];
+  const items = [
+    { name: "Cappuccino", price: "KSh 350" },
+    { name: "Club Sandwich", price: "KSh 850" },
+    { name: "House Red, glass", price: "KSh 700" },
+    { name: "60-min Massage", price: "KSh 4,500" },
+    { name: "Fresh Juice", price: "KSh 300" },
+    { name: "Grilled Chicken", price: "KSh 1,200" },
+  ];
+  return (
+    <section className="border-t border-hairline bg-surface-secondary py-24 md:py-32">
+      <div className="container-page">
+        <SectionHeading
+          eyebrow="Master POS"
+          title="Every Business Unit can sell."
+          intro="Hospitality.Core gives each operational Business Unit the tools to sell its own products, services, bookings or activities, while bringing transactions together through one connected payment and reporting layer. Each POS is adapted to the operation — a spa's checkout isn't a restaurant's checkout — but they all run on the same underlying platform."
+          align="center"
+        />
+
+        <div className="mx-auto mt-14 max-w-3xl border border-hairline bg-card shadow-[var(--shadow-sm)]">
+          <div className="flex items-center gap-2 border-b border-hairline p-3">
+            {categories.map((c, i) => (
+              <span key={c} className={`rounded-md px-3 py-1.5 text-xs font-medium ${i === 0 ? "bg-primary text-primary-foreground" : "text-subtle"}`}>
+                {c}
+              </span>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-[1.4fr_1fr]">
+            <div className="grid grid-cols-2 gap-2 p-4 sm:grid-cols-3">
+              {items.map((it) => (
+                <div key={it.name} className="rounded-md border border-hairline bg-background p-3">
+                  <div className="text-xs font-medium text-foreground">{it.name}</div>
+                  <div className="mt-1 text-[11px] text-subtle">{it.price}</div>
+                </div>
+              ))}
+            </div>
+            <div className="border-t border-hairline p-4 sm:border-l sm:border-t-0">
+              <div className="text-[11px] uppercase tracking-[0.1em] text-subtle">Current order</div>
+              <div className="mt-2 space-y-1.5 text-xs text-foreground/85">
+                <div className="flex justify-between">
+                  <span>1× Cappuccino</span>
+                  <span>KSh 350</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>1× Club Sandwich</span>
+                  <span>KSh 850</span>
+                </div>
+              </div>
+              <div className="mt-3 flex items-center justify-between rounded-md bg-primary-wash px-3 py-2">
+                <span className="text-[11px] uppercase tracking-wide text-subtle">Total</span>
+                <span className="text-base font-semibold tabular-nums text-foreground">KSh 1,200</span>
+              </div>
+              <div className="mt-3 inline-flex h-9 w-full items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground">
+                Charge to room
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------- BRANCHES ---------------------------------- */
+
+function Branches() {
+  const branches = [
+    { label: "Branch 01", name: "Baraka Suites Nairobi" },
+    { label: "Branch 02", name: "Baraka Suites Mombasa" },
+    { label: "Branch 03", name: "Baraka Restaurant Kisumu" },
+  ];
+  return (
+    <section className="py-24 md:py-32">
+      <div className="container-page grid gap-14 lg:grid-cols-2 lg:items-center">
+        <div>
+          <SectionHeading
+            eyebrow="Branches"
+            title="One organization. Multiple branches."
+            intro="Manage multiple branches from one organization while keeping each branch's operations, staff, revenue and Business Units properly separated. Choose a branch and work inside its operational context."
+          />
+          <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-subtle">
+            Portfolio-level visibility lets owners understand the whole organization, while
+            branch-level context keeps day-to-day operations focused.
+          </p>
+        </div>
+        <div className="border border-hairline bg-card shadow-[var(--shadow-sm)]">
+          <div className="border-b border-hairline p-5">
+            <div className="text-[11px] uppercase tracking-[0.1em] text-subtle">Your organization</div>
+            <div className="mt-1 font-display text-lg font-semibold text-foreground">Baraka Hospitality Group</div>
+          </div>
+          <div className="divide-y divide-hairline">
+            {branches.map((b) => (
+              <div key={b.label} className="flex items-center justify-between p-5">
+                <div>
+                  <div className="text-[11px] uppercase tracking-[0.08em] text-subtle">{b.label}</div>
+                  <div className="mt-0.5 text-sm font-medium text-foreground">{b.name}</div>
+                </div>
+                <Building2 className="h-4 w-4 text-primary" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------- GUEST EXPERIENCE ---------------------------------- */
+
+function GuestExperience() {
+  const items = ["Room information", "Restaurant", "Bar", "Spa", "Coffee Shop", "Pool & Recreation", "Laundry", "Transportation", "Guest requests", "Notifications"];
+  return (
+    <section className="border-t border-hairline bg-surface-secondary py-24 md:py-32">
+      <div className="container-page">
+        <SectionHeading
+          eyebrow="Guest Portal · when Accommodation is active"
+          title="Connect the guest experience to the operation."
+          intro="When Accommodation is part of your operation, guests can discover and request the services your hospitality business actually offers — without your teams having to manage disconnected systems."
+        />
+        <div className="mt-10 flex flex-wrap gap-2.5">
+          {items.map((it) => (
+            <span key={it} className="rounded-full border border-hairline bg-card px-4 py-2 text-[13px] font-medium text-foreground/85">
+              {it}
+            </span>
+          ))}
+        </div>
+        <p className="mt-8 max-w-2xl text-sm text-subtle">
+          A guest sees only the Business Units your organization actually operates and has
+          activated — a Spa-only business never shows a hotel Guest Portal.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------- OPERATIONS ---------------------------------- */
+
+function Operations() {
+  const groups: { icon: LucideIcon; title: string; items: string[] }[] = [
+    { icon: UserCircle2, title: "Front Desk", items: ["Guests", "Reservations", "Check-in", "Check-out", "Guest requests"] },
+    { icon: UtensilsCrossed, title: "Restaurant", items: ["Orders", "Kitchen", "Tables", "Menu", "POS"] },
+    { icon: Sparkles, title: "Spa", items: ["Appointments", "Therapists", "Treatments", "Clients"] },
+    { icon: BedDouble, title: "Housekeeping", items: ["Rooms", "Tasks", "Assignments", "Status"] },
+    { icon: Users, title: "Management", items: ["Staff", "Attendance", "Leave", "Work allocation"] },
+    { icon: Wallet, title: "Finance", items: ["Payments", "Revenue", "Invoices", "Reports"] },
+  ];
+  return (
+    <section className="py-24 md:py-32">
+      <div className="container-page">
+        <SectionHeading
+          eyebrow="Operations"
+          title="From the front desk to the back office."
+          intro="Hospitality.Core brings operational work into one place — not just dashboards and reports."
+          align="center"
+        />
+        <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {groups.map((g) => (
+            <div key={g.title} className="border border-hairline bg-card p-6">
+              <div className="flex items-center gap-2.5">
+                <g.icon className="h-4 w-4 text-primary" />
+                <div className="text-sm font-semibold text-foreground">{g.title}</div>
+              </div>
+              <ul className="mt-4 space-y-1.5">
+                {g.items.map((it) => (
+                  <li key={it} className="text-[13px] text-subtle">{it}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------- STAFF MANAGEMENT ---------------------------------- */
+
+function StaffManagement() {
+  const items = ["Staff records", "Roles", "Departments", "Business Units", "Shifts", "Clock in / clock out", "Attendance", "Leave", "Work allocation", "Assignments"];
+  return (
+    <section className="border-t border-hairline bg-surface-secondary py-24 md:py-32">
+      <div className="container-page grid gap-14 lg:grid-cols-2 lg:items-center">
+        <div>
+          <SectionHeading
+            eyebrow="Staff"
+            title="Manage people, not just permissions."
+            intro="Hospitality operations depend on people doing specific work at specific times. Hospitality.Core helps managers organize the workforce behind the operation."
+          />
+          <div className="mt-8 border-l-2 border-primary bg-card py-3 pl-5 pr-4">
+            <p className="text-sm leading-relaxed text-foreground/85">
+              <span className="font-semibold text-foreground">Not every staff member needs a system login.</span>{" "}
+              Maintain staff records for everyone working in your operation, while giving system
+              access only to employees who need it.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2.5">
+          {items.map((it) => (
+            <span key={it} className="rounded-full border border-hairline bg-card px-4 py-2 text-[13px] font-medium text-foreground/85">
+              {it}
+            </span>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------- INVENTORY + FINANCE ---------------------------------- */
+
+function InventoryFinance() {
+  const revenueSources = ["Restaurant", "Bar", "Spa", "Coffee Shop", "Accommodation"];
+  return (
+    <section className="py-24 md:py-32">
+      <div className="container-page grid gap-14 lg:grid-cols-2">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <Package className="h-4 w-4 text-primary" />
+            <div className="eyebrow">Inventory &amp; purchasing</div>
+          </div>
+          <h3 className="mt-3 display-md text-foreground">Know what you have. Know what you use.</h3>
+          <p className="mt-4 text-[15px] leading-relaxed text-subtle">
+            Track the products, ingredients, supplies and operational items your Business Units
+            depend on — restaurant ingredients, bar stock, spa products, coffee shop supplies,
+            laundry and pool supplies — with stock movements, suppliers and purchasing all in one
+            place.
+          </p>
+        </div>
+        <div>
+          <div className="flex items-center gap-2.5">
+            <Wallet className="h-4 w-4 text-primary" />
+            <div className="eyebrow">Finance</div>
+          </div>
+          <h3 className="mt-3 display-md text-foreground">Bring the numbers together.</h3>
+          <p className="mt-4 text-[15px] leading-relaxed text-subtle">
+            Sales can happen across different Business Units. Hospitality.Core brings those
+            transactions into one connected view — payments, revenue, invoices, suppliers,
+            accounting and reports.
+          </p>
+          <div className="mt-6 flex flex-wrap items-center gap-2 border border-hairline bg-card p-4">
+            {revenueSources.map((s, i) => (
+              <span key={s} className="flex items-center gap-2 text-[13px] text-subtle">
+                {i > 0 && <span className="text-hairline">+</span>}
+                {s}
+              </span>
+            ))}
+            <ArrowRight className="mx-1 h-3.5 w-3.5 text-primary" />
+            <span className="rounded-md bg-primary-soft px-2.5 py-1 text-[12px] font-semibold text-primary">Unified revenue view</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------- ANALYTICS ---------------------------------- */
+
+function Analytics() {
+  const metrics = ["Revenue", "Orders", "Occupancy", "Bookings", "Appointments", "Memberships", "Staff activity", "Business Unit performance"];
+  const bars = [30, 55, 40, 68, 52, 74];
+  return (
+    <section className="border-t border-hairline bg-surface-secondary py-24 md:py-32">
+      <div className="container-page grid gap-14 lg:grid-cols-2 lg:items-center">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <LineChart className="h-4 w-4 text-primary" />
+            <div className="eyebrow">Analytics</div>
+          </div>
+          <h3 className="mt-3 display-md text-foreground">See what is happening across your operation.</h3>
+          <p className="mt-4 max-w-md text-[15px] leading-relaxed text-subtle">
+            Understand performance at the Business Unit, branch and organization level.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-2">
+            {metrics.map((m) => (
+              <span key={m} className="rounded-full border border-hairline bg-card px-3.5 py-1.5 text-[12px] font-medium text-foreground/80">
+                {m}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="border border-hairline bg-card p-6 shadow-[var(--shadow-sm)]">
+          <div className="flex h-40 items-end gap-3">
+            {bars.map((h, i) => (
+              <div key={i} className="flex-1 rounded-sm" style={{ height: `${h}%`, background: i === bars.length - 1 ? "var(--gold)" : "var(--primary)", opacity: i === bars.length - 1 ? 1 : 0.75 }} />
+            ))}
+          </div>
+          <div className="mt-4 flex items-center justify-between text-[11px] text-subtle">
+            <span>Revenue by Business Unit</span>
+            <span>Last 6 months</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------- WHY HOSPITALITY.CORE ---------------------------------- */
 
 function WhyHospitalityCore() {
   const reasons = [
-    {
-      icon: Lock,
-      title: "Double-booking is structurally impossible",
-      desc: "Not just an application-level check — a database constraint rejects an overlapping reservation before it can ever be saved.",
-    },
-    {
-      icon: ShieldCheck,
-      title: "Every tenant's data is isolated by the database itself",
-      desc: "Row-level security policies enforce tenant isolation at the Postgres level, not just in application code.",
-    },
-    {
-      icon: Smartphone,
-      title: "M-Pesa built in, not bolted on",
-      desc: "Guests and front desk staff can settle a stay via M-Pesa directly, with real-time payment confirmation.",
-    },
-    {
-      icon: Building2,
-      title: "Built for one property or a whole portfolio",
-      desc: "A group with several properties gets one login, cross-property reporting, and per-property data scoping from day one.",
-    },
+    { n: "01", icon: Lock, title: "One connected platform", desc: "Run multiple hospitality operations without stitching together unrelated systems." },
+    { n: "02", icon: ShieldCheck, title: "Modular by design", desc: "Use one Business Unit or combine several. Your platform reflects how your business actually operates." },
+    { n: "03", icon: Building2, title: "Branch-aware", desc: "Manage multiple branches while keeping operational data properly separated." },
+    { n: "04", icon: ClipboardList, title: "Operational, not just administrative", desc: "From orders and appointments to staff assignments and payments, the system is built around the work your teams actually do." },
   ];
   return (
-    <section className="bg-stone/60 py-24 md:py-32">
+    <section className="py-24 md:py-32">
       <div className="container-page">
-        <SectionHeading
-          eyebrow="Why Hospitality Core"
-          title="A few decisions we didn't take shortcuts on."
-          align="center"
-        />
+        <SectionHeading eyebrow="Why Hospitality.Core" title="Built for hospitality complexity." align="center" />
         <div className="mt-14 grid gap-6 sm:grid-cols-2">
           {reasons.map((r) => (
-            <div key={r.title} className="h-full border border-hairline bg-card p-7">
-              <span className="grid h-11 w-11 place-items-center bg-stone text-primary">
-                <r.icon className="h-5 w-5" />
-              </span>
-              <h3 className="mt-6 font-display text-xl">{r.title}</h3>
+            <div key={r.n} className="border border-hairline bg-card p-7">
+              <div className="flex items-center justify-between">
+                <span className="grid h-11 w-11 place-items-center rounded-md bg-primary-soft text-primary">
+                  <r.icon className="h-5 w-5" />
+                </span>
+                <span className="font-display text-3xl text-primary/25">{r.n}</span>
+              </div>
+              <h3 className="mt-6 font-display text-xl font-semibold text-foreground">{r.title}</h3>
               <p className="mt-2 text-sm leading-relaxed text-subtle">{r.desc}</p>
             </div>
           ))}
@@ -217,20 +712,22 @@ function WhyHospitalityCore() {
 
 function HowItWorks() {
   const steps = [
-    { n: "01", title: "Create your account", desc: "Tell us your property name and you're the owner — no sales call required to start." },
-    { n: "02", title: "Set up your property", desc: "Add room types, rooms, staff accounts, and pricing from your own dashboard." },
-    { n: "03", title: "Go live", desc: "Your guest booking site is ready to share the moment you've set up your first room type." },
+    { n: "01", title: "Tell us what you operate.", desc: "Choose the Business Units your organization needs." },
+    { n: "02", title: "Set up your branches.", desc: "Tell us where those operations are located." },
+    { n: "03", title: "Choose your plan.", desc: "Your subscription determines the Business Units and capacity available to your organization." },
+    { n: "04", title: "Configure your operation.", desc: "Set up your menus, treatments, services, staff, inventory, facilities and workflows." },
+    { n: "05", title: "Run your business.", desc: "Operate your hospitality business from one connected platform." },
   ];
   return (
-    <section className="py-24 md:py-32">
+    <section id="how-it-works" className="border-t border-hairline bg-surface-secondary py-24 md:py-32">
       <div className="container-page">
-        <SectionHeading eyebrow="How it works" title="Live in minutes, not months." align="center" />
-        <div className="mt-14 grid gap-8 md:grid-cols-3">
+        <SectionHeading eyebrow="How it works" title="Get started in a few steps." align="center" />
+        <div className="mt-14 grid gap-8 sm:grid-cols-2 lg:grid-cols-5">
           {steps.map((s) => (
             <div key={s.n}>
-              <div className="font-display text-5xl text-primary/30">{s.n}</div>
-              <h3 className="mt-4 font-display text-xl">{s.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-subtle max-w-xs">{s.desc}</p>
+              <div className="font-display text-4xl text-primary/30">{s.n}</div>
+              <h3 className="mt-4 text-[15px] font-semibold text-foreground">{s.title}</h3>
+              <p className="mt-2 text-[13px] leading-relaxed text-subtle">{s.desc}</p>
             </div>
           ))}
         </div>
@@ -239,62 +736,76 @@ function HowItWorks() {
   );
 }
 
-/* ---------------------------------- PLANS ---------------------------------- */
+/* ---------------------------------- PRICING PREVIEW ---------------------------------- */
 
-function Plans() {
+function PricingPreview() {
   const plans = [
-    {
-      name: "Starter",
-      desc: "For a single property getting started with modern operations software.",
-      features: ["Front desk & reservations", "Housekeeping", "Guest booking site", "Email support"],
-    },
-    {
-      name: "Professional",
-      desc: "The full operating system, for a hotel running every department on one platform.",
-      features: ["Everything in Starter", "Kitchen, laundry & security", "Suppliers & accounting", "OTA sync & M-Pesa payments"],
-      popular: true,
-    },
-    {
-      name: "Enterprise",
-      desc: "For groups managing a portfolio of properties.",
-      features: ["Everything in Professional", "Multi-property & central reporting", "Dedicated onboarding"],
-    },
+    { name: "Single Unit", desc: "For businesses starting with one Business Unit.", features: ["One Business Unit", "One branch", "Core operations & POS"] },
+    { name: "Starter", desc: "For growing operations with multiple capabilities.", features: ["A few Business Units", "One branch", "Reporting & staff management"] },
+    { name: "Professional", desc: "For broader hospitality operations and multiple Business Units/branches.", features: ["Multiple Business Units", "Multiple branches", "Portfolio-level reporting"], popular: true },
+    { name: "Enterprise", desc: "For larger, more complex organizations.", features: ["Every Business Unit", "Unlimited branches", "Dedicated onboarding"] },
   ];
   return (
-    <section id="plans" className="bg-ink py-24 text-white md:py-32">
+    <section id="pricing" className="py-24 md:py-32">
       <div className="container-page">
         <SectionHeading
-          eyebrow="Plans"
-          title="Pricing built around your property, not a generic tier."
-          intro="Reach out and we'll size a plan to your property — no per-booking fees, ever."
+          eyebrow="Pricing"
+          title="A plan that fits the way you operate."
+          intro="Whether you run one Business Unit or a broader hospitality operation, choose the capacity that matches your business."
           align="center"
         />
-        <div className="mt-14 grid gap-6 lg:grid-cols-3">
+        <div className="mt-14 grid gap-6 lg:grid-cols-4">
           {plans.map((p) => (
-            <div
-              key={p.name}
-              className={`flex h-full flex-col border p-8 ${
-                p.popular ? "border-primary bg-white/5" : "border-white/10"
-              }`}
-            >
+            <div key={p.name} className={`flex h-full flex-col border p-7 ${p.popular ? "border-primary shadow-[var(--shadow-md)]" : "border-hairline"}`}>
               {p.popular && (
-                <span className="mb-4 inline-flex w-fit bg-primary px-2 py-1 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground">
-                  Most complete
+                <span className="mb-4 inline-flex w-fit rounded-full bg-primary-soft px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest text-primary">
+                  Most chosen
                 </span>
               )}
-              <div className="font-display text-2xl">{p.name}</div>
-              <p className="mt-2 text-sm text-white/60">{p.desc}</p>
-              <ul className="mt-8 flex-1 space-y-3 text-sm">
+              <div className="font-display text-xl font-semibold text-foreground">{p.name}</div>
+              <p className="mt-2 text-[13px] leading-relaxed text-subtle">{p.desc}</p>
+              <ul className="mt-6 flex-1 space-y-2.5">
                 {p.features.map((f) => (
-                  <li key={f} className="flex items-start gap-3 text-white/85">
-                    <ClipboardList className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <li key={f} className="flex items-start gap-2.5 text-[13px] text-foreground/85">
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
                     {f}
                   </li>
                 ))}
               </ul>
-              <Link to="/portal" className="btn-inverse mt-8 justify-center">
-                Get started
-              </Link>
+            </div>
+          ))}
+        </div>
+        <div className="mt-10 flex justify-center">
+          <Link to="/portal" className="btn-primary">
+            Explore plans <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------- TRUST / ABOUT ---------------------------------- */
+
+function Trust() {
+  const points = [
+    { icon: Lock, label: "Secure" },
+    { icon: Building2, label: "Branch-aware" },
+    { icon: ShieldCheck, label: "Role-aware" },
+    { icon: Package, label: "Modular" },
+    { icon: CreditCard, label: "Operational" },
+  ];
+  return (
+    <section id="about" className="border-t border-hairline bg-surface-secondary py-24 md:py-32">
+      <div className="container-page text-center">
+        <p className="mx-auto max-w-2xl font-display text-2xl font-semibold leading-snug text-foreground">
+          Designed to bring hospitality operations into one connected system.
+        </p>
+        <div className="mt-10 flex flex-wrap items-center justify-center gap-x-10 gap-y-4">
+          {points.map((p) => (
+            <div key={p.label} className="flex items-center gap-2 text-sm font-medium text-subtle">
+              <p.icon className="h-4 w-4 text-primary" />
+              {p.label}
             </div>
           ))}
         </div>
@@ -303,26 +814,27 @@ function Plans() {
   );
 }
 
-/* ---------------------------------- CTA ---------------------------------- */
+/* ---------------------------------- FINAL CTA ---------------------------------- */
 
-function CTA() {
+function FinalCTA() {
   return (
     <section className="py-24 md:py-32">
       <div className="container-page">
-        <div className="border border-hairline bg-stone/60 px-8 py-16 text-center md:px-16 md:py-24">
+        <div className="border border-hairline bg-card px-8 py-16 text-center md:px-16 md:py-24">
           <div className="eyebrow">Ready when you are</div>
-          <h2 className="mt-6 display-lg">Run your property on Hospitality Core.</h2>
+          <h2 className="mt-6 display-lg text-foreground">Build the hospitality operation that fits your business.</h2>
           <p className="mx-auto mt-4 max-w-xl text-lg text-subtle">
-            Create your account and set up your first property in minutes.
+            Start with one Business Unit or connect the operations that make your business unique.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link to="/portal" className="btn-primary">
               Get started <ArrowRight className="h-4 w-4" />
             </Link>
-            <Link to="/dashboard-login" className="btn-ghost">
-              Sign in
-            </Link>
+            <a href="#platform" className="btn-ghost">
+              Explore the platform
+            </a>
           </div>
+          <p className="mt-6 text-sm text-subtle">Set up your organization and choose the Business Units you need.</p>
         </div>
       </div>
     </section>
@@ -332,18 +844,79 @@ function CTA() {
 /* ---------------------------------- FOOTER ---------------------------------- */
 
 function MarketingFooter() {
+  const businessUnits = BUSINESS_UNITS.map((u) => u.name);
   return (
     <footer className="bg-ink text-white">
-      <div className="container-page py-16 flex flex-col items-center gap-6 text-center sm:flex-row sm:justify-between sm:text-left">
-        <div className="font-display text-2xl">
-          Hospitality<span className="text-primary">.</span>Core
+      <div className="container-page py-20">
+        <div className="grid gap-12 lg:grid-cols-[1.3fr_1fr_1fr_1fr_1fr]">
+          <div>
+            <div className="font-display text-2xl">
+              Hospitality<span className="text-primary">.</span>Core
+            </div>
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/60">
+              Connected operations for modern hospitality.
+            </p>
+          </div>
+
+          <FooterCol title="Product" links={[
+            ["Platform", "#platform"],
+            ["Business Units", "#business-units"],
+            ["Pricing", "#pricing"],
+            ["How It Works", "#how-it-works"],
+          ]} />
+
+          <div>
+            <div className="eyebrow text-white/60 !text-white/60">Business Units</div>
+            <ul className="mt-6 space-y-3">
+              {businessUnits.slice(0, 5).map((label) => (
+                <li key={label} className="text-[13px] text-white/70">{label}</li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <div className="eyebrow text-white/60 !text-white/60 lg:invisible">More</div>
+            <ul className="mt-6 space-y-3 lg:mt-6">
+              {businessUnits.slice(5).map((label) => (
+                <li key={label} className="text-[13px] text-white/70">{label}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <div className="eyebrow text-white/60 !text-white/60">Account</div>
+            <ul className="mt-6 space-y-3">
+              <li><Link to="/dashboard-login" className="text-[15px] text-white/80 transition hover:text-white">Sign in</Link></li>
+              <li><Link to="/portal" className="text-[15px] text-white/80 transition hover:text-white">Get started</Link></li>
+              <li><a href="#about" className="text-[15px] text-white/80 transition hover:text-white">About</a></li>
+            </ul>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center justify-center gap-6 text-[13px] uppercase tracking-[0.14em] text-white/70">
-          <Link to="/portal" className="link-underline hover:text-white">Get started</Link>
-          <Link to="/dashboard-login" className="link-underline hover:text-white">Staff sign in</Link>
+
+        <div className="mt-16 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-8 text-[13px] text-white/50 sm:flex-row sm:items-center">
+          <div>© {new Date().getFullYear()} Hospitality.Core. All rights reserved.</div>
+          <div className="flex gap-6">
+            <span className="text-white/40">Privacy</span>
+            <span className="text-white/40">Terms</span>
+          </div>
         </div>
-        <div className="text-[13px] text-white/50">© {new Date().getFullYear()} Hospitality Core</div>
       </div>
     </footer>
+  );
+}
+
+function FooterCol({ title, links }: { title: string; links: [string, string][] }) {
+  return (
+    <div>
+      <div className="eyebrow text-white/60 !text-white/60">{title}</div>
+      <ul className="mt-6 space-y-3">
+        {links.map(([label, href]) => (
+          <li key={label}>
+            <a href={href} className="text-[15px] text-white/80 transition hover:text-white">
+              {label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
