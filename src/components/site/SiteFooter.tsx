@@ -46,7 +46,7 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-20 pt-8 border-t border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-[13px] text-white/50">
-          <div>© {new Date().getFullYear()} {propertyName}. Powered by Hospitality Core.</div>
+          <div>© {new Date().getFullYear()} {propertyName}. Powered by Razzo Stay.</div>
         </div>
       </div>
     </footer>

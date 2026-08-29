@@ -84,9 +84,9 @@ const PORTAL_ICON_MAP: Record<string, React.ReactNode> = {
 export const Route = createFileRoute("/account/")({
   head: () => ({
     meta: [
-      { title: "Guest Portal — Hospitality Core" },
+      { title: "Guest Portal — Razzo Stay" },
       { name: "description", content: "Your stay, at a glance." },
-      { property: "og:title", content: "Guest Portal — Hospitality Core" },
+      { property: "og:title", content: "Guest Portal — Razzo Stay" },
       { property: "og:description", content: "Manage your reservation." },
       { name: "robots", content: "noindex" },
     ],

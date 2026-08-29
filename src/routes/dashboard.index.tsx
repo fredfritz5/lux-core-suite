@@ -27,7 +27,7 @@ import type { RoomStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/")({
   head: () => ({
-    meta: [{ title: "Admin — Hospitality Core" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Admin — Razzo Stay" }, { name: "robots", content: "noindex" }],
   }),
   component: () => <AdminPage />,
 });

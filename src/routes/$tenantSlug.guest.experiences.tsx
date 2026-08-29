@@ -16,9 +16,9 @@ import type { FacilityType } from "@/lib/api/types";
 export const Route = createFileRoute("/$tenantSlug/guest/experiences")({
   head: () => ({
     meta: [
-      { title: "Experiences — Hospitality Core" },
+      { title: "Experiences — Razzo Stay" },
       { name: "description", content: "Everything currently on offer at the property." },
-      { property: "og:title", content: "Experiences — Hospitality Core" },
+      { property: "og:title", content: "Experiences — Razzo Stay" },
     ],
   }),
   component: ExperiencesPage,

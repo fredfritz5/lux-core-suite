@@ -31,9 +31,9 @@ import type { Facility, FacilityType } from "@/lib/api/types";
 export const Route = createFileRoute("/$tenantSlug/guest/")({
   head: () => ({
     meta: [
-      { title: "Hospitality Core — Book Direct" },
+      { title: "Razzo Stay — Book Direct" },
       { name: "description", content: "Real-time availability, direct booking, and considered service." },
-      { property: "og:title", content: "Hospitality Core — Book Direct" },
+      { property: "og:title", content: "Razzo Stay — Book Direct" },
       { property: "og:description", content: "One platform for reservations, dining, spa, and experiences." },
     ],
   }),
@@ -60,7 +60,7 @@ function Hero() {
   const bookHref: string = `/${tenantSlug}/guest/book`;
   const roomsHref: string = `/${tenantSlug}/guest/rooms`;
   const properties = useQuery({ queryKey: ["public", "properties"], queryFn: listPublicProperties });
-  const propertyName = properties.data?.[0]?.name ?? "Hospitality Core";
+  const propertyName = properties.data?.[0]?.name ?? "Razzo Stay";
   const hero = useQuery({ queryKey: ["public-cms", "hero"], queryFn: getPublicHero });
   const heroPhotos = useQuery({ queryKey: ["public-media", "HERO"], queryFn: () => listPublicMedia({ category: "HERO" }) });
   const heroImage = heroPhotos.data?.[0] ? mediaUrl(heroPhotos.data[0]) : heroLobby;
@@ -131,7 +131,7 @@ function Intro() {
         </div>
         <div className="text-subtle text-lg leading-relaxed">
           <p>
-            Hospitality Core is a direct-booking platform — real-time availability, no third-party
+            Razzo Stay is a direct-booking platform — real-time availability, no third-party
             commission, and a team that actually runs the property, not a marketplace listing.
           </p>
           <Link to={experiencesHref} className="mt-8 inline-flex items-center gap-3 text-primary text-sm tracking-[0.14em] uppercase link-underline">

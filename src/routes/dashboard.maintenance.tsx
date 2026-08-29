@@ -34,7 +34,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { MaintenanceCategory, MaintenancePriority, MaintenanceStatus, MaintenanceTask } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/maintenance")({
-  head: () => ({ meta: [{ title: "Maintenance — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Maintenance — Razzo Stay" }, { name: "robots", content: "noindex" }] }),
   component: () => <MaintenancePage />,
 });
 

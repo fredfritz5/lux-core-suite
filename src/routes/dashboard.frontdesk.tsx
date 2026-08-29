@@ -36,7 +36,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { IdType, Reservation, Room, RoomStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/frontdesk")({
-  head: () => ({ meta: [{ title: "Front Desk — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Front Desk — Razzo Stay" }, { name: "robots", content: "noindex" }] }),
   component: () => <FrontDeskPage />,
 });
 

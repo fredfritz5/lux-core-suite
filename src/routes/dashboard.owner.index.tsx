@@ -11,7 +11,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
 
 export const Route = createFileRoute("/dashboard/owner/")({
-  head: () => ({ meta: [{ title: "Owner Portfolio — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Owner Portfolio — Razzo Stay" }, { name: "robots", content: "noindex" }] }),
   component: OwnerPage,
 });
 

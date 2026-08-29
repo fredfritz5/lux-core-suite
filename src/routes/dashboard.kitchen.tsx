@@ -73,7 +73,7 @@ interface KitchenSearch {
 // here with ?tableId=... so seating a walk-in actually leads somewhere —
 // the Phase 2 Restaurant audit's exact "dead end" finding otherwise.
 export const Route = createFileRoute("/dashboard/kitchen")({
-  head: () => ({ meta: [{ title: "Kitchen — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Kitchen — Razzo Stay" }, { name: "robots", content: "noindex" }] }),
   validateSearch: (search: Record<string, unknown>): KitchenSearch => ({
     tableId: typeof search.tableId === "string" ? search.tableId : undefined,
     reservationId: typeof search.reservationId === "string" ? search.reservationId : undefined,

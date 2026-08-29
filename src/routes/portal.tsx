@@ -14,8 +14,8 @@ import { ApiError } from "@/lib/api/client";
 export const Route = createFileRoute("/portal")({
   head: () => ({
     meta: [
-      { title: "Create your account — Hospitality Core" },
-      { name: "description", content: "Set up your business on Hospitality Core." },
+      { title: "Create your account — Razzo Stay" },
+      { name: "description", content: "Set up your business on Razzo Stay." },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -207,7 +207,7 @@ function SignupPage() {
         <img src={heroLobby} alt="" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-br from-black/60 to-black/30" />
         <div className="absolute inset-0 p-16 flex flex-col justify-between text-white">
-          <Link to="/" className="font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</Link>
+          <Link to="/" className="font-display text-2xl">Razzo <span className="text-primary">Stay</span></Link>
           <div className="max-w-md">
             <div className="eyebrow !text-white/70">Get started</div>
             <h1 className="display-lg mt-4">Every part of your operation, on one platform.</h1>
@@ -221,7 +221,7 @@ function SignupPage() {
 
       <div className="bg-background flex items-center justify-center p-8">
         <div className="w-full max-w-md">
-          <div className="lg:hidden mb-8 font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</div>
+          <div className="lg:hidden mb-8 font-display text-2xl">Razzo <span className="text-primary">Stay</span></div>
 
           <div className="flex items-center gap-2 mb-8">
             {STEPS.map((s, i) => (

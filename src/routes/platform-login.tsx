@@ -13,7 +13,7 @@ export const Route = createFileRoute("/platform-login")({
   },
   head: () => ({
     meta: [
-      { title: "Platform Sign In — Hospitality Core" },
+      { title: "Platform Sign In — Razzo Stay" },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -47,7 +47,7 @@ function SuperAdminLogin() {
         <img src={heroAerial} alt="" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-br from-black/70 to-black/40" />
         <div className="absolute inset-0 p-16 flex flex-col justify-between text-white">
-          <span className="font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</span>
+          <span className="font-display text-2xl">Razzo <span className="text-primary">Stay</span></span>
           <div className="max-w-md">
             <div className="eyebrow !text-white/70">Platform Console</div>
             <h1 className="display-lg mt-4">Every property, one view.</h1>
@@ -58,7 +58,7 @@ function SuperAdminLogin() {
 
       <div className="bg-background flex items-center justify-center p-8">
         <div className="w-full max-w-md">
-          <div className="lg:hidden mb-8 font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</div>
+          <div className="lg:hidden mb-8 font-display text-2xl">Razzo <span className="text-primary">Stay</span></div>
           <div className="eyebrow">Platform Access</div>
           <h2 className="display-md mt-3">Super Admin.</h2>
           <p className="mt-3 text-subtle">Separate from staff and guest sign-in.</p>

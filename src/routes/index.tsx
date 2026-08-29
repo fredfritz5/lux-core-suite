@@ -31,13 +31,13 @@ import { SectionHeading } from "@/components/site/SectionHeading";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Hospitality.Core — One Platform for Every Part of Your Hospitality Business" },
+      { title: "Razzo Stay — One Platform for Every Part of Your Hospitality Business" },
       {
         name: "description",
         content:
-          "Hospitality.Core brings accommodation, dining, wellness, events, recreation, transport and day-to-day operations into one connected system — whether you run one Business Unit or an entire hospitality operation.",
+          "Razzo Stay brings accommodation, dining, wellness, events, recreation, transport and day-to-day operations into one connected system — whether you run one Business Unit or an entire hospitality operation.",
       },
-      { property: "og:title", content: "Hospitality.Core — Hospitality Operations, Connected" },
+      { property: "og:title", content: "Razzo Stay — Hospitality Operations, Connected" },
       {
         property: "og:description",
         content: "Start with what you need. Add more as your business grows.",
@@ -105,7 +105,7 @@ function MarketingHeader() {
     <header className="sticky top-0 z-50 border-b border-hairline bg-background/90 backdrop-blur-md">
       <div className="container-page flex h-20 items-center justify-between">
         <Link to="/" className="font-display text-2xl tracking-tight text-foreground">
-          Hospitality<span className="text-primary">.</span>Core
+          Razzo <span className="text-primary">Stay</span>
         </Link>
         <nav className="hidden items-center gap-8 lg:flex">
           {NAV_LINKS.map((n) => (
@@ -162,7 +162,7 @@ function Hero() {
             Every part of your hospitality business.
           </h1>
           <p className="mt-8 max-w-xl text-[17px] leading-relaxed text-subtle">
-            Hospitality.Core brings your accommodation, dining, wellness, events, recreation,
+            Razzo Stay brings your accommodation, dining, wellness, events, recreation,
             transport and day-to-day operations into one connected system — whether you run one
             Business Unit or an entire hospitality operation.
           </p>
@@ -290,7 +290,7 @@ function StandaloneOrConnected() {
       <div className="container-page">
         <SectionHeading eyebrow="Platform" title="Start with one. Connect everything." align="center" />
         <p className="mx-auto mt-5 max-w-2xl text-center text-[15px] leading-relaxed text-subtle">
-          Hospitality.Core does not force you into a full hotel system. Run a standalone
+          Razzo Stay does not force you into a full hotel system. Run a standalone
           Restaurant POS. Manage a Spa on its own. Operate a Gym independently. Or connect
           multiple Business Units into one hospitality operation.
         </p>
@@ -339,7 +339,7 @@ function ConnectedEcosystem() {
         <SectionHeading
           eyebrow="One connected system"
           title="Everything works better when it works together."
-          intro="A guest may book a room, order from the restaurant, visit the bar, use the spa, book an activity and request airport transportation — all during the same stay. Hospitality.Core connects these operations while allowing each Business Unit to operate independently."
+          intro="A guest may book a room, order from the restaurant, visit the bar, use the spa, book an activity and request airport transportation — all during the same stay. Razzo Stay connects these operations while allowing each Business Unit to operate independently."
           align="center"
         />
 
@@ -395,7 +395,7 @@ function MasterPOS() {
         <SectionHeading
           eyebrow="Master POS"
           title="Every Business Unit can sell."
-          intro="Hospitality.Core gives each operational Business Unit the tools to sell its own products, services, bookings or activities, while bringing transactions together through one connected payment and reporting layer. Each POS is adapted to the operation — a spa's checkout isn't a restaurant's checkout — but they all run on the same underlying platform."
+          intro="Razzo Stay gives each operational Business Unit the tools to sell its own products, services, bookings or activities, while bringing transactions together through one connected payment and reporting layer. Each POS is adapted to the operation — a spa's checkout isn't a restaurant's checkout — but they all run on the same underlying platform."
           align="center"
         />
 
@@ -532,7 +532,7 @@ function Operations() {
         <SectionHeading
           eyebrow="Operations"
           title="From the front desk to the back office."
-          intro="Hospitality.Core brings operational work into one place — not just dashboards and reports."
+          intro="Razzo Stay brings operational work into one place — not just dashboards and reports."
           align="center"
         />
         <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -566,7 +566,7 @@ function StaffManagement() {
           <SectionHeading
             eyebrow="Staff"
             title="Manage people, not just permissions."
-            intro="Hospitality operations depend on people doing specific work at specific times. Hospitality.Core helps managers organize the workforce behind the operation."
+            intro="Hospitality operations depend on people doing specific work at specific times. Razzo Stay helps managers organize the workforce behind the operation."
           />
           <div className="mt-8 border-l-2 border-primary bg-card py-3 pl-5 pr-4">
             <p className="text-sm leading-relaxed text-foreground/85">
@@ -615,7 +615,7 @@ function InventoryFinance() {
           </div>
           <h3 className="mt-3 display-md text-foreground">Bring the numbers together.</h3>
           <p className="mt-4 text-[15px] leading-relaxed text-subtle">
-            Sales can happen across different Business Units. Hospitality.Core brings those
+            Sales can happen across different Business Units. Razzo Stay brings those
             transactions into one connected view — payments, revenue, invoices, suppliers,
             accounting and reports.
           </p>
@@ -688,7 +688,7 @@ function WhyHospitalityCore() {
   return (
     <section className="py-24 md:py-32">
       <div className="container-page">
-        <SectionHeading eyebrow="Why Hospitality.Core" title="Built for hospitality complexity." align="center" />
+        <SectionHeading eyebrow="Why Razzo Stay" title="Built for hospitality complexity." align="center" />
         <div className="mt-14 grid gap-6 sm:grid-cols-2">
           {reasons.map((r) => (
             <div key={r.n} className="border border-hairline bg-card p-7">
@@ -851,7 +851,7 @@ function MarketingFooter() {
         <div className="grid gap-12 lg:grid-cols-[1.3fr_1fr_1fr_1fr_1fr]">
           <div>
             <div className="font-display text-2xl">
-              Hospitality<span className="text-primary">.</span>Core
+              Razzo <span className="text-primary">Stay</span>
             </div>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/60">
               Connected operations for modern hospitality.
@@ -893,7 +893,7 @@ function MarketingFooter() {
         </div>
 
         <div className="mt-16 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-8 text-[13px] text-white/50 sm:flex-row sm:items-center">
-          <div>© {new Date().getFullYear()} Hospitality.Core. All rights reserved.</div>
+          <div>© {new Date().getFullYear()} Razzo Stay. All rights reserved.</div>
           <div className="flex gap-6">
             <span className="text-white/40">Privacy</span>
             <span className="text-white/40">Terms</span>

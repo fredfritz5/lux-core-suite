@@ -11,9 +11,9 @@ import heroLobby from "@/assets/hero-lobby.jpg";
 export const Route = createFileRoute("/$tenantSlug/guest/contact")({
   head: () => ({
     meta: [
-      { title: "Contact — Hospitality Core" },
+      { title: "Contact — Razzo Stay" },
       { name: "description", content: "Reach the property directly." },
-      { property: "og:title", content: "Contact — Hospitality Core" },
+      { property: "og:title", content: "Contact — Razzo Stay" },
     ],
   }),
   component: ContactPage,

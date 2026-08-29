@@ -27,7 +27,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { AutomationRule } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/automation")({
-  head: () => ({ meta: [{ title: "Automation — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Automation — Razzo Stay" }, { name: "robots", content: "noindex" }] }),
   component: AutomationPage,
 });
 

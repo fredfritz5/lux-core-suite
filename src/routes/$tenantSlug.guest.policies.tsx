@@ -10,7 +10,7 @@ import heroLobby from "@/assets/hero-lobby.jpg";
 export const Route = createFileRoute("/$tenantSlug/guest/policies")({
   head: () => ({
     meta: [
-      { title: "Policies — Hospitality Core" },
+      { title: "Policies — Razzo Stay" },
       { name: "description", content: "Check-in, cancellation, and house policies." },
     ],
   }),

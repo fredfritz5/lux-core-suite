@@ -11,7 +11,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { GuestRequestQueueItem, GuestRequestSource } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/guest-requests")({
-  head: () => ({ meta: [{ title: "Guest Requests — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Guest Requests — Razzo Stay" }, { name: "robots", content: "noindex" }] }),
   component: () => <GuestRequestsPage />,
 });
 

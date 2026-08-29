@@ -108,7 +108,11 @@ export function OpsShell({
         >
           <div className="p-8">
             <Link to="/" className="font-sans text-lg font-semibold tracking-tight">
-              {brand}<span className="text-primary">.</span>Core
+              {brand === "Hospitality" ? (
+                <>Razzo <span className="text-primary">Stay</span></>
+              ) : (
+                <>{brand}<span className="text-primary">.</span>Core</>
+              )}
             </Link>
             <div className={`mt-1 text-[11px] tracking-[0.1em] uppercase ${isDark ? "text-white/50" : "text-subtle"}`}>{role}</div>
           </div>

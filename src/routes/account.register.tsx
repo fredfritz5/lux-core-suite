@@ -12,7 +12,7 @@ interface RegisterSearch {
 
 export const Route = createFileRoute("/account/register")({
   head: () => ({
-    meta: [{ title: "Activate Your Account — Hospitality Core" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Activate Your Account — Razzo Stay" }, { name: "robots", content: "noindex" }],
   }),
   validateSearch: (search: Record<string, unknown>): RegisterSearch => ({
     phone: typeof search.phone === "string" ? search.phone : "",
@@ -53,7 +53,7 @@ function GuestRegisterPage() {
         <img src={roomSuite} alt="" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-br from-black/60 to-black/30" />
         <div className="absolute inset-0 p-16 flex flex-col justify-between text-white">
-          <Link to="/" className="font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</Link>
+          <Link to="/" className="font-display text-2xl">Razzo <span className="text-primary">Stay</span></Link>
           <div className="max-w-md">
             <div className="eyebrow !text-white/70">Guest Portal</div>
             <h1 className="display-lg mt-4">Manage your stay online.</h1>
@@ -64,7 +64,7 @@ function GuestRegisterPage() {
 
       <div className="bg-background flex items-center justify-center p-8">
         <div className="w-full max-w-md">
-          <div className="lg:hidden mb-8 font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</div>
+          <div className="lg:hidden mb-8 font-display text-2xl">Razzo <span className="text-primary">Stay</span></div>
           <div className="eyebrow">Activate Account</div>
           <h2 className="display-md mt-3">Almost there.</h2>
           <p className="mt-3 text-subtle">Booked with us before? Set a password to manage your stays from here on.</p>

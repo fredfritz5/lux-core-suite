@@ -32,7 +32,7 @@ import { roleLabel } from "@/lib/format";
 import type { ShiftAttendanceStatus, ShiftPeriod, StaffShift } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/staff")({
-  head: () => ({ meta: [{ title: "Staff — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Staff — Razzo Stay" }, { name: "robots", content: "noindex" }] }),
   component: () => <StaffPage />,
 });
 

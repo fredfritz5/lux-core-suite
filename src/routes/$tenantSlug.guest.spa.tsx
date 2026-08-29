@@ -5,9 +5,9 @@ import spa from "@/assets/spa.jpg";
 export const Route = createFileRoute("/$tenantSlug/guest/spa")({
   head: () => ({
     meta: [
-      { title: "The Spa — Hospitality Core" },
+      { title: "The Spa — Razzo Stay" },
       { name: "description", content: "A quiet space set aside for rest." },
-      { property: "og:title", content: "The Spa — Hospitality Core" },
+      { property: "og:title", content: "The Spa — Razzo Stay" },
     ],
   }),
   component: SpaPage,

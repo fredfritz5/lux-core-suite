@@ -9,9 +9,9 @@ import { ApiError } from "@/lib/api/client";
 export const Route = createFileRoute("/dashboard-login")({
   head: () => ({
     meta: [
-      { title: "Staff Sign In — Hospitality Core" },
-      { name: "description", content: "Staff access to the Hospitality Core operations platform." },
-      { property: "og:title", content: "Staff Sign In — Hospitality Core" },
+      { title: "Staff Sign In — Razzo Stay" },
+      { name: "description", content: "Staff access to the Razzo Stay operations platform." },
+      { property: "og:title", content: "Staff Sign In — Razzo Stay" },
       { property: "og:description", content: "Operations. Housekeeping. Front desk." },
     ],
   }),
@@ -43,7 +43,7 @@ function StaffLogin() {
         <img src={heroLobby} alt="" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-br from-black/60 to-black/30" />
         <div className="absolute inset-0 p-16 flex flex-col justify-between text-white">
-          <Link to="/" className="font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</Link>
+          <Link to="/" className="font-display text-2xl">Razzo <span className="text-primary">Stay</span></Link>
           <div className="max-w-md">
             <div className="eyebrow !text-white/70">Operations Platform</div>
             <h1 className="display-lg mt-4">Sign in to your station.</h1>
@@ -54,7 +54,7 @@ function StaffLogin() {
 
       <div className="bg-background flex items-center justify-center p-8">
         <div className="w-full max-w-md">
-          <div className="lg:hidden mb-8 font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</div>
+          <div className="lg:hidden mb-8 font-display text-2xl">Razzo <span className="text-primary">Stay</span></div>
           <div className="eyebrow">Staff Access</div>
           <h2 className="display-md mt-3">Welcome back.</h2>
           <p className="mt-3 text-subtle">Please sign in with your operational credentials.</p>

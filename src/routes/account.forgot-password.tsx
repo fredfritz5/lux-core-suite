@@ -7,7 +7,7 @@ import { useGuestRequestPasswordReset } from "@/hooks/use-guest-auth";
 export const Route = createFileRoute("/account/forgot-password")({
   head: () => ({
     meta: [
-      { title: "Reset your password — Hospitality Core" },
+      { title: "Reset your password — Razzo Stay" },
       { name: "description", content: "Reset your guest portal password." },
       { name: "robots", content: "noindex" },
     ],
@@ -34,7 +34,7 @@ function ForgotPasswordPage() {
         <img src={roomSuite} alt="" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-br from-black/60 to-black/30" />
         <div className="absolute inset-0 p-16 flex flex-col justify-between text-white">
-          <Link to="/" className="font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</Link>
+          <Link to="/" className="font-display text-2xl">Razzo <span className="text-primary">Stay</span></Link>
           <div className="max-w-md">
             <div className="eyebrow !text-white/70">Guest Portal</div>
             <h1 className="display-lg mt-4">Locked out? Not for long.</h1>
@@ -45,7 +45,7 @@ function ForgotPasswordPage() {
 
       <div className="bg-background flex items-center justify-center p-8">
         <div className="w-full max-w-md">
-          <div className="lg:hidden mb-8 font-display text-2xl">Hospitality<span className="text-primary">.</span>Core</div>
+          <div className="lg:hidden mb-8 font-display text-2xl">Razzo <span className="text-primary">Stay</span></div>
           <div className="eyebrow">Guest Access</div>
           <h2 className="display-md mt-3">Reset your password.</h2>
 

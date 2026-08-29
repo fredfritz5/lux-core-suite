@@ -21,7 +21,7 @@ interface RoomsSearch {
 export const Route = createFileRoute("/$tenantSlug/guest/rooms")({
   head: () => ({
     meta: [
-      { title: "Rooms & Suites — Hospitality Core" },
+      { title: "Rooms & Suites — Razzo Stay" },
       { name: "description", content: "Real-time availability, booked directly with the property." },
     ],
   }),

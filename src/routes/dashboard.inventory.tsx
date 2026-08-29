@@ -51,7 +51,7 @@ const MOVEMENT_TYPE_LABELS: Record<InventoryMovement["type"], string> = {
 };
 
 export const Route = createFileRoute("/dashboard/inventory")({
-  head: () => ({ meta: [{ title: "Inventory — Hospitality Core" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Inventory — Razzo Stay" }, { name: "robots", content: "noindex" }] }),
   component: () => <InventoryPage />,
 });
 
