@@ -106,6 +106,7 @@ import { Route as DashboardSpaReportsRouteImport } from './routes/dashboard.spa.
 import { Route as DashboardSpaPackagesRouteImport } from './routes/dashboard.spa.packages'
 import { Route as DashboardSpaAppointmentsRouteImport } from './routes/dashboard.spa.appointments'
 import { Route as DashboardRestaurantTablesRouteImport } from './routes/dashboard.restaurant.tables'
+import { Route as DashboardRestaurantStaffRouteImport } from './routes/dashboard.restaurant.staff'
 import { Route as DashboardRestaurantSettingsRouteImport } from './routes/dashboard.restaurant.settings'
 import { Route as DashboardRestaurantReservationsRouteImport } from './routes/dashboard.restaurant.reservations'
 import { Route as DashboardRestaurantReportsRouteImport } from './routes/dashboard.restaurant.reports'
@@ -113,6 +114,8 @@ import { Route as DashboardRestaurantRecipesRouteImport } from './routes/dashboa
 import { Route as DashboardRestaurantPromotionsRouteImport } from './routes/dashboard.restaurant.promotions'
 import { Route as DashboardRestaurantMenuCategoriesRouteImport } from './routes/dashboard.restaurant.menu-categories'
 import { Route as DashboardRestaurantMenuRouteImport } from './routes/dashboard.restaurant.menu'
+import { Route as DashboardRestaurantInventoryRouteImport } from './routes/dashboard.restaurant.inventory'
+import { Route as DashboardRestaurantFinanceRouteImport } from './routes/dashboard.restaurant.finance'
 import { Route as DashboardRestaurantDiningAreasRouteImport } from './routes/dashboard.restaurant.dining-areas'
 import { Route as DashboardPoolRecreationSettingsRouteImport } from './routes/dashboard.pool-recreation.settings'
 import { Route as DashboardPoolRecreationReportsRouteImport } from './routes/dashboard.pool-recreation.reports'
@@ -685,6 +688,12 @@ const DashboardRestaurantTablesRoute =
     path: '/tables',
     getParentRoute: () => DashboardRestaurantRoute,
   } as any)
+const DashboardRestaurantStaffRoute =
+  DashboardRestaurantStaffRouteImport.update({
+    id: '/staff',
+    path: '/staff',
+    getParentRoute: () => DashboardRestaurantRoute,
+  } as any)
 const DashboardRestaurantSettingsRoute =
   DashboardRestaurantSettingsRouteImport.update({
     id: '/settings',
@@ -726,6 +735,18 @@ const DashboardRestaurantMenuRoute = DashboardRestaurantMenuRouteImport.update({
   path: '/menu',
   getParentRoute: () => DashboardRestaurantRoute,
 } as any)
+const DashboardRestaurantInventoryRoute =
+  DashboardRestaurantInventoryRouteImport.update({
+    id: '/inventory',
+    path: '/inventory',
+    getParentRoute: () => DashboardRestaurantRoute,
+  } as any)
+const DashboardRestaurantFinanceRoute =
+  DashboardRestaurantFinanceRouteImport.update({
+    id: '/finance',
+    path: '/finance',
+    getParentRoute: () => DashboardRestaurantRoute,
+  } as any)
 const DashboardRestaurantDiningAreasRoute =
   DashboardRestaurantDiningAreasRouteImport.update({
     id: '/dining-areas',
@@ -1229,6 +1250,8 @@ export interface FileRoutesByFullPath {
   '/dashboard/pool-recreation/reports': typeof DashboardPoolRecreationReportsRoute
   '/dashboard/pool-recreation/settings': typeof DashboardPoolRecreationSettingsRoute
   '/dashboard/restaurant/dining-areas': typeof DashboardRestaurantDiningAreasRoute
+  '/dashboard/restaurant/finance': typeof DashboardRestaurantFinanceRoute
+  '/dashboard/restaurant/inventory': typeof DashboardRestaurantInventoryRoute
   '/dashboard/restaurant/menu': typeof DashboardRestaurantMenuRoute
   '/dashboard/restaurant/menu-categories': typeof DashboardRestaurantMenuCategoriesRoute
   '/dashboard/restaurant/promotions': typeof DashboardRestaurantPromotionsRoute
@@ -1236,6 +1259,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/restaurant/reports': typeof DashboardRestaurantReportsRoute
   '/dashboard/restaurant/reservations': typeof DashboardRestaurantReservationsRoute
   '/dashboard/restaurant/settings': typeof DashboardRestaurantSettingsRoute
+  '/dashboard/restaurant/staff': typeof DashboardRestaurantStaffRoute
   '/dashboard/restaurant/tables': typeof DashboardRestaurantTablesRoute
   '/dashboard/spa/appointments': typeof DashboardSpaAppointmentsRoute
   '/dashboard/spa/packages': typeof DashboardSpaPackagesRoute
@@ -1387,6 +1411,8 @@ export interface FileRoutesByTo {
   '/dashboard/pool-recreation/reports': typeof DashboardPoolRecreationReportsRoute
   '/dashboard/pool-recreation/settings': typeof DashboardPoolRecreationSettingsRoute
   '/dashboard/restaurant/dining-areas': typeof DashboardRestaurantDiningAreasRoute
+  '/dashboard/restaurant/finance': typeof DashboardRestaurantFinanceRoute
+  '/dashboard/restaurant/inventory': typeof DashboardRestaurantInventoryRoute
   '/dashboard/restaurant/menu': typeof DashboardRestaurantMenuRoute
   '/dashboard/restaurant/menu-categories': typeof DashboardRestaurantMenuCategoriesRoute
   '/dashboard/restaurant/promotions': typeof DashboardRestaurantPromotionsRoute
@@ -1394,6 +1420,7 @@ export interface FileRoutesByTo {
   '/dashboard/restaurant/reports': typeof DashboardRestaurantReportsRoute
   '/dashboard/restaurant/reservations': typeof DashboardRestaurantReservationsRoute
   '/dashboard/restaurant/settings': typeof DashboardRestaurantSettingsRoute
+  '/dashboard/restaurant/staff': typeof DashboardRestaurantStaffRoute
   '/dashboard/restaurant/tables': typeof DashboardRestaurantTablesRoute
   '/dashboard/spa/appointments': typeof DashboardSpaAppointmentsRoute
   '/dashboard/spa/packages': typeof DashboardSpaPackagesRoute
@@ -1560,6 +1587,8 @@ export interface FileRoutesById {
   '/dashboard/pool-recreation/reports': typeof DashboardPoolRecreationReportsRoute
   '/dashboard/pool-recreation/settings': typeof DashboardPoolRecreationSettingsRoute
   '/dashboard/restaurant/dining-areas': typeof DashboardRestaurantDiningAreasRoute
+  '/dashboard/restaurant/finance': typeof DashboardRestaurantFinanceRoute
+  '/dashboard/restaurant/inventory': typeof DashboardRestaurantInventoryRoute
   '/dashboard/restaurant/menu': typeof DashboardRestaurantMenuRoute
   '/dashboard/restaurant/menu-categories': typeof DashboardRestaurantMenuCategoriesRoute
   '/dashboard/restaurant/promotions': typeof DashboardRestaurantPromotionsRoute
@@ -1567,6 +1596,7 @@ export interface FileRoutesById {
   '/dashboard/restaurant/reports': typeof DashboardRestaurantReportsRoute
   '/dashboard/restaurant/reservations': typeof DashboardRestaurantReservationsRoute
   '/dashboard/restaurant/settings': typeof DashboardRestaurantSettingsRoute
+  '/dashboard/restaurant/staff': typeof DashboardRestaurantStaffRoute
   '/dashboard/restaurant/tables': typeof DashboardRestaurantTablesRoute
   '/dashboard/spa/appointments': typeof DashboardSpaAppointmentsRoute
   '/dashboard/spa/packages': typeof DashboardSpaPackagesRoute
@@ -1734,6 +1764,8 @@ export interface FileRouteTypes {
     | '/dashboard/pool-recreation/reports'
     | '/dashboard/pool-recreation/settings'
     | '/dashboard/restaurant/dining-areas'
+    | '/dashboard/restaurant/finance'
+    | '/dashboard/restaurant/inventory'
     | '/dashboard/restaurant/menu'
     | '/dashboard/restaurant/menu-categories'
     | '/dashboard/restaurant/promotions'
@@ -1741,6 +1773,7 @@ export interface FileRouteTypes {
     | '/dashboard/restaurant/reports'
     | '/dashboard/restaurant/reservations'
     | '/dashboard/restaurant/settings'
+    | '/dashboard/restaurant/staff'
     | '/dashboard/restaurant/tables'
     | '/dashboard/spa/appointments'
     | '/dashboard/spa/packages'
@@ -1892,6 +1925,8 @@ export interface FileRouteTypes {
     | '/dashboard/pool-recreation/reports'
     | '/dashboard/pool-recreation/settings'
     | '/dashboard/restaurant/dining-areas'
+    | '/dashboard/restaurant/finance'
+    | '/dashboard/restaurant/inventory'
     | '/dashboard/restaurant/menu'
     | '/dashboard/restaurant/menu-categories'
     | '/dashboard/restaurant/promotions'
@@ -1899,6 +1934,7 @@ export interface FileRouteTypes {
     | '/dashboard/restaurant/reports'
     | '/dashboard/restaurant/reservations'
     | '/dashboard/restaurant/settings'
+    | '/dashboard/restaurant/staff'
     | '/dashboard/restaurant/tables'
     | '/dashboard/spa/appointments'
     | '/dashboard/spa/packages'
@@ -2064,6 +2100,8 @@ export interface FileRouteTypes {
     | '/dashboard/pool-recreation/reports'
     | '/dashboard/pool-recreation/settings'
     | '/dashboard/restaurant/dining-areas'
+    | '/dashboard/restaurant/finance'
+    | '/dashboard/restaurant/inventory'
     | '/dashboard/restaurant/menu'
     | '/dashboard/restaurant/menu-categories'
     | '/dashboard/restaurant/promotions'
@@ -2071,6 +2109,7 @@ export interface FileRouteTypes {
     | '/dashboard/restaurant/reports'
     | '/dashboard/restaurant/reservations'
     | '/dashboard/restaurant/settings'
+    | '/dashboard/restaurant/staff'
     | '/dashboard/restaurant/tables'
     | '/dashboard/spa/appointments'
     | '/dashboard/spa/packages'
@@ -2794,6 +2833,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRestaurantTablesRouteImport
       parentRoute: typeof DashboardRestaurantRoute
     }
+    '/dashboard/restaurant/staff': {
+      id: '/dashboard/restaurant/staff'
+      path: '/staff'
+      fullPath: '/dashboard/restaurant/staff'
+      preLoaderRoute: typeof DashboardRestaurantStaffRouteImport
+      parentRoute: typeof DashboardRestaurantRoute
+    }
     '/dashboard/restaurant/settings': {
       id: '/dashboard/restaurant/settings'
       path: '/settings'
@@ -2841,6 +2887,20 @@ declare module '@tanstack/react-router' {
       path: '/menu'
       fullPath: '/dashboard/restaurant/menu'
       preLoaderRoute: typeof DashboardRestaurantMenuRouteImport
+      parentRoute: typeof DashboardRestaurantRoute
+    }
+    '/dashboard/restaurant/inventory': {
+      id: '/dashboard/restaurant/inventory'
+      path: '/inventory'
+      fullPath: '/dashboard/restaurant/inventory'
+      preLoaderRoute: typeof DashboardRestaurantInventoryRouteImport
+      parentRoute: typeof DashboardRestaurantRoute
+    }
+    '/dashboard/restaurant/finance': {
+      id: '/dashboard/restaurant/finance'
+      path: '/finance'
+      fullPath: '/dashboard/restaurant/finance'
+      preLoaderRoute: typeof DashboardRestaurantFinanceRouteImport
       parentRoute: typeof DashboardRestaurantRoute
     }
     '/dashboard/restaurant/dining-areas': {
@@ -3550,6 +3610,8 @@ const DashboardPoolRecreationRouteWithChildren =
 
 interface DashboardRestaurantRouteChildren {
   DashboardRestaurantDiningAreasRoute: typeof DashboardRestaurantDiningAreasRoute
+  DashboardRestaurantFinanceRoute: typeof DashboardRestaurantFinanceRoute
+  DashboardRestaurantInventoryRoute: typeof DashboardRestaurantInventoryRoute
   DashboardRestaurantMenuRoute: typeof DashboardRestaurantMenuRoute
   DashboardRestaurantMenuCategoriesRoute: typeof DashboardRestaurantMenuCategoriesRoute
   DashboardRestaurantPromotionsRoute: typeof DashboardRestaurantPromotionsRoute
@@ -3557,12 +3619,15 @@ interface DashboardRestaurantRouteChildren {
   DashboardRestaurantReportsRoute: typeof DashboardRestaurantReportsRoute
   DashboardRestaurantReservationsRoute: typeof DashboardRestaurantReservationsRoute
   DashboardRestaurantSettingsRoute: typeof DashboardRestaurantSettingsRoute
+  DashboardRestaurantStaffRoute: typeof DashboardRestaurantStaffRoute
   DashboardRestaurantTablesRoute: typeof DashboardRestaurantTablesRoute
   DashboardRestaurantIndexRoute: typeof DashboardRestaurantIndexRoute
 }
 
 const DashboardRestaurantRouteChildren: DashboardRestaurantRouteChildren = {
   DashboardRestaurantDiningAreasRoute: DashboardRestaurantDiningAreasRoute,
+  DashboardRestaurantFinanceRoute: DashboardRestaurantFinanceRoute,
+  DashboardRestaurantInventoryRoute: DashboardRestaurantInventoryRoute,
   DashboardRestaurantMenuRoute: DashboardRestaurantMenuRoute,
   DashboardRestaurantMenuCategoriesRoute:
     DashboardRestaurantMenuCategoriesRoute,
@@ -3571,6 +3636,7 @@ const DashboardRestaurantRouteChildren: DashboardRestaurantRouteChildren = {
   DashboardRestaurantReportsRoute: DashboardRestaurantReportsRoute,
   DashboardRestaurantReservationsRoute: DashboardRestaurantReservationsRoute,
   DashboardRestaurantSettingsRoute: DashboardRestaurantSettingsRoute,
+  DashboardRestaurantStaffRoute: DashboardRestaurantStaffRoute,
   DashboardRestaurantTablesRoute: DashboardRestaurantTablesRoute,
   DashboardRestaurantIndexRoute: DashboardRestaurantIndexRoute,
 }

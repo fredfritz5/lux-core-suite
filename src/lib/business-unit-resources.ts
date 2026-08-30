@@ -22,15 +22,22 @@ import { RESOURCES, type Resource } from "@/lib/api/permissions";
 // rewiring every requirePermission() call site across ~10 Business
 // Units — a genuinely separate, larger piece of work, not attempted in
 // this pass.
+// Keys here are each Business Unit's real businessUnitId (its
+// BusinessUnitDefinition.id — the exact string stored on
+// Payment.businessUnitId/InventoryItem.businessUnitId/etc, snake_case
+// for the multi-word units), NOT the camelCase prefix the permission
+// catalog happens to use for that same unit's resource keys — those are
+// two independent naming choices that only coincide for the
+// single-word units (restaurant, spa, gym, bar, transportation).
 const BUSINESS_UNIT_PREFIXES: Record<string, string> = {
   restaurant: "restaurant.",
   spa: "spa.",
   gym: "gym.",
   bar: "bar.",
-  "conference-events": "conferenceEvents.",
-  "coffee-shop": "coffeeShop.",
-  "laundry-services": "laundryServices.",
-  "pool-recreation": "poolRecreation.",
+  conference_events: "conferenceEvents.",
+  coffee_shop: "coffeeShop.",
+  laundry_services: "laundryServices.",
+  pool_recreation: "poolRecreation.",
   transportation: "transportation.",
 };
 

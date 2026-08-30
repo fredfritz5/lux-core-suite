@@ -50,6 +50,15 @@ export const restaurantBusinessUnit: BusinessUnitDefinition = {
     { label: "Reservations", to: "/dashboard/restaurant/reservations", icon: "CalendarCheck", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.reservations.view" },
     { label: "Promotions", to: "/dashboard/restaurant/promotions", icon: "Tags", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.promotions.view" },
     { label: "Reports", to: "/dashboard/restaurant/reports", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
+    // EPIC1 gap-closure (user feedback, 2026-08-30) — Restaurant's own
+    // Inventory/Staff+Leave+Permissions/Finance+Suppliers pages, same
+    // shared-panel pattern as Accommodation's (see accommodation.ts's
+    // own comments on each). Distinct from the cross-BU rollups at
+    // /dashboard/inventory, /dashboard/staff, /dashboard/finance,
+    // /dashboard/suppliers, /dashboard/permissions (all kept, unchanged).
+    { label: "Inventory", to: "/dashboard/restaurant/inventory", icon: "Boxes", section: "Business Units", roles: ["OWNER", "GM", "KITCHEN", "ACCOUNTING"], resource: "inventory_report" },
+    { label: "Staff", to: "/dashboard/restaurant/staff", icon: "Users", section: "Business Units", roles: ["OWNER", "GM"], resource: "staff" },
+    { label: "Finance", to: "/dashboard/restaurant/finance", icon: "PiggyBank", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "accounting" },
     { label: "Settings", to: "/dashboard/restaurant/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [
