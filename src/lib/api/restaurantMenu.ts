@@ -104,3 +104,24 @@ export function updateKitchenStation(id: string, input: Partial<{ name: string; 
 export function deleteKitchenStation(id: string) {
   return api.delete<void>(`/kitchen-stations/${id}`);
 }
+
+// Gap-closure — the flat, cross-order production queue for one station
+// (e.g. a wall-mounted Grill display), distinct from the Kanban board's
+// per-order-status view: a cook at one station wants just their own
+// tickets, not every item in every open order.
+export interface KitchenStationQueueItem {
+  orderItemId: string;
+  itemName: string;
+  variantName: string | null;
+  quantity: number;
+  orderId: string;
+  orderStatus: string;
+  orderType: string;
+  tableName: string | null;
+  guestName: string;
+  orderedAt: string;
+}
+
+export function getKitchenStationQueue(stationId: string) {
+  return api.get<KitchenStationQueueItem[]>(`/kitchen-stations/${stationId}/queue`);
+}

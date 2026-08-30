@@ -47,3 +47,58 @@ export async function deleteKitchenStation(tenantId: string, id: string, context
     return tx.kitchenStation.delete({ where: { id } });
   });
 }
+
+// The actual "make station data useful" feature — stationId/stationName
+// were already real, snapshotted-per-line fields (see KitchenOrderItem's
+// own schema comment), but nothing ever read them back grouped by
+// station; a cook at the Grill had no way to see just their own queue
+// without scanning every open order. This is that read: every
+// not-yet-ready, not-voided line currently snapshotted to one station,
+// across every order still in active production (PENDING/PREPARING —
+// READY/DELIVERED/PAID/VOIDED/CANCELLED lines are no longer "to do"),
+// oldest first so a cook naturally works front-to-back. Combo lines are
+// deliberately excluded (see the schema comment this function's own
+// comment continues from) — a combo can span several stations, so
+// routing the whole line to just one would be wrong; only plain
+// menu-item lines have a single station.
+export async function getKitchenStationQueue(tenantId: string, stationId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const station = await tx.kitchenStation.findUniqueOrThrow({ where: { id: stationId }, select: { propertyId: true } });
+    assertPropertyContextMatch(station.propertyId, contextPropertyId);
+
+    const items = await tx.kitchenOrderItem.findMany({
+      where: {
+        stationId,
+        voidedAt: null,
+        kitchenOrder: { status: { in: ["PENDING", "PREPARING"] } },
+      },
+      include: {
+        menuItem: { select: { name: true } },
+        kitchenOrder: {
+          select: {
+            id: true,
+            status: true,
+            orderType: true,
+            guestName: true,
+            createdAt: true,
+            restaurantTable: { select: { name: true } },
+          },
+        },
+      },
+      orderBy: { kitchenOrder: { createdAt: "asc" } },
+    });
+
+    return items.map((item) => ({
+      orderItemId: item.id,
+      itemName: item.menuItem?.name ?? "Item",
+      variantName: item.variantName,
+      quantity: item.quantity,
+      orderId: item.kitchenOrder.id,
+      orderStatus: item.kitchenOrder.status,
+      orderType: item.kitchenOrder.orderType,
+      tableName: item.kitchenOrder.restaurantTable?.name ?? null,
+      guestName: item.kitchenOrder.guestName,
+      orderedAt: item.kitchenOrder.createdAt,
+    }));
+  });
+}

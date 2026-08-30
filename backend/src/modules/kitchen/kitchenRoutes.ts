@@ -57,7 +57,7 @@ import {
 } from "./kitchenService.js";
 import { env } from "../../config/env.js";
 import { InvalidKitchenOrderTransitionError } from "./kitchenOrderStateMachine.js";
-import { listKitchenStations, createKitchenStation, updateKitchenStation, deleteKitchenStation } from "./kitchenStationService.js";
+import { listKitchenStations, createKitchenStation, updateKitchenStation, deleteKitchenStation, getKitchenStationQueue } from "./kitchenStationService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission, requireAnyPermission } from "../permissions/permissionMiddleware.js";
@@ -141,6 +141,27 @@ router.delete(
     try {
       await deleteKitchenStation(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
       res.status(204).end();
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Station not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+// Restaurant Business Unit Program gap-closure — station data (see
+// KitchenOrderItem.stationId's own schema comment) was already real but
+// nothing ever read it back grouped by station; this is the kitchen
+// display a cook at one station actually uses.
+router.get(
+  "/kitchen-stations/:id/queue",
+  requireAuth,
+  attachPropertyContext,
+  asyncHandler(async (req, res) => {
+    try {
+      res.json(await getKitchenStationQueue(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId));
     } catch (error) {
       if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Station not found" });

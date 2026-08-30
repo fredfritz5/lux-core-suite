@@ -46,7 +46,7 @@ import {
   voidKitchenOrder,
   voidOrderItem,
 } from "@/lib/api/kitchen";
-import { listKitchenStations } from "@/lib/api/restaurantMenu";
+import { getKitchenStationQueue, listKitchenStations } from "@/lib/api/restaurantMenu";
 import { listTableReservations } from "@/lib/api/restaurantReservations";
 import { listProperties, listRooms } from "@/lib/api/tenants";
 import { listDiningAreas, listTables } from "@/lib/api/restaurant";
@@ -178,6 +178,7 @@ function KitchenPage() {
               </SelectContent>
             </Select>
           )}
+          {stationFilter && <StationDisplayDialog stationId={stationFilter} stationName={allStations.find((s) => s.id === stationFilter)?.name ?? "Station"} />}
           <NewOrderDialog propertyId={filterPropertyId} initialTableId={tableId} initialReservationId={reservationId} onCreated={invalidateOrders} />
         </div>
       </div>
@@ -208,6 +209,7 @@ function KitchenPage() {
                       staff={staff.data ?? []}
                       menuItems={menuItems.data ?? []}
                       mergeCandidates={all.filter((c) => c.id !== o.id && !["PAID", "VOIDED", "CANCELLED"].includes(c.status))}
+                      stationFilter={stationFilter}
                       onAssign={(assignedToStaffId) => doAssign.mutate({ id: o.id, assignedToStaffId })}
                       onStartPreparing={col.key === "PENDING" && !o.isOnHold ? () => doStartPreparing.mutate(o.id) : undefined}
                       onMarkReady={col.key === "PREPARING" ? () => doMarkReady.mutate(o.id) : undefined}
@@ -280,6 +282,57 @@ function KitchenPage() {
   );
 }
 
+// A focused, single-station production queue — for a wall-mounted expo/
+// station display, not another way to browse the whole Kanban board.
+// Flat list of individual lines (not whole order cards), oldest first,
+// large enough to read from a few feet away. Auto-refreshes on its own
+// short interval since a kitchen display should never need a manual
+// reload mid-service.
+function StationDisplayDialog({ stationId, stationName }: { stationId: string; stationName: string }) {
+  const [open, setOpen] = useState(false);
+  const queue = useQuery({
+    queryKey: ["kitchen-station-queue", stationId],
+    queryFn: () => getKitchenStationQueue(stationId),
+    enabled: open,
+    refetchInterval: open ? 10_000 : false,
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger className="btn-ghost text-xs">Station display</DialogTrigger>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="font-sans">{stationName} · queue</DialogTitle>
+        </DialogHeader>
+        {queue.isLoading ? (
+          <div className="grid h-32 place-items-center">
+            <Loader2 className="h-5 w-5 animate-spin text-subtle" />
+          </div>
+        ) : (queue.data ?? []).length === 0 ? (
+          <p className="p-6 text-center text-sm text-subtle">Nothing waiting on this station right now.</p>
+        ) : (
+          <ul className="divide-y divide-hairline max-h-[60vh] overflow-y-auto">
+            {(queue.data ?? []).map((item) => (
+              <li key={item.orderItemId} className="py-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-base font-semibold">
+                    {item.quantity}× {item.itemName}
+                    {item.variantName && <span className="font-normal text-subtle"> ({item.variantName})</span>}
+                  </span>
+                  <span className="shrink-0 text-[10px] uppercase tracking-wide text-subtle">{item.orderStatus}</span>
+                </div>
+                <div className="mt-0.5 text-xs text-subtle">
+                  {item.tableName ? `Table ${item.tableName}` : item.orderType.replace(/_/g, " ")} · {item.guestName}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 const UNASSIGNED_LABEL = "Unassigned";
 
 // One order card in the Kanban board. Fetches its own balance (only once
@@ -294,6 +347,7 @@ function OrderCard({
   staff,
   menuItems,
   mergeCandidates,
+  stationFilter,
   onAssign,
   onStartPreparing,
   onMarkReady,
@@ -306,6 +360,12 @@ function OrderCard({
   staff: { id: string; fullName: string }[];
   menuItems: MenuItem[];
   mergeCandidates: KitchenOrder[];
+  // Which kitchen station the board is currently filtered to, if any —
+  // an order can still show here because ONE of its lines matches (see
+  // the board's own filter above OrderCard), but a cook viewing "just my
+  // station" needs the OTHER lines in the same order visually
+  // de-emphasized rather than looking identical to their own.
+  stationFilter?: string;
   onAssign: (staffId: string | null) => void;
   onStartPreparing?: () => void;
   onMarkReady?: () => void;
@@ -522,6 +582,12 @@ function OrderCard({
         return (
           <ul className="mt-2 space-y-0.5 text-[11px] text-subtle">
             {(order.items ?? []).map((item) => {
+              // A combo can span several stations (never snapshotted to
+              // one itself — see KitchenOrderItem.stationId's own schema
+              // comment), so it's never dimmed by a station filter; a
+              // plain line dims when the board is filtered to a station
+              // this specific line doesn't belong to.
+              const dimmed = !item.comboId && Boolean(stationFilter) && item.stationId !== stationFilter;
               if (item.comboId) {
                 const parts = (item.comboSelections ?? []).map((s) => s.itemName).join(", ");
                 return (
@@ -540,12 +606,17 @@ function OrderCard({
               }
               const opts = (item.options ?? []).map((op) => op.name).join(", ");
               return (
-                <li key={item.id} className={`flex items-center justify-between gap-1.5 ${item.voidedAt ? "line-through opacity-50" : ""}`}>
+                <li
+                  key={item.id}
+                  className={`flex items-center justify-between gap-1.5 ${item.voidedAt ? "line-through opacity-50" : ""} ${dimmed ? "opacity-40" : ""}`}
+                >
                   <span>
                     {item.quantity}× {item.menuItem?.name}
                     {item.variantName && <span> ({item.variantName})</span>}
                     {opts && <span> ({opts})</span>}
-                    {item.stationName && <span className="ml-1 text-primary/80">· {item.stationName}</span>}
+                    {item.stationName && (
+                      <span className={dimmed ? "ml-1 text-subtle" : "ml-1 font-medium text-primary"}>· {item.stationName}</span>
+                    )}
                   </span>
                   {canVoidLines && !item.voidedAt && (
                     <button onClick={() => doVoidItem.mutate(item.id)} className="shrink-0 text-destructive hover:underline" title="Void this line">
