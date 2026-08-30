@@ -544,7 +544,7 @@ function NewItemDialog({ onCreated }: { onCreated: () => void }) {
   const { filterPropertyId } = usePropertyContext();
 
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: open });
-  const suppliers = useQuery({ queryKey: ["suppliers"], queryFn: listSuppliers, enabled: open });
+  const suppliers = useQuery({ queryKey: ["suppliers"], queryFn: () => listSuppliers(), enabled: open });
 
   const create = useMutation({
     mutationFn: () =>

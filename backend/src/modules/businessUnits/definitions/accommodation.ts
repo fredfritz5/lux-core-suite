@@ -58,6 +58,11 @@ export const accommodationBusinessUnit: BusinessUnitDefinition = {
     // .businessUnitId-scoped), distinct from the cross-BU rollup at
     // /dashboard/finance (kept, unchanged).
     { label: "Finance", to: "/dashboard/accommodation/finance", icon: "PiggyBank", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "accounting" },
+    // EPIC1 gap-closure (user feedback, 2026-08-30) — Accommodation's
+    // first dedicated, date-range Reports page (see reportingService
+    // .getAccommodationSalesReport's own comment), same "Reports" role/
+    // resource shape every other Business Unit's own Reports entry uses.
+    { label: "Reports", to: "/dashboard/accommodation/reports", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
   ],
   resources: [
     { key: "reservations", label: "Reservations", tier: "manage" },

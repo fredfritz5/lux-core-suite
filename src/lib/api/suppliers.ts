@@ -1,11 +1,17 @@
 import { api } from "./client";
 import type { PurchaseOrder, Supplier, SupplierCategory } from "./types";
 
-export function listSuppliers() {
-  return api.get<Supplier[]>("/suppliers");
+export function listSuppliers(businessUnitId?: string) {
+  return api.get<Supplier[]>(businessUnitId ? `/suppliers?businessUnitId=${businessUnitId}` : "/suppliers");
 }
 
-export function createSupplier(input: { name: string; phone?: string; email?: string; category: SupplierCategory }) {
+export function createSupplier(input: {
+  name: string;
+  phone?: string;
+  email?: string;
+  category: SupplierCategory;
+  businessUnitId?: string;
+}) {
   return api.post<Supplier>("/suppliers", input);
 }
 

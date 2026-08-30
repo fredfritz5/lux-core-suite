@@ -4,6 +4,17 @@ import { api } from "./client";
 // (backend/src/modules/permissions/permissionCatalog.ts) — it's the same
 // fixed set, just duplicated here since the frontend has no way to import
 // backend TypeScript directly.
+//
+// EPIC1 gap-closure (user feedback, 2026-08-30) — this list had drifted
+// badly behind the backend's real catalog: every dot-namespaced
+// Business-Unit resource added since Restaurant/EPIC 2 Phase 1
+// (restaurant.*, spa.*, gym.*, bar.*, coffeeShop.*, conferenceEvents.*,
+// laundryServices.*, poolRecreation.*, transportation.* — ~140 keys) was
+// missing here, so the Staff Permissions page could never actually grant
+// or revoke any of them even though nav items and backend routes already
+// gate on them. Brought back in sync so "staff permissions per Business
+// Unit" (see BusinessUnitPermissionsPanel.tsx) has a real catalog to
+// filter from.
 export const RESOURCES = [
   "accounting",
   "automation",
@@ -39,11 +50,119 @@ export const RESOURCES = [
   "staff",
   "staff_activity",
   "suppliers",
+  "restaurant.dashboard.view",
+  "restaurant.diningAreas.view",
+  "restaurant.diningAreas.manage",
+  "restaurant.tables.view",
+  "restaurant.tables.manage",
+  "restaurant.menu.view",
+  "restaurant.menu.manage",
+  "restaurant.recipes.view",
+  "restaurant.recipes.manage",
+  "restaurant.reservations.view",
+  "restaurant.reservations.manage",
+  "restaurant.promotions.view",
+  "restaurant.promotions.manage",
+  "restaurant.pos.void",
+  "restaurant.pos.refund",
+  "restaurant.pos.discount",
+  "spa.dashboard.view",
+  "spa.treatments.view",
+  "spa.treatments.manage",
+  "spa.treatmentRooms.view",
+  "spa.treatmentRooms.manage",
+  "spa.therapists.view",
+  "spa.therapists.manage",
+  "spa.packages.view",
+  "spa.packages.manage",
+  "spa.appointments.view",
+  "spa.appointments.manage",
+  "spa.retail.view",
+  "spa.retail.manage",
+  "gym.dashboard.view",
+  "gym.plans.view",
+  "gym.plans.manage",
+  "gym.members.view",
+  "gym.members.manage",
+  "gym.trainers.view",
+  "gym.trainers.manage",
+  "gym.fitnessAreas.view",
+  "gym.fitnessAreas.manage",
+  "gym.equipment.view",
+  "gym.equipment.manage",
+  "gym.classes.view",
+  "gym.classes.manage",
+  "gym.attendance.view",
+  "gym.attendance.manage",
+  "gym.personalTraining.view",
+  "gym.personalTraining.manage",
+  "gym.retail.view",
+  "gym.retail.manage",
+  "conferenceEvents.dashboard.view",
+  "conferenceEvents.venues.view",
+  "conferenceEvents.venues.manage",
+  "conferenceEvents.bookings.view",
+  "conferenceEvents.bookings.manage",
+  "coffeeShop.dashboard.view",
+  "coffeeShop.counters.view",
+  "coffeeShop.counters.manage",
+  "coffeeShop.seatingAreas.view",
+  "coffeeShop.seatingAreas.manage",
+  "coffeeShop.menu.view",
+  "coffeeShop.menu.manage",
+  "coffeeShop.modifiers.view",
+  "coffeeShop.modifiers.manage",
+  "coffeeShop.orders.view",
+  "coffeeShop.orders.manage",
+  "coffeeShop.pos.void",
+  "coffeeShop.pos.refund",
+  "coffeeShop.pos.discount",
+  "bar.dashboard.view",
+  "bar.areas.view",
+  "bar.areas.manage",
+  "bar.seating.view",
+  "bar.seating.manage",
+  "bar.drinks.view",
+  "bar.drinks.manage",
+  "bar.modifiers.view",
+  "bar.modifiers.manage",
+  "bar.orders.view",
+  "bar.orders.manage",
+  "bar.pos.void",
+  "bar.pos.refund",
+  "bar.pos.discount",
+  "laundryServices.dashboard.view",
+  "laundryServices.services.view",
+  "laundryServices.services.manage",
+  "laundryServices.orders.view",
+  "laundryServices.orders.manage",
+  "poolRecreation.dashboard.view",
+  "poolRecreation.areas.view",
+  "poolRecreation.areas.manage",
+  "poolRecreation.activities.view",
+  "poolRecreation.activities.manage",
+  "poolRecreation.instructors.view",
+  "poolRecreation.instructors.manage",
+  "poolRecreation.rentals.view",
+  "poolRecreation.rentals.manage",
+  "poolRecreation.bookings.view",
+  "poolRecreation.bookings.manage",
+  "transportation.dashboard.view",
+  "transportation.vehicles.view",
+  "transportation.vehicles.manage",
+  "transportation.drivers.view",
+  "transportation.drivers.manage",
+  "transportation.services.view",
+  "transportation.services.manage",
+  "transportation.locations.view",
+  "transportation.locations.manage",
+  "transportation.bookings.view",
+  "transportation.bookings.manage",
 ] as const;
 
 export type Resource = (typeof RESOURCES)[number];
 
-export const RESOURCE_LABELS: Record<Resource, string> = {
+const FLAT_RESOURCE_LABELS: Record<string, string> = {
   accounting: "Accounting",
   automation: "Automation rules",
   business_units_manage: "Business Units — install & configure",
@@ -79,6 +198,43 @@ export const RESOURCE_LABELS: Record<Resource, string> = {
   staff_activity: "Staff activity log",
   suppliers: "Suppliers",
 };
+
+// Dot-namespaced Business Unit resources (restaurant.menu.view, etc.)
+// are auto-labeled from their own segments instead of ~140 hand-written
+// strings — "<Business Unit> — <Area> (<tier>)". A camelCase segment
+// like diningAreas/treatmentRooms/fitnessAreas splits into title-cased
+// words; the handful of irregular Business Unit names (coffeeShop,
+// conferenceEvents, poolRecreation, laundryServices) get an explicit
+// display name since a plain camelCase split would read worse ("Coffee
+// Shop" not "CoffeeShop").
+const BUSINESS_UNIT_DISPLAY_NAMES: Record<string, string> = {
+  restaurant: "Restaurant",
+  spa: "Spa",
+  gym: "Gym",
+  bar: "Bar",
+  coffeeShop: "Coffee Shop",
+  conferenceEvents: "Conference & Events",
+  laundryServices: "Laundry Services",
+  poolRecreation: "Pool & Recreation",
+  transportation: "Transportation",
+};
+
+function splitCamelCase(segment: string): string {
+  return segment
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/^./, (c) => c.toUpperCase());
+}
+
+function labelForResource(resource: string): string {
+  if (!resource.includes(".")) return FLAT_RESOURCE_LABELS[resource] ?? resource;
+  const [unit, area, tier] = resource.split(".");
+  const unitName = BUSINESS_UNIT_DISPLAY_NAMES[unit] ?? splitCamelCase(unit);
+  return `${unitName} — ${splitCamelCase(area)} (${tier})`;
+}
+
+export const RESOURCE_LABELS: Record<Resource, string> = Object.fromEntries(
+  RESOURCES.map((resource) => [resource, labelForResource(resource)]),
+) as Record<Resource, string>;
 
 export type PermissionRole = "GM" | "FRONT_DESK" | "HOUSEKEEPING" | "KITCHEN" | "LAUNDRY" | "SECURITY" | "ACCOUNTING";
 

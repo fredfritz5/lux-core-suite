@@ -49,7 +49,7 @@ function SuppliersPage() {
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 
-  const suppliers = useQuery({ queryKey: ["suppliers"], queryFn: listSuppliers, enabled: isReady });
+  const suppliers = useQuery({ queryKey: ["suppliers"], queryFn: () => listSuppliers(), enabled: isReady });
   const purchaseOrders = useQuery({
     queryKey: ["purchase-orders", filterPropertyId],
     queryFn: () => listPurchaseOrders(filterPropertyId),
@@ -254,7 +254,7 @@ function NewPurchaseOrderDialog({
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
 
-  const suppliers = useQuery({ queryKey: ["suppliers"], queryFn: listSuppliers, enabled: open });
+  const suppliers = useQuery({ queryKey: ["suppliers"], queryFn: () => listSuppliers(), enabled: open });
   const options = (suppliers.data ?? []).filter((s) => supplierIds.includes(s.id));
 
   const create = useMutation({

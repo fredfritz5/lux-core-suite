@@ -4,13 +4,19 @@ import { assertValidPurchaseOrderTransition } from "./purchaseOrderStateMachine.
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { recordMovement } from "../inventory/inventoryService.js";
 
-export async function listSuppliers(tenantId: string) {
-  return withTenant(tenantId, (tx) => tx.supplier.findMany({ orderBy: { name: "asc" } }));
+export async function listSuppliers(tenantId: string, businessUnitId?: string) {
+  return withTenant(tenantId, (tx) => tx.supplier.findMany({ where: { businessUnitId }, orderBy: { name: "asc" } }));
 }
 
 export async function createSupplier(
   tenantId: string,
-  input: { name: string; phone?: string; email?: string; category: "FOOD" | "LINEN" | "MAINTENANCE" | "OTHER" },
+  input: {
+    name: string;
+    phone?: string;
+    email?: string;
+    category: "FOOD" | "LINEN" | "MAINTENANCE" | "OTHER";
+    businessUnitId?: string;
+  },
 ) {
   return withTenant(tenantId, (tx) => tx.supplier.create({ data: { tenantId, ...input } }));
 }

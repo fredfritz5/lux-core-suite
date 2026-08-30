@@ -34,7 +34,8 @@ router.get(
   requireAuth,
   requirePermission("suppliers"),
   asyncHandler(async (req, res) => {
-    res.json(await listSuppliers(req.auth!.tenantId));
+    const businessUnitId = typeof req.query.businessUnitId === "string" ? req.query.businessUnitId : undefined;
+    res.json(await listSuppliers(req.auth!.tenantId, businessUnitId));
   }),
 );
 
@@ -43,6 +44,7 @@ const createSupplierSchema = z.object({
   phone: z.string().optional(),
   email: z.string().email().optional(),
   category: z.enum(["FOOD", "LINEN", "MAINTENANCE", "OTHER"]).default("OTHER"),
+  businessUnitId: z.string().optional(),
 });
 
 router.post(

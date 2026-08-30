@@ -5,6 +5,36 @@ export function getDashboardReport(propertyId?: string) {
   return api.get<DashboardReport>(propertyId ? `/reports/dashboard?propertyId=${propertyId}` : "/reports/dashboard");
 }
 
+// EPIC1 gap-closure (user feedback, 2026-08-30) — Accommodation's first
+// dedicated, date-range report (getDashboardReport above is the fixed
+// "today"/"last 30 days" Overview widget). Accrual room-type/source
+// breakdowns and occupancy/ADR/RevPAR, cash-basis totalSales/refunds/
+// payment methods — see reportingService.getAccommodationSalesReport's
+// own comment for why those two are expected to differ.
+export interface AccommodationSalesReport {
+  from: string;
+  to: string;
+  totalSales: number;
+  totalDiscounts: number;
+  totalRefunds: number;
+  bookingsCount: number;
+  earnedReservationsCount: number;
+  cancelledCount: number;
+  noShowCount: number;
+  nightsSold: number;
+  occupancy: number;
+  adr: number;
+  revpar: number;
+  paymentMethods: { method: string; amount: number }[];
+  salesByRoomType: { name: string; amount: number }[];
+  salesBySource: { source: string; amount: number }[];
+}
+
+export function getAccommodationSalesReport(input: { from: string; to: string }) {
+  const params = new URLSearchParams({ from: input.from, to: input.to });
+  return api.get<AccommodationSalesReport>(`/reports/accommodation/sales?${params.toString()}`);
+}
+
 // EPIC 1 gap-closure — Restaurant's first dedicated report.
 export interface RestaurantSalesReport {
   from: string;

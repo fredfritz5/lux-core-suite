@@ -1941,6 +1941,15 @@ model Supplier {
   phone     String?
   email     String?
   category  SupplierCategory @default(OTHER)
+  // EPIC1 gap-closure (user feedback, 2026-08-30) — same nullable, no-FK
+  // pattern as Expense/PurchaseOrder.businessUnitId: which Business
+  // Unit's own Suppliers page this vendor was added from. Deliberately
+  // not a hard boundary — a PurchaseOrder or InventoryItem can still
+  // reference any Supplier regardless of this field, since one real-world
+  // vendor (e.g. a produce wholesaler) may genuinely supply more than one
+  // unit. Existing suppliers stay NULL, visible only on the tenant-wide
+  // Suppliers rollup.
+  businessUnitId String?
   createdAt DateTime         @default(now())
 
   tenant         Tenant          @relation(fields: [tenantId], references: [id])

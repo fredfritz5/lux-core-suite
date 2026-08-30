@@ -480,7 +480,7 @@ function NewItemDialog({ businessUnitId, onCreated }: { businessUnitId: string; 
   const [supplierId, setSupplierId] = useState("");
   const { filterPropertyId } = usePropertyContext();
 
-  const suppliers = useQuery({ queryKey: ["suppliers"], queryFn: listSuppliers, enabled: open });
+  const suppliers = useQuery({ queryKey: ["suppliers"], queryFn: () => listSuppliers(), enabled: open });
 
   const create = useMutation({
     mutationFn: () =>

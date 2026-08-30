@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
+import { nightsBetween } from "../../shared/billing/charges.js";
 
 interface RevenueByDayRow {
   day: Date;
@@ -877,6 +878,92 @@ export async function getDashboardReport(tenantId: string, propertyId?: string) 
         source: row.source,
         count: row._count._all,
       })),
+    };
+  });
+}
+
+// EPIC1 gap-closure (user feedback, 2026-08-30) — Accommodation's first
+// dedicated, date-range Reports page (getDashboardReport above is a
+// fixed "today"/"last 30 days" Overview widget, not a caller-chosen
+// range). Same shape and discipline as getRestaurantSalesReport: revenue/
+// discounts/refunds/payment methods read off Payment (businessUnitId =
+// "accommodation"), everything else off Reservation directly — nothing
+// stored redundantly. Room-type/source breakdowns and occupancy/ADR/
+// RevPAR are accrual (CHECKED_IN/CHECKED_OUT reservations that overlap
+// the range, same philosophy as accountingService.getRevenueByDepartment),
+// not the cash-basis Payment total, so the two are expected to differ —
+// shown as separate numbers rather than forced to agree.
+export async function getAccommodationSalesReport(
+  tenantId: string,
+  filters: { propertyId?: string; from: Date; to: Date },
+) {
+  return withTenant(tenantId, async (tx) => {
+    const { propertyId, from, to } = filters;
+
+    const [payments, reservations, rooms] = await Promise.all([
+      tx.payment.findMany({
+        where: { tenantId, propertyId, businessUnitId: "accommodation", createdAt: { gte: from, lt: to }, status: { in: ["COMPLETED", "REFUNDED"] } },
+      }),
+      tx.reservation.findMany({
+        where: { tenantId, propertyId, createdAt: { gte: from, lt: to } },
+        include: { room: { include: { roomType: true } } },
+      }),
+      tx.room.findMany({ where: { tenantId, propertyId } }),
+    ]);
+
+    const completedPayments = payments.filter((p) => p.status === "COMPLETED");
+    const totalSales = completedPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const totalDiscounts = completedPayments.reduce((sum, p) => sum + Number(p.discountAmount), 0);
+    const totalRefunds = payments.filter((p) => p.status === "REFUNDED").reduce((sum, p) => sum + Number(p.amount), 0);
+
+    const paymentMethodTotals = new Map<string, number>();
+    for (const p of completedPayments) paymentMethodTotals.set(p.method, (paymentMethodTotals.get(p.method) ?? 0) + Number(p.amount));
+
+    const cancelledCount = reservations.filter((r) => r.status === "CANCELLED").length;
+    const noShowCount = reservations.filter((r) => r.status === "NO_SHOW").length;
+    const earnedReservations = reservations.filter((r) => r.status === "CHECKED_IN" || r.status === "CHECKED_OUT");
+
+    const salesByRoomType = new Map<string, number>();
+    const salesBySource = new Map<string, number>();
+    let nightsSold = 0;
+    let earnedRevenue = 0;
+    for (const r of earnedReservations) {
+      const nights = nightsBetween(r.checkIn, r.checkOut);
+      const amount = nights * Number(r.room.roomType.basePrice);
+      nightsSold += nights;
+      earnedRevenue += amount;
+      const typeName = r.room.roomType.name;
+      salesByRoomType.set(typeName, (salesByRoomType.get(typeName) ?? 0) + amount);
+      salesBySource.set(r.source, (salesBySource.get(r.source) ?? 0) + amount);
+    }
+
+    const daysInRange = Math.max(1, Math.round((to.getTime() - from.getTime()) / (24 * 60 * 60 * 1000)));
+    const availableRoomNights = rooms.length * daysInRange;
+    const occupancy = availableRoomNights > 0 ? (nightsSold / availableRoomNights) * 100 : 0;
+    const adr = nightsSold > 0 ? earnedRevenue / nightsSold : 0;
+    const revpar = availableRoomNights > 0 ? earnedRevenue / availableRoomNights : 0;
+
+    return {
+      from,
+      to,
+      totalSales: Math.round(totalSales * 100) / 100,
+      totalDiscounts: Math.round(totalDiscounts * 100) / 100,
+      totalRefunds: Math.round(totalRefunds * 100) / 100,
+      bookingsCount: reservations.length,
+      earnedReservationsCount: earnedReservations.length,
+      cancelledCount,
+      noShowCount,
+      nightsSold,
+      occupancy: Math.round(occupancy * 10) / 10,
+      adr: Math.round(adr * 100) / 100,
+      revpar: Math.round(revpar * 100) / 100,
+      paymentMethods: [...paymentMethodTotals.entries()].map(([method, amount]) => ({ method, amount: Math.round(amount * 100) / 100 })),
+      salesByRoomType: [...salesByRoomType.entries()]
+        .map(([name, amount]) => ({ name, amount: Math.round(amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount),
+      salesBySource: [...salesBySource.entries()]
+        .map(([source, amount]) => ({ source, amount: Math.round(amount * 100) / 100 }))
+        .sort((a, b) => b.amount - a.amount),
     };
   });
 }

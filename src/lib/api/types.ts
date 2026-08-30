@@ -563,6 +563,7 @@ export interface Supplier {
   phone: string | null;
   email: string | null;
   category: SupplierCategory;
+  businessUnitId: string | null;
   createdAt: string;
 }
 

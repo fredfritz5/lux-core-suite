@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { getDashboardReport, getOtaChannelReport, getRestaurantSalesReport, getBarSalesReport, getCoffeeShopSalesReport, getSpaSalesReport, getConferenceEventsReport, getGymSalesReport, getTransportationSalesReport, getPoolRecreationSalesReport, getLaundryServicesSalesReport } from "./reportingService.js";
+import { getDashboardReport, getOtaChannelReport, getAccommodationSalesReport, getRestaurantSalesReport, getBarSalesReport, getCoffeeShopSalesReport, getSpaSalesReport, getConferenceEventsReport, getGymSalesReport, getTransportationSalesReport, getPoolRecreationSalesReport, getLaundryServicesSalesReport } from "./reportingService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
@@ -15,6 +15,21 @@ function resolveDateRange(req: { query: Record<string, unknown> }): { from: Date
   const to = typeof req.query.to === "string" ? new Date(req.query.to) : new Date();
   return { from, to };
 }
+
+// EPIC1 gap-closure (user feedback, 2026-08-30) — Accommodation's first
+// dedicated, date-range Reports page, same "reports" gate as every
+// other Business Unit's own report below.
+router.get(
+  "/reports/accommodation/sales",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("reports"),
+  asyncHandler(async (req, res) => {
+    const { from, to } = resolveDateRange(req);
+    const report = await getAccommodationSalesReport(req.auth!.tenantId, { propertyId: req.propertyContext?.propertyId, from, to });
+    res.json(report);
+  }),
+);
 
 // EPIC 1 gap-closure — Restaurant's first dedicated report, gated behind
 // the same "reports" resource every other cross-BU report already uses.

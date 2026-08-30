@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Loader2, PiggyBank } from "lucide-react";
 import { OpsShell } from "@/components/ops/OpsShell";
 import { BusinessUnitFinancePanel } from "@/components/ops/BusinessUnitFinancePanel";
+import { BusinessUnitSuppliersPanel } from "@/components/ops/BusinessUnitSuppliersPanel";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { useNavForRole } from "@/lib/role-nav";
 
@@ -31,6 +32,7 @@ function AccommodationFinancePage() {
       <p className="mt-2 text-sm text-subtle">Revenue, expenses, and supplier payments for Accommodation only.</p>
 
       <BusinessUnitFinancePanel businessUnitId="accommodation" businessUnitLabel="Accommodation" />
+      <BusinessUnitSuppliersPanel businessUnitId="accommodation" businessUnitLabel="Accommodation" />
     </OpsShell>
   );
 }

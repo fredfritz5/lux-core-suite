@@ -3,6 +3,7 @@ import { Loader2, Users } from "lucide-react";
 import { OpsShell } from "@/components/ops/OpsShell";
 import { BusinessUnitStaffPanel } from "@/components/ops/BusinessUnitStaffPanel";
 import { BusinessUnitLeavePanel } from "@/components/ops/BusinessUnitLeavePanel";
+import { BusinessUnitPermissionsPanel } from "@/components/ops/BusinessUnitPermissionsPanel";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { useNavForRole } from "@/lib/role-nav";
 
@@ -33,6 +34,7 @@ function AccommodationStaffPage() {
 
       <BusinessUnitStaffPanel businessUnitId="accommodation" businessUnitLabel="Accommodation" />
       <BusinessUnitLeavePanel businessUnitId="accommodation" businessUnitLabel="Accommodation" />
+      {user!.role === "OWNER" && <BusinessUnitPermissionsPanel businessUnitId="accommodation" businessUnitLabel="Accommodation" />}
     </OpsShell>
   );
 }
