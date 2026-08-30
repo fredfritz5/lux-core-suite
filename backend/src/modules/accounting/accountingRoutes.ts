@@ -19,13 +19,17 @@ function propertyIdFilter(req: { propertyContext?: { propertyId?: string } }): s
   return req.propertyContext?.propertyId;
 }
 
+function businessUnitIdFilter(req: { query: Record<string, unknown> }): string | undefined {
+  return typeof req.query.businessUnitId === "string" ? req.query.businessUnitId : undefined;
+}
+
 router.get(
   "/expenses",
   requireAuth,
   attachPropertyContext,
   requirePermission("accounting"),
   asyncHandler(async (req, res) => {
-    res.json(await listExpenses(req.auth!.tenantId, propertyIdFilter(req)));
+    res.json(await listExpenses(req.auth!.tenantId, propertyIdFilter(req), businessUnitIdFilter(req)));
   }),
 );
 
@@ -34,6 +38,7 @@ const createExpenseSchema = z.object({
   category: z.enum(["SUPPLIES", "UTILITIES", "PAYROLL", "MAINTENANCE", "OTHER"]),
   description: z.string().min(1),
   amount: z.coerce.number().positive(),
+  businessUnitId: z.string().optional(),
 });
 
 router.post(
@@ -62,7 +67,7 @@ router.get(
   attachPropertyContext,
   requirePermission("accounting"),
   asyncHandler(async (req, res) => {
-    res.json(await getAccountingSummary(req.auth!.tenantId, propertyIdFilter(req)));
+    res.json(await getAccountingSummary(req.auth!.tenantId, propertyIdFilter(req), businessUnitIdFilter(req)));
   }),
 );
 

@@ -1980,6 +1980,13 @@ model PurchaseOrder {
   // not attempted in this pass.
   inventoryItemId String?
   quantity        Decimal?            @db.Decimal(10, 2)
+  // EPIC1 gap-closure (user feedback, 2026-08-30) — "suppliers/finance
+  // need to be per business unit." Nullable, no FK, same free-string
+  // pattern as InventoryItem.businessUnitId: a PO raised from a Business
+  // Unit's own page carries its id; every pre-existing PO stays null and
+  // is visible only on the tenant-wide Finance/Suppliers rollup, not on
+  // any one Business Unit's own page.
+  businessUnitId  String?
   createdAt       DateTime            @default(now())
 
   tenant        Tenant         @relation(fields: [tenantId], references: [id])
@@ -2264,6 +2271,12 @@ model Expense {
   category    ExpenseCategory
   description String
   amount      Decimal         @db.Decimal(10, 2)
+  // EPIC1 gap-closure (user feedback, 2026-08-30) — same nullable,
+  // no-FK pattern as PurchaseOrder.businessUnitId (see its own comment):
+  // an expense logged from a Business Unit's own Finance page carries
+  // its id; pre-existing expenses stay null, visible only on the
+  // tenant-wide Finance rollup.
+  businessUnitId String?
   createdAt   DateTime        @default(now())
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id])

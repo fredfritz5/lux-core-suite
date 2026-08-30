@@ -74,7 +74,8 @@ router.get(
   attachPropertyContext,
   requirePermission("suppliers"),
   asyncHandler(async (req, res) => {
-    res.json(await listPurchaseOrders(req.auth!.tenantId, req.propertyContext?.propertyId));
+    const businessUnitId = typeof req.query.businessUnitId === "string" ? req.query.businessUnitId : undefined;
+    res.json(await listPurchaseOrders(req.auth!.tenantId, req.propertyContext?.propertyId, businessUnitId));
   }),
 );
 
@@ -87,6 +88,7 @@ const createPurchaseOrderSchema = z.object({
   // are set, mark-received auto-credits this stock (see supplierService.ts).
   inventoryItemId: z.string().min(1).optional(),
   quantity: z.coerce.number().positive().optional(),
+  businessUnitId: z.string().optional(),
 });
 
 router.post(

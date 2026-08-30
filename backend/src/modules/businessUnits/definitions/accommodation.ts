@@ -53,6 +53,11 @@ export const accommodationBusinessUnit: BusinessUnitDefinition = {
     // staff roster + leave (Staff.primaryBusinessUnitId-scoped), distinct
     // from the cross-BU rollup at /dashboard/staff (kept, unchanged).
     { label: "Staff", to: "/dashboard/accommodation/staff", icon: "Users", section: "Business Units", roles: ["OWNER", "GM"], resource: "staff" },
+    // EPIC1 gap-closure (user feedback, 2026-08-30) — Accommodation's own
+    // revenue/expenses/purchase-orders view (Payment/Expense/PurchaseOrder
+    // .businessUnitId-scoped), distinct from the cross-BU rollup at
+    // /dashboard/finance (kept, unchanged).
+    { label: "Finance", to: "/dashboard/accommodation/finance", icon: "PiggyBank", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "accounting" },
   ],
   resources: [
     { key: "reservations", label: "Reservations", tier: "manage" },

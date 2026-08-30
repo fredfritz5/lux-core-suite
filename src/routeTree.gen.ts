@@ -165,6 +165,7 @@ import { Route as DashboardBarDrinkCategoriesRouteImport } from './routes/dashbo
 import { Route as DashboardBarAreasRouteImport } from './routes/dashboard.bar.areas'
 import { Route as DashboardAccommodationStaffRouteImport } from './routes/dashboard.accommodation.staff'
 import { Route as DashboardAccommodationInventoryRouteImport } from './routes/dashboard.accommodation.inventory'
+import { Route as DashboardAccommodationFinanceRouteImport } from './routes/dashboard.accommodation.finance'
 import { Route as TenantSlugGuestSpaRouteImport } from './routes/$tenantSlug.guest.spa'
 import { Route as TenantSlugGuestRoomsRouteImport } from './routes/$tenantSlug.guest.rooms'
 import { Route as TenantSlugGuestPoliciesRouteImport } from './routes/$tenantSlug.guest.policies'
@@ -1016,6 +1017,12 @@ const DashboardAccommodationInventoryRoute =
     path: '/accommodation/inventory',
     getParentRoute: () => DashboardRoute,
   } as any)
+const DashboardAccommodationFinanceRoute =
+  DashboardAccommodationFinanceRouteImport.update({
+    id: '/accommodation/finance',
+    path: '/accommodation/finance',
+    getParentRoute: () => DashboardRoute,
+  } as any)
 const TenantSlugGuestSpaRoute = TenantSlugGuestSpaRouteImport.update({
   id: '/spa',
   path: '/spa',
@@ -1161,6 +1168,7 @@ export interface FileRoutesByFullPath {
   '/$tenantSlug/guest/policies': typeof TenantSlugGuestPoliciesRoute
   '/$tenantSlug/guest/rooms': typeof TenantSlugGuestRoomsRoute
   '/$tenantSlug/guest/spa': typeof TenantSlugGuestSpaRoute
+  '/dashboard/accommodation/finance': typeof DashboardAccommodationFinanceRoute
   '/dashboard/accommodation/inventory': typeof DashboardAccommodationInventoryRoute
   '/dashboard/accommodation/staff': typeof DashboardAccommodationStaffRoute
   '/dashboard/bar/areas': typeof DashboardBarAreasRoute
@@ -1317,6 +1325,7 @@ export interface FileRoutesByTo {
   '/$tenantSlug/guest/policies': typeof TenantSlugGuestPoliciesRoute
   '/$tenantSlug/guest/rooms': typeof TenantSlugGuestRoomsRoute
   '/$tenantSlug/guest/spa': typeof TenantSlugGuestSpaRoute
+  '/dashboard/accommodation/finance': typeof DashboardAccommodationFinanceRoute
   '/dashboard/accommodation/inventory': typeof DashboardAccommodationInventoryRoute
   '/dashboard/accommodation/staff': typeof DashboardAccommodationStaffRoute
   '/dashboard/bar/areas': typeof DashboardBarAreasRoute
@@ -1488,6 +1497,7 @@ export interface FileRoutesById {
   '/$tenantSlug/guest/policies': typeof TenantSlugGuestPoliciesRoute
   '/$tenantSlug/guest/rooms': typeof TenantSlugGuestRoomsRoute
   '/$tenantSlug/guest/spa': typeof TenantSlugGuestSpaRoute
+  '/dashboard/accommodation/finance': typeof DashboardAccommodationFinanceRoute
   '/dashboard/accommodation/inventory': typeof DashboardAccommodationInventoryRoute
   '/dashboard/accommodation/staff': typeof DashboardAccommodationStaffRoute
   '/dashboard/bar/areas': typeof DashboardBarAreasRoute
@@ -1660,6 +1670,7 @@ export interface FileRouteTypes {
     | '/$tenantSlug/guest/policies'
     | '/$tenantSlug/guest/rooms'
     | '/$tenantSlug/guest/spa'
+    | '/dashboard/accommodation/finance'
     | '/dashboard/accommodation/inventory'
     | '/dashboard/accommodation/staff'
     | '/dashboard/bar/areas'
@@ -1816,6 +1827,7 @@ export interface FileRouteTypes {
     | '/$tenantSlug/guest/policies'
     | '/$tenantSlug/guest/rooms'
     | '/$tenantSlug/guest/spa'
+    | '/dashboard/accommodation/finance'
     | '/dashboard/accommodation/inventory'
     | '/dashboard/accommodation/staff'
     | '/dashboard/bar/areas'
@@ -1986,6 +1998,7 @@ export interface FileRouteTypes {
     | '/$tenantSlug/guest/policies'
     | '/$tenantSlug/guest/rooms'
     | '/$tenantSlug/guest/spa'
+    | '/dashboard/accommodation/finance'
     | '/dashboard/accommodation/inventory'
     | '/dashboard/accommodation/staff'
     | '/dashboard/bar/areas'
@@ -3181,6 +3194,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAccommodationInventoryRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/accommodation/finance': {
+      id: '/dashboard/accommodation/finance'
+      path: '/accommodation/finance'
+      fullPath: '/dashboard/accommodation/finance'
+      preLoaderRoute: typeof DashboardAccommodationFinanceRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/$tenantSlug/guest/spa': {
       id: '/$tenantSlug/guest/spa'
       path: '/spa'
@@ -3641,6 +3661,7 @@ interface DashboardRouteChildren {
   DashboardSuppliersRoute: typeof DashboardSuppliersRoute
   DashboardTransportationRoute: typeof DashboardTransportationRouteWithChildren
   DashboardIndexRoute: typeof DashboardIndexRoute
+  DashboardAccommodationFinanceRoute: typeof DashboardAccommodationFinanceRoute
   DashboardAccommodationInventoryRoute: typeof DashboardAccommodationInventoryRoute
   DashboardAccommodationStaffRoute: typeof DashboardAccommodationStaffRoute
 }
@@ -3686,6 +3707,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardSuppliersRoute: DashboardSuppliersRoute,
   DashboardTransportationRoute: DashboardTransportationRouteWithChildren,
   DashboardIndexRoute: DashboardIndexRoute,
+  DashboardAccommodationFinanceRoute: DashboardAccommodationFinanceRoute,
   DashboardAccommodationInventoryRoute: DashboardAccommodationInventoryRoute,
   DashboardAccommodationStaffRoute: DashboardAccommodationStaffRoute,
 }

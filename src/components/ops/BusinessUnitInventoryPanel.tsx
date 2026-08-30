@@ -422,6 +422,7 @@ function CreatePurchaseOrderDialog({ item }: { item: InventoryItem }) {
         amount: Number(amount),
         inventoryItemId: item.id,
         quantity: item.reorderQuantity ? Number(item.reorderQuantity) : undefined,
+        businessUnitId: item.businessUnitId ?? undefined,
       }),
     onSuccess: () => {
       toast.success("Purchase order created");

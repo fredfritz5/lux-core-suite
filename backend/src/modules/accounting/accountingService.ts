@@ -1,9 +1,12 @@
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { facilityBookingAmount, nightsBetween } from "../../shared/billing/charges.js";
 
-export async function listExpenses(tenantId: string, propertyId?: string) {
+export async function listExpenses(tenantId: string, propertyId?: string, businessUnitId?: string) {
   return withTenant(tenantId, (tx) =>
-    tx.expense.findMany({ where: propertyId ? { propertyId } : undefined, orderBy: { createdAt: "desc" } }),
+    tx.expense.findMany({
+      where: { propertyId, businessUnitId },
+      orderBy: { createdAt: "desc" },
+    }),
   );
 }
 
@@ -14,6 +17,7 @@ export async function createExpense(
     category: "SUPPLIES" | "UTILITIES" | "PAYROLL" | "MAINTENANCE" | "OTHER";
     description: string;
     amount: number;
+    businessUnitId?: string;
   },
 ) {
   return withTenant(tenantId, (tx) => tx.expense.create({ data: { tenantId, ...input } }));
@@ -28,16 +32,16 @@ export async function createExpense(
 // Transportation, Gym — reservationId is null on all of them) from any
 // property-scoped view, the same class of bug already fixed in
 // paymentRoutes.ts's GET /payments.
-export async function getAccountingSummary(tenantId: string, propertyId?: string) {
+export async function getAccountingSummary(tenantId: string, propertyId?: string, businessUnitId?: string) {
   return withTenant(tenantId, async (tx) => {
     const [revenue, expenses] = await Promise.all([
       tx.payment.aggregate({
         _sum: { amount: true },
-        where: { status: "COMPLETED", ...(propertyId ? { propertyId } : {}) },
+        where: { status: "COMPLETED", propertyId, businessUnitId },
       }),
       tx.expense.aggregate({
         _sum: { amount: true },
-        where: propertyId ? { propertyId } : undefined,
+        where: { propertyId, businessUnitId },
       }),
     ]);
 

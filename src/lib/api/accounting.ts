@@ -1,8 +1,12 @@
 import { api, API_URL } from "./client";
 import type { AccountingSummary, Expense, ExpenseCategory, RevenueByDepartment } from "./types";
 
-export function listExpenses(propertyId?: string) {
-  return api.get<Expense[]>(propertyId ? `/expenses?propertyId=${propertyId}` : "/expenses");
+export function listExpenses(propertyId?: string, businessUnitId?: string) {
+  const params = new URLSearchParams();
+  if (propertyId) params.set("propertyId", propertyId);
+  if (businessUnitId) params.set("businessUnitId", businessUnitId);
+  const qs = params.toString();
+  return api.get<Expense[]>(qs ? `/expenses?${qs}` : "/expenses");
 }
 
 export function createExpense(input: {
@@ -10,12 +14,17 @@ export function createExpense(input: {
   category: ExpenseCategory;
   description: string;
   amount: number;
+  businessUnitId?: string;
 }) {
   return api.post<Expense>("/expenses", input);
 }
 
-export function getAccountingSummary(propertyId?: string) {
-  return api.get<AccountingSummary>(propertyId ? `/accounting/summary?propertyId=${propertyId}` : "/accounting/summary");
+export function getAccountingSummary(propertyId?: string, businessUnitId?: string) {
+  const params = new URLSearchParams();
+  if (propertyId) params.set("propertyId", propertyId);
+  if (businessUnitId) params.set("businessUnitId", businessUnitId);
+  const qs = params.toString();
+  return api.get<AccountingSummary>(qs ? `/accounting/summary?${qs}` : "/accounting/summary");
 }
 
 export function getRevenueByDepartment(propertyId?: string) {

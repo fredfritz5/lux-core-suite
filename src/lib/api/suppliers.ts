@@ -9,8 +9,12 @@ export function createSupplier(input: { name: string; phone?: string; email?: st
   return api.post<Supplier>("/suppliers", input);
 }
 
-export function listPurchaseOrders(propertyId?: string) {
-  return api.get<PurchaseOrder[]>(propertyId ? `/purchase-orders?propertyId=${propertyId}` : "/purchase-orders");
+export function listPurchaseOrders(propertyId?: string, businessUnitId?: string) {
+  const params = new URLSearchParams();
+  if (propertyId) params.set("propertyId", propertyId);
+  if (businessUnitId) params.set("businessUnitId", businessUnitId);
+  const qs = params.toString();
+  return api.get<PurchaseOrder[]>(qs ? `/purchase-orders?${qs}` : "/purchase-orders");
 }
 
 export function createPurchaseOrder(input: {
@@ -20,6 +24,7 @@ export function createPurchaseOrder(input: {
   amount: number;
   inventoryItemId?: string;
   quantity?: number;
+  businessUnitId?: string;
 }) {
   return api.post<PurchaseOrder>("/purchase-orders", input);
 }

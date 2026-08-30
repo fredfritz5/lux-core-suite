@@ -580,6 +580,7 @@ export interface PurchaseOrder {
   // the linked InventoryItem instead of a separate manual "Receive stock".
   inventoryItemId: string | null;
   quantity: string | null;
+  businessUnitId: string | null;
   createdAt: string;
   supplier?: Supplier;
   inventoryItem?: { id: string; name: string; unit: string } | null;
@@ -596,6 +597,7 @@ export interface Expense {
   category: ExpenseCategory;
   description: string;
   amount: string;
+  businessUnitId: string | null;
   createdAt: string;
 }
 

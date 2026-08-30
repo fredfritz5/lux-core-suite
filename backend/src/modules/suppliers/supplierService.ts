@@ -15,10 +15,10 @@ export async function createSupplier(
   return withTenant(tenantId, (tx) => tx.supplier.create({ data: { tenantId, ...input } }));
 }
 
-export async function listPurchaseOrders(tenantId: string, propertyId?: string) {
+export async function listPurchaseOrders(tenantId: string, propertyId?: string, businessUnitId?: string) {
   return withTenant(tenantId, (tx) =>
     tx.purchaseOrder.findMany({
-      where: propertyId ? { propertyId } : undefined,
+      where: { propertyId, businessUnitId },
       include: { supplier: true, inventoryItem: { select: { id: true, name: true, unit: true } } },
       orderBy: { createdAt: "desc" },
     }),
@@ -33,7 +33,15 @@ export async function createPurchaseOrder(
   // Kept single-item, not a line-items array — see PurchaseOrder's schema
   // comment for why a real multi-line PO system is a separate, later
   // redesign.
-  input: { propertyId: string; supplierId: string; description: string; amount: number; inventoryItemId?: string; quantity?: number },
+  input: {
+    propertyId: string;
+    supplierId: string;
+    description: string;
+    amount: number;
+    inventoryItemId?: string;
+    quantity?: number;
+    businessUnitId?: string;
+  },
 ) {
   return withTenant(tenantId, (tx) => tx.purchaseOrder.create({ data: { tenantId, ...input } }));
 }
