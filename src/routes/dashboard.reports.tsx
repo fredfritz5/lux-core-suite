@@ -73,9 +73,18 @@ function ReportsPage() {
     ]);
 
   const exportPayments = () =>
+    // EPIC1 Phase 8 gap-closure — most payments aren't reservation-linked
+    // at all (Bar/Coffee Shop/Spa/Conference & Events/Pool & Recreation/
+    // Transportation/Gym sales all have reservationId null), so every one
+    // of them used to export with a blank Guest and Room and nothing else
+    // identifying what was actually sold. Business Unit + Description
+    // (Payment's own always-present human-readable label) make every row
+    // identifiable regardless of whether it's reservation-linked.
     downloadCsv("payments.csv", [
-      ["Guest", "Room", "Method", "Amount", "Status", "Receipt", "Date"],
+      ["Business Unit", "Description", "Guest", "Room", "Method", "Amount", "Status", "Receipt", "Date"],
       ...(payments.data ?? []).map((p) => [
+        p.businessUnitId,
+        p.description,
         p.reservation?.guest?.name ?? "",
         p.reservation?.room?.label ?? "",
         p.method,

@@ -32,15 +32,21 @@ import { getMyPermissions } from "@/lib/api/permissions";
 import { useNavForRole } from "@/lib/role-nav";
 import type { InventoryCategory, InventoryDepartment, InventoryItem, InventoryMovement } from "@/lib/api/types";
 
-// EPIC 1 gap-closure — the small set of Business Units that currently
-// stock/consume inventory. Not the full BU registry (only these three
-// F&B units + Spa track consumables today) — extend as more units adopt
-// InventoryItem.businessUnitId.
+// EPIC 1 gap-closure — the Business Units that currently stock/consume
+// inventory. Not the full BU registry (Laundry Services/Pool &
+// Recreation/Conference & Events/Transportation have no
+// consumables/retail concept in the schema today) — extend as more
+// units adopt InventoryItem.businessUnitId. EPIC1 Phase 8 gap-closure:
+// "gym" was missing here even though gymRetailSaleService.ts already
+// tags its InventoryItem.businessUnitId as "gym" (dashboard.gym.
+// retail-sales.tsx) — those items were invisible to this filter and
+// showed as a raw "gym" string wherever this map is looked up.
 const BUSINESS_UNIT_LABELS: Record<string, string> = {
   restaurant: "Restaurant",
   bar: "Bar & Lounge",
   coffee_shop: "Coffee Shop",
   spa: "Spa & Wellness",
+  gym: "Gym & Fitness",
 };
 
 const MOVEMENT_TYPE_LABELS: Record<InventoryMovement["type"], string> = {
@@ -71,6 +77,14 @@ const DEPARTMENT_LABELS: Record<InventoryDepartment, string> = {
   FRONT_DESK: "Front Desk",
   BAR: "Bar",
   COFFEE_SHOP: "Coffee Shop",
+  // EPIC1 Phase 8 gap-closure — SPA/GYM already exist in the backend
+  // enum (spaAppointmentService.sellRetailProduct/
+  // gymRetailSaleService.sellRetailProduct already tag movements with
+  // them) but were missing from this frontend type/map, so staff could
+  // never select either department when manually recording a
+  // consumption here.
+  SPA: "Spa",
+  GYM: "Gym",
   OTHER: "Other",
 };
 

@@ -65,7 +65,7 @@ export async function getRevenueByDepartment(tenantId: string, propertyId?: stri
     const [
       reservations,
       kitchenOrders,
-      laundryRequests,
+      laundryOrders,
       facilityBookings,
       barOrders,
       coffeeShopOrders,
@@ -92,8 +92,15 @@ export async function getRevenueByDepartment(tenantId: string, propertyId?: stri
         where: { status: { notIn: ["CANCELLED", "VOIDED"] }, ...(propertyId ? { propertyId } : {}) },
         include: { items: { include: { options: true } } },
       }),
-      tx.laundryRequest.findMany({
-        where: { price: { not: null }, ...(propertyId ? { propertyId } : {}) },
+      // Gap-closure — this used to query the retired LaundryRequest model,
+      // which no code writes to anymore (see folioService.ts's own
+      // comment on the same retirement): every real Laundry Services sale
+      // since that unit's rebuild onto LaundryOrder/LaundryOrderItem was
+      // silently missing from this report. Same accrual philosophy and
+      // CANCELLED-only exclusion as every other unit above.
+      tx.laundryOrder.findMany({
+        where: { status: { not: "CANCELLED" }, ...(propertyId ? { propertyId } : {}) },
+        include: { items: true },
       }),
       tx.facilityBooking.findMany({
         where: { status: "CONFIRMED", facility: propertyId ? { propertyId } : undefined },
@@ -149,7 +156,10 @@ export async function getRevenueByDepartment(tenantId: string, propertyId?: stri
         }, 0),
       0,
     );
-    const laundry = laundryRequests.reduce((sum, r) => sum + Number(r.price), 0);
+    const laundry = laundryOrders.reduce(
+      (sum, order) => sum + order.items.reduce((s, item) => s + Number(item.unitPrice) * item.quantity, 0),
+      0,
+    );
     const facilities = facilityBookings.reduce(
       (sum, b) =>
         sum +

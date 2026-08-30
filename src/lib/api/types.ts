@@ -814,7 +814,7 @@ export interface LostFoundItem {
 
 export type InventoryCategory = "LINENS" | "TOILETRIES" | "CLEANING_SUPPLIES" | "FOOD_BEVERAGE" | "OFFICE_SUPPLIES" | "OTHER";
 export type InventoryMovementType = "RECEIVED" | "CONSUMED" | "ADJUSTED" | "WASTAGE";
-export type InventoryDepartment = "HOUSEKEEPING" | "KITCHEN" | "LAUNDRY" | "FRONT_DESK" | "BAR" | "COFFEE_SHOP" | "OTHER";
+export type InventoryDepartment = "HOUSEKEEPING" | "KITCHEN" | "LAUNDRY" | "FRONT_DESK" | "BAR" | "COFFEE_SHOP" | "SPA" | "GYM" | "OTHER";
 
 export interface InventoryItem {
   id: string;

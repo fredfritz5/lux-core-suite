@@ -107,7 +107,15 @@ function FinancePage() {
               {recentPayments.map((p) => (
                 <div key={p.id} className="flex items-center justify-between gap-3 p-4">
                   <div className="min-w-0">
-                    <div className="text-sm font-medium">{p.reservation?.guest?.name ?? "Reservation"}</div>
+                    {/* EPIC1 Phase 8 gap-closure — most Payment rows aren't
+                        reservation-linked at all (Bar/Coffee Shop/Spa/
+                        Conference & Events/Pool & Recreation/
+                        Transportation/Gym sales all have reservationId
+                        null), so this used to mislabel every one of them
+                        as generically "Reservation." description is
+                        Payment's own always-present human-readable label
+                        (Master POS's own primary label, same field). */}
+                    <div className="truncate text-sm font-medium">{p.description}</div>
                     <div className="mt-0.5 text-[11px] text-subtle">
                       {p.method} · {new Date(p.createdAt).toLocaleDateString()}
                     </div>
