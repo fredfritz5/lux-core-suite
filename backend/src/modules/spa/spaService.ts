@@ -1,3 +1,4 @@
+import type { SpaRoomAmenity } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 
@@ -15,7 +16,7 @@ export function listTreatmentRooms(tenantId: string, propertyId?: string) {
 export function createTreatmentRoom(
   tenantId: string,
   propertyId: string,
-  input: { name: string; description?: string; capacity?: number; displayOrder?: number },
+  input: { name: string; description?: string; capacity?: number; displayOrder?: number; amenities?: SpaRoomAmenity[] },
 ) {
   return withTenant(tenantId, (tx) =>
     tx.spaTreatmentRoom.create({
@@ -26,6 +27,7 @@ export function createTreatmentRoom(
         description: input.description,
         capacity: input.capacity ?? 1,
         displayOrder: input.displayOrder ?? 0,
+        amenities: input.amenities,
       },
     }),
   );
@@ -34,7 +36,14 @@ export function createTreatmentRoom(
 export async function updateTreatmentRoom(
   tenantId: string,
   id: string,
-  input: { name?: string; description?: string; capacity?: number; displayOrder?: number; isActive?: boolean },
+  input: {
+    name?: string;
+    description?: string;
+    capacity?: number;
+    displayOrder?: number;
+    isActive?: boolean;
+    amenities?: SpaRoomAmenity[];
+  },
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, async (tx) => {

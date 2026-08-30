@@ -1,3 +1,4 @@
+import type { GymAreaAmenity } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 
@@ -14,7 +15,7 @@ export function listFitnessAreas(tenantId: string, propertyId?: string) {
 export function createFitnessArea(
   tenantId: string,
   propertyId: string,
-  input: { name: string; description?: string; capacity?: number; displayOrder?: number },
+  input: { name: string; description?: string; capacity?: number; displayOrder?: number; amenities?: GymAreaAmenity[] },
 ) {
   return withTenant(tenantId, (tx) =>
     tx.gymFitnessArea.create({
@@ -25,6 +26,7 @@ export function createFitnessArea(
         description: input.description,
         capacity: input.capacity ?? 1,
         displayOrder: input.displayOrder ?? 0,
+        amenities: input.amenities,
       },
     }),
   );
@@ -33,7 +35,14 @@ export function createFitnessArea(
 export async function updateFitnessArea(
   tenantId: string,
   id: string,
-  input: { name?: string; description?: string; capacity?: number; displayOrder?: number; isActive?: boolean },
+  input: {
+    name?: string;
+    description?: string;
+    capacity?: number;
+    displayOrder?: number;
+    isActive?: boolean;
+    amenities?: GymAreaAmenity[];
+  },
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, async (tx) => {

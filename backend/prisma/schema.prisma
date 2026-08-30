@@ -2581,6 +2581,39 @@ model FooterContent {
 // untouched) and as a naming discipline every future Business Unit's own
 // domain models should follow.
 
+// Facilities-migration Phase 3 — absorbs what the legacy generic
+// Facility.settings JSON held for FacilityType.RESTAURANT_TABLE
+// (location/view) into real, queryable fields on the Business Unit's own
+// model, rather than a disconnected JSON blob on an unrelated table. See
+// PoolAreaAmenity/GymAreaAmenity/etc. below for the same pattern applied
+// to every other relevant Business Unit.
+enum RestaurantAreaLocation {
+  INDOOR
+  OUTDOOR
+  TERRACE
+  GARDEN
+  POOLSIDE
+  ROOFTOP
+}
+
+enum RestaurantAreaView {
+  OCEAN
+  GARDEN
+  POOL
+  CITY
+  MOUNTAIN
+  NONE
+}
+
+enum RestaurantDiningAreaAmenity {
+  OUTDOOR_SEATING
+  PRIVATE_DINING
+  WHEELCHAIR_ACCESSIBLE
+  AIR_CONDITIONING
+  WIFI
+  SCENIC_VIEW
+}
+
 model RestaurantDiningArea {
   id           String   @id @default(cuid())
   tenantId     String
@@ -2596,6 +2629,9 @@ model RestaurantDiningArea {
   description  String?
   displayOrder Int      @default(0)
   isActive     Boolean  @default(true)
+  location     RestaurantAreaLocation?
+  view         RestaurantAreaView?
+  amenities    RestaurantDiningAreaAmenity[] @default([])
   createdAt    DateTime @default(now())
 
   tenant   Tenant            @relation(fields: [tenantId], references: [id])
@@ -2751,6 +2787,23 @@ model SpaTreatment {
   @@map("spa_treatments")
 }
 
+// Facilities-migration Phase 3 â€” see RestaurantDiningAreaAmenity's
+// comment above for why this exists as a real enum field here rather than
+// the legacy Facility.settings JSON blob.
+enum SpaRoomAmenity {
+  SAUNA
+  STEAM_ROOM
+  JACUZZI
+  PRIVATE_SHOWER
+  LOCKERS
+  RELAXATION_AREA
+  TOWELS_PROVIDED
+  ROBES_PROVIDED
+  AROMATHERAPY
+  WHEELCHAIR_ACCESSIBLE
+  COUPLES_ROOM
+}
+
 model SpaTreatmentRoom {
   id           String   @id @default(cuid())
   tenantId     String
@@ -2760,6 +2813,7 @@ model SpaTreatmentRoom {
   capacity     Int      @default(1)
   isActive     Boolean  @default(true)
   displayOrder Int      @default(0)
+  amenities    SpaRoomAmenity[] @default([])
   createdAt    DateTime @default(now())
 
   tenant       Tenant           @relation(fields: [tenantId], references: [id])
@@ -3241,6 +3295,22 @@ model GymRetailSale {
   @@map("gym_retail_sales")
 }
 
+// Facilities-migration Phase 3 â€” see RestaurantDiningAreaAmenity's
+// comment for why this exists as a real enum field here rather than the
+// legacy Facility.settings JSON blob. Equipment itself already has a real
+// catalog (GymEquipment below) with more fidelity than a checkbox list â€”
+// this covers the room-level facilities the old Facility GYM template's
+// checkboxes described (changing rooms, showers, ...), not equipment.
+enum GymAreaAmenity {
+  CHANGING_ROOMS
+  SHOWERS
+  LOCKERS
+  WATER_STATION
+  PERSONAL_TRAINING_AREA
+  WHEELCHAIR_ACCESSIBLE
+  AIR_CONDITIONING
+}
+
 model GymFitnessArea {
   id           String   @id @default(cuid())
   tenantId     String
@@ -3250,6 +3320,7 @@ model GymFitnessArea {
   capacity     Int      @default(1)
   isActive     Boolean  @default(true)
   displayOrder Int      @default(0)
+  amenities    GymAreaAmenity[] @default([])
   createdAt    DateTime @default(now())
 
   tenant    Tenant         @relation(fields: [tenantId], references: [id])
@@ -3288,6 +3359,29 @@ model GymEquipment {
 // untouched. No status enum this phase â€” nothing is "booked"/"occupied"
 // yet without a booking engine (Phase 2) to occupy it.
 
+// Facilities-migration Phase 3 â€” see RestaurantDiningAreaAmenity's
+// comment for why this exists as a real enum field here. Deliberately no
+// price-shaped values here (CATERING_AVAILABLE is an availability flag,
+// not a rate) â€” ConferenceVenue already deliberately has no price field
+// of its own; real event pricing stays entirely quote-based on
+// ConferenceBooking, unchanged by this migration.
+enum ConferenceVenueAmenity {
+  PROJECTOR
+  LED_SCREEN
+  PA_SYSTEM
+  MICROPHONES
+  STAGE
+  SOUND_MIXER
+  LIGHTING
+  WIFI
+  AIR_CONDITIONING
+  POWER_BACKUP
+  WHEELCHAIR_ACCESSIBLE
+  RECORDING_AVAILABLE
+  CATERING_AVAILABLE
+  EXTERNAL_CATERING_ALLOWED
+}
+
 model ConferenceVenue {
   id           String   @id @default(cuid())
   tenantId     String
@@ -3297,6 +3391,7 @@ model ConferenceVenue {
   capacity     Int
   isActive     Boolean  @default(true)
   displayOrder Int      @default(0)
+  amenities    ConferenceVenueAmenity[] @default([])
   createdAt    DateTime @default(now())
 
   tenant                Tenant                           @relation(fields: [tenantId], references: [id])
@@ -4186,6 +4281,31 @@ model LaundryService {
 // Facility / FacilityBooking system (propertyId-scoped, guest-bookable) â€”
 // left untouched by this Business Unit entirely, same non-collision as
 // Gym/Spa/Conference & Events before it.
+// Facilities-migration Phase 3 â€” see RestaurantDiningAreaAmenity's
+// comment for why this exists as a real enum field here. CABANAS/LOUNGERS
+// already have their own real bookable catalogs on PoolArea
+// (PoolCabana/PoolLounger below) with more fidelity than a checkbox â€”
+// this covers facility-level amenities that aren't separately bookable
+// items themselves.
+enum PoolAreaType {
+  INDOOR
+  OUTDOOR
+  INFINITY
+  LAP
+  CHILDRENS
+  OTHER
+}
+
+enum PoolAreaAmenity {
+  CHANGING_ROOMS
+  SHOWERS
+  LOCKERS
+  LIFEGUARD_ON_DUTY
+  POOL_BAR
+  JACUZZI
+  WHEELCHAIR_ACCESSIBLE
+}
+
 model PoolArea {
   id           String   @id @default(cuid())
   tenantId     String
@@ -4195,6 +4315,8 @@ model PoolArea {
   capacity     Int      @default(1)
   isActive     Boolean  @default(true)
   displayOrder Int      @default(0)
+  poolType     PoolAreaType?
+  amenities    PoolAreaAmenity[] @default([])
   createdAt    DateTime @default(now())
 
   tenant     Tenant              @relation(fields: [tenantId], references: [id])

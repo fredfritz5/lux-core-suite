@@ -7,8 +7,19 @@ import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
-import { createFitnessArea, deleteFitnessArea, listFitnessAreas, updateFitnessArea } from "@/lib/api/gymFitnessAreas";
+import { createFitnessArea, deleteFitnessArea, listFitnessAreas, updateFitnessArea, type GymAreaAmenity } from "@/lib/api/gymFitnessAreas";
 import { ApiError } from "@/lib/api/client";
+import { Checkbox } from "@/components/ui/checkbox";
+
+const GYM_AREA_AMENITY_LABELS: Record<GymAreaAmenity, string> = {
+  CHANGING_ROOMS: "Changing rooms",
+  SHOWERS: "Showers",
+  LOCKERS: "Lockers",
+  WATER_STATION: "Water station",
+  PERSONAL_TRAINING_AREA: "Personal training area",
+  WHEELCHAIR_ACCESSIBLE: "Wheelchair accessible",
+  AIR_CONDITIONING: "Air conditioning",
+};
 
 export const Route = createFileRoute("/dashboard/gym/fitness-areas")({
   head: () => ({ meta: [{ title: "Fitness Areas — Gym" }, { name: "robots", content: "noindex" }] }),
@@ -27,16 +38,21 @@ function FitnessAreasPage() {
   });
   const [name, setName] = useState("");
   const [capacity, setCapacity] = useState("1");
+  const [amenities, setAmenities] = useState<GymAreaAmenity[]>([]);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["gym", "fitness-areas"] });
   const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
 
+  const toggleAmenity = (a: GymAreaAmenity) =>
+    setAmenities((prev) => (prev.includes(a) ? prev.filter((v) => v !== a) : [...prev, a]));
+
   const create = useMutation({
-    mutationFn: () => createFitnessArea({ name, capacity: Number(capacity) || 1 }),
+    mutationFn: () => createFitnessArea({ name, capacity: Number(capacity) || 1, amenities }),
     onSuccess: () => {
       toast.success("Fitness area created");
       setName("");
       setCapacity("1");
+      setAmenities([]);
       invalidate();
     },
     onError,
@@ -91,6 +107,17 @@ function FitnessAreasPage() {
               <span className="text-subtle">Capacity</span>
               <input type="number" min={1} value={capacity} onChange={(e) => setCapacity(e.target.value)} className="border border-hairline bg-background px-3 py-2" />
             </label>
+            <div className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Amenities</span>
+              <div className="grid grid-cols-2 gap-2">
+                {(Object.keys(GYM_AREA_AMENITY_LABELS) as GymAreaAmenity[]).map((a) => (
+                  <label key={a} className="flex items-center gap-2 text-sm">
+                    <Checkbox checked={amenities.includes(a)} onCheckedChange={() => toggleAmenity(a)} />
+                    {GYM_AREA_AMENITY_LABELS[a]}
+                  </label>
+                ))}
+              </div>
+            </div>
             <button type="submit" disabled={create.isPending || !name.trim()} className="btn-primary justify-center disabled:opacity-50">
               {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add fitness area
             </button>

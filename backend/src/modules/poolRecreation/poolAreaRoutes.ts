@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { Prisma } from "@prisma/client";
+import { Prisma, PoolAreaAmenity, PoolAreaType } from "@prisma/client";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
@@ -44,6 +44,8 @@ const createAreaSchema = z.object({
   description: z.string().optional(),
   capacity: z.coerce.number().int().positive().optional(),
   displayOrder: z.coerce.number().int().optional(),
+  poolType: z.nativeEnum(PoolAreaType).optional(),
+  amenities: z.array(z.nativeEnum(PoolAreaAmenity)).optional(),
 });
 
 router.post(
@@ -70,6 +72,8 @@ const updateAreaSchema = z.object({
   capacity: z.coerce.number().int().positive().optional(),
   displayOrder: z.coerce.number().int().optional(),
   isActive: z.boolean().optional(),
+  poolType: z.nativeEnum(PoolAreaType).optional(),
+  amenities: z.array(z.nativeEnum(PoolAreaAmenity)).optional(),
 });
 
 router.patch(

@@ -1,6 +1,5 @@
 import { api } from "./client";
 import type {
-  FacilityBooking,
   GuestServiceCategory,
   GuestServiceRequest,
   KitchenOrder,
@@ -41,13 +40,14 @@ export function payMyReservationWithMpesa(reservationId: string, input: { phoneN
   return api.post<{ id: string; status: string }>(`/guest/reservations/${reservationId}/pay/mpesa`, input);
 }
 
-export function listMyFacilityBookings() {
-  return api.get<FacilityBooking[]>("/guest/facility-bookings");
-}
-
-export function createMyFacilityBooking(input: { facilityId: string; startsAt: string; endsAt: string }) {
-  return api.post<FacilityBooking>("/guest/facility-bookings", input);
-}
+// listMyFacilityBookings/createMyFacilityBooking retired here —
+// Facilities-migration Phase 3: the generic cross-Business-Unit Facility
+// booking model's guest-portal consumer (account.facilities.tsx) is gone;
+// every Business Unit it used to cover (Spa/Gym/Pool/Conference/Dining)
+// now has its own real dedicated guest booking flow instead. The backend
+// /guest/facility-bookings route and the Facility/FacilityBooking tables
+// themselves are untouched — this only removes the now-unused frontend
+// wrapper.
 
 // --- Room Service ---
 

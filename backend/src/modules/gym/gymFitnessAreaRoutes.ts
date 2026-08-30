@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { Prisma } from "@prisma/client";
+import { Prisma, GymAreaAmenity } from "@prisma/client";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
@@ -35,6 +35,7 @@ const createFitnessAreaSchema = z.object({
   description: z.string().optional(),
   capacity: z.coerce.number().int().positive().optional(),
   displayOrder: z.coerce.number().int().optional(),
+  amenities: z.array(z.nativeEnum(GymAreaAmenity)).optional(),
 });
 
 router.post(
@@ -61,6 +62,7 @@ const updateFitnessAreaSchema = z.object({
   capacity: z.coerce.number().int().positive().optional(),
   displayOrder: z.coerce.number().int().optional(),
   isActive: z.boolean().optional(),
+  amenities: z.array(z.nativeEnum(GymAreaAmenity)).optional(),
 });
 
 router.patch(

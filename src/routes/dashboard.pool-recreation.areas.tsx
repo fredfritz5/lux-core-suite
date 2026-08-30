@@ -8,14 +8,35 @@ import { MediaUploader } from "@/components/ops/MediaUploader";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
-import { createArea, deleteArea, listAreas, updateArea } from "@/lib/api/poolAreas";
+import { createArea, deleteArea, listAreas, updateArea, type PoolAreaAmenity, type PoolAreaType } from "@/lib/api/poolAreas";
 import { ApiError } from "@/lib/api/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/dashboard/pool-recreation/areas")({
   head: () => ({ meta: [{ title: "Pools — Pool & Recreation" }, { name: "robots", content: "noindex" }] }),
   component: PoolsPage,
 });
+
+const POOL_AREA_TYPE_LABELS: Record<PoolAreaType, string> = {
+  INDOOR: "Indoor",
+  OUTDOOR: "Outdoor",
+  INFINITY: "Infinity",
+  LAP: "Lap",
+  CHILDRENS: "Children's",
+  OTHER: "Other",
+};
+
+const POOL_AREA_AMENITY_LABELS: Record<PoolAreaAmenity, string> = {
+  CHANGING_ROOMS: "Changing rooms",
+  SHOWERS: "Showers",
+  LOCKERS: "Lockers",
+  LIFEGUARD_ON_DUTY: "Lifeguard on duty",
+  POOL_BAR: "Pool bar",
+  JACUZZI: "Jacuzzi",
+  WHEELCHAIR_ACCESSIBLE: "Wheelchair accessible",
+};
 
 function PoolsPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
@@ -29,15 +50,21 @@ function PoolsPage() {
   });
   const [name, setName] = useState("");
   const [capacity, setCapacity] = useState("20");
+  const [poolType, setPoolType] = useState<PoolAreaType | undefined>(undefined);
+  const [amenities, setAmenities] = useState<PoolAreaAmenity[]>([]);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["pool-recreation", "areas"] });
   const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
+  const toggleAmenity = (a: PoolAreaAmenity) =>
+    setAmenities((prev) => (prev.includes(a) ? prev.filter((v) => v !== a) : [...prev, a]));
 
   const create = useMutation({
-    mutationFn: () => createArea({ name, capacity: Number(capacity) || 1 }),
+    mutationFn: () => createArea({ name, capacity: Number(capacity) || 1, poolType, amenities }),
     onSuccess: () => {
       toast.success("Pool added");
       setName("");
+      setPoolType(undefined);
+      setAmenities([]);
       invalidate();
     },
     onError,
@@ -93,6 +120,32 @@ function PoolsPage() {
               <span className="text-subtle">Capacity (max swimmers)</span>
               <input type="number" min={1} value={capacity} onChange={(e) => setCapacity(e.target.value)} className="border border-hairline bg-background px-3 py-2" />
             </label>
+            <label className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Pool type (optional)</span>
+              <Select value={poolType} onValueChange={(v) => setPoolType(v as PoolAreaType)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select pool type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(POOL_AREA_TYPE_LABELS) as PoolAreaType[]).map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {POOL_AREA_TYPE_LABELS[t]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
+            <div className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Amenities</span>
+              <div className="grid grid-cols-2 gap-2">
+                {(Object.keys(POOL_AREA_AMENITY_LABELS) as PoolAreaAmenity[]).map((a) => (
+                  <label key={a} className="flex items-center gap-2 text-xs">
+                    <Checkbox checked={amenities.includes(a)} onCheckedChange={() => toggleAmenity(a)} />
+                    {POOL_AREA_AMENITY_LABELS[a]}
+                  </label>
+                ))}
+              </div>
+            </div>
             <button type="submit" disabled={create.isPending || !name.trim()} className="btn-primary justify-center disabled:opacity-50">
               {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add pool
             </button>

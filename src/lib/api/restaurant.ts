@@ -2,6 +2,10 @@ import { api } from "./client";
 
 export type RestaurantTableStatus = "AVAILABLE" | "OCCUPIED" | "RESERVED" | "CLEANING" | "OUT_OF_SERVICE";
 
+export type RestaurantAreaLocation = "INDOOR" | "OUTDOOR" | "TERRACE" | "GARDEN" | "POOLSIDE" | "ROOFTOP";
+export type RestaurantAreaView = "OCEAN" | "GARDEN" | "POOL" | "CITY" | "MOUNTAIN" | "NONE";
+export type RestaurantDiningAreaAmenity = "OUTDOOR_SEATING" | "PRIVATE_DINING" | "WHEELCHAIR_ACCESSIBLE" | "AIR_CONDITIONING" | "WIFI" | "SCENIC_VIEW";
+
 export interface RestaurantDiningArea {
   id: string;
   name: string;
@@ -9,6 +13,9 @@ export interface RestaurantDiningArea {
   displayOrder: number;
   isActive: boolean;
   createdAt: string;
+  location: RestaurantAreaLocation | null;
+  view: RestaurantAreaView | null;
+  amenities: RestaurantDiningAreaAmenity[];
   _count?: { tables: number };
 }
 
@@ -56,11 +63,31 @@ export function listDiningAreas() {
   return api.get<RestaurantDiningArea[]>("/restaurant/dining-areas");
 }
 
-export function createDiningArea(input: { name: string; description?: string; displayOrder?: number }) {
+export function createDiningArea(
+  input: {
+    name: string;
+    description?: string;
+    displayOrder?: number;
+    location?: RestaurantAreaLocation;
+    view?: RestaurantAreaView;
+    amenities?: RestaurantDiningAreaAmenity[];
+  },
+) {
   return api.post<RestaurantDiningArea>("/restaurant/dining-areas", input);
 }
 
-export function updateDiningArea(id: string, input: Partial<{ name: string; description: string; displayOrder: number; isActive: boolean }>) {
+export function updateDiningArea(
+  id: string,
+  input: Partial<{
+    name: string;
+    description: string;
+    displayOrder: number;
+    isActive: boolean;
+    location: RestaurantAreaLocation;
+    view: RestaurantAreaView;
+    amenities: RestaurantDiningAreaAmenity[];
+  }>,
+) {
   return api.patch<RestaurantDiningArea>(`/restaurant/dining-areas/${id}`, input);
 }
 

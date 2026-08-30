@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { Prisma } from "@prisma/client";
+import { Prisma, SpaRoomAmenity } from "@prisma/client";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
@@ -44,6 +44,7 @@ const createTreatmentRoomSchema = z.object({
   description: z.string().optional(),
   capacity: z.coerce.number().int().positive().optional(),
   displayOrder: z.coerce.number().int().optional(),
+  amenities: z.array(z.nativeEnum(SpaRoomAmenity)).optional(),
 });
 
 router.post(
@@ -70,6 +71,7 @@ const updateTreatmentRoomSchema = z.object({
   capacity: z.coerce.number().int().positive().optional(),
   displayOrder: z.coerce.number().int().optional(),
   isActive: z.boolean().optional(),
+  amenities: z.array(z.nativeEnum(SpaRoomAmenity)).optional(),
 });
 
 router.patch(

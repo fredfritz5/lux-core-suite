@@ -134,8 +134,8 @@ const ICON_MAP: Record<string, React.ReactNode> = {
 // special-cased into "Branch"; it's simply one Business Unit among ten.
 // "Branch" (internally still the Property model — Phase D2.5's
 // customer-facing terminology, not a schema rename) keeps genuinely
-// installation-independent platform concepts (Branches, Facilities) that
-// exist regardless of which Business Units are installed.
+// installation-independent platform concepts (Branches) that exist
+// regardless of which Business Units are installed.
 const SECTION_ORDER = ["Portfolio", "Overview", "Branch", "Business Units", "Operations", "Finance", "Insights", "Management"];
 
 function sectionRank(section: string): number {
@@ -194,8 +194,18 @@ const NAV: NavEntry[] = [
   // it lives here in the static nav rather than in Accommodation's own
   // contributed navigation, and is reachable regardless of which
   // Business Units an organization has installed.
+  //
+  // Facilities-migration Phase 3 — the "Facilities" link (the generic
+  // cross-Business-Unit Facility model's admin page) is deliberately
+  // removed from here, not just relabeled: every amenity/equipment
+  // concept it used to hold now belongs on the relevant Business Unit's
+  // own venue/room/area management (Conference venues, Spa treatment
+  // rooms, Gym fitness areas, Pool areas, Restaurant dining areas), each
+  // already reachable from that unit's own contributed nav group. The
+  // Facility/FacilityBooking data and dashboard.facilities.tsx itself are
+  // untouched (still directly reachable by URL) — this only stops
+  // promoting a now-superseded admin surface in the sidebar.
   { label: "Branches", to: "/dashboard/properties", icon: <Building2 className="h-4 w-4" />, section: "Branch", roles: ["OWNER", "GM"], resource: "properties" },
-  { label: "Facilities", to: "/dashboard/facilities", icon: <CalendarRange className="h-4 w-4" />, section: "Branch", roles: ["OWNER", "GM"], resource: "facilities_manage" },
 
   // Finance
   { label: "Finance", to: "/dashboard/finance", icon: <Landmark className="h-4 w-4" />, section: "Finance", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "finance" },

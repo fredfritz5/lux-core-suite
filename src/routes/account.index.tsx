@@ -19,7 +19,6 @@ import {
   Waves,
   User,
   UtensilsCrossed,
-  Utensils,
   X,
 } from "lucide-react";
 import { SiteShell } from "@/components/site/SiteShell";
@@ -30,8 +29,8 @@ import {
   checkOutMyReservation,
   getMyGuestBusinessUnits,
   getMyReservationFolio,
-  listMyFacilityBookings,
   listMyReservations,
+  listMyTransferBookings,
   payMyReservationWithMpesa,
 } from "@/lib/api/guest-portal";
 import { ApiError, getPreviewTenantSlug } from "@/lib/api/client";
@@ -114,9 +113,20 @@ function GuestPage() {
     queryFn: listMyReservations,
     enabled: isReady,
   });
-  const facilityBookings = useQuery({
-    queryKey: ["guest", "facility-bookings"],
-    queryFn: listMyFacilityBookings,
+  // Facilities-migration Phase 3 — this used to read generic Facility
+  // bookings (type RESTAURANT_TABLE / OTHER) as a stand-in for restaurant
+  // reservations and airport transfers. That was already stale: real
+  // restaurant table reservations and transfer bookings now live on their
+  // own Business Units (RestaurantTableReservation, TransferBooking), not
+  // as Facility rows nobody actually creates through the real booking
+  // flows anymore. Transfers have a real guest-facing list
+  // (listMyTransferBookings); restaurant table reservations don't have a
+  // guest self-service view yet (dining is read-only-menu only this
+  // phase), so that tile is removed below rather than showing a count
+  // that can never be anything but zero.
+  const transferBookings = useQuery({
+    queryKey: ["guest", "transfer-bookings"],
+    queryFn: listMyTransferBookings,
     enabled: isReady,
   });
   const businessUnits = useQuery({
@@ -162,10 +172,9 @@ function GuestPage() {
     .flatMap((unit) => unit.customerPortal)
     .filter((section) => PORTAL_ACCESS_RANK[accessLevel] >= PORTAL_ACCESS_RANK[section.requiredAccessLevel]);
 
-  const bookings = facilityBookings.data ?? [];
-  const upcomingBookings = bookings.filter((b) => b.status === "CONFIRMED" && new Date(b.startsAt) >= new Date());
-  const restaurantCount = upcomingBookings.filter((b) => b.facility?.type === "RESTAURANT_TABLE").length;
-  const transferCount = upcomingBookings.filter((b) => b.facility?.type === "OTHER").length;
+  const transferCount = (transferBookings.data ?? []).filter(
+    (b) => b.status !== "CANCELLED" && b.status !== "COMPLETED" && b.status !== "PAID" && new Date(b.scheduledTime) >= new Date(),
+  ).length;
 
   if (isLoading || !isReady) {
     return (
@@ -218,16 +227,20 @@ function GuestPage() {
               this link now checks businessUnits.data the same way
               unitPortalSections above does — not just accessLevel — so a
               guest at a property where Restaurant isn't active never sees a
-              link that would 400 when clicked. Housekeeping/Concierge/
-              Facilities stay gated on accessLevel alone: they're
-              Accommodation-native guest-service categories
-              (GuestServiceRequest and the generic cross-Business-Unit
-              Facility booking model), not separately installable Business
-              Units with their own active/inactive state to check against.
+              link that would 400 when clicked. Housekeeping/Concierge stay
+              gated on accessLevel alone: they're Accommodation-native
+              guest-service categories (GuestServiceRequest), not separately
+              installable Business Units with their own active/inactive
+              state to check against.
               EPIC 1 gap-closure — the old static Laundry link (pointing at
               the now-retired ungated LaundryRequest system) is gone; Laundry
               is now a real Business Unit and appears via the dynamic
-              unitPortalSections list above like Spa/Bar/Coffee Shop/etc. */}
+              unitPortalSections list above like Spa/Bar/Coffee Shop/etc.
+              Facilities-migration Phase 3 — the static Facilities link
+              (generic cross-Business-Unit Facility booking) is gone too:
+              every Business Unit it used to cover booking for (Spa/Gym/
+              Pool/Conference/Dining) now has its own real dedicated guest
+              page, reached the same dynamic way as any other unit. */}
           {accessLevel === "FULL" && businessUnits.data?.some((u) => u.id === "restaurant") && (
             <Link to="/account/room-service" className="btn-ghost text-xs"><UtensilsCrossed className="h-3.5 w-3.5" /> Room Service</Link>
           )}
@@ -235,7 +248,6 @@ function GuestPage() {
             <>
               <Link to="/account/housekeeping" className="btn-ghost text-xs"><Sparkles className="h-3.5 w-3.5" /> Housekeeping</Link>
               <Link to="/account/concierge" className="btn-ghost text-xs"><ConciergeBell className="h-3.5 w-3.5" /> Concierge</Link>
-              <Link to="/account/facilities" className="btn-ghost text-xs"><CalendarRange className="h-3.5 w-3.5" /> Facilities</Link>
             </>
           )}
           <Link to="/account/support" className="btn-ghost text-xs"><LifeBuoy className="h-3.5 w-3.5" /> Support</Link>
@@ -323,11 +335,6 @@ function GuestPage() {
           </div>
 
           <div className="grid gap-4">
-            <Tile
-              icon={<Utensils className="h-4 w-4" />}
-              label="Restaurant reservations"
-              value={restaurantCount > 0 ? `${restaurantCount} upcoming` : "None booked"}
-            />
             <Tile
               icon={<Car className="h-4 w-4" />}
               label="Airport transfer"

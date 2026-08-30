@@ -4,7 +4,7 @@ import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, resolvePropertyOrRespond, PropertyMismatchError } from "../../shared/http/propertyContext.js";
-import { Prisma } from "@prisma/client";
+import { Prisma, RestaurantAreaLocation, RestaurantAreaView, RestaurantDiningAreaAmenity } from "@prisma/client";
 import {
   listDiningAreas,
   createDiningArea,
@@ -56,6 +56,9 @@ const createDiningAreaSchema = z.object({
   name: z.string().min(1),
   description: z.string().optional(),
   displayOrder: z.coerce.number().int().optional(),
+  location: z.nativeEnum(RestaurantAreaLocation).optional(),
+  view: z.nativeEnum(RestaurantAreaView).optional(),
+  amenities: z.array(z.nativeEnum(RestaurantDiningAreaAmenity)).optional(),
 });
 
 router.post(
@@ -81,6 +84,9 @@ const updateDiningAreaSchema = z.object({
   description: z.string().optional(),
   displayOrder: z.coerce.number().int().optional(),
   isActive: z.boolean().optional(),
+  location: z.nativeEnum(RestaurantAreaLocation).optional(),
+  view: z.nativeEnum(RestaurantAreaView).optional(),
+  amenities: z.array(z.nativeEnum(RestaurantDiningAreaAmenity)).optional(),
 });
 
 router.patch(

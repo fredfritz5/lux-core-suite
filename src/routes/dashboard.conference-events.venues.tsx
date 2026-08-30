@@ -15,13 +15,32 @@ import {
   addSeatingConfiguration,
   removeSeatingConfiguration,
   type ConferenceVenue,
+  type ConferenceVenueAmenity,
 } from "@/lib/api/conferenceEvents";
 import { ApiError } from "@/lib/api/client";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export const Route = createFileRoute("/dashboard/conference-events/venues")({
   head: () => ({ meta: [{ title: "Venues — Conference & Events" }, { name: "robots", content: "noindex" }] }),
   component: VenuesPage,
 });
+
+const CONFERENCE_VENUE_AMENITY_LABELS: Record<ConferenceVenueAmenity, string> = {
+  PROJECTOR: "Projector",
+  LED_SCREEN: "LED screen",
+  PA_SYSTEM: "PA system",
+  MICROPHONES: "Microphones",
+  STAGE: "Stage",
+  SOUND_MIXER: "Sound mixer",
+  LIGHTING: "Lighting",
+  WIFI: "WiFi",
+  AIR_CONDITIONING: "Air conditioning",
+  POWER_BACKUP: "Power backup",
+  WHEELCHAIR_ACCESSIBLE: "Wheelchair accessible",
+  RECORDING_AVAILABLE: "Recording available",
+  CATERING_AVAILABLE: "Catering available",
+  EXTERNAL_CATERING_ALLOWED: "External catering allowed",
+};
 
 function VenuesPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
@@ -36,17 +55,22 @@ function VenuesPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [capacity, setCapacity] = useState("");
+  const [amenities, setAmenities] = useState<ConferenceVenueAmenity[]>([]);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["conference-events", "venues"] });
   const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
+  const toggleAmenity = (a: ConferenceVenueAmenity) =>
+    setAmenities((prev) => (prev.includes(a) ? prev.filter((v) => v !== a) : [...prev, a]));
 
   const create = useMutation({
-    mutationFn: () => createVenue({ name, description: description || undefined, capacity: Number(capacity) }),
+    mutationFn: () =>
+      createVenue({ name, description: description || undefined, capacity: Number(capacity), amenities }),
     onSuccess: () => {
       toast.success("Venue created");
       setName("");
       setDescription("");
       setCapacity("");
+      setAmenities([]);
       invalidate();
     },
     onError,
@@ -107,6 +131,17 @@ function VenuesPage() {
               <span className="text-subtle">Nominal capacity</span>
               <input type="number" min={1} value={capacity} onChange={(e) => setCapacity(e.target.value)} className="border border-hairline bg-background px-3 py-2" />
             </label>
+            <div className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Amenities</span>
+              <div className="grid grid-cols-2 gap-2">
+                {(Object.keys(CONFERENCE_VENUE_AMENITY_LABELS) as ConferenceVenueAmenity[]).map((a) => (
+                  <label key={a} className="flex items-center gap-2 text-xs">
+                    <Checkbox checked={amenities.includes(a)} onCheckedChange={() => toggleAmenity(a)} />
+                    {CONFERENCE_VENUE_AMENITY_LABELS[a]}
+                  </label>
+                ))}
+              </div>
+            </div>
             <button type="submit" disabled={create.isPending || !name.trim() || !capacity} className="btn-primary justify-center disabled:opacity-50">
               {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add venue
             </button>

@@ -1,4 +1,4 @@
-import type { RestaurantTableStatus } from "@prisma/client";
+import type { RestaurantAreaLocation, RestaurantAreaView, RestaurantDiningAreaAmenity, RestaurantTableStatus } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 
@@ -26,11 +26,27 @@ export function listDiningAreas(tenantId: string, propertyId?: string) {
 export function createDiningArea(
   tenantId: string,
   propertyId: string,
-  input: { name: string; description?: string; displayOrder?: number },
+  input: {
+    name: string;
+    description?: string;
+    displayOrder?: number;
+    location?: RestaurantAreaLocation;
+    view?: RestaurantAreaView;
+    amenities?: RestaurantDiningAreaAmenity[];
+  },
 ) {
   return withTenant(tenantId, (tx) =>
     tx.restaurantDiningArea.create({
-      data: { tenantId, propertyId, name: input.name, description: input.description, displayOrder: input.displayOrder ?? 0 },
+      data: {
+        tenantId,
+        propertyId,
+        name: input.name,
+        description: input.description,
+        displayOrder: input.displayOrder ?? 0,
+        location: input.location,
+        view: input.view,
+        amenities: input.amenities,
+      },
     }),
   );
 }
@@ -38,7 +54,15 @@ export function createDiningArea(
 export async function updateDiningArea(
   tenantId: string,
   id: string,
-  input: { name?: string; description?: string; displayOrder?: number; isActive?: boolean },
+  input: {
+    name?: string;
+    description?: string;
+    displayOrder?: number;
+    isActive?: boolean;
+    location?: RestaurantAreaLocation;
+    view?: RestaurantAreaView;
+    amenities?: RestaurantDiningAreaAmenity[];
+  },
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, async (tx) => {

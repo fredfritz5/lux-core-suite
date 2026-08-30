@@ -1,5 +1,6 @@
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
+import type { ConferenceVenueAmenity } from "@prisma/client";
 
 export class ParentPropertyMismatchError extends Error {}
 
@@ -18,7 +19,7 @@ export function listVenues(tenantId: string, propertyId?: string) {
 export function createVenue(
   tenantId: string,
   propertyId: string,
-  input: { name: string; description?: string; capacity: number; displayOrder?: number },
+  input: { name: string; description?: string; capacity: number; displayOrder?: number; amenities?: ConferenceVenueAmenity[] },
 ) {
   return withTenant(tenantId, (tx) =>
     tx.conferenceVenue.create({
@@ -29,6 +30,7 @@ export function createVenue(
         description: input.description,
         capacity: input.capacity,
         displayOrder: input.displayOrder ?? 0,
+        amenities: input.amenities,
       },
     }),
   );
@@ -37,7 +39,14 @@ export function createVenue(
 export async function updateVenue(
   tenantId: string,
   id: string,
-  input: { name?: string; description?: string; capacity?: number; displayOrder?: number; isActive?: boolean },
+  input: {
+    name?: string;
+    description?: string;
+    capacity?: number;
+    displayOrder?: number;
+    isActive?: boolean;
+    amenities?: ConferenceVenueAmenity[];
+  },
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, async (tx) => {

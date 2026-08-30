@@ -7,8 +7,45 @@ import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
-import { createDiningArea, deleteDiningArea, listDiningAreas, updateDiningArea } from "@/lib/api/restaurant";
+import {
+  createDiningArea,
+  deleteDiningArea,
+  listDiningAreas,
+  updateDiningArea,
+  type RestaurantAreaLocation,
+  type RestaurantAreaView,
+  type RestaurantDiningAreaAmenity,
+} from "@/lib/api/restaurant";
 import { ApiError } from "@/lib/api/client";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+const RESTAURANT_AREA_LOCATION_LABELS: Record<RestaurantAreaLocation, string> = {
+  INDOOR: "Indoor",
+  OUTDOOR: "Outdoor",
+  TERRACE: "Terrace",
+  GARDEN: "Garden",
+  POOLSIDE: "Poolside",
+  ROOFTOP: "Rooftop",
+};
+
+const RESTAURANT_AREA_VIEW_LABELS: Record<RestaurantAreaView, string> = {
+  OCEAN: "Ocean",
+  GARDEN: "Garden",
+  POOL: "Pool",
+  CITY: "City",
+  MOUNTAIN: "Mountain",
+  NONE: "None",
+};
+
+const RESTAURANT_DINING_AREA_AMENITY_LABELS: Record<RestaurantDiningAreaAmenity, string> = {
+  OUTDOOR_SEATING: "Outdoor seating",
+  PRIVATE_DINING: "Private dining",
+  WHEELCHAIR_ACCESSIBLE: "Wheelchair accessible",
+  AIR_CONDITIONING: "Air conditioning",
+  WIFI: "Wi-Fi",
+  SCENIC_VIEW: "Scenic view",
+};
 
 export const Route = createFileRoute("/dashboard/restaurant/dining-areas")({
   head: () => ({ meta: [{ title: "Dining Areas — Restaurant" }, { name: "robots", content: "noindex" }] }),
@@ -27,16 +64,32 @@ function DiningAreasPage() {
   });
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [location, setLocation] = useState<RestaurantAreaLocation | "">("");
+  const [view, setView] = useState<RestaurantAreaView | "">("");
+  const [amenities, setAmenities] = useState<RestaurantDiningAreaAmenity[]>([]);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["restaurant", "dining-areas"] });
   const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
 
+  const toggleAmenity = (a: RestaurantDiningAreaAmenity) =>
+    setAmenities((prev) => (prev.includes(a) ? prev.filter((v) => v !== a) : [...prev, a]));
+
   const create = useMutation({
-    mutationFn: () => createDiningArea({ name, description: description || undefined }),
+    mutationFn: () =>
+      createDiningArea({
+        name,
+        description: description || undefined,
+        location: location || undefined,
+        view: view || undefined,
+        amenities,
+      }),
     onSuccess: () => {
       toast.success("Dining area created");
       setName("");
       setDescription("");
+      setLocation("");
+      setView("");
+      setAmenities([]);
       invalidate();
     },
     onError,
@@ -91,6 +144,47 @@ function DiningAreasPage() {
               <span className="text-subtle">Description (optional)</span>
               <input value={description} onChange={(e) => setDescription(e.target.value)} className="border border-hairline bg-background px-3 py-2" />
             </label>
+            <label className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Location (optional)</span>
+              <Select value={location} onValueChange={(v) => setLocation(v as RestaurantAreaLocation)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select location" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(RESTAURANT_AREA_LOCATION_LABELS) as RestaurantAreaLocation[]).map((l) => (
+                    <SelectItem key={l} value={l}>
+                      {RESTAURANT_AREA_LOCATION_LABELS[l]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
+            <label className="grid gap-1.5 text-sm">
+              <span className="text-subtle">View (optional)</span>
+              <Select value={view} onValueChange={(v) => setView(v as RestaurantAreaView)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select view" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(RESTAURANT_AREA_VIEW_LABELS) as RestaurantAreaView[]).map((v) => (
+                    <SelectItem key={v} value={v}>
+                      {RESTAURANT_AREA_VIEW_LABELS[v]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
+            <div className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Amenities</span>
+              <div className="grid grid-cols-2 gap-2">
+                {(Object.keys(RESTAURANT_DINING_AREA_AMENITY_LABELS) as RestaurantDiningAreaAmenity[]).map((a) => (
+                  <label key={a} className="flex items-center gap-2 text-sm">
+                    <Checkbox checked={amenities.includes(a)} onCheckedChange={() => toggleAmenity(a)} />
+                    {RESTAURANT_DINING_AREA_AMENITY_LABELS[a]}
+                  </label>
+                ))}
+              </div>
+            </div>
             <button type="submit" disabled={create.isPending || !name.trim()} className="btn-primary justify-center disabled:opacity-50">
               {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add dining area
             </button>

@@ -8,6 +8,22 @@ export interface ConferenceSeatingConfiguration {
   createdAt: string;
 }
 
+export type ConferenceVenueAmenity =
+  | "PROJECTOR"
+  | "LED_SCREEN"
+  | "PA_SYSTEM"
+  | "MICROPHONES"
+  | "STAGE"
+  | "SOUND_MIXER"
+  | "LIGHTING"
+  | "WIFI"
+  | "AIR_CONDITIONING"
+  | "POWER_BACKUP"
+  | "WHEELCHAIR_ACCESSIBLE"
+  | "RECORDING_AVAILABLE"
+  | "CATERING_AVAILABLE"
+  | "EXTERNAL_CATERING_ALLOWED";
+
 export interface ConferenceVenue {
   id: string;
   name: string;
@@ -16,6 +32,7 @@ export interface ConferenceVenue {
   isActive: boolean;
   displayOrder: number;
   createdAt: string;
+  amenities: ConferenceVenueAmenity[];
   seatingConfigurations: ConferenceSeatingConfiguration[];
 }
 
@@ -33,13 +50,26 @@ export function listVenues() {
   return api.get<ConferenceVenue[]>("/conference-events/venues");
 }
 
-export function createVenue(input: { name: string; description?: string; capacity: number; displayOrder?: number }) {
+export function createVenue(input: {
+  name: string;
+  description?: string;
+  capacity: number;
+  displayOrder?: number;
+  amenities?: ConferenceVenueAmenity[];
+}) {
   return api.post<ConferenceVenue>("/conference-events/venues", input);
 }
 
 export function updateVenue(
   id: string,
-  input: Partial<{ name: string; description: string; capacity: number; displayOrder: number; isActive: boolean }>,
+  input: Partial<{
+    name: string;
+    description: string;
+    capacity: number;
+    displayOrder: number;
+    isActive: boolean;
+    amenities: ConferenceVenueAmenity[];
+  }>,
 ) {
   return api.patch<ConferenceVenue>(`/conference-events/venues/${id}`, input);
 }

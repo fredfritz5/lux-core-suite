@@ -7,8 +7,23 @@ import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
-import { createTreatmentRoom, deleteTreatmentRoom, listTreatmentRooms, updateTreatmentRoom } from "@/lib/api/spa";
+import { createTreatmentRoom, deleteTreatmentRoom, listTreatmentRooms, updateTreatmentRoom, type SpaRoomAmenity } from "@/lib/api/spa";
 import { ApiError } from "@/lib/api/client";
+import { Checkbox } from "@/components/ui/checkbox";
+
+const SPA_ROOM_AMENITY_LABELS: Record<SpaRoomAmenity, string> = {
+  SAUNA: "Sauna",
+  STEAM_ROOM: "Steam room",
+  JACUZZI: "Jacuzzi",
+  PRIVATE_SHOWER: "Private shower",
+  LOCKERS: "Lockers",
+  RELAXATION_AREA: "Relaxation area",
+  TOWELS_PROVIDED: "Towels provided",
+  ROBES_PROVIDED: "Robes provided",
+  AROMATHERAPY: "Aromatherapy",
+  WHEELCHAIR_ACCESSIBLE: "Wheelchair accessible",
+  COUPLES_ROOM: "Couples room",
+};
 
 export const Route = createFileRoute("/dashboard/spa/treatment-rooms")({
   head: () => ({ meta: [{ title: "Treatment Rooms — Spa" }, { name: "robots", content: "noindex" }] }),
@@ -27,16 +42,21 @@ function TreatmentRoomsPage() {
   });
   const [name, setName] = useState("");
   const [capacity, setCapacity] = useState("1");
+  const [amenities, setAmenities] = useState<SpaRoomAmenity[]>([]);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["spa", "treatment-rooms"] });
   const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
 
+  const toggleAmenity = (a: SpaRoomAmenity) =>
+    setAmenities((prev) => (prev.includes(a) ? prev.filter((v) => v !== a) : [...prev, a]));
+
   const create = useMutation({
-    mutationFn: () => createTreatmentRoom({ name, capacity: Number(capacity) || 1 }),
+    mutationFn: () => createTreatmentRoom({ name, capacity: Number(capacity) || 1, amenities }),
     onSuccess: () => {
       toast.success("Treatment room created");
       setName("");
       setCapacity("1");
+      setAmenities([]);
       invalidate();
     },
     onError,
@@ -91,6 +111,17 @@ function TreatmentRoomsPage() {
               <span className="text-subtle">Capacity</span>
               <input type="number" min={1} value={capacity} onChange={(e) => setCapacity(e.target.value)} className="border border-hairline bg-background px-3 py-2" />
             </label>
+            <div className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Amenities</span>
+              <div className="grid grid-cols-2 gap-2">
+                {(Object.keys(SPA_ROOM_AMENITY_LABELS) as SpaRoomAmenity[]).map((a) => (
+                  <label key={a} className="flex items-center gap-2 text-sm">
+                    <Checkbox checked={amenities.includes(a)} onCheckedChange={() => toggleAmenity(a)} />
+                    {SPA_ROOM_AMENITY_LABELS[a]}
+                  </label>
+                ))}
+              </div>
+            </div>
             <button type="submit" disabled={create.isPending || !name.trim()} className="btn-primary justify-center disabled:opacity-50">
               {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add treatment room
             </button>

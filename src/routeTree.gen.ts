@@ -72,7 +72,6 @@ import { Route as AccountLaundryServicesRouteImport } from './routes/account.lau
 import { Route as AccountHousekeepingRouteImport } from './routes/account.housekeeping'
 import { Route as AccountGymRouteImport } from './routes/account.gym'
 import { Route as AccountForgotPasswordRouteImport } from './routes/account.forgot-password'
-import { Route as AccountFacilitiesRouteImport } from './routes/account.facilities'
 import { Route as AccountDiningRouteImport } from './routes/account.dining'
 import { Route as AccountConferenceRouteImport } from './routes/account.conference'
 import { Route as AccountConciergeRouteImport } from './routes/account.concierge'
@@ -493,11 +492,6 @@ const AccountGymRoute = AccountGymRouteImport.update({
 const AccountForgotPasswordRoute = AccountForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
-  getParentRoute: () => AccountRoute,
-} as any)
-const AccountFacilitiesRoute = AccountFacilitiesRouteImport.update({
-  id: '/facilities',
-  path: '/facilities',
   getParentRoute: () => AccountRoute,
 } as any)
 const AccountDiningRoute = AccountDiningRouteImport.update({
@@ -1092,7 +1086,6 @@ export interface FileRoutesByFullPath {
   '/account/concierge': typeof AccountConciergeRoute
   '/account/conference': typeof AccountConferenceRoute
   '/account/dining': typeof AccountDiningRoute
-  '/account/facilities': typeof AccountFacilitiesRoute
   '/account/forgot-password': typeof AccountForgotPasswordRoute
   '/account/gym': typeof AccountGymRoute
   '/account/housekeeping': typeof AccountHousekeepingRoute
@@ -1258,7 +1251,6 @@ export interface FileRoutesByTo {
   '/account/concierge': typeof AccountConciergeRoute
   '/account/conference': typeof AccountConferenceRoute
   '/account/dining': typeof AccountDiningRoute
-  '/account/facilities': typeof AccountFacilitiesRoute
   '/account/forgot-password': typeof AccountForgotPasswordRoute
   '/account/gym': typeof AccountGymRoute
   '/account/housekeeping': typeof AccountHousekeepingRoute
@@ -1419,7 +1411,6 @@ export interface FileRoutesById {
   '/account/concierge': typeof AccountConciergeRoute
   '/account/conference': typeof AccountConferenceRoute
   '/account/dining': typeof AccountDiningRoute
-  '/account/facilities': typeof AccountFacilitiesRoute
   '/account/forgot-password': typeof AccountForgotPasswordRoute
   '/account/gym': typeof AccountGymRoute
   '/account/housekeeping': typeof AccountHousekeepingRoute
@@ -1591,7 +1582,6 @@ export interface FileRouteTypes {
     | '/account/concierge'
     | '/account/conference'
     | '/account/dining'
-    | '/account/facilities'
     | '/account/forgot-password'
     | '/account/gym'
     | '/account/housekeeping'
@@ -1757,7 +1747,6 @@ export interface FileRouteTypes {
     | '/account/concierge'
     | '/account/conference'
     | '/account/dining'
-    | '/account/facilities'
     | '/account/forgot-password'
     | '/account/gym'
     | '/account/housekeeping'
@@ -1917,7 +1906,6 @@ export interface FileRouteTypes {
     | '/account/concierge'
     | '/account/conference'
     | '/account/dining'
-    | '/account/facilities'
     | '/account/forgot-password'
     | '/account/gym'
     | '/account/housekeeping'
@@ -2527,13 +2515,6 @@ declare module '@tanstack/react-router' {
       path: '/forgot-password'
       fullPath: '/account/forgot-password'
       preLoaderRoute: typeof AccountForgotPasswordRouteImport
-      parentRoute: typeof AccountRoute
-    }
-    '/account/facilities': {
-      id: '/account/facilities'
-      path: '/facilities'
-      fullPath: '/account/facilities'
-      preLoaderRoute: typeof AccountFacilitiesRouteImport
       parentRoute: typeof AccountRoute
     }
     '/account/dining': {
@@ -3272,7 +3253,6 @@ interface AccountRouteChildren {
   AccountConciergeRoute: typeof AccountConciergeRoute
   AccountConferenceRoute: typeof AccountConferenceRoute
   AccountDiningRoute: typeof AccountDiningRoute
-  AccountFacilitiesRoute: typeof AccountFacilitiesRoute
   AccountForgotPasswordRoute: typeof AccountForgotPasswordRoute
   AccountGymRoute: typeof AccountGymRoute
   AccountHousekeepingRoute: typeof AccountHousekeepingRoute
@@ -3293,7 +3273,6 @@ const AccountRouteChildren: AccountRouteChildren = {
   AccountConciergeRoute: AccountConciergeRoute,
   AccountConferenceRoute: AccountConferenceRoute,
   AccountDiningRoute: AccountDiningRoute,
-  AccountFacilitiesRoute: AccountFacilitiesRoute,
   AccountForgotPasswordRoute: AccountForgotPasswordRoute,
   AccountGymRoute: AccountGymRoute,
   AccountHousekeepingRoute: AccountHousekeepingRoute,

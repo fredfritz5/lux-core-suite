@@ -1,6 +1,7 @@
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { listMediaAssetsForLinkedIds } from "../media/mediaService.js";
+import type { PoolAreaAmenity, PoolAreaType } from "@prisma/client";
 
 // --- Pool Areas ---
 
@@ -25,7 +26,14 @@ export async function listAreas(tenantId: string, propertyId?: string) {
 export function createArea(
   tenantId: string,
   propertyId: string,
-  input: { name: string; description?: string; capacity?: number; displayOrder?: number },
+  input: {
+    name: string;
+    description?: string;
+    capacity?: number;
+    displayOrder?: number;
+    poolType?: PoolAreaType;
+    amenities?: PoolAreaAmenity[];
+  },
 ) {
   return withTenant(tenantId, (tx) =>
     tx.poolArea.create({
@@ -36,6 +44,8 @@ export function createArea(
         description: input.description,
         capacity: input.capacity ?? 1,
         displayOrder: input.displayOrder ?? 0,
+        poolType: input.poolType,
+        amenities: input.amenities,
       },
     }),
   );
@@ -44,7 +54,15 @@ export function createArea(
 export async function updateArea(
   tenantId: string,
   id: string,
-  input: { name?: string; description?: string; capacity?: number; displayOrder?: number; isActive?: boolean },
+  input: {
+    name?: string;
+    description?: string;
+    capacity?: number;
+    displayOrder?: number;
+    isActive?: boolean;
+    poolType?: PoolAreaType;
+    amenities?: PoolAreaAmenity[];
+  },
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, async (tx) => {

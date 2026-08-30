@@ -1,5 +1,18 @@
 import { api } from "./client";
 
+export type SpaRoomAmenity =
+  | "SAUNA"
+  | "STEAM_ROOM"
+  | "JACUZZI"
+  | "PRIVATE_SHOWER"
+  | "LOCKERS"
+  | "RELAXATION_AREA"
+  | "TOWELS_PROVIDED"
+  | "ROBES_PROVIDED"
+  | "AROMATHERAPY"
+  | "WHEELCHAIR_ACCESSIBLE"
+  | "COUPLES_ROOM";
+
 export interface SpaTreatmentRoom {
   id: string;
   name: string;
@@ -8,6 +21,7 @@ export interface SpaTreatmentRoom {
   isActive: boolean;
   displayOrder: number;
   createdAt: string;
+  amenities: SpaRoomAmenity[];
 }
 
 export interface SpaDashboardStats {
@@ -27,13 +41,15 @@ export function listTreatmentRooms() {
   return api.get<SpaTreatmentRoom[]>("/spa/treatment-rooms");
 }
 
-export function createTreatmentRoom(input: { name: string; description?: string; capacity?: number; displayOrder?: number }) {
+export function createTreatmentRoom(
+  input: { name: string; description?: string; capacity?: number; displayOrder?: number; amenities?: SpaRoomAmenity[] },
+) {
   return api.post<SpaTreatmentRoom>("/spa/treatment-rooms", input);
 }
 
 export function updateTreatmentRoom(
   id: string,
-  input: Partial<{ name: string; description: string; capacity: number; displayOrder: number; isActive: boolean }>,
+  input: Partial<{ name: string; description: string; capacity: number; displayOrder: number; isActive: boolean; amenities: SpaRoomAmenity[] }>,
 ) {
   return api.patch<SpaTreatmentRoom>(`/spa/treatment-rooms/${id}`, input);
 }
