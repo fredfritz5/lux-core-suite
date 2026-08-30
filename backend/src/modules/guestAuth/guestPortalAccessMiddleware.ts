@@ -1,18 +1,48 @@
 import type { Request, Response, NextFunction } from "express";
-import { isBusinessUnitActive } from "../businessUnits/businessUnitService.js";
+import { isBusinessUnitActiveForRequest } from "../businessUnits/businessUnitService.js";
 import { isBusinessUnitEntitled } from "../subscriptions/subscriptionService.js";
+import { withTenant } from "../../shared/db/tenantContext.js";
 
 // Both gates required everywhere below, same reasoning as
 // businessUnitMiddleware.ts's requireBusinessUnit: "ENTITLED != ACTIVE."
 // A tenant with no Subscription row is grandfathered by
 // isBusinessUnitEntitled itself, so this never regresses a tenant that
 // predates the entitlement system.
-async function isReallyActive(tenantId: string, businessUnitId: string): Promise<boolean> {
+//
+// Bug fix: this used to call the strict isBusinessUnitActive with no
+// propertyId, which only ever checks for a tenant-wide install row — a
+// perfectly normal per-property-only Accommodation install (see
+// BusinessUnitInstallation's own unique-per-property support) would 403
+// every guest with "doesn't offer a guest self-service portal" even
+// though Accommodation was genuinely active at their own branch. Now uses
+// the same property-aware isBusinessUnitActiveForRequest the staff-facing
+// requireBusinessUnit already had to be fixed to use for exactly this bug
+// class (see businessUnitMiddleware.ts's own comment).
+async function isReallyActive(tenantId: string, businessUnitId: string, propertyId?: string): Promise<boolean> {
   const [active, entitled] = await Promise.all([
-    isBusinessUnitActive(tenantId, businessUnitId),
+    isBusinessUnitActiveForRequest(tenantId, businessUnitId, propertyId),
     isBusinessUnitEntitled(tenantId, businessUnitId),
   ]);
   return active && entitled;
+}
+
+// Which branch a logged-in guest's portal session pertains to — their most
+// recent non-cancelled reservation, not the CHECKED_IN-only stricter
+// activeReservation.ts helper (a guest legitimately has portal access
+// before arrival, e.g. right after Front Desk activates it on a CONFIRMED
+// booking, not just once checked in). No reservation at all (shouldn't
+// normally happen — portal access is only ever granted from a real
+// reservation) falls back to undefined, i.e. the pre-fix tenant-wide-only
+// check, so this can never be stricter than before, only more accurate.
+async function resolveGuestPropertyId(tenantId: string, guestId: string): Promise<string | undefined> {
+  const reservation = await withTenant(tenantId, (tx) =>
+    tx.reservation.findFirst({
+      where: { guestId, status: { not: "CANCELLED" } },
+      orderBy: { checkIn: "desc" },
+      select: { propertyId: true },
+    }),
+  );
+  return reservation?.propertyId ?? undefined;
 }
 
 const PORTAL_UNAVAILABLE_MESSAGE = "This organization doesn't offer a guest self-service portal.";
@@ -38,7 +68,8 @@ export async function requireGuestPortalAccess(req: Request, res: Response, next
     res.status(401).json({ error: "Not logged in" });
     return;
   }
-  const active = await isReallyActive(req.guestAuth.tenantId, "accommodation");
+  const propertyId = await resolveGuestPropertyId(req.guestAuth.tenantId, req.guestAuth.guestId);
+  const active = await isReallyActive(req.guestAuth.tenantId, "accommodation", propertyId);
   if (!active) {
     res.status(403).json({ error: PORTAL_UNAVAILABLE_MESSAGE });
     return;
@@ -73,7 +104,8 @@ export function requireGuestBusinessUnitActive(businessUnitId: string) {
       res.status(401).json({ error: "Not logged in" });
       return;
     }
-    const active = await isReallyActive(req.guestAuth.tenantId, businessUnitId);
+    const propertyId = await resolveGuestPropertyId(req.guestAuth.tenantId, req.guestAuth.guestId);
+    const active = await isReallyActive(req.guestAuth.tenantId, businessUnitId, propertyId);
     if (!active) {
       res.status(403).json({ error: `This organization doesn't have the "${businessUnitId}" business unit installed and active.` });
       return;

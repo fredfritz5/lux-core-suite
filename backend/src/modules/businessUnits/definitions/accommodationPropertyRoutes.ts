@@ -5,7 +5,7 @@ import { withTenant } from "../../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../../shared/http/asyncHandler.js";
 import { requireAuth } from "../../auth/authMiddleware.js";
 import { requirePermission } from "../../permissions/permissionMiddleware.js";
-import { assertPropertyContextMatch, PropertyMismatchError } from "../../../shared/http/propertyContext.js";
+import { assertPropertyContextMatch, attachPropertyContext, PropertyMismatchError } from "../../../shared/http/propertyContext.js";
 
 function isNotFoundError(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
@@ -64,6 +64,12 @@ const roomTypeDetailSchema = z.object({
 router.post(
   "/room-types",
   requireAuth,
+  // Branch isolation — was writing parsed.data.propertyId straight to the
+  // database with no check; attachPropertyContext both validates it
+  // against the tenant and enforces the caller's own branch restriction
+  // (see propertyContext.ts), and the handler below uses the enforced
+  // value rather than the raw body field.
+  attachPropertyContext,
   requirePermission("properties"),
   asyncHandler(async (req, res) => {
     const parsed = z
@@ -78,10 +84,14 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
+    if (!req.propertyContext?.propertyId) {
+      res.status(400).json({ error: "Select a property before creating a room type." });
+      return;
+    }
 
     const tenantId = req.auth!.tenantId;
     const roomType = await withTenant(tenantId, (tx) =>
-      tx.roomType.create({ data: { tenantId, ...parsed.data } }),
+      tx.roomType.create({ data: { tenantId, ...parsed.data, propertyId: req.propertyContext!.propertyId! } }),
     );
     res.status(201).json(roomType);
   }),
@@ -90,9 +100,10 @@ router.post(
 router.get(
   "/room-types",
   requireAuth,
+  attachPropertyContext,
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
+    const propertyId = req.propertyContext?.propertyId;
     const roomTypes = await withTenant(tenantId, (tx) =>
       tx.roomType.findMany({ where: propertyId ? { propertyId } : undefined, orderBy: { createdAt: "asc" } }),
     );
@@ -103,6 +114,10 @@ router.get(
 router.patch(
   "/room-types/:id",
   requireAuth,
+  // This route's own assertPropertyContextMatch call below was silently
+  // inert without this — req.propertyContext was always undefined with no
+  // middleware populating it, so the check never actually ran.
+  attachPropertyContext,
   requirePermission("properties"),
   asyncHandler(async (req, res) => {
     const parsed = z
@@ -141,6 +156,7 @@ const roomDetailSchema = z.object({
 router.post(
   "/rooms",
   requireAuth,
+  attachPropertyContext,
   requirePermission("properties"),
   asyncHandler(async (req, res) => {
     const parsed = z
@@ -151,10 +167,14 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
+    if (!req.propertyContext?.propertyId) {
+      res.status(400).json({ error: "Select a property before creating a room." });
+      return;
+    }
 
     const tenantId = req.auth!.tenantId;
     const room = await withTenant(tenantId, (tx) =>
-      tx.room.create({ data: { tenantId, ...parsed.data } }),
+      tx.room.create({ data: { tenantId, ...parsed.data, propertyId: req.propertyContext!.propertyId! } }),
     );
     res.status(201).json(room);
   }),
@@ -169,6 +189,7 @@ router.post(
 router.post(
   "/rooms/bulk",
   requireAuth,
+  attachPropertyContext,
   requirePermission("properties"),
   asyncHandler(async (req, res) => {
     const parsed = z
@@ -183,8 +204,13 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
+    if (!req.propertyContext?.propertyId) {
+      res.status(400).json({ error: "Select a property before creating rooms." });
+      return;
+    }
 
-    const { propertyId, roomTypeId, labels, ...shared } = parsed.data;
+    const { propertyId: _ignoredBodyPropertyId, roomTypeId, labels, ...shared } = parsed.data;
+    const propertyId = req.propertyContext.propertyId;
     const tenantId = req.auth!.tenantId;
     const rooms = await withTenant(tenantId, (tx) =>
       tx.room.createManyAndReturn({
@@ -198,9 +224,10 @@ router.post(
 router.get(
   "/rooms",
   requireAuth,
+  attachPropertyContext,
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
+    const propertyId = req.propertyContext?.propertyId;
     const rooms = await withTenant(tenantId, (tx) =>
       tx.room.findMany({
         where: propertyId ? { propertyId } : undefined,

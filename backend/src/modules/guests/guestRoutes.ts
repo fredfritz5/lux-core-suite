@@ -3,6 +3,7 @@ import { z } from "zod";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
+import { attachPropertyContext } from "../../shared/http/propertyContext.js";
 import { toSafeGuest } from "./guestService.js";
 
 const router = Router();
@@ -10,9 +11,10 @@ const router = Router();
 router.get(
   "/guests",
   requireAuth,
+  attachPropertyContext,
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
+    const propertyId = req.propertyContext?.propertyId;
     // Guest has no propertyId of its own — a guest belongs to the tenant,
     // not to a single property — so "guests at property X" means "guests
     // with at least one reservation there," filtered via the relation

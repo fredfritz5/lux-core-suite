@@ -63,6 +63,17 @@ const createReservationSchema = z.object({
 router.post(
   "/reservations",
   requireAuth,
+  // Branch isolation — this used to write parsed.data.propertyId straight
+  // to createReservation with no check at all: a branch-restricted user
+  // could create a reservation (and its room hold) for a branch they have
+  // no business touching. attachPropertyContext reads body.propertyId as
+  // one of its 3 sources (see readRequestedPropertyId), so this both
+  // enforces the restriction and resolves/validates it against the
+  // tenant in one pass; the handler below then uses the *enforced*
+  // req.propertyContext.propertyId, not the raw body value, so a
+  // restricted user's request can never disagree with their own branch
+  // by the time it reaches createReservation.
+  attachPropertyContext,
   requirePermission("reservations"),
   asyncHandler(async (req, res) => {
     const parsed = createReservationSchema.safeParse(req.body);
@@ -70,11 +81,16 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
+    if (!req.propertyContext?.propertyId) {
+      res.status(400).json({ error: "Select a property before creating a reservation." });
+      return;
+    }
 
     try {
       const reservation = await createReservation({
         tenantId: req.auth!.tenantId,
         ...parsed.data,
+        propertyId: req.propertyContext.propertyId,
       });
       res.status(201).json(sanitizeReservation(reservation));
     } catch (error) {
@@ -94,9 +110,10 @@ router.post(
 router.get(
   "/reservations",
   requireAuth,
+  attachPropertyContext,
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
+    const propertyId = req.propertyContext?.propertyId;
     const reservations = await withTenant(tenantId, (tx) =>
       tx.reservation.findMany({
         where: propertyId ? { propertyId } : undefined,
@@ -110,11 +127,15 @@ router.get(
 
 // Registered before /reservations/:id so "search" is never swallowed as
 // an :id value. Searches across the tenant's full history, not just
-// today/this property — finding a past or future guest by any of these
-// is the actual point.
+// today — finding a past or future guest by any of these is the actual
+// point. Branch isolation still applies, though: a restricted user's
+// search stays scoped to their own branch, same as the plain list route
+// above — an unrestricted caller (Owner/GM/floating staff) keeps
+// searching the whole tenant.
 router.get(
   "/reservations/search",
   requireAuth,
+  attachPropertyContext,
   asyncHandler(async (req, res) => {
     const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
     if (!q) {
@@ -122,9 +143,11 @@ router.get(
       return;
     }
     const tenantId = req.auth!.tenantId;
+    const propertyId = req.propertyContext?.propertyId;
     const reservations = await withTenant(tenantId, (tx) =>
       tx.reservation.findMany({
         where: {
+          ...(propertyId ? { propertyId } : {}),
           OR: [
             { id: q },
             { idNumber: q },
@@ -204,10 +227,30 @@ router.get(
 router.get(
   "/reservations/:id/folio",
   requireAuth,
+  attachPropertyContext,
   requirePermission("reservations"),
   asyncHandler(async (req, res) => {
+    const tenantId = req.auth!.tenantId;
+    // Branch isolation — this route had no property check at all (tenant
+    // RLS only), so a branch-restricted user could pull another branch's
+    // billing/payment detail for any reservation id in the same tenant
+    // just by guessing/enumerating ids. Same object-level guard as
+    // GET /reservations/:id above.
+    const reservation = await withTenant(tenantId, (tx) =>
+      tx.reservation.findUnique({ where: { id: req.params.id }, select: { propertyId: true } }),
+    );
+    if (!reservation) {
+      res.status(404).json({ error: "Reservation not found" });
+      return;
+    }
     try {
-      const folio = await getReservationFolio(req.auth!.tenantId, req.params.id);
+      assertPropertyContextMatch(reservation.propertyId, req.propertyContext?.propertyId);
+    } catch {
+      res.status(404).json({ error: "Reservation not found" });
+      return;
+    }
+    try {
+      const folio = await getReservationFolio(tenantId, req.params.id);
       res.json(folio);
     } catch (error) {
       if (isNotFoundError(error)) {
@@ -227,8 +270,25 @@ router.get(
 router.post(
   "/reservations/:id/activate-portal",
   requireAuth,
+  attachPropertyContext,
   requirePermission("reservations"),
   asyncHandler(async (req, res) => {
+    // Branch isolation — same gap as the folio route above: a
+    // branch-restricted user must not be able to activate/reset another
+    // branch's guest portal by id.
+    const reservationForScope = await withTenant(req.auth!.tenantId, (tx) =>
+      tx.reservation.findUnique({ where: { id: req.params.id }, select: { propertyId: true } }),
+    );
+    if (!reservationForScope) {
+      res.status(404).json({ error: "Reservation not found" });
+      return;
+    }
+    try {
+      assertPropertyContextMatch(reservationForScope.propertyId, req.propertyContext?.propertyId);
+    } catch {
+      res.status(404).json({ error: "Reservation not found" });
+      return;
+    }
     try {
       const result = await activateGuestPortal(req.auth!.tenantId, req.params.id, env.frontendUrl);
       res.json(result);

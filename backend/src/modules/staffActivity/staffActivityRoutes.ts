@@ -3,6 +3,7 @@ import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { attachPropertyContext } from "../../shared/http/propertyContext.js";
 
 const router = Router();
 
@@ -16,10 +17,11 @@ const router = Router();
 router.get(
   "/staff-activity",
   requireAuth,
+  attachPropertyContext,
   requirePermission("staff_activity"),
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
+    const propertyId = req.propertyContext?.propertyId;
 
     const entries = await withTenant(tenantId, (tx) =>
       tx.staffActivityLog.findMany({

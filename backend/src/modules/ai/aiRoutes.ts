@@ -4,6 +4,7 @@ import { LlmProviderError } from "./llmAdapter.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { attachPropertyContext } from "../../shared/http/propertyContext.js";
 
 const router = Router();
 
@@ -15,9 +16,10 @@ const router = Router();
 router.post(
   "/ai/daily-summary",
   requireAuth,
+  attachPropertyContext,
   requirePermission("reports"),
   asyncHandler(async (req, res) => {
-    const propertyId = typeof req.body?.propertyId === "string" ? req.body.propertyId : undefined;
+    const propertyId = req.propertyContext?.propertyId;
     try {
       const summary = await generateDailyOpsSummary(req.auth!.tenantId, propertyId);
       res.json({ summary });
@@ -34,9 +36,10 @@ router.post(
 router.post(
   "/ai/housekeeping-priority",
   requireAuth,
+  attachPropertyContext,
   requirePermission("housekeeping"),
   asyncHandler(async (req, res) => {
-    const propertyId = typeof req.body?.propertyId === "string" ? req.body.propertyId : undefined;
+    const propertyId = req.propertyContext?.propertyId;
     try {
       const suggestion = await generateHousekeepingPriority(req.auth!.tenantId, propertyId);
       res.json({ suggestion });

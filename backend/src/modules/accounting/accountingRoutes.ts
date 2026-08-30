@@ -5,16 +5,24 @@ import { generateRevenueByDepartmentWorkbook } from "./reportExportService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { attachPropertyContext } from "../../shared/http/propertyContext.js";
 
 const router = Router();
 
-function propertyIdFilter(req: { query: Record<string, unknown> }): string | undefined {
-  return typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
+// Branch isolation — every route below used to read propertyId straight
+// off req.query, bypassing attachPropertyContext entirely: a
+// branch-restricted user could pass any other branch's id and read its
+// expenses/accounting summary/revenue report, export included. Now every
+// route runs attachPropertyContext first and this just reads the
+// enforced value, same shape as before so callers below don't change.
+function propertyIdFilter(req: { propertyContext?: { propertyId?: string } }): string | undefined {
+  return req.propertyContext?.propertyId;
 }
 
 router.get(
   "/expenses",
   requireAuth,
+  attachPropertyContext,
   requirePermission("accounting"),
   asyncHandler(async (req, res) => {
     res.json(await listExpenses(req.auth!.tenantId, propertyIdFilter(req)));
@@ -31,6 +39,7 @@ const createExpenseSchema = z.object({
 router.post(
   "/expenses",
   requireAuth,
+  attachPropertyContext,
   requirePermission("accounting"),
   asyncHandler(async (req, res) => {
     const parsed = createExpenseSchema.safeParse(req.body);
@@ -38,7 +47,11 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const expense = await createExpense(req.auth!.tenantId, parsed.data);
+    if (!req.propertyContext?.propertyId) {
+      res.status(400).json({ error: "Select a property before logging an expense." });
+      return;
+    }
+    const expense = await createExpense(req.auth!.tenantId, { ...parsed.data, propertyId: req.propertyContext.propertyId });
     res.status(201).json(expense);
   }),
 );
@@ -46,6 +59,7 @@ router.post(
 router.get(
   "/accounting/summary",
   requireAuth,
+  attachPropertyContext,
   requirePermission("accounting"),
   asyncHandler(async (req, res) => {
     res.json(await getAccountingSummary(req.auth!.tenantId, propertyIdFilter(req)));
@@ -55,6 +69,7 @@ router.get(
 router.get(
   "/accounting/revenue-by-department",
   requireAuth,
+  attachPropertyContext,
   requirePermission("accounting"),
   asyncHandler(async (req, res) => {
     res.json(await getRevenueByDepartment(req.auth!.tenantId, propertyIdFilter(req)));
@@ -64,6 +79,7 @@ router.get(
 router.get(
   "/accounting/revenue-by-department/export",
   requireAuth,
+  attachPropertyContext,
   requirePermission("accounting"),
   asyncHandler(async (req, res) => {
     const workbook = await generateRevenueByDepartmentWorkbook(req.auth!.tenantId, propertyIdFilter(req));

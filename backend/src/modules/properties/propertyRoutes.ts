@@ -6,6 +6,7 @@ import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { deleteProperty, PropertyHasHistoryError } from "../tenants/propertyService.js";
 import { assertBranchLimit, BranchLimitExceededError } from "../subscriptions/subscriptionService.js";
+import { getUserBranchScope } from "../../shared/http/propertyContext.js";
 
 // Platform Consolidation Phase B — Property CRUD, genuinely platform-level
 // and mounted directly in server.ts (not wrapped in gateRouter). A
@@ -63,8 +64,17 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
+    // Branch isolation: a user restricted to one branch (see
+    // getUserBranchScope) must not even see that other branches exist —
+    // the PropertySwitcher and every "which branch" dropdown reads this
+    // list directly, so filtering here is what keeps them from being
+    // offered a branch attachPropertyContext would then reject anyway.
+    const scope = await getUserBranchScope(req.auth!);
     const properties = await withTenant(tenantId, (tx) =>
-      tx.property.findMany({ orderBy: { createdAt: "asc" } }),
+      tx.property.findMany({
+        where: scope.restricted ? { id: scope.ownPropertyId! } : undefined,
+        orderBy: { createdAt: "asc" },
+      }),
     );
     res.json(properties);
   }),

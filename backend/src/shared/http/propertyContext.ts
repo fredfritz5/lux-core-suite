@@ -1,6 +1,8 @@
 import type { Request, Response, NextFunction } from "express";
 import type { Property } from "@prisma/client";
 import { withTenant } from "../db/tenantContext.js";
+import { getRole } from "../../modules/roles/roleService.js";
+import type { AuthContext } from "../../modules/auth/authMiddleware.js";
 
 // Phase C — the reusable check behind "Current Property Context": a route
 // that accepts an optional ?propertyId=/body propertyId must never trust it
@@ -84,6 +86,52 @@ function readRequestedPropertyId(req: Request): string | undefined {
   return fromQuery || fromBody || fromHeader || undefined;
 }
 
+// Branch Isolation fix — until now, resolveProperty/attachPropertyContext
+// proved a client-supplied propertyId belongs to the caller's TENANT, never
+// that it belongs to the caller's own BRANCH. Any authenticated user of any
+// role could set x-property-id/?propertyId= to a different branch in the
+// same tenant and be trusted. This is the actual authorization decision
+// that closes that gap: does this user get to say which branch they're
+// operating in, or is it fixed to their own assignment?
+//
+// A user is "unrestricted" (may request any branch in the tenant, or none
+// at all for tenant-wide/"All properties") in exactly two cases:
+//   - their Role bypasses permission checks entirely (OWNER, AI_SERVICE) —
+//     the existing, unchanged meaning of that flag; or
+//   - they have no branch assignment on record (no linked Staff row, or a
+//     Staff row whose primaryPropertyId is null — "floating"/portfolio
+//     staff, the same null-means-tenant-wide convention already used by
+//     assertPropertyContextMatch and the Spa/Gym/Transportation
+//     linkXToStaff property-match checks). This is deliberately the
+//     default for every pre-existing tenant: GM was seeded with every
+//     operational resource and no primaryPropertyId is set by any
+//     existing flow, so this fix is additive — nothing that currently
+//     works for GM/Owner stops working. It only starts enforcing once a
+//     manager actually assigns a specific staff member's Staff record to
+//     one branch.
+// Otherwise the user is "restricted" to exactly the one branch on their
+// Staff.primaryPropertyId, full stop — a client-supplied propertyId that
+// disagrees is rejected outright rather than silently overridden, so a
+// stale/misconfigured frontend surfaces immediately instead of quietly
+// scoping to the wrong (or right, by luck) branch.
+export interface UserBranchScope {
+  restricted: boolean;
+  ownPropertyId: string | null;
+}
+
+export async function getUserBranchScope(auth: AuthContext): Promise<UserBranchScope> {
+  const role = await getRole(auth.tenantId, auth.role);
+  if (role?.bypassesPermissionChecks) return { restricted: false, ownPropertyId: null };
+
+  const staff = await withTenant(auth.tenantId, (tx) =>
+    tx.staff.findFirst({ where: { userId: auth.userId }, select: { primaryPropertyId: true } }),
+  );
+  if (!staff?.primaryPropertyId) return { restricted: false, ownPropertyId: null };
+  return { restricted: true, ownPropertyId: staff.primaryPropertyId };
+}
+
+export class BranchAccessDeniedError extends Error {}
+
 // Must run after requireAuth. Resolves and validates the request's
 // propertyId exactly once per request, attaches it as req.propertyContext,
 // and 404s immediately (never leaking whether a foreign-tenant property
@@ -91,6 +139,14 @@ function readRequestedPropertyId(req: Request): string | undefined {
 // (requireBusinessUnit) and route handlers both read req.propertyContext
 // instead of re-deriving it — see businessUnitMiddleware.ts and every
 // module updated this phase for D1's object-level fix.
+//
+// Now also the enforcement point for branch isolation (see
+// getUserBranchScope above): a restricted user's requested propertyId is
+// checked against their own branch assignment before anything else, and
+// forced to it when the client didn't send one at all — every downstream
+// object-level check (assertPropertyContextMatch) and every "propertyId
+// undefined = tenant-wide" query inherits this automatically, since they
+// all key off req.propertyContext.propertyId.
 export async function attachPropertyContext(req: Request, res: Response, next: NextFunction): Promise<void> {
   if (!req.auth) {
     res.status(401).json({ error: "Not authenticated" });
@@ -98,7 +154,12 @@ export async function attachPropertyContext(req: Request, res: Response, next: N
   }
   try {
     const requested = readRequestedPropertyId(req);
-    const property = await resolveProperty(req.auth.tenantId, requested);
+    const scope = await getUserBranchScope(req.auth);
+    if (scope.restricted && requested && requested !== scope.ownPropertyId) {
+      throw new BranchAccessDeniedError();
+    }
+    const effectiveRequested = scope.restricted ? scope.ownPropertyId ?? undefined : requested;
+    const property = await resolveProperty(req.auth.tenantId, effectiveRequested);
     req.propertyContext = {
       tenantId: req.auth.tenantId,
       userId: req.auth.userId,
@@ -110,6 +171,10 @@ export async function attachPropertyContext(req: Request, res: Response, next: N
   } catch (error) {
     if (error instanceof PropertyNotFoundError) {
       res.status(404).json({ error: "Property not found" });
+      return;
+    }
+    if (error instanceof BranchAccessDeniedError) {
+      res.status(403).json({ error: "You don't have access to that branch." });
       return;
     }
     throw error;
