@@ -2,6 +2,23 @@ import type { Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { recordGenericPayment } from "../payments/paymentService.js";
 import { recordMovement } from "../inventory/inventoryService.js";
+import { getConfig } from "../businessUnits/businessUnitService.js";
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+// Tax/service-charge rates come from Gym's own settings page
+// (dashboard.gym.settings.tsx) via the same generic
+// BusinessUnitInstallation.settings bag every unit uses — see
+// barOrderService.getBarOrderBalance's identical fix for the full
+// reasoning (Restaurant gap-closure, applied here for parity).
+async function applyTaxAndServiceCharge(tenantId: string, subtotal: number): Promise<number> {
+  const settings = (await getConfig(tenantId, "gym")) ?? {};
+  const taxRatePercent = Number(settings.taxRatePercent) || 0;
+  const serviceChargePercent = Number(settings.serviceChargePercent) || 0;
+  const taxAmount = round2(subtotal * (taxRatePercent / 100));
+  const serviceChargeAmount = round2(subtotal * (serviceChargePercent / 100));
+  return round2(subtotal + taxAmount + serviceChargeAmount);
+}
 
 // EPIC 1 gap-closure — a retail product sale (supplements, gear),
 // distinct from a membership/class/PT sale. Decrements the shared
@@ -58,7 +75,7 @@ export async function sellRetailProduct(tenantId: string, propertyId: string, in
     await recordGenericPayment(tenantId, {
       propertyId,
       businessUnitId: "gym",
-      amount: input.unitPrice * input.quantity,
+      amount: await applyTaxAndServiceCharge(tenantId, input.unitPrice * input.quantity),
       method: input.method,
       referenceType: "gym_retail_sale",
       referenceId: sale.id,

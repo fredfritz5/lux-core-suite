@@ -7,6 +7,7 @@ export async function listInstructors(tenantId: string, propertyId?: string) {
     tx.poolInstructor.findMany({
       where: { tenantId, propertyId },
       orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }],
+      include: { staff: { select: { id: true, fullName: true } } },
     }),
   );
 
@@ -56,5 +57,37 @@ export async function deleteInstructor(tenantId: string, id: string, contextProp
     const existing = await tx.poolInstructor.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
     assertPropertyContextMatch(existing.propertyId, contextPropertyId);
     return tx.poolInstructor.delete({ where: { id } });
+  });
+}
+
+export class StaffPropertyMismatchError extends Error {
+  constructor(propertyId: string) {
+    super(`That staff member is not assigned to property ${propertyId}`);
+  }
+}
+
+// EPIC1 Phase 6 gap-closure — same pattern as
+// spaTherapistService.linkTherapistToStaff/gymTrainerService.linkTrainerToStaff/
+// transportationDriverService.linkDriverToStaff: sets PoolInstructor.staffId,
+// property-scoped, with a mismatch guard. A staff member with no
+// primaryPropertyId is tenant-wide so is never rejected on that basis.
+export async function linkInstructorToStaff(
+  tenantId: string,
+  instructorId: string,
+  staffId: string | null,
+  contextPropertyId?: string,
+) {
+  return withTenant(tenantId, async (tx) => {
+    const instructor = await tx.poolInstructor.findUniqueOrThrow({ where: { id: instructorId }, select: { propertyId: true } });
+    assertPropertyContextMatch(instructor.propertyId, contextPropertyId);
+
+    if (staffId) {
+      const staff = await tx.staff.findUniqueOrThrow({ where: { id: staffId }, select: { primaryPropertyId: true } });
+      if (staff.primaryPropertyId && staff.primaryPropertyId !== instructor.propertyId) {
+        throw new StaffPropertyMismatchError(instructor.propertyId);
+      }
+    }
+
+    return tx.poolInstructor.update({ where: { id: instructorId }, data: { staffId } });
   });
 }

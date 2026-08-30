@@ -8,7 +8,8 @@ import { MediaUploader } from "@/components/ops/MediaUploader";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
-import { createInstructor, deleteInstructor, listInstructors, updateInstructor } from "@/lib/api/poolInstructors";
+import { createInstructor, deleteInstructor, linkInstructorToStaff, listInstructors, updateInstructor } from "@/lib/api/poolInstructors";
+import { listStaff } from "@/lib/api/staff";
 import { ApiError } from "@/lib/api/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
@@ -25,6 +26,11 @@ function InstructorsPage() {
   const instructors = useQuery({
     queryKey: ["pool-recreation", "instructors", filterPropertyId],
     queryFn: listInstructors,
+    enabled: isReady,
+  });
+  const staff = useQuery({
+    queryKey: ["staff", filterPropertyId],
+    queryFn: () => listStaff(filterPropertyId),
     enabled: isReady,
   });
   const [name, setName] = useState("");
@@ -66,6 +72,14 @@ function InstructorsPage() {
     },
     onError,
   });
+  const linkStaff = useMutation({
+    mutationFn: ({ id, staffId }: { id: string; staffId: string | null }) => linkInstructorToStaff(id, staffId),
+    onSuccess: () => {
+      toast.success("Staff link updated");
+      invalidate();
+    },
+    onError,
+  });
 
   if (isLoading || !isReady) {
     return (
@@ -76,6 +90,7 @@ function InstructorsPage() {
   }
 
   const rows = instructors.data ?? [];
+  const staffRows = staff.data ?? [];
 
   return (
     <OpsShell brand="Hospitality" role={`Pool & Recreation · ${user!.email}`} items={navItems} propertySwitcher>
@@ -140,6 +155,21 @@ function InstructorsPage() {
                         ))}
                       </div>
                     )}
+                    <label className="mt-2 flex items-center gap-2 text-[11px] text-subtle">
+                      <span>Staff record:</span>
+                      <select
+                        value={instructor.staffId ?? ""}
+                        onChange={(e) => linkStaff.mutate({ id: instructor.id, staffId: e.target.value || null })}
+                        className="border border-hairline bg-background px-1.5 py-0.5"
+                      >
+                        <option value="">Not linked (no login/workforce tracking)</option>
+                        {staffRows.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.fullName}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                   </div>
                   <div className="flex items-center gap-2">
                     <Dialog>

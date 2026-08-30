@@ -22,6 +22,13 @@ interface ConferenceEventsSettings {
   closingTime?: string;
   currency?: string;
   cancellationPolicy?: string;
+  // Gap-closure — Conference & Events bookings now apply these the same
+  // way Restaurant's already do (see
+  // conferenceBookingService.applyTaxAndServiceCharge); this is the only
+  // place they're configured, matching Restaurant's own settings page
+  // exactly.
+  taxRatePercent?: string;
+  serviceChargePercent?: string;
 }
 
 function ConferenceEventsSettingsPage() {
@@ -104,6 +111,30 @@ function ConferenceEventsSettingsPage() {
                   className="border border-hairline bg-background px-3 py-2"
                 />
               </label>
+              <div className="grid grid-cols-2 gap-4">
+                <label className="grid gap-1.5 text-sm">
+                  <span className="text-subtle">Tax rate (%)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={form.taxRatePercent ?? ""}
+                    onChange={(e) => setForm((f) => ({ ...f, taxRatePercent: e.target.value }))}
+                    className="border border-hairline bg-background px-3 py-2"
+                  />
+                </label>
+                <label className="grid gap-1.5 text-sm">
+                  <span className="text-subtle">Service charge (%)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={form.serviceChargePercent ?? ""}
+                    onChange={(e) => setForm((f) => ({ ...f, serviceChargePercent: e.target.value }))}
+                    className="border border-hairline bg-background px-3 py-2"
+                  />
+                </label>
+              </div>
               <label className="grid gap-1.5 text-sm">
                 <span className="text-subtle">Cancellation policy</span>
                 <textarea

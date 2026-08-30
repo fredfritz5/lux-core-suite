@@ -4,6 +4,23 @@ import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js
 import { assertValidPoolBookingTransition } from "./poolBookingStateMachine.js";
 import { recordGenericPayment, initiateGenericMpesaPayment } from "../payments/paymentService.js";
 import { registerOrderSettlementHandler } from "../payments/orderSettlementRegistry.js";
+import { getConfig } from "../businessUnits/businessUnitService.js";
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+// Tax/service-charge rates come from Pool & Recreation's own settings
+// page (dashboard.pool-recreation.settings.tsx) via the same generic
+// BusinessUnitInstallation.settings bag every unit uses — see
+// barOrderService.getBarOrderBalance's identical fix for the full
+// reasoning (Restaurant gap-closure, applied here for parity).
+async function applyTaxAndServiceCharge(tenantId: string, subtotal: number): Promise<number> {
+  const settings = (await getConfig(tenantId, "pool_recreation")) ?? {};
+  const taxRatePercent = Number(settings.taxRatePercent) || 0;
+  const serviceChargePercent = Number(settings.serviceChargePercent) || 0;
+  const taxAmount = round2(subtotal * (taxRatePercent / 100));
+  const serviceChargeAmount = round2(subtotal * (serviceChargePercent / 100));
+  return round2(subtotal + taxAmount + serviceChargeAmount);
+}
 
 // Phase D3 — Pool & Recreation's own Order model: a flat cart of
 // activity slots, cabana rentals, and (EPIC 1 gap-closure) equipment
@@ -166,7 +183,7 @@ export async function payBooking(tenantId: string, bookingId: string, input: { m
     assertPropertyContextMatch(booking.propertyId, contextPropertyId);
     if (booking.status !== "COMPLETED") throw new BookingNotCompletedForPaymentError();
 
-    const amount = computeBookingAmount(booking.items);
+    const amount = await applyTaxAndServiceCharge(tenantId, computeBookingAmount(booking.items));
 
     await recordGenericPayment(tenantId, {
       propertyId: booking.propertyId,
@@ -203,7 +220,7 @@ export async function initiateMpesaPaymentForBooking(
     if (booking.status !== "COMPLETED") throw new BookingNotCompletedForPaymentError();
     if (!input.phoneNumber || !input.callbackBaseUrl) throw new MpesaPhoneRequiredError();
 
-    const amount = computeBookingAmount(booking.items);
+    const amount = await applyTaxAndServiceCharge(tenantId, computeBookingAmount(booking.items));
 
     return initiateGenericMpesaPayment({
       tenantId,

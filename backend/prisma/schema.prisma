@@ -451,6 +451,7 @@ model Staff {
   driverProfile                Driver?               @relation("DriverStaff")
   laundryOrdersHandled         LaundryOrder[]        @relation("LaundryOrderStaff")
   poolBookingsServed           PoolBooking[]         @relation("PoolBookingStaff")
+  poolInstructorProfile        PoolInstructor?       @relation("PoolInstructorStaff")
   transferBookingsHandled      TransferBooking[]     @relation("TransferBookingStaff")
 
   @@index([tenantId])
@@ -4386,10 +4387,18 @@ model PoolInstructor {
   specialties  String[] @default([])
   isActive     Boolean  @default(true)
   displayOrder Int      @default(0)
+  // EPIC1 Phase 6 gap-closure — links this display/scheduling record to
+  // the real platform workforce entity, same "login-optional, and even
+  // Staff-optional here" pattern as SpaTherapist.staffId/GymTrainer.staffId/
+  // Driver.staffId: an instructor can exist as a pure display record
+  // before HR gets around to creating their formal Staff record, but once
+  // linked, this is the real workforce identity behind the instructor.
+  staffId      String?  @unique
   createdAt    DateTime @default(now())
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id])
   property Property @relation(fields: [propertyId], references: [id])
+  staff    Staff?   @relation("PoolInstructorStaff", fields: [staffId], references: [id])
 
   @@index([tenantId, propertyId])
   @@map("pool_instructors")

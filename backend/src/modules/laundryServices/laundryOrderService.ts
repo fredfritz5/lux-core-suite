@@ -4,6 +4,23 @@ import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js
 import { recordGenericPayment, initiateGenericMpesaPayment } from "../payments/paymentService.js";
 import { registerOrderSettlementHandler } from "../payments/orderSettlementRegistry.js";
 import { findOrCreateGuest } from "../guests/guestService.js";
+import { getConfig } from "../businessUnits/businessUnitService.js";
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+// Tax/service-charge rates come from Laundry Services' own settings page
+// (dashboard.laundry-services.settings.tsx) via the same generic
+// BusinessUnitInstallation.settings bag every unit uses — see
+// barOrderService.getBarOrderBalance's identical fix for the full
+// reasoning (Restaurant gap-closure, applied here for parity).
+async function applyTaxAndServiceCharge(tenantId: string, subtotal: number): Promise<number> {
+  const settings = (await getConfig(tenantId, "laundry_services")) ?? {};
+  const taxRatePercent = Number(settings.taxRatePercent) || 0;
+  const serviceChargePercent = Number(settings.serviceChargePercent) || 0;
+  const taxAmount = round2(subtotal * (taxRatePercent / 100));
+  const serviceChargeAmount = round2(subtotal * (serviceChargePercent / 100));
+  return round2(subtotal + taxAmount + serviceChargeAmount);
+}
 
 // EPIC 1 gap-closure — Laundry Services' real order model. Distinguishes
 // the guest-facing "request" from the operational "order" as one row
@@ -178,7 +195,7 @@ export async function payOrder(tenantId: string, orderId: string, input: { metho
     if (!PAYABLE_STATUSES.includes(order.status)) throw new OrderNotReadyForPaymentError();
     if (order.reservationId) throw new OrderNotPayableError();
 
-    const amount = computeOrderAmount(order.items);
+    const amount = await applyTaxAndServiceCharge(tenantId, computeOrderAmount(order.items));
 
     await recordGenericPayment(tenantId, {
       propertyId: order.propertyId,
@@ -212,7 +229,7 @@ export async function initiateMpesaPaymentForOrder(
     if (order.reservationId) throw new OrderNotPayableError();
     if (!input.phoneNumber || !input.callbackBaseUrl) throw new MpesaPhoneRequiredError();
 
-    const amount = computeOrderAmount(order.items);
+    const amount = await applyTaxAndServiceCharge(tenantId, computeOrderAmount(order.items));
 
     return initiateGenericMpesaPayment({
       tenantId,

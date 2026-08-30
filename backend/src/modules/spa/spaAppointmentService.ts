@@ -5,6 +5,23 @@ import { assertValidSpaAppointmentTransition } from "./spaAppointmentStateMachin
 import { recordGenericPayment } from "../payments/paymentService.js";
 import { findOrCreateGuest } from "../guests/guestService.js";
 import { recordMovement } from "../inventory/inventoryService.js";
+import { getConfig } from "../businessUnits/businessUnitService.js";
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+// Tax/service-charge rates come from Spa's own settings page
+// (dashboard.spa.settings.tsx) via the same generic
+// BusinessUnitInstallation.settings bag every unit uses — see
+// barOrderService.getBarOrderBalance's identical fix for the full
+// reasoning (Restaurant gap-closure, applied here for parity).
+async function applyTaxAndServiceCharge(tenantId: string, subtotal: number): Promise<number> {
+  const settings = (await getConfig(tenantId, "spa")) ?? {};
+  const taxRatePercent = Number(settings.taxRatePercent) || 0;
+  const serviceChargePercent = Number(settings.serviceChargePercent) || 0;
+  const taxAmount = round2(subtotal * (taxRatePercent / 100));
+  const serviceChargeAmount = round2(subtotal * (serviceChargePercent / 100));
+  return round2(subtotal + taxAmount + serviceChargeAmount);
+}
 
 // Phase D3 — Spa's own Order model: a single scheduled appointment, not
 // a cart (see schema.prisma's SpaAppointment comment).
@@ -159,7 +176,7 @@ export async function payAppointment(tenantId: string, appointmentId: string, in
     await recordGenericPayment(tenantId, {
       propertyId: appointment.propertyId,
       businessUnitId: "spa",
-      amount: Number(appointment.price),
+      amount: await applyTaxAndServiceCharge(tenantId, Number(appointment.price)),
       method: input.method,
       referenceType: "spa_appointment",
       referenceId: appointment.id,
@@ -255,7 +272,7 @@ export async function sellPackage(tenantId: string, propertyId: string, input: S
     await recordGenericPayment(tenantId, {
       propertyId,
       businessUnitId: "spa",
-      amount: Number(pkg.price),
+      amount: await applyTaxAndServiceCharge(tenantId, Number(pkg.price)),
       method: input.method,
       referenceType: "spa_package_purchase",
       referenceId: purchase.id,
@@ -323,7 +340,7 @@ export async function sellRetailProduct(tenantId: string, propertyId: string, in
     await recordGenericPayment(tenantId, {
       propertyId,
       businessUnitId: "spa",
-      amount: input.unitPrice * input.quantity,
+      amount: await applyTaxAndServiceCharge(tenantId, input.unitPrice * input.quantity),
       method: input.method,
       referenceType: "spa_retail_sale",
       referenceId: sale.id,

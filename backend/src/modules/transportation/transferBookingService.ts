@@ -4,6 +4,23 @@ import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js
 import { assertValidTransferBookingTransition } from "./transferBookingStateMachine.js";
 import { recordGenericPayment } from "../payments/paymentService.js";
 import { findOrCreateGuest } from "../guests/guestService.js";
+import { getConfig } from "../businessUnits/businessUnitService.js";
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+// Tax/service-charge rates come from Transportation's own settings page
+// (dashboard.transportation.settings.tsx) via the same generic
+// BusinessUnitInstallation.settings bag every unit uses — see
+// barOrderService.getBarOrderBalance's identical fix for the full
+// reasoning (Restaurant gap-closure, applied here for parity).
+async function applyTaxAndServiceCharge(tenantId: string, subtotal: number): Promise<number> {
+  const settings = (await getConfig(tenantId, "transportation")) ?? {};
+  const taxRatePercent = Number(settings.taxRatePercent) || 0;
+  const serviceChargePercent = Number(settings.serviceChargePercent) || 0;
+  const taxAmount = round2(subtotal * (taxRatePercent / 100));
+  const serviceChargeAmount = round2(subtotal * (serviceChargePercent / 100));
+  return round2(subtotal + taxAmount + serviceChargeAmount);
+}
 
 // Phase D3 — Transportation's own Order model: a scheduled trip booking.
 // EPIC 1 gap-closure — vehicleId/driverId are now auto-driven: assigning
@@ -247,7 +264,7 @@ export async function payBooking(tenantId: string, bookingId: string, input: { m
     await recordGenericPayment(tenantId, {
       propertyId: booking.propertyId,
       businessUnitId: "transportation",
-      amount: Number(booking.price),
+      amount: await applyTaxAndServiceCharge(tenantId, Number(booking.price)),
       method: input.method,
       referenceType: "transfer_booking",
       referenceId: booking.id,

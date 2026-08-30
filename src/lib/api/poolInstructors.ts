@@ -9,6 +9,8 @@ export interface PoolInstructor {
   displayOrder: number;
   createdAt: string;
   imageUrl: string | null;
+  staffId: string | null;
+  staff?: { id: string; fullName: string } | null;
 }
 
 export function listInstructors() {
@@ -25,4 +27,7 @@ export function updateInstructor(
 }
 export function deleteInstructor(id: string) {
   return api.delete<void>(`/pool-recreation/instructors/${id}`);
+}
+export function linkInstructorToStaff(id: string, staffId: string | null) {
+  return api.patch<PoolInstructor>(`/pool-recreation/instructors/${id}/staff`, { staffId });
 }

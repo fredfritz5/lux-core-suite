@@ -3,6 +3,23 @@ import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { assertValidConferenceBookingTransition } from "./conferenceBookingStateMachine.js";
 import { recordGenericPayment } from "../payments/paymentService.js";
+import { getConfig } from "../businessUnits/businessUnitService.js";
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+// Tax/service-charge rates come from Conference & Events' own settings
+// page (dashboard.conference-events.settings.tsx) via the same generic
+// BusinessUnitInstallation.settings bag every unit uses — see
+// barOrderService.getBarOrderBalance's identical fix for the full
+// reasoning (Restaurant gap-closure, applied here for parity).
+async function applyTaxAndServiceCharge(tenantId: string, subtotal: number): Promise<number> {
+  const settings = (await getConfig(tenantId, "conference_events")) ?? {};
+  const taxRatePercent = Number(settings.taxRatePercent) || 0;
+  const serviceChargePercent = Number(settings.serviceChargePercent) || 0;
+  const taxAmount = round2(subtotal * (taxRatePercent / 100));
+  const serviceChargeAmount = round2(subtotal * (serviceChargePercent / 100));
+  return round2(subtotal + taxAmount + serviceChargeAmount);
+}
 
 // Phase D3 — Conference & Events' own Order model: a venue booking, not
 // a cart (see schema.prisma's ConferenceBooking comment). Unlike every
@@ -145,7 +162,7 @@ export async function payBooking(tenantId: string, bookingId: string, input: { m
     await recordGenericPayment(tenantId, {
       propertyId: booking.propertyId,
       businessUnitId: "conference_events",
-      amount: Number(booking.quotedPrice),
+      amount: await applyTaxAndServiceCharge(tenantId, Number(booking.quotedPrice)),
       method: input.method,
       referenceType: "conference_booking",
       referenceId: booking.id,
