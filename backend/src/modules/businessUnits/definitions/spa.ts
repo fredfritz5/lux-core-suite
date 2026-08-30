@@ -36,6 +36,12 @@ export const spaBusinessUnit: BusinessUnitDefinition = {
     { label: "Appointments", to: "/dashboard/spa/appointments", icon: "CalendarCheck", section: "Business Units", roles: ["OWNER", "GM"], resource: "spa.appointments.view" },
     { label: "Retail Sales", to: "/dashboard/spa/retail-sales", icon: "ShoppingBag", section: "Business Units", roles: ["OWNER", "GM"], resource: "spa.retail.view" },
     { label: "Reports", to: "/dashboard/spa/reports", icon: "BarChart3", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
+    // EPIC1 gap-closure (user feedback, 2026-08-30) — same shared-panel
+    // pattern as Accommodation/Restaurant (see accommodation.ts's
+    // comments). Distinct from the cross-BU rollups (kept, unchanged).
+    { label: "Inventory", to: "/dashboard/spa/inventory", icon: "Boxes", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "inventory_report" },
+    { label: "Staff", to: "/dashboard/spa/staff", icon: "Users", section: "Business Units", roles: ["OWNER", "GM"], resource: "staff" },
+    { label: "Finance", to: "/dashboard/spa/finance", icon: "PiggyBank", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "accounting" },
     { label: "Settings", to: "/dashboard/spa/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [

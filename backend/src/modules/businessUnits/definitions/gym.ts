@@ -48,6 +48,12 @@ export const gymBusinessUnit: BusinessUnitDefinition = {
     { label: "Personal Training", to: "/dashboard/gym/personal-training", icon: "CalendarCheck", section: "Business Units", roles: ["OWNER", "GM"], resource: "gym.personalTraining.view" },
     { label: "Retail Sales", to: "/dashboard/gym/retail-sales", icon: "ShoppingBag", section: "Business Units", roles: ["OWNER", "GM"], resource: "gym.retail.view" },
     { label: "Reports", to: "/dashboard/gym/reports", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
+    // EPIC1 gap-closure (user feedback, 2026-08-30) — same shared-panel
+    // pattern as Accommodation/Restaurant (see accommodation.ts's
+    // comments). Distinct from the cross-BU rollups (kept, unchanged).
+    { label: "Inventory", to: "/dashboard/gym/inventory", icon: "Boxes", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "inventory_report" },
+    { label: "Staff", to: "/dashboard/gym/staff", icon: "Users", section: "Business Units", roles: ["OWNER", "GM"], resource: "staff" },
+    { label: "Finance", to: "/dashboard/gym/finance", icon: "PiggyBank", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "accounting" },
     { label: "Settings", to: "/dashboard/gym/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [

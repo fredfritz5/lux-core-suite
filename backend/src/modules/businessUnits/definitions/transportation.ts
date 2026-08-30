@@ -50,6 +50,12 @@ export const transportationBusinessUnit: BusinessUnitDefinition = {
     { label: "Locations", to: "/dashboard/transportation/locations", icon: "MapPin", section: "Business Units", roles: ["OWNER", "GM"], resource: "transportation.locations.view" },
     { label: "Bookings", to: "/dashboard/transportation/bookings", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM"], resource: "transportation.bookings.view" },
     { label: "Reports", to: "/dashboard/transportation/reports", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
+    // EPIC1 gap-closure (user feedback, 2026-08-30) — same shared-panel
+    // pattern as Accommodation/Restaurant (see accommodation.ts's
+    // comments). Distinct from the cross-BU rollups (kept, unchanged).
+    { label: "Inventory", to: "/dashboard/transportation/inventory", icon: "Boxes", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "inventory_report" },
+    { label: "Staff", to: "/dashboard/transportation/staff", icon: "Users", section: "Business Units", roles: ["OWNER", "GM"], resource: "staff" },
+    { label: "Finance", to: "/dashboard/transportation/finance", icon: "PiggyBank", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "accounting" },
     { label: "Settings", to: "/dashboard/transportation/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [

@@ -52,6 +52,12 @@ export const poolRecreationBusinessUnit: BusinessUnitDefinition = {
     { label: "Rentals", to: "/dashboard/pool-recreation/rentals", icon: "Armchair", section: "Business Units", roles: ["OWNER", "GM"], resource: "poolRecreation.rentals.view" },
     { label: "Bookings", to: "/dashboard/pool-recreation/bookings", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM"], resource: "poolRecreation.bookings.view" },
     { label: "Reports", to: "/dashboard/pool-recreation/reports", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
+    // EPIC1 gap-closure (user feedback, 2026-08-30) — same shared-panel
+    // pattern as Accommodation/Restaurant (see accommodation.ts's
+    // comments). Distinct from the cross-BU rollups (kept, unchanged).
+    { label: "Inventory", to: "/dashboard/pool-recreation/inventory", icon: "Boxes", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "inventory_report" },
+    { label: "Staff", to: "/dashboard/pool-recreation/staff", icon: "Users", section: "Business Units", roles: ["OWNER", "GM"], resource: "staff" },
+    { label: "Finance", to: "/dashboard/pool-recreation/finance", icon: "PiggyBank", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "accounting" },
     { label: "Settings", to: "/dashboard/pool-recreation/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [

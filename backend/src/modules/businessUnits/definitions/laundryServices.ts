@@ -36,6 +36,14 @@ export const laundryServicesBusinessUnit: BusinessUnitDefinition = {
     { label: "Services", to: "/dashboard/laundry-services/services", icon: "Tags", section: "Business Units", roles: ["OWNER", "GM"], resource: "laundryServices.services.view" },
     { label: "Service Categories", to: "/dashboard/laundry-services/categories", icon: "Tags", section: "Business Units", roles: ["OWNER", "GM"], resource: "laundryServices.services.view" },
     { label: "Reports", to: "/dashboard/laundry-services/reports", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
+    // EPIC1 gap-closure (user feedback, 2026-08-30) — same shared-panel
+    // pattern as Accommodation/Restaurant (see accommodation.ts's
+    // comments). Distinct from the cross-BU rollups (kept, unchanged).
+    // LAUNDRY is a real, relevant role here (unlike most other units'
+    // Inventory pages, which have no dedicated operational role).
+    { label: "Inventory", to: "/dashboard/laundry-services/inventory", icon: "Boxes", section: "Business Units", roles: ["OWNER", "GM", "LAUNDRY", "ACCOUNTING"], resource: "inventory_report" },
+    { label: "Staff", to: "/dashboard/laundry-services/staff", icon: "Users", section: "Business Units", roles: ["OWNER", "GM"], resource: "staff" },
+    { label: "Finance", to: "/dashboard/laundry-services/finance", icon: "PiggyBank", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "accounting" },
     { label: "Settings", to: "/dashboard/laundry-services/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [

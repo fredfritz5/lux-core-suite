@@ -27,6 +27,12 @@ export const conferenceEventsBusinessUnit: BusinessUnitDefinition = {
     { label: "Venues", to: "/dashboard/conference-events/venues", icon: "CalendarRange", section: "Business Units", roles: ["OWNER", "GM"], resource: "conferenceEvents.venues.view" },
     { label: "Bookings", to: "/dashboard/conference-events/bookings", icon: "CalendarCheck", section: "Business Units", roles: ["OWNER", "GM"], resource: "conferenceEvents.bookings.view" },
     { label: "Reports", to: "/dashboard/conference-events/reports", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
+    // EPIC1 gap-closure (user feedback, 2026-08-30) — same shared-panel
+    // pattern as Accommodation/Restaurant (see accommodation.ts's
+    // comments). Distinct from the cross-BU rollups (kept, unchanged).
+    { label: "Inventory", to: "/dashboard/conference-events/inventory", icon: "Boxes", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "inventory_report" },
+    { label: "Staff", to: "/dashboard/conference-events/staff", icon: "Users", section: "Business Units", roles: ["OWNER", "GM"], resource: "staff" },
+    { label: "Finance", to: "/dashboard/conference-events/finance", icon: "PiggyBank", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "accounting" },
     { label: "Settings", to: "/dashboard/conference-events/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],
   resources: [
