@@ -8,6 +8,7 @@ import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
 import { listCounters } from "@/lib/api/coffeeShop";
+import { listRooms } from "@/lib/api/tenants";
 import { listMenuItems } from "@/lib/api/coffeeShopMenu";
 import { listModifierGroups } from "@/lib/api/coffeeShopModifiers";
 import { listItemVariants } from "@/lib/api/pricing";
@@ -81,11 +82,13 @@ function CoffeeShopOrdersPage() {
   const menuItems = useQuery({ queryKey: ["coffee-shop", "menu-items", filterPropertyId], queryFn: () => listMenuItems(), enabled: isReady });
   const modifierGroups = useQuery({ queryKey: ["coffee-shop", "modifier-groups", filterPropertyId], queryFn: listModifierGroups, enabled: isReady });
   const orders = useQuery({ queryKey: ["coffee-shop", "orders", filterPropertyId], queryFn: listCoffeeShopOrders, enabled: isReady });
+  const rooms = useQuery({ queryKey: ["rooms", filterPropertyId], queryFn: () => listRooms(), enabled: isReady });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["coffee-shop", "orders"] });
   const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
 
   const [counterId, setCounterId] = useState("");
+  const [roomId, setRoomId] = useState("");
   const [guestName, setGuestName] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -103,6 +106,7 @@ function CoffeeShopOrdersPage() {
     mutationFn: () =>
       createCoffeeShopOrder({
         counterId: counterId || undefined,
+        roomId: roomId || undefined,
         guestName: guestName || undefined,
         guestPhone: guestPhone || undefined,
         items: cart.map((c) => ({ menuItemId: c.menuItemId, variantId: c.variantId, quantity: c.quantity, modifierIds: c.modifierIds })),
@@ -110,6 +114,7 @@ function CoffeeShopOrdersPage() {
     onSuccess: () => {
       toast.success("Order created");
       setCounterId("");
+      setRoomId("");
       setGuestName("");
       setGuestPhone("");
       setCart([]);
@@ -131,6 +136,7 @@ function CoffeeShopOrdersPage() {
   }
 
   const counterRows = counters.data ?? [];
+  const roomRows = rooms.data ?? [];
   const itemRows = (menuItems.data ?? []).filter((m) => m.isAvailable);
   const groupRows = modifierGroups.data ?? [];
   const orderRows = orders.data ?? [];
@@ -214,6 +220,17 @@ function CoffeeShopOrdersPage() {
                 <input value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} placeholder="07..." className="border border-hairline bg-background px-3 py-2" />
               </label>
             </div>
+            <label className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Bill to room (optional)</span>
+              <select value={roomId} onChange={(e) => setRoomId(e.target.value)} className="border border-hairline bg-background px-3 py-2">
+                <option value="">Pay directly</option>
+                {roomRows.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    Room {r.label}
+                  </option>
+                ))}
+              </select>
+            </label>
 
             <div>
               <span className="text-sm text-subtle">Items</span>
@@ -730,7 +747,7 @@ function CoffeeShopOrderRow({
           larger-touch-target row separated from the compact management
           actions above, per the design system's "payment actions should be
           prominent" rule. */}
-      {payable && (
+      {payable && !order.reservationId && (
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
           <button
             onClick={() => pay.mutate("CASH")}
@@ -754,6 +771,11 @@ function CoffeeShopOrderRow({
           >
             Pay M-Pesa
           </button>
+        </div>
+      )}
+      {payable && order.reservationId && (
+        <div className="mt-3 rounded-md bg-stone/50 px-3 py-2 text-[11px] text-primary">
+          Billed to room {order.room?.label ?? ""} · settles at checkout
         </div>
       )}
     </div>

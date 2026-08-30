@@ -26,9 +26,12 @@ export interface PoolBooking {
   staffId: string | null;
   status: PoolBookingStatus;
   notes: string | null;
+  roomId: string | null;
+  reservationId: string | null;
   createdAt: string;
   items: PoolBookingItem[];
   guest?: { id: string; name: string; phone: string | null } | null;
+  room?: { id: string; label: string } | null;
 }
 
 export function listBookings() {
@@ -39,6 +42,7 @@ export function createBooking(input: {
   guestName?: string;
   notes?: string;
   items: { kind: PoolBookingItemKind; activityId?: string; cabanaId?: string; equipmentItemId?: string; quantity: number; scheduledTime?: string }[];
+  roomId?: string;
 }) {
   return api.post<PoolBooking>("/pool-recreation/bookings", input);
 }

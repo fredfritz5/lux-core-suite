@@ -17,10 +17,13 @@ export interface ConferenceBooking {
   quoteSentAt: string | null;
   quoteValidUntil: string | null;
   notes: string | null;
+  roomId: string | null;
+  reservationId: string | null;
   createdAt: string;
   venue?: { id: string; name: string };
   seatingConfiguration?: { id: string; name: string } | null;
   guest?: { id: string; name: string; phone: string | null } | null;
+  room?: { id: string; label: string } | null;
 }
 
 export function listBookings() {
@@ -35,6 +38,7 @@ export function createBooking(input: {
   endTime: string;
   quotedPrice: number;
   notes?: string;
+  roomId?: string;
 }) {
   return api.post<ConferenceBooking>("/conference-events/bookings", input);
 }

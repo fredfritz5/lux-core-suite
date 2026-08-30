@@ -10,6 +10,7 @@ import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
 import { listTrainers } from "@/lib/api/gymTrainers";
+import { listRooms } from "@/lib/api/tenants";
 import {
   listAppointments,
   createAppointment,
@@ -53,11 +54,13 @@ function PersonalTrainingPage() {
 
   const trainers = useQuery({ queryKey: ["gym", "trainers", filterPropertyId], queryFn: listTrainers, enabled: isReady });
   const appointments = useQuery({ queryKey: ["gym", "personal-training", filterPropertyId], queryFn: listAppointments, enabled: isReady });
+  const rooms = useQuery({ queryKey: ["rooms", filterPropertyId], queryFn: () => listRooms(), enabled: isReady });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["gym", "personal-training"] });
   const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
 
   const [trainerId, setTrainerId] = useState("");
+  const [roomId, setRoomId] = useState("");
   const [guestName, setGuestName] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [startTime, setStartTime] = useState("");
@@ -69,6 +72,7 @@ function PersonalTrainingPage() {
     mutationFn: () =>
       createAppointment({
         trainerId,
+        roomId: roomId || undefined,
         guestName: guestName || undefined,
         guestPhone: guestPhone || undefined,
         startTime: new Date(startTime).toISOString(),
@@ -79,6 +83,7 @@ function PersonalTrainingPage() {
     onSuccess: () => {
       toast.success("Session booked");
       setTrainerId("");
+      setRoomId("");
       setGuestName("");
       setGuestPhone("");
       setStartTime("");
@@ -112,6 +117,7 @@ function PersonalTrainingPage() {
 
   const trainerRows = trainers.data ?? [];
   const appointmentRows = appointments.data ?? [];
+  const roomRows = rooms.data ?? [];
   const canSubmit = trainerId && startTime && Number(price) >= 0;
 
   return (
@@ -149,6 +155,17 @@ function PersonalTrainingPage() {
             <label className="grid gap-1.5 text-sm">
               <span className="text-subtle">Client phone (optional — links to guest record)</span>
               <input value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} placeholder="254..." className="border border-hairline bg-background px-3 py-2" />
+            </label>
+            <label className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Bill to room (optional)</span>
+              <select value={roomId} onChange={(e) => setRoomId(e.target.value)} className="border border-hairline bg-background px-3 py-2">
+                <option value="">Pay directly</option>
+                {roomRows.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    Room {r.label}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="grid gap-1.5 text-sm">
               <span className="text-subtle">Start time</span>
@@ -197,10 +214,15 @@ function PersonalTrainingPage() {
                     </Badge>
                   </div>
 
-                  {a.status === "COMPLETED" && (
+                  {a.status === "COMPLETED" && !a.reservationId && (
                     <div className="mt-3 flex items-center justify-between rounded-md bg-primary-wash px-3 py-2">
                       <span className="text-[11px] uppercase tracking-wide text-subtle">Amount due</span>
                       <span className="text-base font-semibold tabular-nums text-foreground">{currency(Number(a.price))}</span>
+                    </div>
+                  )}
+                  {a.status === "COMPLETED" && a.reservationId && (
+                    <div className="mt-3 rounded-md bg-stone/50 px-3 py-2 text-[11px] text-primary">
+                      Billed to room {a.room?.label ?? ""} · settles at checkout
                     </div>
                   )}
 
@@ -224,7 +246,7 @@ function PersonalTrainingPage() {
                       distinct, larger-touch-target row separated from the
                       compact management actions above, per the design
                       system's "payment actions should be prominent" rule. */}
-                  {a.status === "COMPLETED" && (
+                  {a.status === "COMPLETED" && !a.reservationId && (
                     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
                       <button
                         onClick={() => pay.mutate({ id: a.id, method: "CASH" })}

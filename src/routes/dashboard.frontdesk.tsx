@@ -28,6 +28,7 @@ import {
   createReservation,
   deactivateGuestPortal,
   getReservationFolio,
+  flattenFolioCharges,
   listReservations,
   searchReservations,
   type ActivateGuestPortalResult,
@@ -408,9 +409,7 @@ function CheckoutDialog({ reservation, onDone }: { reservation: Reservation; onD
     onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not check the guest out."),
   });
 
-  const allCharges = folio.data
-    ? [folio.data.charges.room, ...folio.data.charges.kitchen, ...folio.data.charges.laundry, ...folio.data.charges.facilities]
-    : [];
+  const allCharges = folio.data ? flattenFolioCharges(folio.data.charges) : [];
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

@@ -855,6 +855,10 @@ model Room {
   guestServiceRequests GuestServiceRequest[]
   transferBookings     TransferBooking[]
   laundryOrders        LaundryOrder[]
+  spaAppointments                 SpaAppointment[]
+  gymPersonalTrainingAppointments GymPersonalTrainingAppointment[]
+  conferenceBookings              ConferenceBooking[]
+  poolBookings                    PoolBooking[]
 
   @@index([tenantId])
   @@map("rooms")
@@ -933,6 +937,10 @@ model Reservation {
   guestServiceRequests GuestServiceRequest[]
   transferBookings     TransferBooking[]
   laundryOrders        LaundryOrder[]
+  spaAppointments                 SpaAppointment[]
+  gymPersonalTrainingAppointments GymPersonalTrainingAppointment[]
+  conferenceBookings              ConferenceBooking[]
+  poolBookings                    PoolBooking[]
 
   @@index([tenantId])
   @@map("reservations")
@@ -2979,6 +2987,13 @@ model SpaAppointment {
   voidedAt        DateTime?
   voidedByStaffId String?
   voidReason      String?
+  // EPIC1 Phase 7 gap-closure — room-charge, same roomId->reservationId
+  // auto-resolve + pay-guard mechanism as Kitchen/Bar/Coffee Shop/
+  // Laundry/Transportation. Named accommodationRoomId (not roomId) since
+  // this model's own `roomId` already means something else — the spa's
+  // own SpaTreatmentRoom the appointment takes place in.
+  accommodationRoomId String?
+  reservationId        String?
   createdAt   DateTime             @default(now())
 
   tenant          Tenant            @relation(fields: [tenantId], references: [id])
@@ -2989,6 +3004,8 @@ model SpaAppointment {
   staff           Staff?            @relation("SpaAppointmentStaff", fields: [staffId], references: [id])
   guest           Guest?            @relation(fields: [guestId], references: [id])
   voidedByStaff   Staff?            @relation("SpaAppointmentVoidedBy", fields: [voidedByStaffId], references: [id])
+  accommodationRoom Room?           @relation(fields: [accommodationRoomId], references: [id])
+  reservation       Reservation?    @relation(fields: [reservationId], references: [id])
 
   @@index([tenantId, propertyId])
   @@index([therapistId, startTime])
@@ -3258,6 +3275,11 @@ model GymPersonalTrainingAppointment {
   price      Decimal                 @db.Decimal(10, 2)
   status     GymPTAppointmentStatus  @default(BOOKED)
   notes      String?
+  // EPIC1 Phase 7 gap-closure — room-charge, same roomId->reservationId
+  // auto-resolve + pay-guard mechanism as Kitchen/Bar/Coffee Shop/
+  // Laundry/Transportation.
+  roomId        String?
+  reservationId String?
   createdAt  DateTime                @default(now())
 
   tenant   Tenant      @relation(fields: [tenantId], references: [id])
@@ -3265,6 +3287,8 @@ model GymPersonalTrainingAppointment {
   trainer  GymTrainer  @relation(fields: [trainerId], references: [id])
   member   GymMember?  @relation(fields: [memberId], references: [id])
   guest    Guest?      @relation(fields: [guestId], references: [id])
+  room        Room?        @relation(fields: [roomId], references: [id])
+  reservation Reservation? @relation(fields: [reservationId], references: [id])
 
   @@index([tenantId, propertyId, startTime])
   @@map("gym_personal_training_appointments")
@@ -3466,6 +3490,11 @@ model ConferenceBooking {
   quoteSentAt            DateTime?
   quoteValidUntil        DateTime?
   notes                  String?
+  // EPIC1 Phase 7 gap-closure — room-charge, same roomId->reservationId
+  // auto-resolve + pay-guard mechanism as Kitchen/Bar/Coffee Shop/
+  // Laundry/Transportation.
+  roomId                 String?
+  reservationId          String?
   createdAt              DateTime                @default(now())
 
   tenant               Tenant                          @relation(fields: [tenantId], references: [id])
@@ -3474,6 +3503,8 @@ model ConferenceBooking {
   seatingConfiguration ConferenceSeatingConfiguration? @relation(fields: [seatingConfigurationId], references: [id])
   guest                Guest?                          @relation(fields: [guestId], references: [id])
   staff                Staff?                          @relation("ConferenceBookingStaff", fields: [staffId], references: [id])
+  room                 Room?                           @relation(fields: [roomId], references: [id])
+  reservation          Reservation?                    @relation(fields: [reservationId], references: [id])
 
   @@index([tenantId, propertyId])
   @@map("conference_bookings")
@@ -4517,12 +4548,19 @@ model PoolBooking {
   staffId    String?
   status     PoolBookingStatus @default(OPEN)
   notes      String?
+  // EPIC1 Phase 7 gap-closure — room-charge, same roomId->reservationId
+  // auto-resolve + pay-guard mechanism as Kitchen/Bar/Coffee Shop/
+  // Laundry/Transportation.
+  roomId        String?
+  reservationId String?
   createdAt  DateTime          @default(now())
 
   tenant   Tenant            @relation(fields: [tenantId], references: [id])
   property Property          @relation(fields: [propertyId], references: [id])
   guest    Guest?            @relation(fields: [guestId], references: [id])
   staff    Staff?            @relation("PoolBookingStaff", fields: [staffId], references: [id])
+  room        Room?          @relation(fields: [roomId], references: [id])
+  reservation Reservation?   @relation(fields: [reservationId], references: [id])
   items    PoolBookingItem[]
 
   @@index([tenantId, propertyId])

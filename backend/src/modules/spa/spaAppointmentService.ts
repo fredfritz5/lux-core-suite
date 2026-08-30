@@ -38,6 +38,16 @@ export class AppointmentNotCompletedForPaymentError extends Error {
   }
 }
 
+// EPIC1 Phase 7 gap-closure — same refusal Kitchen/Bar/Coffee Shop/
+// Laundry/Transportation apply to a reservation-linked order: a
+// room-charged appointment rides the guest's folio, settled at
+// checkout, not paid here directly.
+export class AppointmentNotPayableError extends Error {
+  constructor() {
+    super("This appointment is billed to the guest's room and settles at checkout.");
+  }
+}
+
 // EPIC 1 gap-closure — Postgres's own no_overlapping_therapist_appointments/
 // no_overlapping_room_appointments EXCLUDE constraints are the real
 // guarantee (see schema.prisma), but a raw constraint-violation error is
@@ -65,6 +75,7 @@ export function listAppointments(tenantId: string, propertyId?: string) {
         treatment: { select: { id: true, name: true } },
         therapist: { select: { id: true, name: true } },
         room: { select: { id: true, name: true } },
+        accommodationRoom: { select: { id: true, label: true } },
         guest: { select: { id: true, name: true, phone: true } },
         staff: { select: { id: true, fullName: true } },
       },
@@ -77,6 +88,12 @@ interface CreateSpaAppointmentInput {
   treatmentId: string;
   therapistId?: string;
   roomId?: string;
+  // EPIC1 Phase 7 gap-closure — bill this appointment to a hotel guest's
+  // room, mirroring createBarOrder's roomId param exactly (auto-resolves
+  // reservationId from whichever stay currently has the room checked
+  // in). Named accommodationRoomId, not roomId, since that name is
+  // already this model's own SpaTreatmentRoom reference.
+  accommodationRoomId?: string;
   guestName?: string;
   guestPhone?: string;
   // Set directly by the guest portal (the caller already knows its own
@@ -87,6 +104,12 @@ interface CreateSpaAppointmentInput {
   startTime: string;
   notes?: string;
   specialRequests?: string;
+}
+
+export class AccommodationRoomPropertyMismatchError extends Error {
+  constructor(roomId: string, propertyId: string) {
+    super(`Room ${roomId} does not belong to property ${propertyId}`);
+  }
 }
 
 export async function createSpaAppointment(tenantId: string, propertyId: string, input: CreateSpaAppointmentInput) {
@@ -102,6 +125,14 @@ export async function createSpaAppointment(tenantId: string, propertyId: string,
       const room = await tx.spaTreatmentRoom.findUniqueOrThrow({ where: { id: input.roomId }, select: { propertyId: true } });
       if (room.propertyId !== propertyId) throw new TherapistOrRoomPropertyMismatchError(propertyId);
     }
+    if (input.accommodationRoomId) {
+      const room = await tx.room.findUniqueOrThrow({ where: { id: input.accommodationRoomId }, select: { propertyId: true } });
+      if (room.propertyId !== propertyId) throw new AccommodationRoomPropertyMismatchError(input.accommodationRoomId, propertyId);
+    }
+
+    const currentStay = input.accommodationRoomId
+      ? await tx.reservation.findFirst({ where: { roomId: input.accommodationRoomId, status: "CHECKED_IN" }, orderBy: { checkIn: "desc" } })
+      : null;
 
     const guestId = input.guestId ?? (input.guestPhone ? (await findOrCreateGuest(tx, tenantId, { name: input.guestName ?? "Guest", phone: input.guestPhone })).id : undefined);
     const startTime = new Date(input.startTime);
@@ -117,6 +148,8 @@ export async function createSpaAppointment(tenantId: string, propertyId: string,
           treatmentId: input.treatmentId,
           therapistId: input.therapistId,
           roomId: input.roomId,
+          accommodationRoomId: input.accommodationRoomId,
+          reservationId: currentStay?.id,
           guestName: input.guestName,
           guestId,
           staffId: input.staffId,
@@ -172,6 +205,7 @@ export async function payAppointment(tenantId: string, appointmentId: string, in
     const appointment = await tx.spaAppointment.findUniqueOrThrow({ where: { id: appointmentId } });
     assertPropertyContextMatch(appointment.propertyId, contextPropertyId);
     if (appointment.status !== "COMPLETED") throw new AppointmentNotCompletedForPaymentError();
+    if (appointment.reservationId) throw new AppointmentNotPayableError();
 
     await recordGenericPayment(tenantId, {
       propertyId: appointment.propertyId,

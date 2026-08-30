@@ -17,7 +17,9 @@ import {
   payBooking,
   VenuePropertyMismatchError,
   SeatingConfigurationVenueMismatchError,
+  RoomPropertyMismatchError,
   BookingNotCompletedForPaymentError,
+  BookingNotPayableError,
 } from "./conferenceBookingService.js";
 import { InvalidConferenceBookingTransitionError } from "./conferenceBookingStateMachine.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
@@ -47,6 +49,7 @@ const createSchema = z.object({
   endTime: z.string().min(1),
   quotedPrice: z.coerce.number().nonnegative(),
   notes: z.string().optional(),
+  roomId: z.string().min(1).optional(),
 });
 
 router.post(
@@ -71,7 +74,7 @@ router.post(
         res.status(400).json({ error: "That venue or seating configuration does not belong to the current property." });
         return;
       }
-      if (error instanceof SeatingConfigurationVenueMismatchError) {
+      if (error instanceof SeatingConfigurationVenueMismatchError || error instanceof RoomPropertyMismatchError) {
         res.status(400).json({ error: error.message });
         return;
       }
@@ -158,7 +161,7 @@ router.patch(
       const booking = await payBooking(req.auth!.tenantId, req.params.id, parsed.data, req.propertyContext?.propertyId);
       res.json(booking);
     } catch (error) {
-      if (error instanceof BookingNotCompletedForPaymentError) {
+      if (error instanceof BookingNotCompletedForPaymentError || error instanceof BookingNotPayableError) {
         res.status(409).json({ error: error.message });
         return;
       }

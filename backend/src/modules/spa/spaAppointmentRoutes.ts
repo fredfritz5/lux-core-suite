@@ -21,7 +21,9 @@ import {
   listRetailSales,
   sellRetailProduct,
   TherapistOrRoomPropertyMismatchError,
+  AccommodationRoomPropertyMismatchError,
   AppointmentNotCompletedForPaymentError,
+  AppointmentNotPayableError,
   AppointmentNotVoidableError,
   AppointmentOverlapError,
   PackagePropertyMismatchError,
@@ -51,6 +53,7 @@ const createSchema = z.object({
   treatmentId: z.string().min(1),
   therapistId: z.string().min(1).optional(),
   roomId: z.string().min(1).optional(),
+  accommodationRoomId: z.string().min(1).optional(),
   guestName: z.string().optional(),
   guestPhone: z.string().min(1).optional(),
   startTime: z.string().min(1),
@@ -78,6 +81,10 @@ router.post(
     } catch (error) {
       if (error instanceof TherapistOrRoomPropertyMismatchError) {
         res.status(400).json({ error: "That treatment, therapist, or room does not belong to the current property." });
+        return;
+      }
+      if (error instanceof AccommodationRoomPropertyMismatchError) {
+        res.status(400).json({ error: error.message });
         return;
       }
       if (error instanceof AppointmentOverlapError) {
@@ -138,7 +145,7 @@ router.patch(
       const appointment = await payAppointment(req.auth!.tenantId, req.params.id, parsed.data, req.propertyContext?.propertyId);
       res.json(appointment);
     } catch (error) {
-      if (error instanceof AppointmentNotCompletedForPaymentError) {
+      if (error instanceof AppointmentNotCompletedForPaymentError || error instanceof AppointmentNotPayableError) {
         res.status(409).json({ error: error.message });
         return;
       }

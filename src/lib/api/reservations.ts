@@ -13,6 +13,19 @@ export function getReservationFolio(id: string) {
   return api.get<ReservationFolio>(`/reservations/${id}/folio`);
 }
 
+// EPIC1 Phase 7 gap-closure — the room line plus every other charge
+// category's line items, flattened. Every consumer of a folio should use
+// this instead of hand-picking category keys (e.g. `charges.kitchen`,
+// `charges.laundry`) — a page that only lists the categories that
+// existed when it was written silently drops a guest's real charges the
+// next time a Business Unit gains room-charge support, exactly the bug
+// this replaces (Bar/Coffee Shop/Transportation charges were already
+// computed here but never rendered on either checkout page).
+export function flattenFolioCharges(charges: ReservationFolio["charges"]): { id: string; label: string; amount: number }[] {
+  const { room, ...categories } = charges;
+  return [{ id: "room", label: room.label, amount: room.amount }, ...Object.values(categories).flat()];
+}
+
 export interface ActivateGuestPortalResult {
   guestId: string;
   username: string;

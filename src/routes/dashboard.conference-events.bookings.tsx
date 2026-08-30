@@ -10,6 +10,7 @@ import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
 import { listVenues } from "@/lib/api/conferenceEvents";
+import { listRooms } from "@/lib/api/tenants";
 import {
   listBookings,
   createBooking,
@@ -62,6 +63,7 @@ function ConferenceBookingsPage() {
 
   const venues = useQuery({ queryKey: ["conference-events", "venues", filterPropertyId], queryFn: listVenues, enabled: isReady });
   const bookings = useQuery({ queryKey: ["conference-events", "bookings", filterPropertyId], queryFn: listBookings, enabled: isReady });
+  const rooms = useQuery({ queryKey: ["rooms", filterPropertyId], queryFn: () => listRooms(), enabled: isReady });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["conference-events", "bookings"] });
   const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
@@ -72,6 +74,7 @@ function ConferenceBookingsPage() {
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
   const [quotedPrice, setQuotedPrice] = useState("");
+  const [roomId, setRoomId] = useState("");
 
   const selectedVenue = (venues.data ?? []).find((v) => v.id === venueId);
 
@@ -84,6 +87,7 @@ function ConferenceBookingsPage() {
         startTime: new Date(startTime).toISOString(),
         endTime: new Date(endTime).toISOString(),
         quotedPrice: Number(quotedPrice),
+        roomId: roomId || undefined,
       }),
     onSuccess: () => {
       toast.success("Booking created");
@@ -93,6 +97,7 @@ function ConferenceBookingsPage() {
       setStartTime("");
       setEndTime("");
       setQuotedPrice("");
+      setRoomId("");
       invalidate();
     },
     onError,
@@ -132,6 +137,7 @@ function ConferenceBookingsPage() {
 
   const venueRows = venues.data ?? [];
   const bookingRows = bookings.data ?? [];
+  const roomRows = rooms.data ?? [];
   const canSubmit = venueId && clientName.trim() && startTime && endTime && Number(quotedPrice) >= 0;
 
   return (
@@ -200,6 +206,17 @@ function ConferenceBookingsPage() {
               <span className="text-subtle">Quoted price (KSh)</span>
               <input type="number" step="0.01" value={quotedPrice} onChange={(e) => setQuotedPrice(e.target.value)} className="border border-hairline bg-background px-3 py-2" />
             </label>
+            <label className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Bill to room (optional)</span>
+              <select value={roomId} onChange={(e) => setRoomId(e.target.value)} className="border border-hairline bg-background px-3 py-2">
+                <option value="">Pay directly</option>
+                {roomRows.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    Room {r.label}
+                  </option>
+                ))}
+              </select>
+            </label>
 
             <button type="submit" disabled={create.isPending || !canSubmit} className="btn-primary justify-center disabled:opacity-50">
               {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Create booking
@@ -235,10 +252,15 @@ function ConferenceBookingsPage() {
                     </Badge>
                   </div>
 
-                  {b.status === "COMPLETED" && (
+                  {b.status === "COMPLETED" && !b.reservationId && (
                     <div className="mt-3 flex items-center justify-between rounded-md bg-primary-wash px-3 py-2">
                       <span className="text-[11px] uppercase tracking-wide text-subtle">Amount due</span>
                       <span className="text-base font-semibold tabular-nums text-foreground">{currency(Number(b.quotedPrice))}</span>
+                    </div>
+                  )}
+                  {b.status === "COMPLETED" && b.reservationId && (
+                    <div className="mt-3 rounded-md bg-stone/50 px-3 py-2 text-[11px] text-primary">
+                      Billed to room {b.room?.label ?? ""} · settles at checkout
                     </div>
                   )}
 
@@ -291,7 +313,7 @@ function ConferenceBookingsPage() {
                       distinct, larger-touch-target row separated from the
                       compact management actions above, per the design
                       system's "payment actions should be prominent" rule. */}
-                  {b.status === "COMPLETED" && (
+                  {b.status === "COMPLETED" && !b.reservationId && (
                     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
                       <button
                         onClick={() => pay.mutate({ id: b.id, method: "CASH" })}

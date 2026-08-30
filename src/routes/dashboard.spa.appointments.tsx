@@ -12,6 +12,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import { listTreatments } from "@/lib/api/spaTreatments";
 import { listTherapists } from "@/lib/api/spaTherapists";
 import { listTreatmentRooms } from "@/lib/api/spa";
+import { listRooms } from "@/lib/api/tenants";
 import {
   listAppointments,
   createAppointment,
@@ -66,6 +67,7 @@ function SpaAppointmentsPage() {
   const treatments = useQuery({ queryKey: ["spa", "treatments", filterPropertyId], queryFn: () => listTreatments(), enabled: isReady });
   const therapists = useQuery({ queryKey: ["spa", "therapists", filterPropertyId], queryFn: listTherapists, enabled: isReady });
   const rooms = useQuery({ queryKey: ["spa", "treatment-rooms", filterPropertyId], queryFn: listTreatmentRooms, enabled: isReady });
+  const accommodationRooms = useQuery({ queryKey: ["rooms", filterPropertyId], queryFn: () => listRooms(), enabled: isReady });
   const appointments = useQuery({ queryKey: ["spa", "appointments", filterPropertyId], queryFn: listAppointments, enabled: isReady });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["spa", "appointments"] });
@@ -74,6 +76,7 @@ function SpaAppointmentsPage() {
   const [treatmentId, setTreatmentId] = useState("");
   const [therapistId, setTherapistId] = useState("");
   const [roomId, setRoomId] = useState("");
+  const [accommodationRoomId, setAccommodationRoomId] = useState("");
   const [guestName, setGuestName] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [startTime, setStartTime] = useState("");
@@ -85,6 +88,7 @@ function SpaAppointmentsPage() {
         treatmentId,
         therapistId: therapistId || undefined,
         roomId: roomId || undefined,
+        accommodationRoomId: accommodationRoomId || undefined,
         guestName: guestName || undefined,
         guestPhone: guestPhone || undefined,
         startTime: new Date(startTime).toISOString(),
@@ -95,6 +99,7 @@ function SpaAppointmentsPage() {
       setTreatmentId("");
       setTherapistId("");
       setRoomId("");
+      setAccommodationRoomId("");
       setGuestName("");
       setGuestPhone("");
       setStartTime("");
@@ -138,6 +143,7 @@ function SpaAppointmentsPage() {
   const treatmentRows = treatments.data ?? [];
   const therapistRows = therapists.data ?? [];
   const roomRows = rooms.data ?? [];
+  const accommodationRoomRows = accommodationRooms.data ?? [];
   const appointmentRows = appointments.data ?? [];
 
   return (
@@ -199,6 +205,17 @@ function SpaAppointmentsPage() {
               <input value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} placeholder="254..." className="border border-hairline bg-background px-3 py-2" />
             </label>
             <label className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Bill to room (optional)</span>
+              <select value={accommodationRoomId} onChange={(e) => setAccommodationRoomId(e.target.value)} className="border border-hairline bg-background px-3 py-2">
+                <option value="">Pay directly</option>
+                {accommodationRoomRows.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    Room {r.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="grid gap-1.5 text-sm">
               <span className="text-subtle">Start time</span>
               <input type="datetime-local" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="border border-hairline bg-background px-3 py-2" />
             </label>
@@ -238,10 +255,15 @@ function SpaAppointmentsPage() {
                     </Badge>
                   </div>
 
-                  {a.status === "COMPLETED" && (
+                  {a.status === "COMPLETED" && !a.reservationId && (
                     <div className="mt-3 flex items-center justify-between rounded-md bg-primary-wash px-3 py-2">
                       <span className="text-[11px] uppercase tracking-wide text-subtle">Amount due</span>
                       <span className="text-base font-semibold tabular-nums text-foreground">{currency(Number(a.price))}</span>
+                    </div>
+                  )}
+                  {a.status === "COMPLETED" && a.reservationId && (
+                    <div className="mt-3 rounded-md bg-stone/50 px-3 py-2 text-[11px] text-primary">
+                      Billed to room {a.accommodationRoom?.label ?? ""} · settles at checkout
                     </div>
                   )}
 

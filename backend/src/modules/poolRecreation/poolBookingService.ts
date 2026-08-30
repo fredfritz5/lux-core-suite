@@ -47,6 +47,22 @@ export class BookingNotCompletedForPaymentError extends Error {
   }
 }
 
+export class RoomPropertyMismatchError extends Error {
+  constructor(roomId: string, propertyId: string) {
+    super(`Room ${roomId} does not belong to property ${propertyId}`);
+  }
+}
+
+// EPIC1 Phase 7 gap-closure — same refusal Bar/Coffee Shop/Laundry/
+// Transportation apply to a reservation-linked order: a room-charged
+// booking rides the guest's folio, settled at checkout, not paid here
+// directly.
+export class BookingNotPayableError extends Error {
+  constructor() {
+    super("This booking is billed to the guest's room and settles at checkout.");
+  }
+}
+
 export function listBookings(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, (tx) =>
     tx.poolBooking.findMany({
@@ -60,6 +76,7 @@ export function listBookings(tenantId: string, propertyId?: string) {
           },
         },
         guest: { select: { id: true, name: true, phone: true } },
+        room: { select: { id: true, label: true } },
       },
       orderBy: { createdAt: "desc" },
     }),
@@ -81,10 +98,21 @@ interface CreatePoolBookingInput {
   staffId?: string;
   notes?: string;
   items: CreatePoolBookingItemInput[];
+  // EPIC1 Phase 7 gap-closure — bill this booking to a hotel guest's
+  // room, mirroring createBarOrder's roomId param exactly.
+  roomId?: string;
 }
 
 export async function createBooking(tenantId: string, propertyId: string, input: CreatePoolBookingInput) {
   return withTenant(tenantId, async (tx) => {
+    if (input.roomId) {
+      const room = await tx.room.findUniqueOrThrow({ where: { id: input.roomId }, select: { propertyId: true } });
+      if (room.propertyId !== propertyId) throw new RoomPropertyMismatchError(input.roomId, propertyId);
+    }
+    const currentStay = input.roomId
+      ? await tx.reservation.findFirst({ where: { roomId: input.roomId, status: "CHECKED_IN" }, orderBy: { checkIn: "desc" } })
+      : null;
+
     const itemsData = await Promise.all(
       input.items.map(async (item) => {
         if (item.kind === "ACTIVITY") {
@@ -151,6 +179,8 @@ export async function createBooking(tenantId: string, propertyId: string, input:
         guestId: input.guestId,
         staffId: input.staffId,
         notes: input.notes,
+        roomId: input.roomId,
+        reservationId: currentStay?.id,
         items: { create: itemsData },
       },
       include: { items: { include: { activity: true, cabana: true, equipmentItem: true } }, guest: true },
@@ -182,6 +212,7 @@ export async function payBooking(tenantId: string, bookingId: string, input: { m
     const booking = await tx.poolBooking.findUniqueOrThrow({ where: { id: bookingId }, include: { items: true } });
     assertPropertyContextMatch(booking.propertyId, contextPropertyId);
     if (booking.status !== "COMPLETED") throw new BookingNotCompletedForPaymentError();
+    if (booking.reservationId) throw new BookingNotPayableError();
 
     const amount = await applyTaxAndServiceCharge(tenantId, computeBookingAmount(booking.items));
 
@@ -218,6 +249,7 @@ export async function initiateMpesaPaymentForBooking(
     const booking = await tx.poolBooking.findUniqueOrThrow({ where: { id: bookingId }, include: { items: true } });
     assertPropertyContextMatch(booking.propertyId, contextPropertyId);
     if (booking.status !== "COMPLETED") throw new BookingNotCompletedForPaymentError();
+    if (booking.reservationId) throw new BookingNotPayableError();
     if (!input.phoneNumber || !input.callbackBaseUrl) throw new MpesaPhoneRequiredError();
 
     const amount = await applyTaxAndServiceCharge(tenantId, computeBookingAmount(booking.items));

@@ -13,10 +13,13 @@ export interface GymPTAppointment {
   price: string;
   status: GymPTAppointmentStatus;
   notes: string | null;
+  roomId: string | null;
+  reservationId: string | null;
   createdAt: string;
   trainer?: { id: string; name: string };
   member?: { id: string; fullName: string } | null;
   guest?: { id: string; name: string; phone: string | null } | null;
+  room?: { id: string; label: string } | null;
 }
 
 export function listAppointments() {
@@ -32,6 +35,7 @@ export function createAppointment(input: {
   durationMinutes: number;
   price: number;
   notes?: string;
+  roomId?: string;
 }) {
   return api.post<GymPTAppointment>("/gym/personal-training", input);
 }

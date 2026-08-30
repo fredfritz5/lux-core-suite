@@ -33,6 +33,7 @@ import {
   listMyTransferBookings,
   payMyReservationWithMpesa,
 } from "@/lib/api/guest-portal";
+import { flattenFolioCharges } from "@/lib/api/reservations";
 import { ApiError, getPreviewTenantSlug } from "@/lib/api/client";
 import { currency, formatDate } from "@/lib/format";
 import { guestJourneyStage, STAGE_COPY } from "@/lib/guestStage";
@@ -405,14 +406,7 @@ function BillsDialog({ reservationId, onClose }: { reservationId: string; onClos
         ) : folio.data ? (
           <div className="p-6">
             <dl className="grid gap-3 text-sm">
-              <Row label={folio.data.charges.room.label} value={currency(folio.data.charges.room.amount)} />
-              {folio.data.charges.kitchen.map((c) => (
-                <Row key={c.id} label={c.label} value={currency(c.amount)} />
-              ))}
-              {folio.data.charges.laundry.map((c) => (
-                <Row key={c.id} label={c.label} value={currency(c.amount)} />
-              ))}
-              {folio.data.charges.facilities.map((c) => (
+              {flattenFolioCharges(folio.data.charges).map((c) => (
                 <Row key={c.id} label={c.label} value={currency(c.amount)} />
               ))}
             </dl>

@@ -271,7 +271,14 @@ export interface ReservationFolio {
   charges: {
     room: { label: string; amount: number };
     kitchen: { id: string; label: string; amount: number }[];
+    bar: { id: string; label: string; amount: number }[];
+    coffeeShop: { id: string; label: string; amount: number }[];
+    transportation: { id: string; label: string; amount: number }[];
     laundry: { id: string; label: string; amount: number }[];
+    spa: { id: string; label: string; amount: number }[];
+    gymPersonalTraining: { id: string; label: string; amount: number }[];
+    conferenceEvents: { id: string; label: string; amount: number }[];
+    poolRecreation: { id: string; label: string; amount: number }[];
     facilities: { id: string; label: string; amount: number }[];
   };
   totalCharges: number;

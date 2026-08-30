@@ -16,7 +16,9 @@ import {
   ItemPropertyMismatchError,
   InvalidBookingItemError,
   ActivityFullError,
+  RoomPropertyMismatchError,
   BookingNotCompletedForPaymentError,
+  BookingNotPayableError,
   MpesaPhoneRequiredError,
 } from "./poolBookingService.js";
 import { InvalidPoolBookingTransitionError } from "./poolBookingStateMachine.js";
@@ -42,6 +44,7 @@ router.get(
 const createSchema = z.object({
   guestName: z.string().optional(),
   notes: z.string().optional(),
+  roomId: z.string().min(1).optional(),
   items: z
     .array(
       z.object({
@@ -84,6 +87,10 @@ router.post(
       }
       if (error instanceof ActivityFullError) {
         res.status(409).json({ error: error.message });
+        return;
+      }
+      if (error instanceof RoomPropertyMismatchError) {
+        res.status(400).json({ error: error.message });
         return;
       }
       throw error;
@@ -150,7 +157,7 @@ router.patch(
       const booking = await payBooking(req.auth!.tenantId, req.params.id, { method: parsed.data.method }, req.propertyContext?.propertyId);
       res.json(booking);
     } catch (error) {
-      if (error instanceof BookingNotCompletedForPaymentError || error instanceof MpesaPhoneRequiredError) {
+      if (error instanceof BookingNotCompletedForPaymentError || error instanceof BookingNotPayableError || error instanceof MpesaPhoneRequiredError) {
         res.status(409).json({ error: error.message });
         return;
       }

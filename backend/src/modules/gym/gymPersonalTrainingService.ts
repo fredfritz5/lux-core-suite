@@ -34,6 +34,12 @@ export class TrainerPropertyMismatchError extends Error {
   }
 }
 
+export class RoomPropertyMismatchError extends Error {
+  constructor(roomId: string, propertyId: string) {
+    super(`Room ${roomId} does not belong to property ${propertyId}`);
+  }
+}
+
 export class AppointmentOverlapError extends Error {
   constructor() {
     super("This trainer is already booked for an overlapping time.");
@@ -60,6 +66,7 @@ export function listAppointments(tenantId: string, propertyId?: string) {
         trainer: { select: { id: true, name: true } },
         member: { select: { id: true, fullName: true } },
         guest: { select: { id: true, name: true, phone: true } },
+        room: { select: { id: true, label: true } },
       },
       orderBy: { startTime: "desc" },
     }),
@@ -76,12 +83,23 @@ interface CreateAppointmentInput {
   durationMinutes: number;
   price: number;
   notes?: string;
+  // EPIC1 Phase 7 gap-closure — bill this session to a hotel guest's
+  // room, mirroring createBarOrder's roomId param exactly.
+  roomId?: string;
 }
 
 export async function createAppointment(tenantId: string, propertyId: string, input: CreateAppointmentInput) {
   return withTenant(tenantId, async (tx) => {
     const trainer = await tx.gymTrainer.findUniqueOrThrow({ where: { id: input.trainerId }, select: { propertyId: true } });
     if (trainer.propertyId !== propertyId) throw new TrainerPropertyMismatchError(propertyId);
+    if (input.roomId) {
+      const room = await tx.room.findUniqueOrThrow({ where: { id: input.roomId }, select: { propertyId: true } });
+      if (room.propertyId !== propertyId) throw new RoomPropertyMismatchError(input.roomId, propertyId);
+    }
+
+    const currentStay = input.roomId
+      ? await tx.reservation.findFirst({ where: { roomId: input.roomId, status: "CHECKED_IN" }, orderBy: { checkIn: "desc" } })
+      : null;
 
     const guestId = input.guestId ?? (input.guestPhone ? (await findOrCreateGuest(tx, tenantId, { name: input.guestName ?? "Guest", phone: input.guestPhone })).id : undefined);
     const startTime = new Date(input.startTime);
@@ -100,6 +118,8 @@ export async function createAppointment(tenantId: string, propertyId: string, in
           endsAt,
           price: input.price,
           notes: input.notes,
+          roomId: input.roomId,
+          reservationId: currentStay?.id,
         },
         include: { trainer: true, member: true, guest: true },
       });
@@ -146,11 +166,22 @@ export class AppointmentNotCompletedForPaymentError extends Error {
   }
 }
 
+// EPIC1 Phase 7 gap-closure — same refusal Bar/Coffee Shop/Laundry/
+// Transportation apply to a reservation-linked order: a room-charged
+// session rides the guest's folio, settled at checkout, not paid here
+// directly.
+export class AppointmentNotPayableError extends Error {
+  constructor() {
+    super("This session is billed to the guest's room and settles at checkout.");
+  }
+}
+
 export async function payAppointment(tenantId: string, id: string, input: { method: "CASH" | "CARD" }, contextPropertyId?: string) {
   return withTenant(tenantId, async (tx) => {
     const appt = await tx.gymPersonalTrainingAppointment.findUniqueOrThrow({ where: { id } });
     assertPropertyContextMatch(appt.propertyId, contextPropertyId);
     if (appt.status !== "COMPLETED") throw new AppointmentNotCompletedForPaymentError();
+    if (appt.reservationId) throw new AppointmentNotPayableError();
 
     await recordGenericPayment(tenantId, {
       propertyId: appt.propertyId,

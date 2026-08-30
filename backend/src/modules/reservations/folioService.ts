@@ -108,6 +108,53 @@ export async function getReservationFolio(tenantId: string, reservationId: strin
       amount: order.items.reduce((sum, item) => sum + Number(item.unitPrice) * item.quantity, 0),
     }));
 
+    // EPIC1 Phase 7 gap-closure — Spa/Gym (Personal Training)/Conference &
+    // Events/Pool & Recreation all gained roomId->reservationId room-charge
+    // support (mirroring Kitchen/Bar/Coffee Shop/Laundry/Transportation's
+    // existing mechanism), but this folio never surfaced their charges —
+    // exactly the same bug class the comment above already documents for
+    // Bar/Coffee Shop/Transportation. Same VOIDED/CANCELLED exclusion
+    // convention as every other line above.
+    const spaAppointments = await tx.spaAppointment.findMany({
+      where: { reservationId, status: { notIn: ["CANCELLED", "NO_SHOW"] } },
+      select: { id: true, price: true, treatment: { select: { name: true } } },
+    });
+    const spaLineItems = spaAppointments.map((a) => ({
+      id: a.id,
+      label: `Spa: ${a.treatment.name}`,
+      amount: Number(a.price),
+    }));
+
+    const gymPtAppointments = await tx.gymPersonalTrainingAppointment.findMany({
+      where: { reservationId, status: { notIn: ["CANCELLED", "NO_SHOW"] } },
+      select: { id: true, price: true },
+    });
+    const gymPtLineItems = gymPtAppointments.map((a) => ({
+      id: a.id,
+      label: "Gym: Personal training session",
+      amount: Number(a.price),
+    }));
+
+    const conferenceBookings = await tx.conferenceBooking.findMany({
+      where: { reservationId, status: { notIn: ["CANCELLED"] } },
+      select: { id: true, quotedPrice: true, venue: { select: { name: true } } },
+    });
+    const conferenceLineItems = conferenceBookings.map((b) => ({
+      id: b.id,
+      label: `Conference & Events: ${b.venue.name}`,
+      amount: Number(b.quotedPrice),
+    }));
+
+    const poolBookings = await tx.poolBooking.findMany({
+      where: { reservationId, status: { notIn: ["CANCELLED"] } },
+      include: { items: true },
+    });
+    const poolLineItems = poolBookings.map((b) => ({
+      id: b.id,
+      label: `Pool & Recreation (${b.items.length} item${b.items.length === 1 ? "" : "s"})`,
+      amount: b.items.reduce((sum, item) => sum + Number(item.unitPrice) * item.quantity, 0),
+    }));
+
     const facilityBookings = await tx.facilityBooking.findMany({
       where: {
         guestId: reservation.guestId,
@@ -132,6 +179,10 @@ export async function getReservationFolio(tenantId: string, reservationId: strin
       coffeeShop: coffeeShopLineItems,
       transportation: transferLineItems,
       laundry: laundryLineItems,
+      spa: spaLineItems,
+      gymPersonalTraining: gymPtLineItems,
+      conferenceEvents: conferenceLineItems,
+      poolRecreation: poolLineItems,
       facilities: facilityLineItems,
     };
 
@@ -142,6 +193,10 @@ export async function getReservationFolio(tenantId: string, reservationId: strin
       coffeeShopLineItems.reduce((s, i) => s + i.amount, 0) +
       transferLineItems.reduce((s, i) => s + i.amount, 0) +
       laundryLineItems.reduce((s, i) => s + i.amount, 0) +
+      spaLineItems.reduce((s, i) => s + i.amount, 0) +
+      gymPtLineItems.reduce((s, i) => s + i.amount, 0) +
+      conferenceLineItems.reduce((s, i) => s + i.amount, 0) +
+      poolLineItems.reduce((s, i) => s + i.amount, 0) +
       facilityLineItems.reduce((s, i) => s + i.amount, 0);
 
     const totalPaid = reservation.payments.reduce((sum, p) => sum + Number(p.amount), 0);

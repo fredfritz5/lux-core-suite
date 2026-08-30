@@ -44,6 +44,22 @@ export class BookingNotCompletedForPaymentError extends Error {
   }
 }
 
+export class RoomPropertyMismatchError extends Error {
+  constructor(roomId: string, propertyId: string) {
+    super(`Room ${roomId} does not belong to property ${propertyId}`);
+  }
+}
+
+// EPIC1 Phase 7 gap-closure — same refusal Bar/Coffee Shop/Laundry/
+// Transportation apply to a reservation-linked order: a room-charged
+// booking rides the guest's folio, settled at checkout, not paid here
+// directly.
+export class BookingNotPayableError extends Error {
+  constructor() {
+    super("This booking is billed to the guest's room and settles at checkout.");
+  }
+}
+
 export function listBookings(tenantId: string, propertyId?: string) {
   return withTenant(tenantId, (tx) =>
     tx.conferenceBooking.findMany({
@@ -52,6 +68,7 @@ export function listBookings(tenantId: string, propertyId?: string) {
         venue: { select: { id: true, name: true } },
         seatingConfiguration: { select: { id: true, name: true } },
         guest: { select: { id: true, name: true, phone: true } },
+        room: { select: { id: true, label: true } },
       },
       orderBy: { startTime: "desc" },
     }),
@@ -68,6 +85,9 @@ interface CreateConferenceBookingInput {
   endTime: string;
   quotedPrice: number;
   notes?: string;
+  // EPIC1 Phase 7 gap-closure — bill this booking to a hotel guest's
+  // room, mirroring createBarOrder's roomId param exactly.
+  roomId?: string;
 }
 
 export async function createBooking(tenantId: string, propertyId: string, input: CreateConferenceBookingInput) {
@@ -83,6 +103,14 @@ export async function createBooking(tenantId: string, propertyId: string, input:
       if (config.propertyId !== propertyId) throw new VenuePropertyMismatchError(propertyId);
       if (config.venueId !== input.venueId) throw new SeatingConfigurationVenueMismatchError();
     }
+    if (input.roomId) {
+      const room = await tx.room.findUniqueOrThrow({ where: { id: input.roomId }, select: { propertyId: true } });
+      if (room.propertyId !== propertyId) throw new RoomPropertyMismatchError(input.roomId, propertyId);
+    }
+
+    const currentStay = input.roomId
+      ? await tx.reservation.findFirst({ where: { roomId: input.roomId, status: "CHECKED_IN" }, orderBy: { checkIn: "desc" } })
+      : null;
 
     return tx.conferenceBooking.create({
       data: {
@@ -97,6 +125,8 @@ export async function createBooking(tenantId: string, propertyId: string, input:
         endTime: new Date(input.endTime),
         quotedPrice: input.quotedPrice,
         notes: input.notes,
+        roomId: input.roomId,
+        reservationId: currentStay?.id,
       },
       include: { venue: true, seatingConfiguration: true, guest: true },
     });
@@ -158,6 +188,7 @@ export async function payBooking(tenantId: string, bookingId: string, input: { m
     const booking = await tx.conferenceBooking.findUniqueOrThrow({ where: { id: bookingId } });
     assertPropertyContextMatch(booking.propertyId, contextPropertyId);
     if (booking.status !== "COMPLETED") throw new BookingNotCompletedForPaymentError();
+    if (booking.reservationId) throw new BookingNotPayableError();
 
     await recordGenericPayment(tenantId, {
       propertyId: booking.propertyId,

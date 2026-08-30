@@ -13,8 +13,10 @@ import {
   markNoShow,
   payAppointment,
   TrainerPropertyMismatchError,
+  RoomPropertyMismatchError,
   AppointmentOverlapError,
   AppointmentNotCompletedForPaymentError,
+  AppointmentNotPayableError,
 } from "./gymPersonalTrainingService.js";
 import { InvalidAppointmentTransitionError } from "./gymPersonalTrainingService.js";
 
@@ -44,6 +46,7 @@ const createSchema = z.object({
   durationMinutes: z.coerce.number().int().positive(),
   price: z.coerce.number().nonnegative(),
   notes: z.string().optional(),
+  roomId: z.string().min(1).optional(),
 });
 
 router.post(
@@ -63,7 +66,7 @@ router.post(
       const appointment = await createAppointment(req.auth!.tenantId, propertyId, parsed.data);
       res.status(201).json(appointment);
     } catch (error) {
-      if (error instanceof TrainerPropertyMismatchError) {
+      if (error instanceof TrainerPropertyMismatchError || error instanceof RoomPropertyMismatchError) {
         res.status(400).json({ error: error.message });
         return;
       }
@@ -122,7 +125,7 @@ router.patch(
       const appointment = await payAppointment(req.auth!.tenantId, req.params.id, parsed.data, req.propertyContext?.propertyId);
       res.json(appointment);
     } catch (error) {
-      if (error instanceof AppointmentNotCompletedForPaymentError) {
+      if (error instanceof AppointmentNotCompletedForPaymentError || error instanceof AppointmentNotPayableError) {
         res.status(409).json({ error: error.message });
         return;
       }

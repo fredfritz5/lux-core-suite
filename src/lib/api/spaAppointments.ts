@@ -16,6 +16,8 @@ export interface SpaAppointment {
   treatmentId: string;
   therapistId: string | null;
   roomId: string | null;
+  accommodationRoomId: string | null;
+  reservationId: string | null;
   guestName: string | null;
   guestId: string | null;
   staffId: string | null;
@@ -32,6 +34,7 @@ export interface SpaAppointment {
   treatment?: { id: string; name: string };
   therapist?: { id: string; name: string } | null;
   room?: { id: string; name: string } | null;
+  accommodationRoom?: { id: string; label: string } | null;
   guest?: { id: string; name: string; phone: string | null } | null;
   staff?: { id: string; fullName: string } | null;
 }
@@ -44,6 +47,9 @@ export function createAppointment(input: {
   treatmentId: string;
   therapistId?: string;
   roomId?: string;
+  // Bill to a hotel guest's room — distinct from roomId (this unit's own
+  // SpaTreatmentRoom).
+  accommodationRoomId?: string;
   guestName?: string;
   guestPhone?: string;
   startTime: string;

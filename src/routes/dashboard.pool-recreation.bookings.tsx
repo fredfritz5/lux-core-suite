@@ -11,6 +11,7 @@ import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
 import { listActivities } from "@/lib/api/poolActivities";
 import { listCabanas, listEquipment } from "@/lib/api/poolRentals";
+import { listRooms } from "@/lib/api/tenants";
 import {
   listBookings,
   createBooking,
@@ -60,11 +61,13 @@ function PoolBookingsPage() {
   const cabanas = useQuery({ queryKey: ["pool-recreation", "cabanas", filterPropertyId], queryFn: () => listCabanas(), enabled: isReady });
   const equipment = useQuery({ queryKey: ["pool-recreation", "equipment", filterPropertyId], queryFn: () => listEquipment(), enabled: isReady });
   const bookings = useQuery({ queryKey: ["pool-recreation", "bookings", filterPropertyId], queryFn: listBookings, enabled: isReady });
+  const rooms = useQuery({ queryKey: ["rooms", filterPropertyId], queryFn: () => listRooms(), enabled: isReady });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["pool-recreation", "bookings"] });
   const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
 
   const [guestName, setGuestName] = useState("");
+  const [roomId, setRoomId] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [kindToAdd, setKindToAdd] = useState<PoolBookingItemKind>("ACTIVITY");
   const [itemToAdd, setItemToAdd] = useState("");
@@ -82,10 +85,12 @@ function PoolBookingsPage() {
           quantity: c.quantity,
           scheduledTime: c.scheduledTime ? new Date(c.scheduledTime).toISOString() : undefined,
         })),
+        roomId: roomId || undefined,
       }),
     onSuccess: () => {
       toast.success("Booking created");
       setGuestName("");
+      setRoomId("");
       setCart([]);
       invalidate();
     },
@@ -124,6 +129,7 @@ function PoolBookingsPage() {
   const cabanaRows = cabanas.data ?? [];
   const equipmentRows = equipment.data ?? [];
   const bookingRows = bookings.data ?? [];
+  const roomRows = rooms.data ?? [];
   const optionsForKind = kindToAdd === "ACTIVITY" ? activityRows : kindToAdd === "CABANA" ? cabanaRows : equipmentRows;
   const cartTotal = cart.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
 
@@ -161,6 +167,17 @@ function PoolBookingsPage() {
             <label className="grid gap-1.5 text-sm">
               <span className="text-subtle">Guest name (optional)</span>
               <input value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Walk-in" className="border border-hairline bg-background px-3 py-2" />
+            </label>
+            <label className="grid gap-1.5 text-sm">
+              <span className="text-subtle">Bill to room (optional)</span>
+              <select value={roomId} onChange={(e) => setRoomId(e.target.value)} className="border border-hairline bg-background px-3 py-2">
+                <option value="">Pay directly</option>
+                {roomRows.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    Room {r.label}
+                  </option>
+                ))}
+              </select>
             </label>
 
             <div>
@@ -257,10 +274,15 @@ function PoolBookingsPage() {
                     </Badge>
                   </div>
 
-                  {b.status === "COMPLETED" && (
+                  {b.status === "COMPLETED" && !b.reservationId && (
                     <div className="mt-3 flex items-center justify-between rounded-md bg-primary-wash px-3 py-2">
                       <span className="text-[11px] uppercase tracking-wide text-subtle">Amount due</span>
                       <span className="text-base font-semibold tabular-nums text-foreground">{currency(bookingTotal(b))}</span>
+                    </div>
+                  )}
+                  {b.status === "COMPLETED" && b.reservationId && (
+                    <div className="mt-3 rounded-md bg-stone/50 px-3 py-2 text-[11px] text-primary">
+                      Billed to room {b.room?.label ?? ""} · settles at checkout
                     </div>
                   )}
 
@@ -281,7 +303,7 @@ function PoolBookingsPage() {
                       distinct, larger-touch-target row separated from the
                       compact management actions above, per the design
                       system's "payment actions should be prominent" rule. */}
-                  {b.status === "COMPLETED" && (
+                  {b.status === "COMPLETED" && !b.reservationId && (
                     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
                       <button
                         onClick={() => pay.mutate({ id: b.id, method: "CASH" })}
