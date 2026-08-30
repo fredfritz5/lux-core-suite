@@ -91,6 +91,33 @@ export async function isBusinessUnitActiveForRequest(tenantId: string, businessU
   return tenantWide || atThisProperty;
 }
 
+// EPIC1 gap-closure — a third, genuinely distinct mode neither function
+// above covers: "is this active for ANY branch of this tenant," for the
+// one class of caller that has no propertyId to give and never will —
+// a pre-authentication gate (guestPortalAccessMiddleware.ts's
+// requirePublicPortalAccess, gating POST /guest-auth/login itself)
+// where there's no guest/reservation identity yet to derive a property
+// from. isBusinessUnitActiveForRequest(tenantId, businessUnitId) with no
+// propertyId collapses to isBusinessUnitActive's strict tenant-wide-only
+// check (see its own `if (!propertyId)` branch above) — so a tenant with
+// Accommodation installed only at specific properties, never tenant-wide,
+// could never log a single guest in at all, even though the portal
+// genuinely works once authenticated (requireGuestPortalAccess, which
+// does have a reservation to resolve a real propertyId from, already
+// gets this right). This is the coarse "does this organization offer a
+// guest portal in any form" question the pre-login gate actually needs
+// to ask — the finer "at this guest's specific branch" question is
+// already correctly asked afterward, once we know who's logging in.
+export async function isBusinessUnitActiveAnywhere(tenantId: string, businessUnitId: string): Promise<boolean> {
+  if (!findDefinition(businessUnitId)) return false;
+  const row = await withTenant(tenantId, (tx) =>
+    tx.businessUnitInstallation.findFirst({
+      where: { tenantId, businessUnitId, status: "ACTIVE" },
+    }),
+  );
+  return row !== null;
+}
+
 // The full catalog — every registered unit's metadata, no install-state
 // filtering. Used by Super Admin / Owner-facing "what could I install."
 export function listCatalog(): BusinessUnitDefinition[] {

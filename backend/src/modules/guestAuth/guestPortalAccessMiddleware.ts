@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
-import { isBusinessUnitActiveForRequest } from "../businessUnits/businessUnitService.js";
+import { isBusinessUnitActiveForRequest, isBusinessUnitActiveAnywhere } from "../businessUnits/businessUnitService.js";
 import { isBusinessUnitEntitled } from "../subscriptions/subscriptionService.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 
@@ -21,6 +21,28 @@ import { withTenant } from "../../shared/db/tenantContext.js";
 async function isReallyActive(tenantId: string, businessUnitId: string, propertyId?: string): Promise<boolean> {
   const [active, entitled] = await Promise.all([
     isBusinessUnitActiveForRequest(tenantId, businessUnitId, propertyId),
+    isBusinessUnitEntitled(tenantId, businessUnitId),
+  ]);
+  return active && entitled;
+}
+
+// Live gap-closure — requirePublicPortalAccess (below) still called
+// isReallyActive with no propertyId at all, because at that point in the
+// request there's no guest session yet, so no reservation to resolve one
+// from — the exact case isBusinessUnitActiveForRequest's own contract
+// says collapses to the strict tenant-wide-only check (see its `if
+// (!propertyId)` branch). A tenant whose Accommodation install is
+// property-scoped only (no tenant-wide row) could never log a single
+// guest in — POST /guest-auth/login itself 403'd with "doesn't offer a
+// guest self-service portal" even though the portal works fine once
+// authenticated. This asks the coarser, correct question for a pre-login
+// gate: "is this active for ANY branch of this tenant" — the finer
+// per-branch question is already asked afterward by isReallyActive
+// above, once requireGuestPortalAccess has a real reservation to resolve
+// a propertyId from.
+async function isReallyActiveAnywhere(tenantId: string, businessUnitId: string): Promise<boolean> {
+  const [active, entitled] = await Promise.all([
+    isBusinessUnitActiveAnywhere(tenantId, businessUnitId),
     isBusinessUnitEntitled(tenantId, businessUnitId),
   ]);
   return active && entitled;
@@ -82,7 +104,7 @@ export async function requirePublicPortalAccess(req: Request, res: Response, nex
     res.status(404).json({ error: "This site isn't connected to a property yet" });
     return;
   }
-  const active = await isReallyActive(req.publicTenantId, "accommodation");
+  const active = await isReallyActiveAnywhere(req.publicTenantId, "accommodation");
   if (!active) {
     res.status(403).json({ error: PORTAL_UNAVAILABLE_MESSAGE });
     return;
