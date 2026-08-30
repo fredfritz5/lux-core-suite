@@ -78,6 +78,11 @@ export function createCombo(input: {
   price: number;
   displayOrder?: number;
   components: { itemType: string; itemId: string; variantId?: string; quantity?: number; choiceGroupId?: string; displayOrder?: number }[];
+  // Which Business Unit owns this combo — defaults server-side to
+  // "restaurant" when omitted (pre-existing callers keep working
+  // unchanged). Pass it explicitly for a Bar/Coffee Shop combo so the
+  // stored ownership metadata matches its actual components.
+  businessUnitId?: string;
 }) {
   return api.post<Combo>("/combos", input);
 }

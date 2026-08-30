@@ -79,7 +79,19 @@ type NavEntry = {
   icon: React.ReactNode;
   section: string;
   roles: UserRole[];
-  resource?: Resource;
+  // A single resource (must be one of the fixed platform-level
+  // RESOURCES), or (EPIC1 Phase 5 gap-closure) any-of a list of
+  // dynamic, per-Business-Unit resource keys — for a static entry whose
+  // backend route itself accepts several possible BU-contributed grants
+  // (see recipeRoutes.ts/pricingRoutes.ts's own ANY_RECIPE_VIEW/
+  // ANY_CATALOG_VIEW), so e.g. a Bar-only tenant with only
+  // "bar.drinks.view" granted still sees a shared Combos/Recipes link
+  // that a Restaurant-only tenant reaches via "restaurant.menu.view".
+  // Untyped as `string[]` (not `Resource[]`) since per-BU resource keys
+  // aren't part of the fixed RESOURCES union — same looseness
+  // NavContribution.resource already has for BU-contributed entries,
+  // just explicit here instead of only true by construction from JSON.
+  resource?: Resource | string[];
   // Explicit, deliberate ordering within its section — mirrors
   // NavContribution's `order` (businessUnitContract.ts). Omitted (or
   // equal) falls back to declaration order as a stable tiebreaker.
@@ -207,6 +219,20 @@ const NAV: NavEntry[] = [
   // promoting a now-superseded admin surface in the sidebar.
   { label: "Branches", to: "/dashboard/properties", icon: <Building2 className="h-4 w-4" />, section: "Branch", roles: ["OWNER", "GM"], resource: "properties" },
 
+  // EPIC1 Phase 5 gap-closure — Combo/RecipeIngredient are genuinely
+  // shared, polymorphic infrastructure (see pricingRoutes.ts's and
+  // recipeRoutes.ts's own comments): a Bar-only or Coffee-Shop-only
+  // tenant can already build a combo or link a recipe out of its own
+  // items (dashboard.restaurant.combos.tsx / dashboard.restaurant.recipes.tsx
+  // were generalized to support all three), but both pages used to only
+  // be reachable through Restaurant's own contributed nav group
+  // (restaurant.ts), which made them invisible to a tenant with no
+  // Restaurant installed at all. Moved here, resource-gated on any of
+  // the three catalogs' view permissions, so they're reachable
+  // regardless of which of Restaurant/Bar/Coffee Shop is installed.
+  { label: "Combos & Packages", to: "/dashboard/restaurant/combos", icon: <Package className="h-4 w-4" />, section: "Branch", roles: ["OWNER", "GM"], resource: ["restaurant.menu.view", "bar.drinks.view", "coffeeShop.menu.view"] },
+  { label: "Recipes", to: "/dashboard/restaurant/recipes", icon: <ClipboardList className="h-4 w-4" />, section: "Branch", roles: ["OWNER", "GM"], resource: ["restaurant.recipes.view", "bar.drinks.view", "coffeeShop.menu.view"] },
+
   // Finance
   { label: "Finance", to: "/dashboard/finance", icon: <Landmark className="h-4 w-4" />, section: "Finance", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "finance" },
   { label: "Master POS", to: "/dashboard/payments", icon: <CreditCard className="h-4 w-4" />, section: "Finance", roles: ["OWNER", "GM", "FRONT_DESK", "ACCOUNTING"], resource: "payments" },
@@ -259,7 +285,11 @@ export function getNavForRole(
   units: Pick<BusinessUnitSummary, "id" | "name" | "icon" | "navigation" | "order">[] = [],
 ): RenderedNavItem[] {
   const staticEntries: RankedNavItem[] = NAV.filter((entry) =>
-    entry.resource ? grantedResources.has(entry.resource) : entry.roles.includes(role),
+    entry.resource
+      ? Array.isArray(entry.resource)
+        ? entry.resource.some((r) => grantedResources.has(r))
+        : grantedResources.has(entry.resource)
+      : entry.roles.includes(role),
   ).map((entry, index) => ({ label: entry.label, to: entry.to, icon: entry.icon, section: entry.section, order: entry.order ?? 0, index }));
 
   // Installed units are flattened in their own deliberate order (§ 20 —

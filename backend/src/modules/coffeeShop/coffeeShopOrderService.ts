@@ -7,6 +7,7 @@ import { registerOrderSettlementHandler } from "../payments/orderSettlementRegis
 import { recordMovement } from "../inventory/inventoryService.js";
 import { findOrCreateGuest } from "../guests/guestService.js";
 import { resolveItemNameAndPrice } from "../pricing/polymorphicItem.js";
+import { getConfig } from "../businessUnits/businessUnitService.js";
 
 // Coffee Shop/Cafeteria operational-completeness pass — brings
 // CoffeeShopOrder up to the same POS-lifecycle depth Bar/Kitchen already
@@ -416,12 +417,24 @@ async function getCoffeeShopOrderBalance(tx: Prisma.TransactionClient, tenantId:
     return sum + (Number(item.unitPrice) + modifiersTotal) * item.quantity;
   }, 0);
   const discountAmount = Number(order.discountAmount);
-  const totalDue = round2(subtotal - discountAmount);
+
+  // Tax/service-charge rates come from this Business Unit's own settings
+  // page (dashboard.coffee-shop.settings.tsx) via the same generic
+  // BusinessUnitInstallation.settings bag every unit uses — see
+  // kitchenService.getKitchenOrderBalance's identical fix for the full
+  // reasoning (Restaurant gap-closure, applied here for parity).
+  const settings = (await getConfig(tenantId, "coffee_shop")) ?? {};
+  const taxRatePercent = Number(settings.taxRatePercent) || 0;
+  const serviceChargePercent = Number(settings.serviceChargePercent) || 0;
+  const taxableBase = subtotal - discountAmount;
+  const taxAmount = round2(taxableBase * (taxRatePercent / 100));
+  const serviceChargeAmount = round2(taxableBase * (serviceChargePercent / 100));
+  const totalDue = round2(taxableBase + taxAmount + serviceChargeAmount);
 
   const payments = await tx.payment.findMany({ where: { referenceType: "coffee_shop_order", referenceId: orderId, status: "COMPLETED" } });
   const totalPaid = round2(payments.reduce((sum, p) => sum + Number(p.amount), 0));
 
-  return { order, subtotal: round2(subtotal), discountAmount, totalDue, totalPaid, balance: round2(totalDue - totalPaid) };
+  return { order, subtotal: round2(subtotal), discountAmount, taxAmount, serviceChargeAmount, totalDue, totalPaid, balance: round2(totalDue - totalPaid) };
 }
 
 export async function getCoffeeShopOrderBalancePublic(tenantId: string, orderId: string, contextPropertyId?: string) {

@@ -8,22 +8,36 @@ import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
 import { listMenuItems } from "@/lib/api/restaurantMenu";
+import { listDrinks } from "@/lib/api/barDrinks";
+import { listMenuItems as listCoffeeShopMenuItems } from "@/lib/api/coffeeShopMenu";
 import { listInventoryItems } from "@/lib/api/inventory";
 import { listRecipeIngredients, createRecipeIngredient, updateRecipeIngredient, deleteRecipeIngredient } from "@/lib/api/recipes";
 import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 // Restaurant Business Unit Program, Phase 11 (inventory/recipe
-// integration) — the one screen where a manager links a menu item to the
-// InventoryItems (and how much of each) one serving actually uses. Every
-// order for a linked item then auto-deducts stock (kitchenService.ts);
-// an item left with no recipe here behaves exactly as before this phase
-// existed — recipes are opt-in, not required.
+// integration) — the one screen where a manager links a catalog item to
+// the InventoryItems (and how much of each) one serving actually uses.
+// Every order for a linked item then auto-deducts stock
+// (kitchenService.ts / barOrderService.ts / coffeeShopOrderService.ts —
+// all three already consume RecipeIngredient rows for their own
+// itemType, see recipeRoutes.ts's own comment); an item left with no
+// recipe here is unaffected — recipes are opt-in, not required.
+// Generalized alongside Combos & Packages (dashboard.restaurant.combos.tsx)
+// so a Bar-only or Coffee-Shop-only tenant can link recipes for their own
+// drinks/items, not just Restaurant menu items.
+type RecipeItemType = "menu_item" | "bar_drink" | "coffee_shop_menu_item";
+const ITEM_TYPE_LABELS: Record<RecipeItemType, string> = {
+  menu_item: "Restaurant",
+  bar_drink: "Bar",
+  coffee_shop_menu_item: "Coffee Shop",
+};
 
 export const Route = createFileRoute("/dashboard/restaurant/recipes")({
-  head: () => ({ meta: [{ title: "Recipes — Restaurant" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Recipes" }, { name: "robots", content: "noindex" }] }),
   component: RecipesPage,
 });
 
@@ -31,11 +45,22 @@ function RecipesPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "KITCHEN"]);
   const navItems = useNavForRole(user?.role ?? "OWNER");
   const { filterPropertyId } = usePropertyContext();
+  const [itemType, setItemType] = useState<RecipeItemType>("menu_item");
   const [selectedItemId, setSelectedItemId] = useState("");
 
-  const items = useQuery({
+  const menuItems = useQuery({
     queryKey: ["restaurant", "menu-items", filterPropertyId],
     queryFn: () => listMenuItems(),
+    enabled: isReady,
+  });
+  const barDrinks = useQuery({
+    queryKey: ["bar", "drinks", filterPropertyId],
+    queryFn: () => listDrinks(),
+    enabled: isReady,
+  });
+  const coffeeShopItems = useQuery({
+    queryKey: ["coffee-shop", "menu-items", filterPropertyId],
+    queryFn: () => listCoffeeShopMenuItems(),
     enabled: isReady,
   });
 
@@ -47,28 +72,50 @@ function RecipesPage() {
     );
   }
 
-  const itemRows = items.data ?? [];
+  const activeQuery = itemType === "bar_drink" ? barDrinks : itemType === "coffee_shop_menu_item" ? coffeeShopItems : menuItems;
+  const itemRows: { id: string; name: string; price: string; category?: { name: string } }[] = activeQuery.data ?? [];
   const selectedItem = itemRows.find((i) => i.id === selectedItemId);
 
   return (
-    <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={navItems} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Recipes · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <ClipboardList className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Recipes</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Link a menu item to what it actually uses from Inventory — every order for it then deducts stock
-        automatically. An item with no recipe here is unaffected: nothing is required.
+        Link a Restaurant, Bar, or Coffee Shop item to what it actually uses from Inventory — every order for it
+        then deducts stock automatically. An item with no recipe here is unaffected: nothing is required.
       </p>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
-        <Panel title="Menu items">
-          {items.isLoading ? (
+      <div className="mt-6 w-48">
+        <Select
+          value={itemType}
+          onValueChange={(v) => {
+            setItemType(v as RecipeItemType);
+            setSelectedItemId("");
+          }}
+        >
+          <SelectTrigger className="text-sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(ITEM_TYPE_LABELS) as RecipeItemType[]).map((t) => (
+              <SelectItem key={t} value={t}>
+                {ITEM_TYPE_LABELS[t]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
+        <Panel title={`${ITEM_TYPE_LABELS[itemType]} items`}>
+          {activeQuery.isLoading ? (
             <div className="grid h-32 place-items-center">
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : itemRows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No menu items yet.</p>
+            <p className="p-8 text-center text-sm text-subtle">No items yet.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {itemRows.map((item) => (
@@ -93,9 +140,9 @@ function RecipesPage() {
 
         <Panel title={selectedItem ? `Recipe — ${selectedItem.name}` : "Recipe"}>
           {!selectedItem ? (
-            <p className="p-8 text-center text-sm text-subtle">Select a menu item on the left to manage its recipe.</p>
+            <p className="p-8 text-center text-sm text-subtle">Select an item on the left to manage its recipe.</p>
           ) : (
-            <RecipeEditor itemId={selectedItem.id} propertyId={filterPropertyId} />
+            <RecipeEditor itemType={itemType} itemId={selectedItem.id} propertyId={filterPropertyId} />
           )}
         </Panel>
       </div>
@@ -103,26 +150,26 @@ function RecipesPage() {
   );
 }
 
-function RecipeEditor({ itemId, propertyId }: { itemId: string; propertyId?: string }) {
+function RecipeEditor({ itemType, itemId, propertyId }: { itemType: RecipeItemType; itemId: string; propertyId?: string }) {
   const [inventoryItemId, setInventoryItemId] = useState("");
   const [quantityPerUnit, setQuantityPerUnit] = useState("");
   const queryClient = useQueryClient();
 
   const ingredients = useQuery({
-    queryKey: ["recipe-ingredients", "menu_item", itemId],
-    queryFn: () => listRecipeIngredients("menu_item", itemId),
+    queryKey: ["recipe-ingredients", itemType, itemId],
+    queryFn: () => listRecipeIngredients(itemType, itemId),
   });
   const inventoryItems = useQuery({
     queryKey: ["inventory-items", propertyId],
     queryFn: () => listInventoryItems({ propertyId }),
   });
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["recipe-ingredients", "menu_item", itemId] });
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["recipe-ingredients", itemType, itemId] });
   const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
 
   const create = useMutation({
     mutationFn: () =>
-      createRecipeIngredient({ itemType: "menu_item", itemId, inventoryItemId, quantityPerUnit: Number(quantityPerUnit) }),
+      createRecipeIngredient({ itemType, itemId, inventoryItemId, quantityPerUnit: Number(quantityPerUnit) }),
     onSuccess: () => {
       toast.success("Ingredient linked");
       setInventoryItemId("");

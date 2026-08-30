@@ -36,8 +36,12 @@ export const restaurantBusinessUnit: BusinessUnitDefinition = {
     { label: "Dining Areas", to: "/dashboard/restaurant/dining-areas", icon: "LayoutGrid", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.diningAreas.view" },
     { label: "Menu", to: "/dashboard/restaurant/menu", icon: "UtensilsCrossed", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.menu.view" },
     { label: "Categories", to: "/dashboard/restaurant/menu-categories", icon: "Tags", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.menu.view" },
-    { label: "Combos", to: "/dashboard/restaurant/combos", icon: "Package", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.menu.view" },
-    { label: "Recipes", to: "/dashboard/restaurant/recipes", icon: "ClipboardList", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.recipes.view" },
+    // Combos & Recipes moved to role-nav.tsx's static "Branch" section
+    // (EPIC1 Phase 5) — both pages were generalized to build out of
+    // Restaurant, Bar, or Coffee Shop items, so they no longer belong
+    // exclusively under Restaurant's own contributed nav group; a
+    // Bar-only or Coffee-Shop-only tenant (no Restaurant installed) now
+    // reaches them too. See role-nav.tsx's NAV array for the new entries.
     { label: "Reservations", to: "/dashboard/restaurant/reservations", icon: "CalendarCheck", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.reservations.view" },
     { label: "Promotions", to: "/dashboard/restaurant/promotions", icon: "Tags", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.promotions.view" },
     { label: "Reports", to: "/dashboard/restaurant/reports", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },

@@ -7,6 +7,8 @@ import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { useNavForRole } from "@/lib/role-nav";
 import { listMenuItems } from "@/lib/api/restaurantMenu";
+import { listDrinks } from "@/lib/api/barDrinks";
+import { listMenuItems as listCoffeeShopMenuItems } from "@/lib/api/coffeeShopMenu";
 import { createCombo, deleteCombo, listCombos, updateCombo } from "@/lib/api/pricing";
 import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
@@ -15,12 +17,34 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/dashboard/restaurant/combos")({
-  head: () => ({ meta: [{ title: "Combos — Restaurant" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Combos & Packages" }, { name: "robots", content: "noindex" }] }),
   component: CombosPage,
 });
 
+// Combo/ComboComponent are genuinely shared, polymorphic infrastructure —
+// not Restaurant-owned (see pricingRoutes.ts's own comment on why it's
+// mounted platform-level, always-on, not gated behind
+// requireBusinessUnit("restaurant")). A Bar-only or Coffee-Shop-only
+// tenant can already sell a combo through their own order flow
+// (buildBarComboLine/buildCoffeeShopComboLine); this page just used to
+// only let you build one out of Restaurant menu items. Component type
+// is picked per-row, not once for the whole combo, since the data model
+// itself allows mixing (unusual in practice, but not wrong).
+type ComboItemType = "menu_item" | "bar_drink" | "coffee_shop_menu_item";
+const ITEM_TYPE_LABELS: Record<ComboItemType, string> = {
+  menu_item: "Restaurant",
+  bar_drink: "Bar",
+  coffee_shop_menu_item: "Coffee Shop",
+};
+const ITEM_TYPE_BUSINESS_UNIT: Record<ComboItemType, string> = {
+  menu_item: "restaurant",
+  bar_drink: "bar",
+  coffee_shop_menu_item: "coffee_shop",
+};
+
 interface ComponentDraft {
   key: string;
+  itemType: ComboItemType;
   itemId: string;
   quantity: number;
   // Two rows sharing the same choiceGroup are alternatives — the guest
@@ -36,6 +60,14 @@ function CombosPage() {
 
   const combos = useQuery({ queryKey: ["restaurant", "combos"], queryFn: listCombos, enabled: isReady });
   const menuItems = useQuery({ queryKey: ["restaurant", "menu-items", "", undefined], queryFn: () => listMenuItems(), enabled: isReady });
+  const barDrinks = useQuery({ queryKey: ["bar", "drinks", "", undefined], queryFn: () => listDrinks(), enabled: isReady });
+  const coffeeShopItems = useQuery({ queryKey: ["coffee-shop", "menu-items", "", undefined], queryFn: () => listCoffeeShopMenuItems(), enabled: isReady });
+
+  const itemsForType = (type: ComboItemType): { id: string; name: string }[] => {
+    if (type === "bar_drink") return barDrinks.data ?? [];
+    if (type === "coffee_shop_menu_item") return coffeeShopItems.data ?? [];
+    return menuItems.data ?? [];
+  };
 
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
@@ -45,20 +77,29 @@ function CombosPage() {
   const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
 
   const addComponentRow = () =>
-    setComponents((c) => [...c, { key: `${Date.now()}-${c.length}`, itemId: "", quantity: 1, choiceGroup: "" }]);
+    setComponents((c) => [...c, { key: `${Date.now()}-${c.length}`, itemType: "menu_item", itemId: "", quantity: 1, choiceGroup: "" }]);
   const updateRow = (key: string, patch: Partial<ComponentDraft>) =>
     setComponents((c) => c.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const removeRow = (key: string) => setComponents((c) => c.filter((r) => r.key !== key));
 
   const create = useMutation({
-    mutationFn: () =>
-      createCombo({
+    mutationFn: () => {
+      const usedComponents = components.filter((c) => c.itemId);
+      return createCombo({
         name,
         price: Number(price),
-        components: components
-          .filter((c) => c.itemId)
-          .map((c) => ({ itemType: "menu_item", itemId: c.itemId, quantity: c.quantity, choiceGroupId: c.choiceGroup.trim() || undefined })),
-      }),
+        // Ownership follows the first component's Business Unit, matching
+        // pricingRoutes.ts's own convention for which permission a combo
+        // create checks.
+        businessUnitId: usedComponents[0] ? ITEM_TYPE_BUSINESS_UNIT[usedComponents[0].itemType] : undefined,
+        components: usedComponents.map((c) => ({
+          itemType: c.itemType,
+          itemId: c.itemId,
+          quantity: c.quantity,
+          choiceGroupId: c.choiceGroup.trim() || undefined,
+        })),
+      });
+    },
     onSuccess: () => {
       toast.success("Combo created");
       setName("");
@@ -92,20 +133,19 @@ function CombosPage() {
     );
   }
 
-  const itemRows = menuItems.data ?? [];
   const comboRows = combos.data ?? [];
-  const itemName = (id: string) => itemRows.find((i) => i.id === id)?.name ?? id;
   const canCreate = name.trim() && price && components.some((c) => c.itemId);
 
   return (
-    <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={navItems} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Combos & Packages · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <Package className="h-5 w-5 text-primary" />
-        <h1 className="font-sans text-2xl font-semibold tracking-tight">Combos</h1>
+        <h1 className="font-sans text-2xl font-semibold tracking-tight">Combos &amp; Packages</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        A bundle sold at one fixed price — e.g. "Burger Combo" = Burger + Fries + a choice of Coke or Sprite. Give two
-        components the same choice group to make them alternatives; leave it blank for something always included.
+        A bundle sold at one fixed price — e.g. "Burger Combo" = Burger + Fries + a choice of Coke or Sprite. Mix
+        Restaurant, Bar, and Coffee Shop items freely; give two components the same choice group to make them
+        alternatives, or leave it blank for something always included.
       </p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
@@ -131,13 +171,28 @@ function CombosPage() {
               </div>
               <div className="mt-2 grid gap-2">
                 {components.map((row) => (
-                  <div key={row.key} className="grid grid-cols-[1fr_60px_100px_auto] gap-2 items-end">
+                  <div key={row.key} className="grid grid-cols-[100px_1fr_60px_100px_auto] gap-2 items-end">
+                    <Select
+                      value={row.itemType}
+                      onValueChange={(v) => updateRow(row.key, { itemType: v as ComboItemType, itemId: "" })}
+                    >
+                      <SelectTrigger className="text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(Object.keys(ITEM_TYPE_LABELS) as ComboItemType[]).map((t) => (
+                          <SelectItem key={t} value={t}>
+                            {ITEM_TYPE_LABELS[t]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <Select value={row.itemId} onValueChange={(v) => updateRow(row.key, { itemId: v })}>
                       <SelectTrigger className="text-xs">
                         <SelectValue placeholder="Item…" />
                       </SelectTrigger>
                       <SelectContent>
-                        {itemRows.map((i) => (
+                        {itemsForType(row.itemType).map((i) => (
                           <SelectItem key={i.id} value={i.id}>
                             {i.name}
                           </SelectItem>
