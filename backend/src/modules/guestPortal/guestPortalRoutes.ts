@@ -6,7 +6,7 @@ import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireGuestAuth } from "../guestAuth/guestAuthMiddleware.js";
 import { requireGuestBusinessUnitActive } from "../guestAuth/guestPortalAccessMiddleware.js";
-import { getActiveReservation, NoActiveStayError } from "../guestAuth/activeReservation.js";
+import { getActiveReservation, getRelevantReservation, NoActiveStayError } from "../guestAuth/activeReservation.js";
 import { getReservationFolio } from "../reservations/folioService.js";
 import { cancelReservation, checkOutReservation } from "../reservations/reservationService.js";
 import { InvalidStatusTransitionError } from "../reservations/reservationStateMachine.js";
@@ -1282,11 +1282,26 @@ router.get(
 // it needs its own route rather than reusing that one. Drives which
 // Business-Unit-contributed sections (e.g. Accommodation's "Your Room")
 // the portal home shows; see account.index.tsx.
+//
+// EPIC1 Phase 9 gap-closure — this used to call listActiveForNav with no
+// propertyId at all, showing every Business Unit installed ANYWHERE in
+// the tenant rather than just the guest's own branch — the one route in
+// this entire file that didn't follow the getActiveReservation ->
+// reservation.propertyId pattern every other route here already uses
+// (see e.g. GET /guest/menu-items, GET /guest/spa/treatments). A guest
+// at a branch with no Spa installed would see (and be able to click
+// into) a Spa portal section that 400s the moment they use it. Uses the
+// broader getRelevantReservation (not getActiveReservation) since this
+// route must still render the portal home before check-in or after
+// checkout, not only while physically on property.
 router.get(
   "/guest/business-units",
   requireGuestAuth,
   asyncHandler(async (req, res) => {
-    const units = await listActiveForNav(req.guestAuth!.tenantId);
+    const units = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+      const reservation = await getRelevantReservation(tx, req.guestAuth!.guestId);
+      return listActiveForNav(req.guestAuth!.tenantId, reservation?.propertyId);
+    });
     res.json(units.map(({ routers: _routers, ...metadata }) => metadata));
   }),
 );
