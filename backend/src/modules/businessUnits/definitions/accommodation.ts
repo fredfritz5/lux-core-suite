@@ -21,6 +21,14 @@ export const accommodationBusinessUnit: BusinessUnitDefinition = {
     { label: "Front Desk", to: "/dashboard/frontdesk", icon: "IdCard", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "reservations" },
     { label: "Reservations", to: "/dashboard/reservations", icon: "CalendarCheck", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "reservations" },
     { label: "Rooms", to: "/dashboard/rooms", icon: "BedDouble", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING"] },
+    // Housekeeping/Concierge/Guests moved here from the static nav —
+    // same reasoning as Front Desk/Reservations/Rooms above: none of
+    // these mean anything for an organization with no guests staying in
+    // rooms. roles/resource values carried over unchanged from
+    // role-nav.tsx's old static entries.
+    { label: "Housekeeping", to: "/dashboard/housekeeping", icon: "ClipboardList", section: "Business Units", roles: ["OWNER", "GM", "HOUSEKEEPING"], resource: "housekeeping" },
+    { label: "Concierge", to: "/dashboard/concierge", icon: "ConciergeBell", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "concierge" },
+    { label: "Guests", to: "/dashboard/guests", icon: "Users", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK"] },
     { label: "OTA Channels", to: "/dashboard/channels", icon: "Radio", section: "Business Units", roles: ["OWNER", "GM"], resource: "channels" },
   ],
   resources: [

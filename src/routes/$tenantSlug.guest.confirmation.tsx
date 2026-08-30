@@ -39,7 +39,8 @@ function RegistrationPanel({ reservationId, completed }: { reservationId: string
   const [idNumber, setIdNumber] = useState("");
 
   const submit = useMutation({
-    mutationFn: () => completePublicRegistration(reservationId, { idType, idNumber }),
+    mutationFn: () =>
+      completePublicRegistration(reservationId, idNumber.trim() ? { idType, idNumber } : {}),
     onSuccess: () => {
       toast.success("Registration complete — check-in will be quick when you arrive");
       queryClient.invalidateQueries({ queryKey: ["public", "reservation", reservationId] });
@@ -62,8 +63,8 @@ function RegistrationPanel({ reservationId, completed }: { reservationId: string
       <div className="mb-1 flex items-center gap-2 font-display text-lg">
         <IdCard className="h-4 w-4 text-subtle" /> Complete your registration
       </div>
-      <p className="mb-4 text-xs text-subtle">Fill this in now so check-in takes seconds when you arrive.</p>
-      <div className="grid grid-cols-2 gap-3">
+      <p className="mb-4 text-xs text-subtle">Fill this in now so check-in takes seconds when you arrive — an ID number is optional.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
         <label className="block border-b border-foreground/60 pb-2">
           <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">ID type</span>
           <select
@@ -79,7 +80,7 @@ function RegistrationPanel({ reservationId, completed }: { reservationId: string
           </select>
         </label>
         <label className="block border-b border-foreground/60 pb-2">
-          <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">ID number</span>
+          <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">ID number (optional)</span>
           <input
             value={idNumber}
             onChange={(e) => setIdNumber(e.target.value)}
@@ -89,7 +90,7 @@ function RegistrationPanel({ reservationId, completed }: { reservationId: string
       </div>
       <button
         onClick={() => submit.mutate()}
-        disabled={submit.isPending || !idNumber.trim()}
+        disabled={submit.isPending}
         className="btn-primary mt-4 w-full disabled:opacity-50"
       >
         {submit.isPending && <Loader2 className="h-4 w-4 animate-spin" />}

@@ -38,13 +38,15 @@ export function toSafeGuest(guest: Guest): SafeGuest {
   };
 }
 
-// Dedupe returning guests by phone number, since that's the one contact
+// Dedupe returning guests by phone number first — that's the one contact
 // detail almost every guest actually provides in this market (M-Pesa is
-// phone-number-based). No phone match, or no phone at all, just creates a
-// new guest record. Shared by every module that books something on a
-// guest's behalf (reservations, facility bookings) so a returning guest is
-// one row every booking type points to, not a name string duplicated per
-// module.
+// phone-number-based) — falling back to email when phone doesn't match or
+// wasn't given (e.g. a guest who booked online with just an email the
+// first time, then gives a phone number at the desk the second time).
+// No match on either just creates a new guest record. Shared by every
+// module that books something on a guest's behalf (reservations, facility
+// bookings) so a returning guest is one row every booking type points to,
+// not a name string duplicated per module.
 export async function findOrCreateGuest(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -54,7 +56,34 @@ export async function findOrCreateGuest(
     const existing = await tx.guest.findFirst({ where: { tenantId, phone: guest.phone } });
     if (existing) return existing;
   }
+  if (guest.email) {
+    const existing = await tx.guest.findFirst({ where: { tenantId, email: guest.email } });
+    if (existing) return existing;
+  }
   return tx.guest.create({
     data: { tenantId, name: guest.name, phone: guest.phone, email: guest.email },
+  });
+}
+
+// Staff-facing "does this guest already exist" lookup — powers a
+// search-as-you-type affordance on guest-entry forms (New Reservation,
+// etc.) so staff can pick a returning guest instead of re-typing details
+// that create a near-duplicate record findOrCreateGuest's exact-match
+// wouldn't catch (a typo'd phone digit, a guest who gives their email
+// this time instead of their phone). Partial, case-insensitive match
+// across name/phone/email; capped since this is an autocomplete, not a
+// report.
+export async function searchGuests(tx: Prisma.TransactionClient, tenantId: string, query: string) {
+  return tx.guest.findMany({
+    where: {
+      tenantId,
+      OR: [
+        { name: { contains: query, mode: "insensitive" } },
+        { phone: { contains: query } },
+        { email: { contains: query, mode: "insensitive" } },
+      ],
+    },
+    orderBy: { createdAt: "desc" },
+    take: 10,
   });
 }

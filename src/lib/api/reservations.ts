@@ -54,7 +54,7 @@ export function checkInReservation(id: string, keyLabel?: string) {
   return api.patch<Reservation>(`/reservations/${id}/check-in`, keyLabel ? { keyLabel } : undefined);
 }
 
-export function completeRegistration(id: string, input: { idType: IdType; idNumber: string }) {
+export function completeRegistration(id: string, input: { idType?: IdType; idNumber?: string }) {
   return api.patch<Reservation>(`/reservations/${id}/registration`, input);
 }
 

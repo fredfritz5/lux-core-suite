@@ -123,6 +123,7 @@ const ICON_MAP: Record<string, React.ReactNode> = {
   Package: <Package className="h-4 w-4" />,
   ShoppingBag: <ShoppingBag className="h-4 w-4" />,
   BarChart3: <BarChart3 className="h-4 w-4" />,
+  ConciergeBell: <ConciergeBell className="h-4 w-4" />,
 };
 
 // The order sections appear in the sidebar. Static entries and
@@ -167,9 +168,13 @@ const NAV: NavEntry[] = [
   // doesn't get lost among "Operations"'s per-department pages.
   { label: "Dashboard", to: "/dashboard", icon: <BarChart3 className="h-4 w-4" />, section: "Overview", roles: ["OWNER", "GM", "ACCOUNTING", "AI_SERVICE"], resource: "reports" },
 
-  // Operations — the day-to-day, per-property work.
+  // Operations — the day-to-day, per-property work. Housekeeping,
+  // Concierge, and Guests moved to Accommodation's own contributed nav
+  // (accommodation.ts) — all three only mean something for an
+  // organization that has guests staying in rooms, the same reasoning
+  // that already moved Front Desk/Reservations/Rooms/OTA Channels out of
+  // this static array.
   { label: "Guest Requests", to: "/dashboard/guest-requests", icon: <Inbox className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "guest_requests_queue" },
-  { label: "Housekeeping", to: "/dashboard/housekeeping", icon: <ClipboardList className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "HOUSEKEEPING"], resource: "housekeeping" },
   // EPIC 1 gap-closure — the POS/order-taking screen moved into
   // Restaurant's own contributed nav group (see restaurant.ts's
   // navigation array) so it's entitlement/installation-gated and
@@ -180,8 +185,6 @@ const NAV: NavEntry[] = [
   { label: "Maintenance", to: "/dashboard/maintenance", icon: <Wrench className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING", "SECURITY"], resource: "maintenance_report" },
   { label: "Lost & Found", to: "/dashboard/lost-found", icon: <PackageSearch className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING", "SECURITY"], resource: "lost_found_report" },
   { label: "Inventory", to: "/dashboard/inventory", icon: <Boxes className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "HOUSEKEEPING", "KITCHEN", "LAUNDRY", "ACCOUNTING"], resource: "inventory_report" },
-  { label: "Concierge", to: "/dashboard/concierge", icon: <ConciergeBell className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "concierge" },
-  { label: "Guests", to: "/dashboard/guests", icon: <Users className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK"] },
   { label: "Staff", to: "/dashboard/staff", icon: <CalendarClock className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM"], resource: "staff" },
   { label: "Leave", to: "/dashboard/staff-leave", icon: <CalendarOff className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM"], resource: "staff" },
 

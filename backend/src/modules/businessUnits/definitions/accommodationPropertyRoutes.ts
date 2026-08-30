@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { RoomCategory, BedType, RoomAmenity, Prisma } from "@prisma/client";
+import { RoomCategory, BedType, RoomAmenity, RoomStatus, Prisma } from "@prisma/client";
 import { withTenant } from "../../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../../shared/http/asyncHandler.js";
 import { requireAuth } from "../../auth/authMiddleware.js";
@@ -9,6 +9,34 @@ import { assertPropertyContextMatch, attachPropertyContext, PropertyMismatchErro
 
 function isNotFoundError(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
+}
+
+function isForeignKeyError(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003";
+}
+
+// Room labels sort naturally ("1, 2, 3, 9, 10, 11, 20, 100"), not
+// lexicographically ("1, 10, 100, 2, 20, 3") — the DB's own
+// orderBy: { label: "asc" } is a plain string sort, so this re-sorts the
+// (small, per-property) result in memory rather than reaching for a
+// Postgres natural-sort extension for what's a single query's worth of
+// rows. Splits each label into alternating digit/non-digit runs and
+// compares digit runs numerically — "K1" < "K2" < "K10", "101" < "102".
+function naturalCompare(a: string, b: string): number {
+  const chunk = /(\d+|\D+)/g;
+  const aParts = a.match(chunk) ?? [a];
+  const bParts = b.match(chunk) ?? [b];
+  const len = Math.max(aParts.length, bParts.length);
+  for (let i = 0; i < len; i++) {
+    const ap = aParts[i] ?? "";
+    const bp = bParts[i] ?? "";
+    if (ap === bp) continue;
+    const aNum = /^\d+$/.test(ap) ? Number(ap) : null;
+    const bNum = /^\d+$/.test(bp) ? Number(bp) : null;
+    if (aNum !== null && bNum !== null) return aNum - bNum;
+    return ap < bp ? -1 : 1;
+  }
+  return 0;
 }
 
 // Room Types and Rooms — relocated from tenantRoutes.ts (which used to
@@ -239,7 +267,77 @@ router.get(
         orderBy: { label: "asc" },
       }),
     );
-    res.json(rooms);
+    res.json([...rooms].sort((a, b) => naturalCompare(a.label, b.label)));
+  }),
+);
+
+router.patch(
+  "/rooms/:id",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("properties"),
+  asyncHandler(async (req, res) => {
+    const parsed = z
+      .object({
+        roomTypeId: z.string().optional(),
+        label: z.string().min(1).optional(),
+        status: z.nativeEnum(RoomStatus).optional(),
+      })
+      .and(roomDetailSchema)
+      .safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+
+    const tenantId = req.auth!.tenantId;
+    try {
+      const room = await withTenant(tenantId, async (tx) => {
+        const existing = await tx.room.findUniqueOrThrow({ where: { id: req.params.id }, select: { propertyId: true } });
+        assertPropertyContextMatch(existing.propertyId, req.propertyContext?.propertyId);
+        return tx.room.update({ where: { id: req.params.id }, data: parsed.data });
+      });
+      res.json(room);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Room not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.delete(
+  "/rooms/:id",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("properties"),
+  asyncHandler(async (req, res) => {
+    const tenantId = req.auth!.tenantId;
+    try {
+      await withTenant(tenantId, async (tx) => {
+        const existing = await tx.room.findUniqueOrThrow({ where: { id: req.params.id }, select: { propertyId: true } });
+        assertPropertyContextMatch(existing.propertyId, req.propertyContext?.propertyId);
+        await tx.room.delete({ where: { id: req.params.id } });
+      });
+      res.status(204).end();
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Room not found" });
+        return;
+      }
+      // A room with real history (reservations, folio charges, ...) can't
+      // be hard-deleted without orphaning that history — same "archive,
+      // don't destroy" principle as everywhere else records have real
+      // transactions behind them. Mark it OUT_OF_SERVICE/OUT_OF_ORDER via
+      // the PATCH route above instead.
+      if (isForeignKeyError(error)) {
+        res.status(409).json({ error: "This room has reservation history and can't be deleted — mark it Out of Service instead." });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 

@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CheckCircle2, IdCard, Key, Loader2, Mail, Plus, Receipt, Search } from "lucide-react";
+import { CalendarX2, CheckCircle2, DoorOpen as DoorOpenIcon, IdCard, Key, Loader2, Mail, Plus, Receipt, Search, Users as UsersIcon } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { GuestCredentialsDialog } from "@/components/ops/GuestCredentialsDialog";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
@@ -31,9 +33,10 @@ import {
   type ActivateGuestPortalResult,
 } from "@/lib/api/reservations";
 import { listProperties, listRooms } from "@/lib/api/tenants";
+import { searchGuests } from "@/lib/api/guests";
 import { currency } from "@/lib/format";
 import { useNavForRole } from "@/lib/role-nav";
-import type { IdType, Reservation, Room, RoomStatus } from "@/lib/api/types";
+import type { Guest, IdType, Reservation, Room, RoomStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/frontdesk")({
   head: () => ({ meta: [{ title: "Front Desk — Razzo Stay" }, { name: "robots", content: "noindex" }] }),
@@ -49,12 +52,12 @@ const ID_TYPE_LABELS: Record<IdType, string> = {
 
 const ROOM_TILE: Record<RoomStatus, string> = {
   OCCUPIED: "bg-primary text-primary-foreground",
-  READY: "bg-hairline text-foreground",
-  DIRTY: "bg-destructive/15 text-destructive",
-  CLEANING: "bg-destructive/15 text-destructive",
-  INSPECTION: "bg-ink text-white",
-  OUT_OF_SERVICE: "bg-stone text-subtle",
-  OUT_OF_ORDER: "bg-stone text-subtle",
+  READY: "bg-success-bg text-success",
+  DIRTY: "bg-warning-bg text-warning",
+  CLEANING: "bg-warning-bg text-warning",
+  INSPECTION: "bg-info-bg text-info",
+  OUT_OF_SERVICE: "bg-error-bg text-error",
+  OUT_OF_ORDER: "bg-error-bg text-error",
 };
 
 function FrontDeskPage() {
@@ -107,16 +110,11 @@ function FrontDeskPage() {
 
   return (
     <OpsShell brand="Hospitality" role={`Front Desk · ${user!.email}`} items={navItems} propertySwitcher>
-      <div className="flex items-baseline justify-between flex-wrap gap-4">
-        <div>
-          <div className="eyebrow">Today</div>
-          <h1 className="font-sans text-2xl font-semibold tracking-tight mt-2">Front desk</h1>
-        </div>
-        <div className="flex items-center gap-3">
-          <NewReservationDialog onCreated={invalidate} />
-        </div>
-      </div>
-      <p className="mt-2 text-sm text-subtle">Check guests in, check them out, and take walk-ins — everything the desk needs for today.</p>
+      <PageHeader
+        title="Front desk"
+        subtitle="Check guests in, check them out, and take walk-ins — everything the desk needs for today."
+        actions={<NewReservationDialog onCreated={invalidate} />}
+      />
 
       <div className="mt-6">
         <GuestSearch />
@@ -140,13 +138,13 @@ function FrontDeskPage() {
           <div className="mt-6 grid gap-6 xl:grid-cols-3">
             <Panel title={`Arrivals · ${arrivals.length}`}>
               {arrivals.length === 0 ? (
-                <p className="p-6 text-sm text-subtle">No arrivals expected today.</p>
+                <EmptyState icon={IdCard} title="No arrivals expected today" />
               ) : (
                 <ul className="divide-y divide-hairline">
                   {arrivals.map((r) => {
                     const room = allRooms.find((rm) => rm.id === r.roomId);
                     return (
-                      <li key={r.id} className="flex items-center justify-between gap-3 p-4">
+                      <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
                         <div className="min-w-0">
                           <div className="truncate text-sm font-medium">{r.guest?.name}</div>
                           <div className="mt-0.5 text-[11px] text-subtle">
@@ -162,7 +160,7 @@ function FrontDeskPage() {
                             {room && (room.status === "READY" ? <Badge tone="primary">Room ready</Badge> : <Badge tone="amber">Room {room.status.toLowerCase().replace(/_/g, " ")}</Badge>)}
                           </div>
                         </div>
-                        <div className="flex shrink-0 items-center gap-2">
+                        <div className="flex shrink-0 flex-wrap items-center gap-2">
                           {r.status === "CONFIRMED" && (
                             <button onClick={() => startCheckIn.mutate(r.id)} disabled={startCheckIn.isPending} className="btn-ghost text-xs">
                               Start check-in
@@ -179,7 +177,7 @@ function FrontDeskPage() {
 
             <Panel title={`Departures · ${departures.length}`}>
               {departures.length === 0 ? (
-                <p className="p-6 text-sm text-subtle">No departures expected today.</p>
+                <EmptyState icon={CalendarX2} title="No departures expected today" />
               ) : (
                 <ul className="divide-y divide-hairline">
                   {departures.map((r) => (
@@ -200,7 +198,7 @@ function FrontDeskPage() {
 
             <Panel title={`In-house · ${inHouse.length}`}>
               {inHouse.length === 0 ? (
-                <p className="p-6 text-sm text-subtle">No guests currently in-house.</p>
+                <EmptyState icon={UsersIcon} title="No guests currently in-house" />
               ) : (
                 <ul className="max-h-[420px] divide-y divide-hairline overflow-y-auto">
                   {inHouse.map((r) => (
@@ -228,7 +226,7 @@ function FrontDeskPage() {
           <div className="mt-6">
             <Panel title="Room board">
               {allRooms.length === 0 ? (
-                <p className="p-6 text-sm text-subtle">No rooms set up yet.</p>
+                <EmptyState icon={DoorOpenIcon} title="No rooms set up yet" description="Add rooms under Branch → Facilities to see the room board here." />
               ) : (
                 <div className="grid grid-cols-6 gap-2 p-6 md:grid-cols-10">
                   {allRooms.map((r: Room) => {
@@ -237,9 +235,9 @@ function FrontDeskPage() {
                       <div
                         key={r.id}
                         title={`${r.label} · ${r.status}${occupant ? ` · ${occupant.guest?.name}` : ""}`}
-                        className={`aspect-square grid place-items-center text-xs font-medium ${ROOM_TILE[r.status]}`}
+                        className={`aspect-square grid place-items-center overflow-hidden rounded-sm px-1 text-xs font-medium ${ROOM_TILE[r.status]}`}
                       >
-                        {r.label}
+                        <span className="truncate">{r.label}</span>
                       </div>
                     );
                   })}
@@ -255,12 +253,12 @@ function FrontDeskPage() {
 
 function Badge({ tone, children }: { tone: "primary" | "amber" | "danger"; children: React.ReactNode }) {
   const cls =
-    tone === "primary"
-      ? "bg-primary text-primary-foreground"
-      : tone === "danger"
-        ? "bg-destructive/15 text-destructive"
-        : "bg-primary/15 text-primary";
-  return <span className={`inline-flex items-center px-2 py-0.5 text-[10px] uppercase tracking-wide font-medium ${cls}`}>{children}</span>;
+    tone === "primary" ? "bg-success-bg text-success" : tone === "danger" ? "bg-error-bg text-error" : "bg-warning-bg text-warning";
+  return (
+    <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wide font-medium ${cls}`}>
+      {children}
+    </span>
+  );
 }
 
 // Front desk's one action to actually turn a booking into portal access —
@@ -322,7 +320,9 @@ function CheckInDialog({ reservation, onDone }: { reservation: Reservation; onDo
 
   const confirm = useMutation({
     mutationFn: async () => {
-      if (!isRegistered) {
+      // ID is optional — only send registration details if the guest
+      // actually has one; check-in itself must never be blocked on it.
+      if (!isRegistered && idNumber.trim()) {
         await completeRegistration(reservation.id, { idType, idNumber });
       }
       return checkInReservation(reservation.id, keyLabel || undefined);
@@ -351,7 +351,7 @@ function CheckInDialog({ reservation, onDone }: { reservation: Reservation; onDo
               <CheckCircle2 className="h-3.5 w-3.5" /> Registration already completed
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label>ID type</Label>
                 <Select value={idType} onValueChange={(v) => setIdType(v as IdType)}>
@@ -368,8 +368,8 @@ function CheckInDialog({ reservation, onDone }: { reservation: Reservation; onDo
                 </Select>
               </div>
               <div>
-                <Label>ID number</Label>
-                <Input className="mt-1.5" value={idNumber} onChange={(e) => setIdNumber(e.target.value)} />
+                <Label>ID number (optional)</Label>
+                <Input className="mt-1.5" value={idNumber} onChange={(e) => setIdNumber(e.target.value)} placeholder="Leave blank if the guest has none" />
               </div>
             </div>
           )}
@@ -379,7 +379,7 @@ function CheckInDialog({ reservation, onDone }: { reservation: Reservation; onDo
           </div>
           <button
             onClick={() => confirm.mutate()}
-            disabled={confirm.isPending || (!isRegistered && !idNumber.trim())}
+            disabled={confirm.isPending}
             className="btn-primary mt-2 justify-center"
           >
             {confirm.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirm check-in"}
@@ -538,6 +538,31 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
   const [email, setEmail] = useState("");
   const [checkIn, setCheckIn] = useState("");
   const [checkOut, setCheckOut] = useState("");
+  const [pickedGuestId, setPickedGuestId] = useState<string | null>(null);
+
+  // Returning-guest lookup — search as staff types the name, so an
+  // existing guest can be picked instead of re-typing details that would
+  // otherwise create a near-duplicate record (findOrCreateGuest's own
+  // dedup on the backend only catches an exact phone/email match, not a
+  // guest staff simply didn't recognize by name). Debounced by hand
+  // (no extra dependency) since this fires on every keystroke otherwise.
+  const [guestQuery, setGuestQuery] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setGuestQuery(name.trim()), 300);
+    return () => clearTimeout(t);
+  }, [name]);
+  const guestMatches = useQuery({
+    queryKey: ["guests", "search", guestQuery],
+    queryFn: () => searchGuests(guestQuery),
+    enabled: open && guestQuery.length >= 2 && !pickedGuestId,
+  });
+  const pickGuest = (g: Guest) => {
+    setPickedGuestId(g.id);
+    setName(g.name);
+    setPhone(g.phone ?? "");
+    setEmail(g.email ?? "");
+    setGuestQuery("");
+  };
 
   // Deliberately its own property picker, not the page-level filter —
   // that filter defaults to "All properties" (and, for a single-property
@@ -571,6 +596,7 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
       setEmail("");
       setCheckIn("");
       setCheckOut("");
+      setPickedGuestId(null);
     },
     onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not create reservation."),
   });
@@ -642,9 +668,41 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
               <Input type="date" className="mt-1.5" value={checkOut} onChange={(e) => setCheckOut(e.target.value)} />
             </div>
           </div>
-          <div>
+          <div className="relative">
             <Label>Guest name</Label>
-            <Input className="mt-1.5" value={name} onChange={(e) => setName(e.target.value)} placeholder="Jane Doe" />
+            <Input
+              className="mt-1.5"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setPickedGuestId(null);
+              }}
+              placeholder="Jane Doe"
+              autoComplete="off"
+            />
+            {pickedGuestId ? (
+              <p className="mt-1.5 text-[11px] text-primary">Returning guest — details filled in from their record.</p>
+            ) : (
+              guestMatches.data && guestMatches.data.length > 0 && (
+                <div className="absolute z-10 mt-1 w-full border border-hairline bg-card shadow-[var(--shadow-md)]">
+                  <div className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-subtle">Existing guests</div>
+                  <ul className="max-h-48 overflow-y-auto divide-y divide-hairline">
+                    {guestMatches.data.map((g) => (
+                      <li key={g.id}>
+                        <button
+                          type="button"
+                          onClick={() => pickGuest(g)}
+                          className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left text-sm hover:bg-stone/60"
+                        >
+                          <span className="font-medium">{g.name}</span>
+                          <span className="text-[11px] text-subtle">{[g.phone, g.email].filter(Boolean).join(" · ") || "No contact on file"}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            )}
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>

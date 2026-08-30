@@ -150,10 +150,15 @@ router.get(
   }),
 );
 
-const publicRegistrationSchema = z.object({
-  idType: z.enum(["NATIONAL_ID", "PASSPORT", "DRIVING_LICENSE", "OTHER"]),
-  idNumber: z.string().min(1),
-});
+// ID number is optional here too, same reasoning as the staff-facing
+// registrationSchema in reservationRoutes.ts — a guest with no ID
+// shouldn't be blocked from completing pre-arrival registration.
+const publicRegistrationSchema = z
+  .object({
+    idType: z.enum(["NATIONAL_ID", "PASSPORT", "DRIVING_LICENSE", "OTHER"]).optional(),
+    idNumber: z.string().min(1).optional(),
+  })
+  .refine((v) => !v.idNumber || v.idType, { message: "Select an ID type to go with the ID number.", path: ["idType"] });
 
 // The pre-arrival part of digital check-in: a guest fills this in themselves
 // on their own confirmation page, before ever physically arriving — so

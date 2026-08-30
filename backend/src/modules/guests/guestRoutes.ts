@@ -4,9 +4,42 @@ import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { attachPropertyContext } from "../../shared/http/propertyContext.js";
-import { toSafeGuest } from "./guestService.js";
+import { searchGuests, toSafeGuest } from "./guestService.js";
 
 const router = Router();
+
+// Powers the "existing guest found" search-as-you-type on guest-entry
+// forms (New Reservation, etc.) — registered before /guests/:id-shaped
+// routes would ever be added, same "search" ahead of ":id" convention as
+// reservationRoutes.ts. Property-scoped the same way the plain list above
+// is (a guest has no propertyId of its own, so "at property X" means "has
+// a reservation there") — a branch-restricted user's search stays within
+// their own branch's guests, consistent with the rest of Part 1.
+router.get(
+  "/guests/search",
+  requireAuth,
+  attachPropertyContext,
+  asyncHandler(async (req, res) => {
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    if (!q) {
+      res.json([]);
+      return;
+    }
+    const tenantId = req.auth!.tenantId;
+    const propertyId = req.propertyContext?.propertyId;
+    const guests = await withTenant(tenantId, async (tx) => {
+      const matches = await searchGuests(tx, tenantId, q);
+      if (!propertyId) return matches;
+      const scoped = await tx.guest.findMany({
+        where: { id: { in: matches.map((g) => g.id) }, reservations: { some: { propertyId } } },
+        select: { id: true },
+      });
+      const allowed = new Set(scoped.map((g) => g.id));
+      return matches.filter((g) => allowed.has(g.id));
+    });
+    res.json(guests.map(toSafeGuest));
+  }),
+);
 
 router.get(
   "/guests",

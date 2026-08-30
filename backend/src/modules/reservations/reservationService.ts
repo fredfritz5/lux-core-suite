@@ -299,8 +299,11 @@ export const markNoShow = (tenantId: string, reservationId: string, contextPrope
   transitionReservation(tenantId, reservationId, "NO_SHOW", { contextPropertyId });
 
 interface RegistrationInput {
-  idType: "NATIONAL_ID" | "PASSPORT" | "DRIVING_LICENSE" | "OTHER";
-  idNumber: string;
+  // Both optional — not every guest carries an ID, and check-in must
+  // never be blocked on it (the route's own zod schema still requires
+  // idType whenever idNumber is actually given).
+  idType?: "NATIONAL_ID" | "PASSPORT" | "DRIVING_LICENSE" | "OTHER";
+  idNumber?: string;
 }
 
 // Deliberately callable both by staff (front desk, filling it in on a

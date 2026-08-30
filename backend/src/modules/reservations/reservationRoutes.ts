@@ -164,10 +164,17 @@ router.get(
   }),
 );
 
-const registrationSchema = z.object({
-  idType: z.enum(["NATIONAL_ID", "PASSPORT", "DRIVING_LICENSE", "OTHER"]),
-  idNumber: z.string().min(1),
-});
+// ID number is deliberately optional — not every guest carries one, and
+// check-in must never be blocked on it. idType is still required whenever
+// an idNumber is actually given (a number with no stated type isn't
+// useful), enforced via .refine below rather than making both
+// independently optional and silently allowing a mismatched pair.
+const registrationSchema = z
+  .object({
+    idType: z.enum(["NATIONAL_ID", "PASSPORT", "DRIVING_LICENSE", "OTHER"]).optional(),
+    idNumber: z.string().min(1).optional(),
+  })
+  .refine((v) => !v.idNumber || v.idType, { message: "Select an ID type to go with the ID number.", path: ["idType"] });
 
 router.patch(
   "/reservations/:id/registration",

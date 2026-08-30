@@ -50,7 +50,7 @@ export function getPublicReservation(id: string) {
   return api.get<Reservation>(`/public/reservations/${id}`);
 }
 
-export function completePublicRegistration(id: string, input: { idType: IdType; idNumber: string }) {
+export function completePublicRegistration(id: string, input: { idType?: IdType; idNumber?: string }) {
   return api.patch<Reservation>(`/public/reservations/${id}/registration`, input);
 }
 

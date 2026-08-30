@@ -7,6 +7,7 @@ import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { MediaUploader } from "@/components/ops/MediaUploader";
 import { RoomTypeFormDialog } from "@/components/rooms/RoomTypeFormDialog";
+import { RoomFormDialog } from "@/components/rooms/RoomFormDialog";
 import { BulkCreateRoomsDialog } from "@/components/rooms/BulkCreateRoomsDialog";
 import {
   AlertDialog,
@@ -23,8 +24,8 @@ import { useRequireAuth } from "@/hooks/use-auth";
 import { ApiError } from "@/lib/api/client";
 import {
   createProperty,
-  createRoom,
   deleteProperty,
+  deleteRoom,
   listProperties,
   listRoomTypes,
   listRooms,
@@ -234,8 +235,6 @@ function PropertyCard({
   const propertyId = property.id;
   const propertyName = property.name;
   const queryClient = useQueryClient();
-  const [roomLabel, setRoomLabel] = useState("");
-  const [roomTypeId, setRoomTypeId] = useState("");
 
   // This branch's OWN installs — replaces the old tenant-wide
   // accommodationActive that was (incorrectly) shared across every card;
@@ -268,14 +267,13 @@ function PropertyCard({
     onError: () => toast.error("Could not update the property's status."),
   });
 
-  const createRoomMut = useMutation({
-    mutationFn: () => createRoom({ propertyId, roomTypeId, label: roomLabel }),
+  const deleteRoomMut = useMutation({
+    mutationFn: (roomId: string) => deleteRoom(roomId),
     onSuccess: () => {
-      setRoomLabel("");
       queryClient.invalidateQueries({ queryKey: ["rooms", propertyId] });
-      toast.success("Room added");
+      toast.success("Room removed");
     },
-    onError: () => toast.error("Could not add the room."),
+    onError: (error: unknown) => toast.error(error instanceof ApiError ? error.message : "Could not remove the room."),
   });
 
   return (
@@ -359,52 +357,55 @@ function PropertyCard({
           <div>
             <div className="flex items-center justify-between">
               <div className="eyebrow">Rooms</div>
-              <BulkCreateRoomsDialog
-                propertyId={propertyId}
-                roomTypes={roomTypes.data ?? []}
-                trigger={
-                  <button type="button" className="btn-ghost text-xs">
-                    <Plus className="h-3.5 w-3.5" /> Bulk create
-                  </button>
-                }
-              />
+              <div className="flex items-center gap-2">
+                <RoomFormDialog
+                  propertyId={propertyId}
+                  roomTypes={roomTypes.data ?? []}
+                  trigger={
+                    <button type="button" className="btn-ghost text-xs" disabled={(roomTypes.data ?? []).length === 0}>
+                      <Plus className="h-3.5 w-3.5" /> New room
+                    </button>
+                  }
+                />
+                <BulkCreateRoomsDialog
+                  propertyId={propertyId}
+                  roomTypes={roomTypes.data ?? []}
+                  trigger={
+                    <button type="button" className="btn-ghost text-xs">
+                      <Plus className="h-3.5 w-3.5" /> Bulk create
+                    </button>
+                  }
+                />
+              </div>
             </div>
             <ul className="mt-4 flex flex-wrap gap-2">
               {(rooms.data ?? []).map((r) => (
-                <li key={r.id} className="border border-hairline px-3 py-1 text-sm">
+                <li key={r.id} className="flex items-center gap-1.5 border border-hairline pl-3 pr-1.5 py-1 text-sm">
                   {r.label}
+                  <RoomFormDialog
+                    propertyId={propertyId}
+                    roomTypes={roomTypes.data ?? []}
+                    existing={r}
+                    trigger={
+                      <button type="button" className="px-1 text-[11px] text-subtle underline hover:text-foreground" title="Edit room">
+                        Edit
+                      </button>
+                    }
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (confirm(`Remove room ${r.label}?`)) deleteRoomMut.mutate(r.id);
+                    }}
+                    className="px-1 text-subtle hover:text-destructive"
+                    title="Remove room"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
                 </li>
               ))}
             </ul>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (roomLabel.trim() && roomTypeId) createRoomMut.mutate();
-              }}
-              className="mt-4 flex gap-2"
-            >
-              <select
-                value={roomTypeId}
-                onChange={(e) => setRoomTypeId(e.target.value)}
-                className="border-b border-foreground/60 bg-transparent px-1 py-1.5 text-sm outline-none"
-              >
-                <option value="">Room type…</option>
-                {(roomTypes.data ?? []).map((rt) => (
-                  <option key={rt.id} value={rt.id}>
-                    {rt.name}
-                  </option>
-                ))}
-              </select>
-              <input
-                value={roomLabel}
-                onChange={(e) => setRoomLabel(e.target.value)}
-                placeholder="Label (e.g. K1)"
-                className="flex-1 border-b border-foreground/60 bg-transparent px-1 py-1.5 text-sm outline-none"
-              />
-              <button type="submit" disabled={createRoomMut.isPending} className="btn-ghost text-xs">
-                Add
-              </button>
-            </form>
+            {(rooms.data ?? []).length === 0 && <p className="mt-4 text-xs text-subtle">No rooms yet — add one above or bulk-create several at once.</p>}
           </div>
         </div>
       )}

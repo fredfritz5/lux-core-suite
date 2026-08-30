@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { BedType, Property, Room, RoomAmenity, RoomCategory, RoomType, TenantSettings } from "./types";
+import type { BedType, Property, Room, RoomAmenity, RoomCategory, RoomStatus, RoomType, TenantSettings } from "./types";
 
 export interface RegisterBranchInput {
   name: string;
@@ -102,6 +102,17 @@ export function listRooms(propertyId?: string) {
 
 export function createRoom(input: { propertyId: string; roomTypeId: string; label: string; name?: string; floor?: string; wing?: string }) {
   return api.post<Room>("/rooms", input);
+}
+
+export function updateRoom(
+  roomId: string,
+  input: Partial<{ roomTypeId: string; label: string; name: string; floor: string; wing: string; status: RoomStatus }>,
+) {
+  return api.patch<Room>(`/rooms/${roomId}`, input);
+}
+
+export function deleteRoom(roomId: string) {
+  return api.delete<void>(`/rooms/${roomId}`);
 }
 
 export function createRoomsBulk(input: {
