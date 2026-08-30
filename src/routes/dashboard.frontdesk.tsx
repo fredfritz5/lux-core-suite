@@ -538,6 +538,14 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
   const [checkIn, setCheckIn] = useState("");
   const [checkOut, setCheckOut] = useState("");
   const [pickedGuestId, setPickedGuestId] = useState<string | null>(null);
+  // EPIC1 Phase 10 gap-closure — the returning-guest dropdown below had no
+  // way to dismiss it: it stayed open (overlapping the Phone/Email fields
+  // right underneath) until a suggestion was clicked or the name no longer
+  // matched anyone, even though picking a suggestion is optional. A common
+  // name with several matches could trap a user in front of the required
+  // Email field. The 150ms delay lets a suggestion's onClick register
+  // before blur hides the list (the classic blur-fires-before-click race).
+  const [nameFieldFocused, setNameFieldFocused] = useState(false);
 
   // Returning-guest lookup — search as staff types the name, so an
   // existing guest can be picked instead of re-typing details that would
@@ -676,13 +684,15 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
                 setName(e.target.value);
                 setPickedGuestId(null);
               }}
+              onFocus={() => setNameFieldFocused(true)}
+              onBlur={() => setTimeout(() => setNameFieldFocused(false), 150)}
               placeholder="Jane Doe"
               autoComplete="off"
             />
             {pickedGuestId ? (
               <p className="mt-1.5 text-[11px] text-primary">Returning guest — details filled in from their record.</p>
             ) : (
-              guestMatches.data && guestMatches.data.length > 0 && (
+              nameFieldFocused && guestMatches.data && guestMatches.data.length > 0 && (
                 <div className="absolute z-10 mt-1 w-full border border-hairline bg-card shadow-[var(--shadow-md)]">
                   <div className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-subtle">Existing guests</div>
                   <ul className="max-h-48 overflow-y-auto divide-y divide-hairline">

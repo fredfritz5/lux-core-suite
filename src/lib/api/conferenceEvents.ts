@@ -34,6 +34,7 @@ export interface ConferenceVenue {
   createdAt: string;
   amenities: ConferenceVenueAmenity[];
   seatingConfigurations: ConferenceSeatingConfiguration[];
+  imageUrl: string | null;
 }
 
 export interface ConferenceEventsDashboardStats {

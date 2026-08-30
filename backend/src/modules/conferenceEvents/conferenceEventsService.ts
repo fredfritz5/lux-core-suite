@@ -1,19 +1,31 @@
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
+import { listMediaAssetsForLinkedIds } from "../media/mediaService.js";
 import type { ConferenceVenueAmenity } from "@prisma/client";
 
 export class ParentPropertyMismatchError extends Error {}
 
 // --- Venues ---
 
-export function listVenues(tenantId: string, propertyId?: string) {
-  return withTenant(tenantId, (tx) =>
+// EPIC1 Phase 10 gap-closure — CONFERENCE_VENUE joins the same
+// "photograph a physical space" pattern PoolArea/Facility already use
+// (poolAreaService.listAreas's identical shape).
+export async function listVenues(tenantId: string, propertyId?: string) {
+  const venues = await withTenant(tenantId, (tx) =>
     tx.conferenceVenue.findMany({
       where: { tenantId, propertyId },
       orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }],
       include: { seatingConfigurations: { orderBy: { createdAt: "asc" } } },
     }),
   );
+
+  const imageByVenueId = await listMediaAssetsForLinkedIds(
+    tenantId,
+    "CONFERENCE_VENUE",
+    venues.map((v) => v.id),
+  );
+
+  return venues.map((v) => ({ ...v, imageUrl: imageByVenueId.get(v.id) ?? null }));
 }
 
 export function createVenue(

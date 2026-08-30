@@ -15,6 +15,13 @@ function isForeignKeyError(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003";
 }
 
+// EPIC1 Phase 10 gap-closure — rooms.@@unique([propertyId, label]) is the
+// actual prevention; this just turns the raw P2002 into a message a staff
+// member can act on instead of a generic 500.
+function isUniqueConstraintError(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+}
+
 // Room labels sort naturally ("1, 2, 3, 9, 10, 11, 20, 100"), not
 // lexicographically ("1, 10, 100, 2, 20, 3") — the DB's own
 // orderBy: { label: "asc" } is a plain string sort, so this re-sorts the
@@ -201,10 +208,18 @@ router.post(
     }
 
     const tenantId = req.auth!.tenantId;
-    const room = await withTenant(tenantId, (tx) =>
-      tx.room.create({ data: { tenantId, ...parsed.data, propertyId: req.propertyContext!.propertyId! } }),
-    );
-    res.status(201).json(room);
+    try {
+      const room = await withTenant(tenantId, (tx) =>
+        tx.room.create({ data: { tenantId, ...parsed.data, propertyId: req.propertyContext!.propertyId! } }),
+      );
+      res.status(201).json(room);
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        res.status(409).json({ error: `A room labeled "${parsed.data.label}" already exists at this property.` });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -240,12 +255,29 @@ router.post(
     const { propertyId: _ignoredBodyPropertyId, roomTypeId, labels, ...shared } = parsed.data;
     const propertyId = req.propertyContext.propertyId;
     const tenantId = req.auth!.tenantId;
-    const rooms = await withTenant(tenantId, (tx) =>
-      tx.room.createManyAndReturn({
-        data: labels.map((label) => ({ tenantId, propertyId, roomTypeId, label, ...shared })),
-      }),
-    );
-    res.status(201).json(rooms);
+    // Duplicates within the pasted/generated batch itself (e.g. the
+    // "quick-fill" prefix+count helper re-run with an overlapping range)
+    // would otherwise surface as an opaque P2002 naming neither label.
+    const seen = new Set<string>();
+    const batchDuplicate = labels.find((label) => (seen.has(label) ? true : (seen.add(label), false)));
+    if (batchDuplicate) {
+      res.status(400).json({ error: `"${batchDuplicate}" appears more than once in this list.` });
+      return;
+    }
+    try {
+      const rooms = await withTenant(tenantId, (tx) =>
+        tx.room.createManyAndReturn({
+          data: labels.map((label) => ({ tenantId, propertyId, roomTypeId, label, ...shared })),
+        }),
+      );
+      res.status(201).json(rooms);
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        res.status(409).json({ error: "One or more of these room labels already exist at this property." });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -301,6 +333,10 @@ router.patch(
     } catch (error) {
       if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Room not found" });
+        return;
+      }
+      if (isUniqueConstraintError(error)) {
+        res.status(409).json({ error: `A room labeled "${parsed.data.label}" already exists at this property.` });
         return;
       }
       throw error;

@@ -860,6 +860,7 @@ model Room {
   conferenceBookings              ConferenceBooking[]
   poolBookings                    PoolBooking[]
 
+  @@unique([propertyId, label])
   @@index([tenantId])
   @@map("rooms")
 }
@@ -1946,6 +1947,7 @@ model Supplier {
   purchaseOrders PurchaseOrder[]
   inventoryItems InventoryItem[]
 
+  @@unique([tenantId, name])
   @@index([tenantId])
   @@map("suppliers")
 }
@@ -2478,6 +2480,10 @@ enum MediaCategory {
   POOL_INSTRUCTOR
   VEHICLE
   DRIVER
+  // EPIC1 Phase 10 gap-closure — ConferenceVenue had no photo-upload
+  // category at all despite being the same "photograph a physical space"
+  // pattern FACILITY/POOL_AREA already have.
+  CONFERENCE_VENUE
 }
 
 // The database never holds the actual file â€” only a record of it. The real

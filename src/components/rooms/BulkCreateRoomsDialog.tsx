@@ -65,7 +65,7 @@ export function BulkCreateRoomsDialog({
       setFloor("");
       setWing("");
     },
-    onError: () => toast.error("Could not create these rooms."),
+    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not create these rooms."),
   });
 
   return (

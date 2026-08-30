@@ -911,7 +911,7 @@ export interface AutomationRule {
 
 // --- Media ---
 
-export type MediaCategory = "ROOM" | "FACILITY" | "GALLERY" | "PROFILE" | "HERO" | "OTHER" | "RESTAURANT_MENU_ITEM" | "SPA_TREATMENT" | "SPA_THERAPIST" | "GYM_TRAINER" | "COFFEE_MENU_ITEM" | "BAR_DRINK" | "POOL_AREA" | "POOL_INSTRUCTOR" | "VEHICLE" | "DRIVER";
+export type MediaCategory = "ROOM" | "FACILITY" | "GALLERY" | "PROFILE" | "HERO" | "OTHER" | "RESTAURANT_MENU_ITEM" | "SPA_TREATMENT" | "SPA_THERAPIST" | "GYM_TRAINER" | "COFFEE_MENU_ITEM" | "BAR_DRINK" | "POOL_AREA" | "POOL_INSTRUCTOR" | "VEHICLE" | "DRIVER" | "CONFERENCE_VENUE";
 
 export interface MediaAsset {
   id: string;

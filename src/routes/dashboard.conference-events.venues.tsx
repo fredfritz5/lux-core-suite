@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CalendarRange, Loader2, Plus, Trash2, X } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { MediaUploader } from "@/components/ops/MediaUploader";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
@@ -19,6 +20,7 @@ import {
 } from "@/lib/api/conferenceEvents";
 import { ApiError } from "@/lib/api/client";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/dashboard/conference-events/venues")({
   head: () => ({ meta: [{ title: "Venues — Conference & Events" }, { name: "robots", content: "noindex" }] }),
@@ -215,6 +217,15 @@ function VenueRow({
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <Dialog>
+            <DialogTrigger className="btn-ghost text-xs">Photo</DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle className="font-sans">Photo — {venue.name}</DialogTitle>
+              </DialogHeader>
+              <MediaUploader category="CONFERENCE_VENUE" linkedToId={venue.id} label="Photo" />
+            </DialogContent>
+          </Dialog>
           <button
             onClick={onToggleActive}
             className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${

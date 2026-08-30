@@ -27,6 +27,7 @@ import {
   markReceived,
 } from "@/lib/api/suppliers";
 import { useNavForRole } from "@/lib/role-nav";
+import { ApiError } from "@/lib/api/client";
 import { currency } from "@/lib/format";
 import type { PurchaseOrderStatus, SupplierCategory } from "@/lib/api/types";
 
@@ -180,7 +181,7 @@ function NewSupplierDialog({ onCreated }: { onCreated: () => void }) {
       setEmail("");
       setCategory("OTHER");
     },
-    onError: () => toast.error("Could not add the supplier."),
+    onError: (error: unknown) => toast.error(error instanceof ApiError ? error.message : "Could not add the supplier."),
   });
 
   const submit = () => {
@@ -266,7 +267,7 @@ function NewPurchaseOrderDialog({
       setDescription("");
       setAmount("");
     },
-    onError: () => toast.error("Could not create the purchase order."),
+    onError: (error: unknown) => toast.error(error instanceof ApiError ? error.message : "Could not create the purchase order."),
   });
 
   const submit = () => {

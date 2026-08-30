@@ -22,6 +22,13 @@ function isNotFoundError(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
 }
 
+// EPIC1 Phase 10 gap-closure — suppliers.@@unique([tenantId, name]) is the
+// actual prevention; this turns the raw P2002 into a message a staff
+// member can act on instead of a generic 500.
+function isUniqueConstraintError(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+}
+
 router.get(
   "/suppliers",
   requireAuth,
@@ -48,8 +55,16 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const supplier = await createSupplier(req.auth!.tenantId, parsed.data);
-    res.status(201).json(supplier);
+    try {
+      const supplier = await createSupplier(req.auth!.tenantId, parsed.data);
+      res.status(201).json(supplier);
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        res.status(409).json({ error: `A supplier named "${parsed.data.name}" already exists.` });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
