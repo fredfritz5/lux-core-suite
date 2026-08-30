@@ -30,6 +30,29 @@ export const accommodationBusinessUnit: BusinessUnitDefinition = {
     { label: "Concierge", to: "/dashboard/concierge", icon: "ConciergeBell", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "concierge" },
     { label: "Guests", to: "/dashboard/guests", icon: "Users", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK"] },
     { label: "OTA Channels", to: "/dashboard/channels", icon: "Radio", section: "Business Units", roles: ["OWNER", "GM"], resource: "channels" },
+    // Moved here from role-nav.tsx's static array (user feedback,
+    // 2026-08-30) — same reasoning as Housekeeping/Concierge/Guests
+    // above: occupancy/ADR/RevPAR/booking-source metrics and guest-room-
+    // adjacent request queues are just as meaningless for an
+    // organization with no Accommodation installed as Front Desk was.
+    // roles/resource values carried over unchanged from their old
+    // static entries.
+    { label: "Dashboard", to: "/dashboard", icon: "BarChart3", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING", "AI_SERVICE"], resource: "reports" },
+    { label: "Portfolio Analytics", to: "/dashboard/owner/analytics", icon: "PiggyBank", section: "Business Units", roles: ["OWNER"] },
+    { label: "Analytics", to: "/dashboard/analytics", icon: "BarChart3", section: "Business Units", roles: ["OWNER", "GM"] },
+    { label: "Guest Requests", to: "/dashboard/guest-requests", icon: "Inbox", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "guest_requests_queue" },
+    { label: "Maintenance", to: "/dashboard/maintenance", icon: "Wrench", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING", "SECURITY"], resource: "maintenance_report" },
+    { label: "Lost & Found", to: "/dashboard/lost-found", icon: "PackageSearch", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING", "SECURITY"], resource: "lost_found_report" },
+    // EPIC1 gap-closure (user feedback, 2026-08-30) — Accommodation's own
+    // inventory page (linens/toiletries/cleaning supplies), distinct
+    // from the cross-BU rollup at /dashboard/inventory (kept, unchanged
+    // — Owner/GM still want that aggregate view). See
+    // BusinessUnitInventoryPanel's own header comment.
+    { label: "Inventory", to: "/dashboard/accommodation/inventory", icon: "Boxes", section: "Business Units", roles: ["OWNER", "GM", "HOUSEKEEPING", "FRONT_DESK", "ACCOUNTING"], resource: "inventory_report" },
+    // EPIC1 gap-closure (user feedback, 2026-08-30) — Accommodation's own
+    // staff roster + leave (Staff.primaryBusinessUnitId-scoped), distinct
+    // from the cross-BU rollup at /dashboard/staff (kept, unchanged).
+    { label: "Staff", to: "/dashboard/accommodation/staff", icon: "Users", section: "Business Units", roles: ["OWNER", "GM"], resource: "staff" },
   ],
   resources: [
     { key: "reservations", label: "Reservations", tier: "manage" },

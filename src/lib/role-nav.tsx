@@ -136,6 +136,9 @@ const ICON_MAP: Record<string, React.ReactNode> = {
   ShoppingBag: <ShoppingBag className="h-4 w-4" />,
   BarChart3: <BarChart3 className="h-4 w-4" />,
   ConciergeBell: <ConciergeBell className="h-4 w-4" />,
+  Inbox: <Inbox className="h-4 w-4" />,
+  PackageSearch: <PackageSearch className="h-4 w-4" />,
+  PiggyBank: <PiggyBank className="h-4 w-4" />,
 };
 
 // The order sections appear in the sidebar. Static entries and
@@ -173,20 +176,20 @@ const NAV: NavEntry[] = [
   { label: "Portfolio Branches", to: "/dashboard/owner/properties", icon: <Building2 className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
   { label: "Revenue", to: "/dashboard/owner/revenue", icon: <BarChart3 className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
   { label: "Forecast", to: "/dashboard/owner/forecast", icon: <PiggyBank className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
-  { label: "Portfolio Analytics", to: "/dashboard/owner/analytics", icon: <BarChart3 className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
   { label: "Owner Staff", to: "/dashboard/owner/staff", icon: <Users className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
-
-  // Overview — the one cross-cutting landing page, its own section so it
-  // doesn't get lost among "Operations"'s per-department pages.
-  { label: "Dashboard", to: "/dashboard", icon: <BarChart3 className="h-4 w-4" />, section: "Overview", roles: ["OWNER", "GM", "ACCOUNTING", "AI_SERVICE"], resource: "reports" },
 
   // Operations — the day-to-day, per-property work. Housekeeping,
   // Concierge, and Guests moved to Accommodation's own contributed nav
   // (accommodation.ts) — all three only mean something for an
   // organization that has guests staying in rooms, the same reasoning
   // that already moved Front Desk/Reservations/Rooms/OTA Channels out of
-  // this static array.
-  { label: "Guest Requests", to: "/dashboard/guest-requests", icon: <Inbox className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "guest_requests_queue" },
+  // this static array. Dashboard/Portfolio Analytics/Analytics/Guest
+  // Requests/Maintenance/Lost & Found moved there too (user feedback,
+  // 2026-08-30) — same reasoning applied to entries that were missed the
+  // first time: occupancy/ADR/RevPAR/booking-source metrics and guest-
+  // room-adjacent request queues are just as meaningless for a
+  // Spa-only/Restaurant-only organization with no Accommodation
+  // installed as Front Desk or Housekeeping already were.
   // EPIC 1 gap-closure — the POS/order-taking screen moved into
   // Restaurant's own contributed nav group (see restaurant.ts's
   // navigation array) so it's entitlement/installation-gated and
@@ -194,8 +197,6 @@ const NAV: NavEntry[] = [
   // living here as a static platform-level entry with no connection to
   // whether Restaurant is even installed.
   { label: "Security", to: "/dashboard/security", icon: <ShieldAlert className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "SECURITY"], resource: "security" },
-  { label: "Maintenance", to: "/dashboard/maintenance", icon: <Wrench className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING", "SECURITY"], resource: "maintenance_report" },
-  { label: "Lost & Found", to: "/dashboard/lost-found", icon: <PackageSearch className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING", "SECURITY"], resource: "lost_found_report" },
   { label: "Inventory", to: "/dashboard/inventory", icon: <Boxes className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "HOUSEKEEPING", "KITCHEN", "LAUNDRY", "ACCOUNTING"], resource: "inventory_report" },
   { label: "Staff", to: "/dashboard/staff", icon: <CalendarClock className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM"], resource: "staff" },
   { label: "Leave", to: "/dashboard/staff-leave", icon: <CalendarOff className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM"], resource: "staff" },
@@ -219,20 +220,6 @@ const NAV: NavEntry[] = [
   // promoting a now-superseded admin surface in the sidebar.
   { label: "Branches", to: "/dashboard/properties", icon: <Building2 className="h-4 w-4" />, section: "Branch", roles: ["OWNER", "GM"], resource: "properties" },
 
-  // EPIC1 Phase 5 gap-closure — Combo/RecipeIngredient are genuinely
-  // shared, polymorphic infrastructure (see pricingRoutes.ts's and
-  // recipeRoutes.ts's own comments): a Bar-only or Coffee-Shop-only
-  // tenant can already build a combo or link a recipe out of its own
-  // items (dashboard.restaurant.combos.tsx / dashboard.restaurant.recipes.tsx
-  // were generalized to support all three), but both pages used to only
-  // be reachable through Restaurant's own contributed nav group
-  // (restaurant.ts), which made them invisible to a tenant with no
-  // Restaurant installed at all. Moved here, resource-gated on any of
-  // the three catalogs' view permissions, so they're reachable
-  // regardless of which of Restaurant/Bar/Coffee Shop is installed.
-  { label: "Combos & Packages", to: "/dashboard/restaurant/combos", icon: <Package className="h-4 w-4" />, section: "Branch", roles: ["OWNER", "GM"], resource: ["restaurant.menu.view", "bar.drinks.view", "coffeeShop.menu.view"] },
-  { label: "Recipes", to: "/dashboard/restaurant/recipes", icon: <ClipboardList className="h-4 w-4" />, section: "Branch", roles: ["OWNER", "GM"], resource: ["restaurant.recipes.view", "bar.drinks.view", "coffeeShop.menu.view"] },
-
   // Finance
   { label: "Finance", to: "/dashboard/finance", icon: <Landmark className="h-4 w-4" />, section: "Finance", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "finance" },
   { label: "Master POS", to: "/dashboard/payments", icon: <CreditCard className="h-4 w-4" />, section: "Finance", roles: ["OWNER", "GM", "FRONT_DESK", "ACCOUNTING"], resource: "payments" },
@@ -240,9 +227,6 @@ const NAV: NavEntry[] = [
   { label: "Accounting", to: "/dashboard/accounting", icon: <Wallet className="h-4 w-4" />, section: "Finance", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "accounting" },
   { label: "Invoices", to: "/dashboard/invoices", icon: <Receipt className="h-4 w-4" />, section: "Finance", roles: ["OWNER", "GM", "ACCOUNTING"] },
   { label: "Reports", to: "/dashboard/reports", icon: <ListChecks className="h-4 w-4" />, section: "Finance", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
-
-  // Insights
-  { label: "Analytics", to: "/dashboard/analytics", icon: <BarChart3 className="h-4 w-4" />, section: "Insights", roles: ["OWNER", "GM"] },
 
   // Management
   { label: "Subscription & Business Units", to: "/dashboard/subscription", icon: <Boxes className="h-4 w-4" />, section: "Management", roles: ["OWNER"] },

@@ -17,13 +17,24 @@ export class LeaveRequestAlreadyDecidedError extends Error {
   }
 }
 
+// EPIC1 gap-closure (user feedback, 2026-08-30) — "leave needs to be
+// under staff management," i.e. each Business Unit's own staff page
+// shows leave for just its own people. businessUnitId filters through
+// the staff relation (LeaveRequest has no businessUnitId of its own —
+// it belongs to whichever Business Unit the requesting Staff row is
+// assigned to via Staff.primaryBusinessUnitId).
 export function listLeaveRequests(
   tenantId: string,
-  filters: { propertyId?: string; staffId?: string; status?: LeaveStatus },
+  filters: { propertyId?: string; staffId?: string; status?: LeaveStatus; businessUnitId?: string },
 ) {
   return withTenant(tenantId, (tx) =>
     tx.leaveRequest.findMany({
-      where: { propertyId: filters.propertyId, staffId: filters.staffId, status: filters.status },
+      where: {
+        propertyId: filters.propertyId,
+        staffId: filters.staffId,
+        status: filters.status,
+        ...(filters.businessUnitId ? { staff: { primaryBusinessUnitId: filters.businessUnitId } } : {}),
+      },
       include: {
         staff: { select: { id: true, fullName: true, jobTitle: true } },
         approvedByStaff: { select: { id: true, fullName: true } },

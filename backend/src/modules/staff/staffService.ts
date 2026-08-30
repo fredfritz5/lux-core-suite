@@ -42,10 +42,15 @@ const staffInclude = {
   user: { select: { id: true, email: true, role: true } },
 } as const;
 
-export function listStaff(tenantId: string, propertyId?: string) {
+// EPIC1 gap-closure (user feedback, 2026-08-30) — "each business unit
+// needs its own staff management page." businessUnitId filters on
+// Staff.primaryBusinessUnitId (already a real, populated field —
+// createStaff/updateStaff already accept it, just nothing filtered a
+// listing by it yet).
+export function listStaff(tenantId: string, propertyId?: string, businessUnitId?: string) {
   return withTenant(tenantId, (tx) =>
     tx.staff.findMany({
-      where: { primaryPropertyId: propertyId },
+      where: { primaryPropertyId: propertyId, primaryBusinessUnitId: businessUnitId },
       include: staffInclude,
       orderBy: { createdAt: "asc" },
     }),

@@ -1,11 +1,12 @@
 import { api } from "./client";
 import type { LeaveRequest, LeaveStatus, LeaveType } from "./types";
 
-export function listLeaveRequests(input?: { propertyId?: string; staffId?: string; status?: LeaveStatus }) {
+export function listLeaveRequests(input?: { propertyId?: string; staffId?: string; status?: LeaveStatus; businessUnitId?: string }) {
   const params = new URLSearchParams();
   if (input?.propertyId) params.set("propertyId", input.propertyId);
   if (input?.staffId) params.set("staffId", input.staffId);
   if (input?.status) params.set("status", input.status);
+  if (input?.businessUnitId) params.set("businessUnitId", input.businessUnitId);
   const qs = params.toString();
   return api.get<LeaveRequest[]>(`/leave-requests${qs ? `?${qs}` : ""}`);
 }

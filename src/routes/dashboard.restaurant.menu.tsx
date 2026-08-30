@@ -199,14 +199,14 @@ function MenuPage() {
           ) : (
             <div className="divide-y divide-hairline">
               {itemRows.map((item) => (
-                <div key={item.id} className="flex items-center justify-between gap-4 p-4">
+                <div key={item.id} className="flex flex-wrap items-center justify-between gap-y-2 gap-x-4 p-4">
                   <div>
                     <div className="font-medium">{item.name}</div>
                     <div className="text-[11px] text-subtle">
                       {currency(Number(item.price))} · {item.category?.name}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <label className="flex items-center gap-1.5 text-[11px] text-subtle">
                       <ChefHat className="h-3.5 w-3.5" />
                       <select

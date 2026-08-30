@@ -22,7 +22,8 @@ router.get(
   asyncHandler(async (req, res) => {
     const staffId = typeof req.query.staffId === "string" ? req.query.staffId : undefined;
     const status = typeof req.query.status === "string" ? (req.query.status as LeaveStatus) : undefined;
-    const requests = await listLeaveRequests(req.auth!.tenantId, { propertyId: req.propertyContext?.propertyId, staffId, status });
+    const businessUnitId = typeof req.query.businessUnitId === "string" ? req.query.businessUnitId : undefined;
+    const requests = await listLeaveRequests(req.auth!.tenantId, { propertyId: req.propertyContext?.propertyId, staffId, status, businessUnitId });
     res.json(requests);
   }),
 );

@@ -29,7 +29,8 @@ router.get(
   attachPropertyContext,
   requirePermission("staff"),
   asyncHandler(async (req, res) => {
-    const staff = await listStaff(req.auth!.tenantId, req.propertyContext?.propertyId);
+    const businessUnitId = typeof req.query.businessUnitId === "string" ? req.query.businessUnitId : undefined;
+    const staff = await listStaff(req.auth!.tenantId, req.propertyContext?.propertyId, businessUnitId);
     res.json(staff);
   }),
 );

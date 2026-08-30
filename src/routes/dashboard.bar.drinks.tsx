@@ -175,7 +175,7 @@ function DrinksPage() {
           ) : (
             <div className="divide-y divide-hairline">
               {drinkRows.map((drink) => (
-                <div key={drink.id} className="flex items-center justify-between gap-4 p-4">
+                <div key={drink.id} className="flex flex-wrap items-center justify-between gap-y-2 gap-x-4 p-4">
                   <div>
                     <div className="font-medium">
                       {drink.name}
@@ -185,7 +185,7 @@ function DrinksPage() {
                       {currency(Number(drink.price))} · {drink.category?.name}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Dialog>
                       <DialogTrigger className="btn-ghost text-xs">Photo</DialogTrigger>
                       <DialogContent>

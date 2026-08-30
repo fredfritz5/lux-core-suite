@@ -44,6 +44,11 @@ export const barBusinessUnit: BusinessUnitDefinition = {
     { label: "Drinks", to: "/dashboard/bar/drinks", icon: "Martini", section: "Business Units", roles: ["OWNER", "GM"], resource: "bar.drinks.view" },
     { label: "Drink Categories", to: "/dashboard/bar/drink-categories", icon: "Tags", section: "Business Units", roles: ["OWNER", "GM"], resource: "bar.drinks.view" },
     { label: "Modifiers", to: "/dashboard/bar/modifiers", icon: "ListChecks", section: "Business Units", roles: ["OWNER", "GM"], resource: "bar.modifiers.view" },
+    // Shared with Restaurant/Coffee Shop (recipeRoutes.ts's own
+    // polymorphic itemType support) — reachable here too so a Bar-only
+    // tenant with no Restaurant installed can still link a recipe for
+    // its own drinks. See restaurant.ts's matching entry.
+    { label: "Recipes", to: "/dashboard/restaurant/recipes", icon: "ClipboardList", section: "Business Units", roles: ["OWNER", "GM"], resource: "bar.drinks.view" },
     { label: "Reports", to: "/dashboard/bar/reports", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
     { label: "Settings", to: "/dashboard/bar/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],

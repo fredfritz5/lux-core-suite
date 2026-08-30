@@ -6,8 +6,12 @@ import type { EmploymentStatus, Staff } from "./types";
 // separately via grantStaffSystemAccess. See backend schema.prisma's
 // Staff model comment.
 
-export function listStaff(propertyId?: string) {
-  return api.get<Staff[]>(propertyId ? `/staff?propertyId=${propertyId}` : "/staff");
+export function listStaff(propertyId?: string, businessUnitId?: string) {
+  const params = new URLSearchParams();
+  if (propertyId) params.set("propertyId", propertyId);
+  if (businessUnitId) params.set("businessUnitId", businessUnitId);
+  const qs = params.toString();
+  return api.get<Staff[]>(qs ? `/staff?${qs}` : "/staff");
 }
 
 export function createStaff(input: {

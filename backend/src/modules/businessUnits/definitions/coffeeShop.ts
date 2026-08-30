@@ -35,6 +35,11 @@ export const coffeeShopBusinessUnit: BusinessUnitDefinition = {
     { label: "Menu", to: "/dashboard/coffee-shop/menu", icon: "Coffee", section: "Business Units", roles: ["OWNER", "GM"], resource: "coffeeShop.menu.view" },
     { label: "Categories", to: "/dashboard/coffee-shop/menu-categories", icon: "Tags", section: "Business Units", roles: ["OWNER", "GM"], resource: "coffeeShop.menu.view" },
     { label: "Modifiers", to: "/dashboard/coffee-shop/modifiers", icon: "ListChecks", section: "Business Units", roles: ["OWNER", "GM"], resource: "coffeeShop.modifiers.view" },
+    // Shared with Restaurant/Bar (recipeRoutes.ts's own polymorphic
+    // itemType support) — reachable here too so a Coffee-Shop-only
+    // tenant with no Restaurant installed can still link a recipe for
+    // its own items. See restaurant.ts's matching entry.
+    { label: "Recipes", to: "/dashboard/restaurant/recipes", icon: "ClipboardList", section: "Business Units", roles: ["OWNER", "GM"], resource: "coffeeShop.menu.view" },
     { label: "Reports", to: "/dashboard/coffee-shop/reports", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
     { label: "Settings", to: "/dashboard/coffee-shop/settings", icon: "Settings", section: "Business Units", roles: ["OWNER", "GM"], resource: "business_units_manage" },
   ],

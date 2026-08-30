@@ -1,10 +1,11 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Fragment, useEffect, useRef, useState, type ReactNode, type UIEvent } from "react";
-import { ChevronDown, LogOut } from "lucide-react";
+import { ChevronDown, LogOut, Menu } from "lucide-react";
 import { NotificationBell } from "./NotificationBell";
 import { HeaderSearch } from "./HeaderSearch";
 import { PropertySwitcher } from "./PropertySwitcher";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 export type BreadcrumbEntry = { label: string; to?: string };
 
@@ -98,99 +99,48 @@ export function OpsShell({
   const isDark = accent === "ink";
   const navScroll = useRestoredNavScroll();
 
+  const brandMark = (
+    <Link to="/" className="font-sans text-lg font-semibold tracking-tight">
+      {brand === "Hospitality" ? (
+        <>Razzo <span className="text-primary">Stay</span></>
+      ) : (
+        <>{brand}<span className="text-primary">.</span>Core</>
+      )}
+    </Link>
+  );
+
+  const signOutLink = onSignOut ? (
+    <button onClick={onSignOut} className="flex items-center gap-2 text-sm text-subtle hover:text-foreground">
+      <LogOut className="h-4 w-4" /> Sign out
+    </button>
+  ) : (
+    <Link to="/dashboard-login" className="flex items-center gap-2 text-sm text-subtle hover:text-foreground">
+      <LogOut className="h-4 w-4" /> Sign out
+    </Link>
+  );
+
   return (
     <div className={`min-h-screen ${isDark ? "bg-ink text-white" : "bg-background text-foreground"}`}>
       <div className="grid lg:grid-cols-[260px_1fr] min-h-screen">
+        {/* lg:sticky + lg:h-screen keep the sidebar pinned to the viewport
+            independent of how far the main content scrolls — every
+            dashboard page renders its own OpsShell instance (see
+            dashboard.tsx), so without this the aside had no bounded height
+            of its own and just scrolled away with the rest of the document,
+            then visibly snapped back into view on every navigation. */}
         <aside
-          className={`hidden lg:flex flex-col border-r ${
+          className={`hidden lg:flex lg:sticky lg:top-0 lg:h-screen flex-col border-r ${
             isDark ? "border-white/10 bg-ink" : "border-sidebar-border bg-sidebar"
           }`}
         >
           <div className="p-8">
-            <Link to="/" className="font-sans text-lg font-semibold tracking-tight">
-              {brand === "Hospitality" ? (
-                <>Razzo <span className="text-primary">Stay</span></>
-              ) : (
-                <>{brand}<span className="text-primary">.</span>Core</>
-              )}
-            </Link>
+            {brandMark}
             <div className={`mt-1 text-[11px] tracking-[0.1em] uppercase ${isDark ? "text-white/50" : "text-subtle"}`}>{role}</div>
           </div>
           <nav ref={navScroll.ref} onScroll={navScroll.onScroll} className="px-4 flex-1 space-y-1 overflow-y-auto">
-            {(() => {
-              const rendered: ReactNode[] = [];
-              let i = 0;
-              while (i < items.length) {
-                const it = items[i];
-                const newSection = it.section && it.section !== items[i - 1]?.section;
-                if (newSection) {
-                  rendered.push(
-                    <div
-                      key={`section-${it.section}-${i}`}
-                      className={`px-4 pb-1 text-[11px] tracking-[0.1em] uppercase ${
-                        i === 0 ? "" : "mt-4"
-                      } ${isDark ? "text-white/40" : "text-text-muted"}`}
-                    >
-                      {it.section}
-                    </div>,
-                  );
-                }
-
-                if (it.group) {
-                  // Every Business-Unit-contributed item stays contiguous
-                  // (unitEntries in role-nav.tsx's flatMap keeps them
-                  // together, and the section sort is stable), so one pass
-                  // collecting matching group ids is enough — no need to
-                  // scan the whole array per group.
-                  const groupId = it.group.id;
-                  const groupItems: typeof items = [];
-                  let j = i;
-                  while (j < items.length && items[j].group?.id === groupId) {
-                    groupItems.push(items[j]);
-                    j++;
-                  }
-                  rendered.push(
-                    <NavGroupBlock key={`group-${groupId}`} group={it.group} groupItems={groupItems} path={path} isDark={isDark} />,
-                  );
-                  i = j;
-                  continue;
-                }
-
-                const active = path === it.to;
-                rendered.push(
-                  <Link
-                    key={it.label}
-                    to={it.to}
-                    className={`flex items-center gap-3 pl-[14px] pr-4 py-2.5 border-l-2 rounded-sm text-sm transition-colors duration-150 ${
-                      active
-                        ? isDark
-                          ? "border-l-white bg-white/10 text-white"
-                          : "border-l-primary bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-                        : isDark
-                          ? "border-l-transparent text-white/70 hover:bg-white/5"
-                          : "border-l-transparent text-subtle hover:bg-stone/60 hover:text-foreground"
-                    }`}
-                  >
-                    <span className={active ? "text-primary" : ""}>{it.icon}</span>
-                    <span>{it.label}</span>
-                  </Link>,
-                );
-                i++;
-              }
-              return rendered;
-            })()}
+            <NavList items={items} path={path} isDark={isDark} />
           </nav>
-          <div className={`p-6 border-t ${isDark ? "border-white/10" : "border-hairline"}`}>
-            {onSignOut ? (
-              <button onClick={onSignOut} className="flex items-center gap-2 text-sm text-subtle hover:text-foreground">
-                <LogOut className="h-4 w-4" /> Sign out
-              </button>
-            ) : (
-              <Link to="/dashboard-login" className="flex items-center gap-2 text-sm text-subtle hover:text-foreground">
-                <LogOut className="h-4 w-4" /> Sign out
-              </Link>
-            )}
-          </div>
+          <div className={`p-6 border-t ${isDark ? "border-white/10" : "border-hairline"}`}>{signOutLink}</div>
         </aside>
 
         <div className="flex flex-col min-w-0">
@@ -199,6 +149,37 @@ export function OpsShell({
               isDark ? "border-white/10" : "border-hairline bg-card shadow-[var(--shadow-sm)]"
             }`}
           >
+            {/* Mobile/tablet nav — the aside above is `hidden` below lg,
+                so this is the only way to reach any other page on a phone
+                without it, staff on a phone had literally no navigation at
+                all. Uncontrolled Sheet: OpsShell fully remounts on every
+                navigation (same reasoning as the sticky-aside comment
+                above), so clicking a Link inside it closes the drawer for
+                free — no open-state wiring needed. */}
+            <Sheet>
+              <SheetTrigger
+                className={`shrink-0 -ml-1 grid h-9 w-9 place-items-center rounded-sm lg:hidden ${
+                  isDark ? "text-white/80 hover:bg-white/10" : "text-subtle hover:bg-stone/60"
+                }`}
+                aria-label="Open navigation menu"
+              >
+                <Menu className="h-5 w-5" />
+              </SheetTrigger>
+              <SheetContent
+                side="left"
+                className={`flex w-72 flex-col gap-0 p-0 ${isDark ? "bg-ink text-white" : "bg-sidebar text-foreground"}`}
+              >
+                <SheetTitle className="sr-only">Navigation</SheetTitle>
+                <div className="p-8">
+                  {brandMark}
+                  <div className={`mt-1 text-[11px] tracking-[0.1em] uppercase ${isDark ? "text-white/50" : "text-subtle"}`}>{role}</div>
+                </div>
+                <nav className="flex-1 space-y-1 overflow-y-auto px-4">
+                  <NavList items={items} path={path} isDark={isDark} />
+                </nav>
+                <div className={`border-t p-6 ${isDark ? "border-white/10" : "border-hairline"}`}>{signOutLink}</div>
+              </SheetContent>
+            </Sheet>
             {search && <HeaderSearch dark={isDark} />}
             {!search && !propertySwitcher && <div className="flex-1" />}
             {propertySwitcher && (
@@ -238,6 +219,69 @@ export function OpsShell({
       </div>
     </div>
   );
+}
+
+// The nav-item list itself, shared verbatim between the desktop sticky
+// aside and the mobile Sheet drawer — extracted so a future change to how
+// items/sections/groups render only has to happen once.
+function NavList({ items, path, isDark }: { items: Item[]; path: string; isDark: boolean }) {
+  const rendered: ReactNode[] = [];
+  let i = 0;
+  while (i < items.length) {
+    const it = items[i];
+    const newSection = it.section && it.section !== items[i - 1]?.section;
+    if (newSection) {
+      rendered.push(
+        <div
+          key={`section-${it.section}-${i}`}
+          className={`px-4 pb-1 text-[11px] tracking-[0.1em] uppercase ${i === 0 ? "" : "mt-4"} ${
+            isDark ? "text-white/40" : "text-text-muted"
+          }`}
+        >
+          {it.section}
+        </div>,
+      );
+    }
+
+    if (it.group) {
+      // Every Business-Unit-contributed item stays contiguous (unitEntries
+      // in role-nav.tsx's flatMap keeps them together, and the section sort
+      // is stable), so one pass collecting matching group ids is enough —
+      // no need to scan the whole array per group.
+      const groupId = it.group.id;
+      const groupItems: typeof items = [];
+      let j = i;
+      while (j < items.length && items[j].group?.id === groupId) {
+        groupItems.push(items[j]);
+        j++;
+      }
+      rendered.push(<NavGroupBlock key={`group-${groupId}`} group={it.group} groupItems={groupItems} path={path} isDark={isDark} />);
+      i = j;
+      continue;
+    }
+
+    const active = path === it.to;
+    rendered.push(
+      <Link
+        key={it.label}
+        to={it.to}
+        className={`flex items-center gap-3 pl-[14px] pr-4 py-2.5 border-l-2 rounded-sm text-sm transition-colors duration-150 ${
+          active
+            ? isDark
+              ? "border-l-white bg-white/10 text-white"
+              : "border-l-primary bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+            : isDark
+              ? "border-l-transparent text-white/70 hover:bg-white/5"
+              : "border-l-transparent text-subtle hover:bg-stone/60 hover:text-foreground"
+        }`}
+      >
+        <span className={active ? "text-primary" : ""}>{it.icon}</span>
+        <span>{it.label}</span>
+      </Link>,
+    );
+    i++;
+  }
+  return <>{rendered}</>;
 }
 
 // A Business Unit's contributed pages collapsed under one clickable header

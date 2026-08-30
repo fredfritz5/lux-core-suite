@@ -36,12 +36,17 @@ export const restaurantBusinessUnit: BusinessUnitDefinition = {
     { label: "Dining Areas", to: "/dashboard/restaurant/dining-areas", icon: "LayoutGrid", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.diningAreas.view" },
     { label: "Menu", to: "/dashboard/restaurant/menu", icon: "UtensilsCrossed", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.menu.view" },
     { label: "Categories", to: "/dashboard/restaurant/menu-categories", icon: "Tags", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.menu.view" },
-    // Combos & Recipes moved to role-nav.tsx's static "Branch" section
-    // (EPIC1 Phase 5) — both pages were generalized to build out of
-    // Restaurant, Bar, or Coffee Shop items, so they no longer belong
-    // exclusively under Restaurant's own contributed nav group; a
-    // Bar-only or Coffee-Shop-only tenant (no Restaurant installed) now
-    // reaches them too. See role-nav.tsx's NAV array for the new entries.
+    // Moved back here from role-nav.tsx's shared static section (user
+    // feedback, 2026-08-30 — "recipes need to be under restaurant").
+    // Combos & Packages was removed entirely (dashboard.restaurant.
+    // combos.tsx deleted, no nav entry anywhere) per the same feedback —
+    // a main dish is just sold as itself, no bundled-pricing concept
+    // needed. Recipes' own page content still supports linking a recipe
+    // for a Bar drink or Coffee Shop item (recipeRoutes.ts's own
+    // polymorphic itemType support, unchanged) — see bar.ts/coffeeShop.ts
+    // for the matching nav entries that keep it reachable for a
+    // Bar-only/Coffee-Shop-only tenant with no Restaurant installed.
+    { label: "Recipes", to: "/dashboard/restaurant/recipes", icon: "ClipboardList", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.recipes.view" },
     { label: "Reservations", to: "/dashboard/restaurant/reservations", icon: "CalendarCheck", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.reservations.view" },
     { label: "Promotions", to: "/dashboard/restaurant/promotions", icon: "Tags", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.promotions.view" },
     { label: "Reports", to: "/dashboard/restaurant/reports", icon: "Receipt", section: "Business Units", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
