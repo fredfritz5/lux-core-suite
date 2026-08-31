@@ -54,12 +54,17 @@ FROM "menu_items" mi;
 
 -- 3. menu_items gains categoryId (backfilled from the legacy categories
 --    just created above) plus the richer fields RestaurantMenuItem had.
---    `description` already exists on this table from an earlier, never-
---    formalized change (confirmed via a live column inspection) and
---    already matches what's needed here, so it is left untouched — adding
---    it again would fail. Two other pre-existing, unused columns
---    (`shortDescription`, `prepTimeMinutes`) are likewise left alone:
---    harmless, not part of this phase's scope.
+--    Deployment gap-closure: `description` was originally assumed to
+--    already exist here (added manually, out of band, against whichever
+--    database this migration was first written against) — but running
+--    this migration against a genuinely from-scratch database (no manual
+--    patches ever applied) proved that assumption wrong, so it's created
+--    here explicitly now, the same defensive IF NOT EXISTS way
+--    prepTimeMinutes already is (see
+--    20260828120000_epic1_restaurant_hold_void_line_menuitem_fields) —
+--    safe whether this column already exists in a given environment or
+--    not.
+ALTER TABLE "menu_items" ADD COLUMN IF NOT EXISTS "description" TEXT;
 ALTER TABLE "menu_items" ADD COLUMN "categoryId" TEXT;
 ALTER TABLE "menu_items" ADD COLUMN "isActive" BOOLEAN NOT NULL DEFAULT true;
 ALTER TABLE "menu_items" ADD COLUMN "isGuestVisible" BOOLEAN NOT NULL DEFAULT true;
