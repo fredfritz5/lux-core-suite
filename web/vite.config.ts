@@ -12,9 +12,17 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
-  // The wrapper's own fallback (used only when Nitro can't auto-detect a
-  // target) defaults to Cloudflare — explicit here since we deploy to
-  // Vercel, rather than relying on Nitro's auto-detection of Vercel's own
-  // build-time env vars to silently do the right thing.
-  nitro: { preset: "vercel" },
+  // Matches main's own vite.config.ts (and what production's PM2 process
+  // actually expects: script "web/build/server/index.mjs") — this branch
+  // was previously set to Nitro's "vercel" preset, a leftover from an
+  // earlier plan to deploy the frontend to Vercel rather than the
+  // self-hosted server this project actually runs on. "node-server" builds
+  // a plain, standalone Node process PM2 can run directly, same as the
+  // live site already does; output.dir pins the build to build/, since
+  // Nitro's own default output location differs from what PM2 is
+  // configured to point at.
+  nitro: {
+    preset: "node-server",
+    output: { dir: "build" },
+  },
 });
