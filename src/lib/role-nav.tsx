@@ -177,6 +177,11 @@ const NAV: NavEntry[] = [
   { label: "Revenue", to: "/dashboard/owner/revenue", icon: <BarChart3 className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
   { label: "Forecast", to: "/dashboard/owner/forecast", icon: <PiggyBank className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
   { label: "Owner Staff", to: "/dashboard/owner/staff", icon: <Users className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
+  // Phase 8 (2026-08-31) — mirrors Revenue/Staff's own pattern: a
+  // read-only, cross-branch rollup an Owner reaches from Portfolio, not
+  // a per-branch operational page (that's dashboard.inventory.tsx,
+  // reached per-property under Operations below).
+  { label: "Portfolio Inventory", to: "/dashboard/owner/inventory", icon: <Boxes className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
 
   // Operations — the day-to-day, per-property work. Housekeeping,
   // Concierge, and Guests moved to Accommodation's own contributed nav

@@ -857,6 +857,31 @@ export interface InventoryMovement {
   item?: { id: string; name: string; unit: string };
 }
 
+// Phase 3 (shared workforce foundation) / Phase 8 (owner rollup,
+// 2026-08-31) — this was backend-only until now; the type shape mirrors
+// the WorkAssignment Prisma model directly.
+export type WorkAssignmentStatus = "PENDING" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+export type WorkAssignmentPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+
+export interface WorkAssignment {
+  id: string;
+  tenantId: string;
+  propertyId: string;
+  businessUnitId: string | null;
+  staffId: string;
+  assignedEntityType: string;
+  assignedEntityId: string;
+  priority: WorkAssignmentPriority;
+  status: WorkAssignmentStatus;
+  dueAt: string | null;
+  assignedByStaffId: string | null;
+  notes: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  staff?: { id: string; fullName: string } | null;
+  assignedBy?: { id: string; fullName: string } | null;
+}
+
 export type ShiftPeriod = "MORNING" | "AFTERNOON" | "NIGHT";
 export type ShiftAttendanceStatus =
   | "SCHEDULED"

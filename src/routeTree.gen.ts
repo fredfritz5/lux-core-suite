@@ -140,6 +140,7 @@ import { Route as DashboardPoolRecreationActivitiesRouteImport } from './routes/
 import { Route as DashboardOwnerStaffRouteImport } from './routes/dashboard.owner.staff'
 import { Route as DashboardOwnerRevenueRouteImport } from './routes/dashboard.owner.revenue'
 import { Route as DashboardOwnerPropertiesRouteImport } from './routes/dashboard.owner.properties'
+import { Route as DashboardOwnerInventoryRouteImport } from './routes/dashboard.owner.inventory'
 import { Route as DashboardOwnerForecastRouteImport } from './routes/dashboard.owner.forecast'
 import { Route as DashboardOwnerAnalyticsRouteImport } from './routes/dashboard.owner.analytics'
 import { Route as DashboardLaundryServicesStaffRouteImport } from './routes/dashboard.laundry-services.staff'
@@ -910,6 +911,11 @@ const DashboardOwnerPropertiesRoute =
     path: '/properties',
     getParentRoute: () => DashboardOwnerRoute,
   } as any)
+const DashboardOwnerInventoryRoute = DashboardOwnerInventoryRouteImport.update({
+  id: '/inventory',
+  path: '/inventory',
+  getParentRoute: () => DashboardOwnerRoute,
+} as any)
 const DashboardOwnerForecastRoute = DashboardOwnerForecastRouteImport.update({
   id: '/forecast',
   path: '/forecast',
@@ -1433,6 +1439,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/laundry-services/staff': typeof DashboardLaundryServicesStaffRoute
   '/dashboard/owner/analytics': typeof DashboardOwnerAnalyticsRoute
   '/dashboard/owner/forecast': typeof DashboardOwnerForecastRoute
+  '/dashboard/owner/inventory': typeof DashboardOwnerInventoryRoute
   '/dashboard/owner/properties': typeof DashboardOwnerPropertiesRoute
   '/dashboard/owner/revenue': typeof DashboardOwnerRevenueRoute
   '/dashboard/owner/staff': typeof DashboardOwnerStaffRoute
@@ -1621,6 +1628,7 @@ export interface FileRoutesByTo {
   '/dashboard/laundry-services/staff': typeof DashboardLaundryServicesStaffRoute
   '/dashboard/owner/analytics': typeof DashboardOwnerAnalyticsRoute
   '/dashboard/owner/forecast': typeof DashboardOwnerForecastRoute
+  '/dashboard/owner/inventory': typeof DashboardOwnerInventoryRoute
   '/dashboard/owner/properties': typeof DashboardOwnerPropertiesRoute
   '/dashboard/owner/revenue': typeof DashboardOwnerRevenueRoute
   '/dashboard/owner/staff': typeof DashboardOwnerStaffRoute
@@ -1824,6 +1832,7 @@ export interface FileRoutesById {
   '/dashboard/laundry-services/staff': typeof DashboardLaundryServicesStaffRoute
   '/dashboard/owner/analytics': typeof DashboardOwnerAnalyticsRoute
   '/dashboard/owner/forecast': typeof DashboardOwnerForecastRoute
+  '/dashboard/owner/inventory': typeof DashboardOwnerInventoryRoute
   '/dashboard/owner/properties': typeof DashboardOwnerPropertiesRoute
   '/dashboard/owner/revenue': typeof DashboardOwnerRevenueRoute
   '/dashboard/owner/staff': typeof DashboardOwnerStaffRoute
@@ -2028,6 +2037,7 @@ export interface FileRouteTypes {
     | '/dashboard/laundry-services/staff'
     | '/dashboard/owner/analytics'
     | '/dashboard/owner/forecast'
+    | '/dashboard/owner/inventory'
     | '/dashboard/owner/properties'
     | '/dashboard/owner/revenue'
     | '/dashboard/owner/staff'
@@ -2216,6 +2226,7 @@ export interface FileRouteTypes {
     | '/dashboard/laundry-services/staff'
     | '/dashboard/owner/analytics'
     | '/dashboard/owner/forecast'
+    | '/dashboard/owner/inventory'
     | '/dashboard/owner/properties'
     | '/dashboard/owner/revenue'
     | '/dashboard/owner/staff'
@@ -2418,6 +2429,7 @@ export interface FileRouteTypes {
     | '/dashboard/laundry-services/staff'
     | '/dashboard/owner/analytics'
     | '/dashboard/owner/forecast'
+    | '/dashboard/owner/inventory'
     | '/dashboard/owner/properties'
     | '/dashboard/owner/revenue'
     | '/dashboard/owner/staff'
@@ -3410,6 +3422,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardOwnerPropertiesRouteImport
       parentRoute: typeof DashboardOwnerRoute
     }
+    '/dashboard/owner/inventory': {
+      id: '/dashboard/owner/inventory'
+      path: '/inventory'
+      fullPath: '/dashboard/owner/inventory'
+      preLoaderRoute: typeof DashboardOwnerInventoryRouteImport
+      parentRoute: typeof DashboardOwnerRoute
+    }
     '/dashboard/owner/forecast': {
       id: '/dashboard/owner/forecast'
       path: '/forecast'
@@ -4123,6 +4142,7 @@ const DashboardLaundryServicesRouteWithChildren =
 interface DashboardOwnerRouteChildren {
   DashboardOwnerAnalyticsRoute: typeof DashboardOwnerAnalyticsRoute
   DashboardOwnerForecastRoute: typeof DashboardOwnerForecastRoute
+  DashboardOwnerInventoryRoute: typeof DashboardOwnerInventoryRoute
   DashboardOwnerPropertiesRoute: typeof DashboardOwnerPropertiesRoute
   DashboardOwnerRevenueRoute: typeof DashboardOwnerRevenueRoute
   DashboardOwnerStaffRoute: typeof DashboardOwnerStaffRoute
@@ -4132,6 +4152,7 @@ interface DashboardOwnerRouteChildren {
 const DashboardOwnerRouteChildren: DashboardOwnerRouteChildren = {
   DashboardOwnerAnalyticsRoute: DashboardOwnerAnalyticsRoute,
   DashboardOwnerForecastRoute: DashboardOwnerForecastRoute,
+  DashboardOwnerInventoryRoute: DashboardOwnerInventoryRoute,
   DashboardOwnerPropertiesRoute: DashboardOwnerPropertiesRoute,
   DashboardOwnerRevenueRoute: DashboardOwnerRevenueRoute,
   DashboardOwnerStaffRoute: DashboardOwnerStaffRoute,

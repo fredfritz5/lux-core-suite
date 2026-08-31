@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { KeyRound, Loader2, Pencil, Plus, Users } from "lucide-react";
-import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { ClipboardList, KeyRound, Loader2, Pencil, Plus, Users } from "lucide-react";
+import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -18,6 +18,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api/client";
 import { createStaff, listStaff, updateStaff, updateStaffStatus, grantStaffSystemAccess } from "@/lib/api/staff";
+import { listWorkAssignments } from "@/lib/api/workAssignments";
+import { listProperties } from "@/lib/api/tenants";
 import { useNavForRole } from "@/lib/role-nav";
 import { roleLabel } from "@/lib/format";
 import type { EmploymentStatus, Staff, UserRole } from "@/lib/api/types";
@@ -41,10 +43,43 @@ function OwnerStaffPage() {
   const navItems = useNavForRole(user?.role ?? "OWNER");
   const queryClient = useQueryClient();
   const staff = useQuery({ queryKey: ["staff"], queryFn: () => listStaff(), enabled: isReady });
+  const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: isReady });
+  // Phase 8 (2026-08-31) — the first frontend surface for Phase 3's
+  // WorkAssignment model: an open-workload rollup per branch, not a
+  // per-assignment management UI (that belongs on each Business Unit's
+  // own operational page, not here). No status filter — PENDING and
+  // IN_PROGRESS are both "still open" for this summary; overdue is
+  // derived client-side from dueAt.
+  const workAssignments = useQuery({
+    queryKey: ["work-assignments", "owner-rollup"],
+    queryFn: () => listWorkAssignments(),
+    enabled: isReady,
+  });
   const [editing, setEditing] = useState<Staff | null>(null);
   const [grantingAccess, setGrantingAccess] = useState<Staff | null>(null);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["staff"] });
+
+  const openAssignments = useMemo(
+    () => (workAssignments.data ?? []).filter((a) => a.status === "PENDING" || a.status === "IN_PROGRESS"),
+    [workAssignments.data],
+  );
+  const overdueAssignments = useMemo(
+    () => openAssignments.filter((a) => a.dueAt && new Date(a.dueAt) < new Date()),
+    [openAssignments],
+  );
+  const workloadByProperty = useMemo(() => {
+    return (properties.data ?? [])
+      .map((p) => {
+        const forProperty = openAssignments.filter((a) => a.propertyId === p.id);
+        return {
+          property: p,
+          open: forProperty.length,
+          overdue: forProperty.filter((a) => a.dueAt && new Date(a.dueAt) < new Date()).length,
+        };
+      })
+      .filter((r) => r.open > 0);
+  }, [properties.data, openAssignments]);
 
   if (isLoading || !isReady) {
     return (
@@ -66,6 +101,45 @@ function OwnerStaffPage() {
       <p className="mt-2 text-sm text-subtle">
         Every person who works here — most don't need to log in. Grant system access only to those who do.
       </p>
+
+      {!workAssignments.isLoading && openAssignments.length > 0 && (
+        <div className="mt-8">
+          <div className="flex items-center gap-3">
+            <ClipboardList className="h-4 w-4 text-primary" />
+            <h2 className="font-sans text-lg font-semibold tracking-tight">Workforce</h2>
+          </div>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <StatCard label="Open work assignments" value={String(openAssignments.length)} tone="dark" />
+            <StatCard label="Overdue" value={String(overdueAssignments.length)} tone={overdueAssignments.length > 0 ? "primary" : "dark"} />
+          </div>
+          {workloadByProperty.length > 0 && (
+            <div className="mt-4">
+              <Panel title="Open work by branch">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-[10px] uppercase tracking-widest text-subtle border-b border-hairline">
+                        <th className="px-6 py-3">Branch</th>
+                        <th className="px-6 py-3 text-right">Open</th>
+                        <th className="px-6 py-3 text-right">Overdue</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                      {workloadByProperty.map((r) => (
+                        <tr key={r.property.id} className="hover:bg-stone/60 transition">
+                          <td className="px-6 py-3 font-medium">{r.property.name}</td>
+                          <td className="px-6 py-3 text-right tabular-nums">{r.open}</td>
+                          <td className={`px-6 py-3 text-right tabular-nums ${r.overdue > 0 ? "text-destructive font-semibold" : ""}`}>{r.overdue}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Panel>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="mt-8">
         <Panel title={`Staff · ${(staff.data ?? []).length}`}>
