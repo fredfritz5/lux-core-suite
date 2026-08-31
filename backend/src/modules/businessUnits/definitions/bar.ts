@@ -28,9 +28,14 @@ import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 //
 // Phase D3 — Orders is the Master POS pattern-setter (see
 // barOrderService.ts's header comment): a real transaction/payment
-// capability, not just catalog management. Still no Guest Portal
-// exposure — customerPortal stays empty; a bar tab is a staff-run POS
-// concept, not something D3 extends to guests this phase.
+// capability, not just catalog management.
+//
+// Phase 6 (Guest Portal completion, 2026-08-31) — customerPortal now
+// exposes account.bar.tsx, backed by the already-existing
+// GET /guest/bar/drinks + POST/GET /guest/bar/orders routes (both
+// gated by requireGuestBusinessUnitActive("bar") independently of this
+// nav entry). FULL, not READONLY — same reasoning as Gym/Conference &
+// Events' entries: ordering is a real transactional action.
 export const barBusinessUnit: BusinessUnitDefinition = {
   id: "bar",
   name: "Bar & Lounge",
@@ -72,7 +77,7 @@ export const barBusinessUnit: BusinessUnitDefinition = {
     { key: "bar.orders.manage", label: "Bar — orders (manage)", tier: "manage" },
   ],
   routers: [gateRouter("bar", barRoutes), gateRouter("bar", barDrinkRoutes), gateRouter("bar", barOrderRoutes), gateRouter("bar", barModifierRoutes)],
-  customerPortal: [],
+  customerPortal: [{ label: "Bar & Lounge", to: "/account/bar", icon: "Martini", requiredAccessLevel: "FULL" }],
   subscription: { tier: "addon", requiresSubscription: true },
   order: 3,
 };

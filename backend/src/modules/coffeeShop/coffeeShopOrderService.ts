@@ -251,8 +251,16 @@ interface CreateCoffeeShopOrderInput {
   counterId?: string;
   seatingAreaId?: string;
   // EPIC 1 gap-closure — room charge, mirroring createKitchenOrder's
-  // roomId param exactly.
+  // roomId param exactly: when reservationId isn't given, auto-resolves
+  // it from whichever stay currently has the room checked in.
   roomId?: string;
+  // Phase 6 gap-closure (2026-08-31) — see barOrderService.ts's matching
+  // field comment: lets a caller that already knows the exact
+  // reservation (the guest portal) say so directly instead of falling
+  // back to "whichever reservation currently has this room checked in,"
+  // which mis-attributes the order when a room briefly has two
+  // CHECKED_IN reservations at once.
+  reservationId?: string;
   guestName?: string;
   guestPhone?: string;
   staffId?: string;
@@ -279,9 +287,11 @@ export async function createCoffeeShopOrder(tenantId: string, propertyId: string
       if (room.propertyId !== propertyId) throw new RoomPropertyMismatchError(input.roomId, propertyId);
     }
 
-    const currentStay = input.roomId
-      ? await tx.reservation.findFirst({ where: { roomId: input.roomId, status: "CHECKED_IN" }, orderBy: { checkIn: "desc" } })
-      : null;
+    const currentStay = input.reservationId
+      ? await tx.reservation.findUniqueOrThrow({ where: { id: input.reservationId } })
+      : input.roomId
+        ? await tx.reservation.findFirst({ where: { roomId: input.roomId, status: "CHECKED_IN" }, orderBy: { checkIn: "desc" } })
+        : null;
 
     // EPIC 1 gap-closure — a sequential pickup ticket number, reset every
     // day per property: count of today's orders at this property, plus

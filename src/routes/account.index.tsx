@@ -6,6 +6,7 @@ import {
   CalendarDays,
   CalendarRange,
   Car,
+  Coffee,
   ConciergeBell,
   CreditCard,
   DoorOpen,
@@ -13,6 +14,7 @@ import {
   Loader2,
   LogOut,
   LifeBuoy,
+  Martini,
   Shirt,
   Sparkles,
   Truck,
@@ -79,6 +81,9 @@ const PORTAL_ICON_MAP: Record<string, React.ReactNode> = {
   Truck: <Truck className="h-3.5 w-3.5" />,
   Waves: <Waves className="h-3.5 w-3.5" />,
   Shirt: <Shirt className="h-3.5 w-3.5" />,
+  Martini: <Martini className="h-3.5 w-3.5" />,
+  Coffee: <Coffee className="h-3.5 w-3.5" />,
+  Sparkles: <Sparkles className="h-3.5 w-3.5" />,
 };
 
 export const Route = createFileRoute("/account/")({

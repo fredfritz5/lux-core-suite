@@ -15,8 +15,13 @@ import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 // EPIC 1 gap-closure — appointments are now a real live-calendar booking
 // engine (double-booking prevention via Postgres EXCLUDE constraints,
 // full BOOKED..PAID lifecycle, guest linkage, package purchases, retail
-// sales) and the Guest Portal integration below is real (guest/spa/*
-// routes in guestPortalRoutes.ts, gated the same way as every other BU).
+// sales) and the Guest Portal integration is real (guest/spa/* routes in
+// guestPortalRoutes.ts, gated the same way as every other BU).
+//
+// Phase 6 (Guest Portal completion, 2026-08-31) — customerPortal was
+// left empty despite those guest/spa/* routes already existing; that
+// was an oversight (every other BU with a working guest route set had
+// its nav entry too), fixed here now that account.spa.tsx exists.
 //
 // Not to be confused with the pre-existing, unrelated FacilityType.SPA /
 // Facility / FacilityBooking system (propertyId-scoped, guest-bookable) —
@@ -66,7 +71,7 @@ export const spaBusinessUnit: BusinessUnitDefinition = {
     gateRouter("spa", spaPackageRoutes),
     gateRouter("spa", spaAppointmentRoutes),
   ],
-  customerPortal: [],
+  customerPortal: [{ label: "Spa & Wellness", to: "/account/spa", icon: "Sparkles", requiredAccessLevel: "FULL" }],
   subscription: { tier: "addon", requiresSubscription: true },
   order: 5,
 };

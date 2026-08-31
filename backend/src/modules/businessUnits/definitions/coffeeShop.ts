@@ -19,9 +19,14 @@ import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 //
 // Phase D3 added real Orders/POS (coffeeShopOrderRoutes) — the second
 // Business Unit (after Bar) to prove standalone POS via the generalized
-// Payment model. Cashier shifts, recipes/food-cost inventory, and Guest
-// Portal menu exposure remain later phases. customerPortal stays empty
-// this phase.
+// Payment model. Cashier shifts and recipes/food-cost inventory remain
+// later phases.
+//
+// Phase 6 (Guest Portal completion, 2026-08-31) — customerPortal now
+// exposes account.coffee-shop.tsx, backed by the already-existing
+// GET /guest/coffee-shop/menu + POST/GET /guest/coffee-shop/orders
+// routes (gated by requireGuestBusinessUnitActive("coffee_shop")
+// independently of this nav entry).
 export const coffeeShopBusinessUnit: BusinessUnitDefinition = {
   id: "coffee_shop",
   name: "Coffee Shop / Cafeteria",
@@ -68,7 +73,7 @@ export const coffeeShopBusinessUnit: BusinessUnitDefinition = {
     gateRouter("coffee_shop", coffeeShopModifierRoutes),
     gateRouter("coffee_shop", coffeeShopOrderRoutes),
   ],
-  customerPortal: [],
+  customerPortal: [{ label: "Coffee Shop", to: "/account/coffee-shop", icon: "Coffee", requiredAccessLevel: "FULL" }],
   subscription: { tier: "addon", requiresSubscription: true },
   order: 4,
 };

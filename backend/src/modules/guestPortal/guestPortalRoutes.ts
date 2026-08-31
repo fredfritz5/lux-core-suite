@@ -370,6 +370,7 @@ router.post(
         return createKitchenOrder(req.guestAuth!.tenantId, {
           propertyId: reservation.propertyId,
           roomId: reservation.roomId,
+          reservationId: reservation.id,
           guestName: guest.name,
           notes: parsed.data.notes,
           items: parsed.data.items,
@@ -466,6 +467,7 @@ router.post(
         const guest = await tx.guest.findUniqueOrThrow({ where: { id: req.guestAuth!.guestId } });
         return createBarOrder(req.guestAuth!.tenantId, reservation.propertyId, {
           roomId: reservation.roomId,
+          reservationId: reservation.id,
           guestName: guest.name,
           notes: parsed.data.notes,
           items: parsed.data.items,
@@ -560,6 +562,7 @@ router.post(
         const guest = await tx.guest.findUniqueOrThrow({ where: { id: req.guestAuth!.guestId } });
         return createCoffeeShopOrder(req.guestAuth!.tenantId, reservation.propertyId, {
           roomId: reservation.roomId,
+          reservationId: reservation.id,
           guestName: guest.name,
           notes: parsed.data.notes,
           items: parsed.data.items,

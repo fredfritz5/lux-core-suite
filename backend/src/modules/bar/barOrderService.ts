@@ -239,10 +239,22 @@ interface CreateBarOrderInput {
   tableId?: string;
   seatId?: string;
   // EPIC 1 gap-closure — room charge, mirroring createKitchenOrder's
-  // roomId param exactly (see that function's own comment): auto-
-  // resolves reservationId from whichever stay currently has the room
-  // checked in.
+  // roomId param exactly (see that function's own comment): when
+  // reservationId isn't given, auto-resolves it from whichever stay
+  // currently has the room checked in.
   roomId?: string;
+  // Phase 6 gap-closure (2026-08-31) — lets a caller that already knows
+  // exactly which reservation this order belongs to (the guest portal,
+  // which resolved it from the guest's own session via
+  // getActiveReservation) say so directly, instead of falling back to
+  // "whichever reservation currently has this room checked in." That
+  // fallback picks the wrong stay whenever a room has more than one
+  // CHECKED_IN reservation at once (a new guest checked in before an
+  // old one checked out) — a real cross-guest billing bug caught via
+  // live verification of the new /account/bar guest page. Staff-side
+  // POS callers (no specific guest session to trust) omit this and keep
+  // today's room-based resolution.
+  reservationId?: string;
   guestName?: string;
   guestPhone?: string;
   staffId?: string;
@@ -269,9 +281,11 @@ export async function createBarOrder(tenantId: string, propertyId: string, input
       if (room.propertyId !== propertyId) throw new RoomPropertyMismatchError(input.roomId, propertyId);
     }
 
-    const currentStay = input.roomId
-      ? await tx.reservation.findFirst({ where: { roomId: input.roomId, status: "CHECKED_IN" }, orderBy: { checkIn: "desc" } })
-      : null;
+    const currentStay = input.reservationId
+      ? await tx.reservation.findUniqueOrThrow({ where: { id: input.reservationId } })
+      : input.roomId
+        ? await tx.reservation.findFirst({ where: { roomId: input.roomId, status: "CHECKED_IN" }, orderBy: { checkIn: "desc" } })
+        : null;
 
     const guest = input.guestPhone ? await findOrCreateGuest(tx, tenantId, { name: input.guestName ?? "Guest", phone: input.guestPhone }) : null;
     const itemsData = await resolveBarOrderItemsData(tx, tenantId, propertyId, input.items);

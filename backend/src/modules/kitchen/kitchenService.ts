@@ -181,6 +181,13 @@ interface CreateKitchenOrderInput {
   // validated against restaurantTableId below, and auto-transitions that
   // reservation to SEATED once this order is created.
   tableReservationId?: string;
+  // Phase 6 gap-closure (2026-08-31) — see barOrderService.ts's matching
+  // field comment: lets a caller that already knows the exact
+  // reservation (the guest portal) say so directly instead of falling
+  // back to "whichever reservation currently has this room checked in,"
+  // which mis-attributes the order when a room briefly has two
+  // CHECKED_IN reservations at once.
+  reservationId?: string;
   notes?: string;
   takenByStaffId?: string;
   items: CreateKitchenOrderItemInput[];
@@ -436,13 +443,18 @@ export async function createKitchenOrder(tenantId: string, input: CreateKitchenO
     // Attribute the charge to whichever stay is actually occupying this
     // room right now, so a checkout folio can find it directly later — no
     // reservationId at all if the room isn't currently checked in (a
-    // lobby/restaurant walk-in order with no room, for instance).
-    const currentStay = input.roomId
-      ? await tx.reservation.findFirst({
-          where: { roomId: input.roomId, status: "CHECKED_IN" },
-          orderBy: { checkIn: "desc" },
-        })
-      : null;
+    // lobby/restaurant walk-in order with no room, for instance). A
+    // caller that already knows the exact reservation (reservationId
+    // explicitly given — see the field's own comment) skips this
+    // ambiguous lookup entirely.
+    const currentStay = input.reservationId
+      ? await tx.reservation.findUniqueOrThrow({ where: { id: input.reservationId } })
+      : input.roomId
+        ? await tx.reservation.findFirst({
+            where: { roomId: input.roomId, status: "CHECKED_IN" },
+            orderBy: { checkIn: "desc" },
+          })
+        : null;
 
     // Explicit, not inferred (Phase 0 audit finding #1) — roomId/
     // restaurantTableId presence still decides ROOM_SERVICE/DINE_IN

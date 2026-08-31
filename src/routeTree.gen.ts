@@ -62,6 +62,7 @@ import { Route as DashboardAnalyticsRouteImport } from './routes/dashboard.analy
 import { Route as DashboardAccountingRouteImport } from './routes/dashboard.accounting'
 import { Route as AccountTransportationRouteImport } from './routes/account.transportation'
 import { Route as AccountSupportRouteImport } from './routes/account.support'
+import { Route as AccountSpaRouteImport } from './routes/account.spa'
 import { Route as AccountRoomServiceRouteImport } from './routes/account.room-service'
 import { Route as AccountRoomRouteImport } from './routes/account.room'
 import { Route as AccountRegisterRouteImport } from './routes/account.register'
@@ -75,6 +76,8 @@ import { Route as AccountForgotPasswordRouteImport } from './routes/account.forg
 import { Route as AccountDiningRouteImport } from './routes/account.dining'
 import { Route as AccountConferenceRouteImport } from './routes/account.conference'
 import { Route as AccountConciergeRouteImport } from './routes/account.concierge'
+import { Route as AccountCoffeeShopRouteImport } from './routes/account.coffee-shop'
+import { Route as AccountBarRouteImport } from './routes/account.bar'
 import { Route as AccountActivateRouteImport } from './routes/account.activate'
 import { Route as TenantSlugGuestRouteImport } from './routes/$tenantSlug.guest'
 import { Route as DashboardTransportationIndexRouteImport } from './routes/dashboard.transportation.index'
@@ -474,6 +477,11 @@ const AccountSupportRoute = AccountSupportRouteImport.update({
   path: '/support',
   getParentRoute: () => AccountRoute,
 } as any)
+const AccountSpaRoute = AccountSpaRouteImport.update({
+  id: '/spa',
+  path: '/spa',
+  getParentRoute: () => AccountRoute,
+} as any)
 const AccountRoomServiceRoute = AccountRoomServiceRouteImport.update({
   id: '/room-service',
   path: '/room-service',
@@ -537,6 +545,16 @@ const AccountConferenceRoute = AccountConferenceRouteImport.update({
 const AccountConciergeRoute = AccountConciergeRouteImport.update({
   id: '/concierge',
   path: '/concierge',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountCoffeeShopRoute = AccountCoffeeShopRouteImport.update({
+  id: '/coffee-shop',
+  path: '/coffee-shop',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountBarRoute = AccountBarRouteImport.update({
+  id: '/bar',
+  path: '/bar',
   getParentRoute: () => AccountRoute,
 } as any)
 const AccountActivateRoute = AccountActivateRouteImport.update({
@@ -1284,6 +1302,8 @@ export interface FileRoutesByFullPath {
   '/portal': typeof PortalRoute
   '/$tenantSlug/guest': typeof TenantSlugGuestRouteWithChildren
   '/account/activate': typeof AccountActivateRoute
+  '/account/bar': typeof AccountBarRoute
+  '/account/coffee-shop': typeof AccountCoffeeShopRoute
   '/account/concierge': typeof AccountConciergeRoute
   '/account/conference': typeof AccountConferenceRoute
   '/account/dining': typeof AccountDiningRoute
@@ -1297,6 +1317,7 @@ export interface FileRoutesByFullPath {
   '/account/register': typeof AccountRegisterRoute
   '/account/room': typeof AccountRoomRoute
   '/account/room-service': typeof AccountRoomServiceRoute
+  '/account/spa': typeof AccountSpaRoute
   '/account/support': typeof AccountSupportRoute
   '/account/transportation': typeof AccountTransportationRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
@@ -1479,6 +1500,8 @@ export interface FileRoutesByTo {
   '/platform-login': typeof PlatformLoginRoute
   '/portal': typeof PortalRoute
   '/account/activate': typeof AccountActivateRoute
+  '/account/bar': typeof AccountBarRoute
+  '/account/coffee-shop': typeof AccountCoffeeShopRoute
   '/account/concierge': typeof AccountConciergeRoute
   '/account/conference': typeof AccountConferenceRoute
   '/account/dining': typeof AccountDiningRoute
@@ -1492,6 +1515,7 @@ export interface FileRoutesByTo {
   '/account/register': typeof AccountRegisterRoute
   '/account/room': typeof AccountRoomRoute
   '/account/room-service': typeof AccountRoomServiceRoute
+  '/account/spa': typeof AccountSpaRoute
   '/account/support': typeof AccountSupportRoute
   '/account/transportation': typeof AccountTransportationRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
@@ -1669,6 +1693,8 @@ export interface FileRoutesById {
   '/portal': typeof PortalRoute
   '/$tenantSlug/guest': typeof TenantSlugGuestRouteWithChildren
   '/account/activate': typeof AccountActivateRoute
+  '/account/bar': typeof AccountBarRoute
+  '/account/coffee-shop': typeof AccountCoffeeShopRoute
   '/account/concierge': typeof AccountConciergeRoute
   '/account/conference': typeof AccountConferenceRoute
   '/account/dining': typeof AccountDiningRoute
@@ -1682,6 +1708,7 @@ export interface FileRoutesById {
   '/account/register': typeof AccountRegisterRoute
   '/account/room': typeof AccountRoomRoute
   '/account/room-service': typeof AccountRoomServiceRoute
+  '/account/spa': typeof AccountSpaRoute
   '/account/support': typeof AccountSupportRoute
   '/account/transportation': typeof AccountTransportationRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
@@ -1870,6 +1897,8 @@ export interface FileRouteTypes {
     | '/portal'
     | '/$tenantSlug/guest'
     | '/account/activate'
+    | '/account/bar'
+    | '/account/coffee-shop'
     | '/account/concierge'
     | '/account/conference'
     | '/account/dining'
@@ -1883,6 +1912,7 @@ export interface FileRouteTypes {
     | '/account/register'
     | '/account/room'
     | '/account/room-service'
+    | '/account/spa'
     | '/account/support'
     | '/account/transportation'
     | '/dashboard/accounting'
@@ -2065,6 +2095,8 @@ export interface FileRouteTypes {
     | '/platform-login'
     | '/portal'
     | '/account/activate'
+    | '/account/bar'
+    | '/account/coffee-shop'
     | '/account/concierge'
     | '/account/conference'
     | '/account/dining'
@@ -2078,6 +2110,7 @@ export interface FileRouteTypes {
     | '/account/register'
     | '/account/room'
     | '/account/room-service'
+    | '/account/spa'
     | '/account/support'
     | '/account/transportation'
     | '/dashboard/accounting'
@@ -2254,6 +2287,8 @@ export interface FileRouteTypes {
     | '/portal'
     | '/$tenantSlug/guest'
     | '/account/activate'
+    | '/account/bar'
+    | '/account/coffee-shop'
     | '/account/concierge'
     | '/account/conference'
     | '/account/dining'
@@ -2267,6 +2302,7 @@ export interface FileRouteTypes {
     | '/account/register'
     | '/account/room'
     | '/account/room-service'
+    | '/account/spa'
     | '/account/support'
     | '/account/transportation'
     | '/dashboard/accounting'
@@ -2828,6 +2864,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountSupportRouteImport
       parentRoute: typeof AccountRoute
     }
+    '/account/spa': {
+      id: '/account/spa'
+      path: '/spa'
+      fullPath: '/account/spa'
+      preLoaderRoute: typeof AccountSpaRouteImport
+      parentRoute: typeof AccountRoute
+    }
     '/account/room-service': {
       id: '/account/room-service'
       path: '/room-service'
@@ -2917,6 +2960,20 @@ declare module '@tanstack/react-router' {
       path: '/concierge'
       fullPath: '/account/concierge'
       preLoaderRoute: typeof AccountConciergeRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/account/coffee-shop': {
+      id: '/account/coffee-shop'
+      path: '/coffee-shop'
+      fullPath: '/account/coffee-shop'
+      preLoaderRoute: typeof AccountCoffeeShopRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/account/bar': {
+      id: '/account/bar'
+      path: '/bar'
+      fullPath: '/account/bar'
+      preLoaderRoute: typeof AccountBarRouteImport
       parentRoute: typeof AccountRoute
     }
     '/account/activate': {
@@ -3841,6 +3898,8 @@ declare module '@tanstack/react-router' {
 
 interface AccountRouteChildren {
   AccountActivateRoute: typeof AccountActivateRoute
+  AccountBarRoute: typeof AccountBarRoute
+  AccountCoffeeShopRoute: typeof AccountCoffeeShopRoute
   AccountConciergeRoute: typeof AccountConciergeRoute
   AccountConferenceRoute: typeof AccountConferenceRoute
   AccountDiningRoute: typeof AccountDiningRoute
@@ -3854,6 +3913,7 @@ interface AccountRouteChildren {
   AccountRegisterRoute: typeof AccountRegisterRoute
   AccountRoomRoute: typeof AccountRoomRoute
   AccountRoomServiceRoute: typeof AccountRoomServiceRoute
+  AccountSpaRoute: typeof AccountSpaRoute
   AccountSupportRoute: typeof AccountSupportRoute
   AccountTransportationRoute: typeof AccountTransportationRoute
   AccountIndexRoute: typeof AccountIndexRoute
@@ -3861,6 +3921,8 @@ interface AccountRouteChildren {
 
 const AccountRouteChildren: AccountRouteChildren = {
   AccountActivateRoute: AccountActivateRoute,
+  AccountBarRoute: AccountBarRoute,
+  AccountCoffeeShopRoute: AccountCoffeeShopRoute,
   AccountConciergeRoute: AccountConciergeRoute,
   AccountConferenceRoute: AccountConferenceRoute,
   AccountDiningRoute: AccountDiningRoute,
@@ -3874,6 +3936,7 @@ const AccountRouteChildren: AccountRouteChildren = {
   AccountRegisterRoute: AccountRegisterRoute,
   AccountRoomRoute: AccountRoomRoute,
   AccountRoomServiceRoute: AccountRoomServiceRoute,
+  AccountSpaRoute: AccountSpaRoute,
   AccountSupportRoute: AccountSupportRoute,
   AccountTransportationRoute: AccountTransportationRoute,
   AccountIndexRoute: AccountIndexRoute,

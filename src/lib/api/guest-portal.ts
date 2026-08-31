@@ -102,6 +102,133 @@ export function listMyLaundryRequests() {
   return api.get<LaundryRequest[]>("/guest/laundry-requests");
 }
 
+// --- Bar & Lounge (Phase 6, 2026-08-31) ---
+// Same reuse pattern as Room Service above: the backend routes
+// (createBarOrder etc.) already existed for staff, guestPortalRoutes.ts
+// just supplies them with the guest's own active room/stay. Guest-facing
+// types stay deliberately minimal (name/price/category), not the full
+// staff-side BarDrink/BarOrder shape (variants, discounts, void tracking
+// aren't guest concerns) — same convention every other section in this
+// file already follows.
+
+export interface GuestBarDrink {
+  id: string;
+  name: string;
+  description: string | null;
+  price: string;
+  isAlcoholic: boolean;
+  imageUrl: string | null;
+  category?: { id: string; name: string };
+}
+
+export interface GuestBarOrderItem {
+  id: string;
+  quantity: number;
+  unitPrice: string;
+  drink?: { id: string; name: string } | null;
+}
+
+export interface GuestBarOrder {
+  id: string;
+  status: "OPEN" | "PREPARING" | "SERVED" | "PAID" | "VOIDED" | "CANCELLED";
+  notes: string | null;
+  createdAt: string;
+  items: GuestBarOrderItem[];
+}
+
+export function listMyBarDrinks() {
+  return api.get<GuestBarDrink[]>("/guest/bar/drinks");
+}
+
+export function placeMyBarOrder(input: { items: { drinkId: string; quantity: number }[]; notes?: string }) {
+  return api.post<GuestBarOrder>("/guest/bar/orders", input);
+}
+
+export function listMyBarOrders() {
+  return api.get<GuestBarOrder[]>("/guest/bar/orders");
+}
+
+// --- Coffee Shop / Cafeteria (Phase 6, 2026-08-31) ---
+// Same reuse pattern as Bar above.
+
+export interface GuestCoffeeShopMenuItem {
+  id: string;
+  name: string;
+  description: string | null;
+  price: string;
+  imageUrl: string | null;
+  category?: { id: string; name: string };
+}
+
+export interface GuestCoffeeShopOrderItem {
+  id: string;
+  quantity: number;
+  unitPrice: string;
+  menuItem?: { id: string; name: string } | null;
+}
+
+export interface GuestCoffeeShopOrder {
+  id: string;
+  status: "OPEN" | "PREPARING" | "SERVED" | "PAID" | "VOIDED" | "CANCELLED";
+  notes: string | null;
+  createdAt: string;
+  items: GuestCoffeeShopOrderItem[];
+}
+
+export function listMyCoffeeShopMenu() {
+  return api.get<GuestCoffeeShopMenuItem[]>("/guest/coffee-shop/menu");
+}
+
+export function placeMyCoffeeShopOrder(input: { items: { menuItemId: string; quantity: number }[]; notes?: string }) {
+  return api.post<GuestCoffeeShopOrder>("/guest/coffee-shop/orders", input);
+}
+
+export function listMyCoffeeShopOrders() {
+  return api.get<GuestCoffeeShopOrder[]>("/guest/coffee-shop/orders");
+}
+
+// --- Spa & Wellness (Phase 6, 2026-08-31) ---
+// A spa booking doesn't collect payment at booking time — the guest
+// reserves a slot, pays at the spa counter/on completion — so this is a
+// booking flow (treatment + time), not a cart. No therapist picker: the
+// backend has no guest-facing GET /guest/spa/therapists route, so the
+// guest books "any therapist" (therapistId stays unset) rather than
+// choosing one.
+
+export interface GuestSpaTreatment {
+  id: string;
+  name: string;
+  description: string | null;
+  durationMinutes: number;
+  price: string;
+  imageUrl: string | null;
+  category?: { id: string; name: string };
+}
+
+export interface GuestSpaAppointment {
+  id: string;
+  startTime: string;
+  endsAt: string;
+  status: "BOOKED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+  price: string;
+  specialRequests: string | null;
+  createdAt: string;
+  treatment?: { id: string; name: string };
+  therapist?: { id: string; name: string } | null;
+}
+
+export function listMySpaTreatments() {
+  return api.get<GuestSpaTreatment[]>("/guest/spa/treatments");
+}
+
+export function bookMySpaAppointment(input: { treatmentId: string; startTime: string; specialRequests?: string }) {
+  return api.post<GuestSpaAppointment>("/guest/spa/appointments", input);
+}
+
+export function listMySpaAppointments() {
+  return api.get<GuestSpaAppointment[]>("/guest/spa/appointments");
+}
+
 // --- Conference & Events ---
 
 export interface GuestConferenceVenue {
