@@ -129,6 +129,10 @@ model Tenant {
   staffCertifications              StaffCertification[]
   staffAvailability                StaffAvailability[]
   inventoryBatches                 InventoryBatch[]
+  stockCounts                      StockCount[]
+  stockCountLines                  StockCountLine[]
+  inventoryTransfers               InventoryTransfer[]
+  equipment                        Equipment[]
   laundryServiceCategories         LaundryServiceCategory[]
   laundryServices                  LaundryService[]
   poolAreas                        PoolArea[]
@@ -470,6 +474,9 @@ model Staff {
   lostFoundItemsReported       LostFoundItem[]          @relation("LostFoundReporterStaff")
   lostFoundItemsResolved       LostFoundItem[]          @relation("LostFoundResolverStaff")
   inventoryMovementsRecorded   InventoryMovement[]
+  stockCountsCounted           StockCount[]
+  inventoryTransfersRequested  InventoryTransfer[]         @relation("InventoryTransferRequestedBy")
+  inventoryTransfersResponded  InventoryTransfer[]         @relation("InventoryTransferRespondedBy")
 
   skills         StaffSkill[]
   certifications StaffCertification[]
@@ -702,6 +709,9 @@ model Property {
   roomTypes                   RoomType[]
   rooms                       Room[]
   workAssignments             WorkAssignment[]
+  stockCounts                 StockCount[]
+  inventoryTransfers          InventoryTransfer[]
+  equipment                   Equipment[]
   reservations                Reservation[]
   menuCategories              MenuCategory[]
   menuItems                   MenuItem[]
@@ -2338,6 +2348,9 @@ model InventoryItem {
   spaRetailSales         SpaRetailSale[]
   gymRetailSales         GymRetailSale[]
   purchaseOrders         PurchaseOrder[]
+  stockCountLines        StockCountLine[]
+  transfersAsSource      InventoryTransfer[]              @relation("InventoryTransferSourceItem")
+  transfersAsDestination InventoryTransfer[]              @relation("InventoryTransferDestItem")
 
   @@index([tenantId])
   // Phase 4 (inventory depth, 2026-08-31) — duplicate-prevention (the
@@ -2424,6 +2437,154 @@ model InventoryMovement {
 
   @@index([tenantId, itemId])
   @@map("inventory_movements")
+}
+
+// Phase 5 (inventory: stock counts, transfers, equipment, 2026-08-31) —
+// a structured stocktake: "count everything and compare expected vs
+// actual" (the brief's own ask), distinct from the pre-existing manual
+// `adjustStock` one-off correction. startStockCount snapshots every
+// matching InventoryItem's currentQuantity as one StockCountLine's
+// expectedQuantity; completing the count writes a real STOCK_COUNT
+// InventoryMovement for every line whose actual differs from expected,
+// through the same recordMovement choke point every other mutation uses
+// — a stocktake is not a second, parallel way to change stock.
+enum StockCountStatus {
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model StockCount {
+  id               String           @id @default(cuid())
+  tenantId         String
+  propertyId       String
+  businessUnitId   String?
+  status           StockCountStatus @default(IN_PROGRESS)
+  countedByStaffId String?
+  notes            String?
+  startedAt        DateTime         @default(now())
+  completedAt      DateTime?
+  createdAt        DateTime         @default(now())
+
+  tenant    Tenant           @relation(fields: [tenantId], references: [id])
+  property  Property         @relation(fields: [propertyId], references: [id])
+  countedBy Staff?           @relation(fields: [countedByStaffId], references: [id])
+  lines     StockCountLine[]
+
+  @@index([tenantId, propertyId, businessUnitId])
+  @@map("stock_counts")
+}
+
+// One row per item included in a count. expectedQuantity is a snapshot
+// taken the moment the count started (not re-read later — the whole
+// point is comparing against what the system believed at count time,
+// not a moving target). variance is stored, not just derivable, so a
+// completed count's own history reads correctly even after the
+// underlying item's currentQuantity has moved on. Requiring
+// varianceReason above a threshold is enforced at the service layer
+// (see stockCountService.ts), not the schema — the threshold itself is
+// a product judgment call, not a data-shape one.
+model StockCountLine {
+  id               String    @id @default(cuid())
+  tenantId         String
+  stockCountId     String
+  itemId           String
+  expectedQuantity Decimal   @db.Decimal(10, 2)
+  actualQuantity   Decimal?  @db.Decimal(10, 2)
+  variance         Decimal?  @db.Decimal(10, 2)
+  varianceReason   String?
+  createdAt        DateTime  @default(now())
+
+  tenant     Tenant        @relation(fields: [tenantId], references: [id])
+  stockCount StockCount    @relation(fields: [stockCountId], references: [id])
+  item       InventoryItem @relation(fields: [itemId], references: [id])
+
+  @@unique([stockCountId, itemId])
+  @@map("stock_count_lines")
+}
+
+// Phase 5 (inventory: stock counts, transfers, equipment, 2026-08-31) —
+// the brief's cross-Business-Unit example verbatim: "Bar: request 20
+// chicken wings from Restaurant → Restaurant accepts → Restaurant
+// issues → Bar receives," recorded on both sides, no silent movement.
+// `item` is the InventoryItem as it exists in fromBusinessUnitId (the
+// unit giving stock); `toItem` is filled in only once the receiving
+// side actually receives it — deliberately not required up front, since
+// the destination Business Unit may not have a matching InventoryItem
+// row yet at request time (see requestTransfer's own comment).
+enum InventoryTransferStatus {
+  REQUESTED
+  ACCEPTED
+  REJECTED
+  ISSUED
+  RECEIVED
+  CANCELLED
+}
+
+model InventoryTransfer {
+  id                 String                   @id @default(cuid())
+  tenantId           String
+  propertyId         String
+  fromBusinessUnitId String
+  toBusinessUnitId   String
+  itemId             String
+  toItemId           String?
+  quantity           Decimal                  @db.Decimal(10, 2)
+  status             InventoryTransferStatus  @default(REQUESTED)
+  requestedByStaffId String?
+  respondedByStaffId String?
+  notes              String?
+  respondedAt        DateTime?
+  issuedAt           DateTime?
+  receivedAt         DateTime?
+  createdAt          DateTime                 @default(now())
+
+  tenant      Tenant         @relation(fields: [tenantId], references: [id])
+  property    Property       @relation(fields: [propertyId], references: [id])
+  item        InventoryItem  @relation("InventoryTransferSourceItem", fields: [itemId], references: [id])
+  toItem      InventoryItem? @relation("InventoryTransferDestItem", fields: [toItemId], references: [id])
+  requestedBy Staff?         @relation("InventoryTransferRequestedBy", fields: [requestedByStaffId], references: [id])
+  respondedBy Staff?         @relation("InventoryTransferRespondedBy", fields: [respondedByStaffId], references: [id])
+
+  @@index([tenantId, propertyId])
+  @@map("inventory_transfers")
+}
+
+// Phase 5 (inventory: stock counts, transfers, equipment, 2026-08-31) —
+// a distinct non-consumable register (the brief's own "an asset like a
+// projector should not be treated like a bottle of water"), not
+// conflated with InventoryItem/InventoryMovement's consumable-stock
+// ledger. Deliberately simple: a register with a status, not a full
+// depreciation/maintenance-history system — MaintenanceTask (already
+// tenant-wide) is still where an actual repair on a piece of equipment
+// gets logged, this just tracks the equipment's own existence and
+// current condition.
+enum EquipmentStatus {
+  OPERATIONAL
+  UNDER_MAINTENANCE
+  OUT_OF_SERVICE
+  RETIRED
+}
+
+model Equipment {
+  id             String          @id @default(cuid())
+  tenantId       String
+  propertyId     String
+  businessUnitId String?
+  name           String
+  category       String?
+  serialNumber   String?
+  purchaseDate   DateTime?
+  purchaseCost   Decimal?        @db.Decimal(10, 2)
+  status         EquipmentStatus @default(OPERATIONAL)
+  notes          String?
+  createdAt      DateTime        @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@index([tenantId, propertyId, businessUnitId])
+  @@map("equipment")
 }
 
 // --- Staff scheduling ---

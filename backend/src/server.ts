@@ -31,6 +31,9 @@ import maintenanceRoutes from "./modules/maintenance/maintenanceRoutes.js";
 import guestRequestsRoutes from "./modules/guestRequests/guestRequestsRoutes.js";
 import lostFoundRoutes from "./modules/lostFound/lostFoundRoutes.js";
 import inventoryRoutes from "./modules/inventory/inventoryRoutes.js";
+import stockCountRoutes from "./modules/stockCounts/stockCountRoutes.js";
+import inventoryTransferRoutes from "./modules/inventoryTransfers/inventoryTransferRoutes.js";
+import equipmentRoutes from "./modules/equipment/equipmentRoutes.js";
 import pricingRoutes from "./modules/pricing/pricingRoutes.js";
 import recipeRoutes from "./modules/restaurant/recipeRoutes.js";
 import staffRoutes from "./modules/staff/staffRoutes.js";
@@ -161,6 +164,9 @@ async function main() {
   app.use(guestRequestsRoutes);
   app.use(lostFoundRoutes);
   app.use(inventoryRoutes);
+  app.use(stockCountRoutes);
+  app.use(inventoryTransferRoutes);
+  app.use(equipmentRoutes);
   // Platform-level, ungated by any single Business Unit — see
   // pricingRoutes.ts's own header comment for why (ItemVariant/Combo are
   // generic, polymorphic tables any BU's catalog can adopt; each route
