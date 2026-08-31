@@ -52,6 +52,15 @@ export async function deleteProperty(tenantId: string, propertyId: string) {
 
     // Nothing but setup/config data exists at this point — safe to remove
     // in dependency order (children before the rows they reference).
+    //
+    // businessUnitInstallation has a required FK to Property with the
+    // Prisma-default ON DELETE RESTRICT (see the
+    // 20260818090000_property_and_installation_scoping migration) — any
+    // branch with a Business Unit ever activated on it (not "real
+    // history," just config, same category as room/roomType below) blocks
+    // property.delete() outright with a raw FK violation unless its
+    // installation rows are cleared first.
+    await tx.businessUnitInstallation.deleteMany({ where: { propertyId } });
     await tx.channel.deleteMany({ where: { room: { propertyId } } });
     await tx.menuItemOption.deleteMany({ where: { group: { menuItem: { propertyId } } } });
     await tx.menuItemOptionGroup.deleteMany({ where: { menuItem: { propertyId } } });

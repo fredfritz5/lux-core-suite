@@ -1,14 +1,10 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Lock, Plus, Sparkles, Trash2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { PageHeader } from "@/components/shared/PageHeader";
-import { MediaUploader } from "@/components/ops/MediaUploader";
-import { RoomTypeFormDialog } from "@/components/rooms/RoomTypeFormDialog";
-import { RoomFormDialog } from "@/components/rooms/RoomFormDialog";
-import { BulkCreateRoomsDialog } from "@/components/rooms/BulkCreateRoomsDialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,22 +17,13 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useRequireAuth } from "@/hooks/use-auth";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import { ApiError } from "@/lib/api/client";
-import {
-  createProperty,
-  deleteProperty,
-  deleteRoom,
-  listProperties,
-  listRoomTypes,
-  listRooms,
-  updateProperty,
-} from "@/lib/api/tenants";
+import { createProperty, deleteProperty, listProperties, updateProperty } from "@/lib/api/tenants";
 import { getBusinessUnitCatalog, getMyBusinessUnits, installBusinessUnit, type BusinessUnitSummary } from "@/lib/api/businessUnits";
 import { getMySubscription } from "@/lib/api/subscriptions";
 import { bucketBusinessUnits } from "@/lib/business-unit-buckets";
 import type { Property } from "@/lib/api/types";
-import { currency } from "@/lib/format";
-import { ROOM_CATEGORY_LABELS } from "@/lib/room-taxonomy";
 import { useNavForRole } from "@/lib/role-nav";
 
 export const Route = createFileRoute("/dashboard/properties")({
@@ -235,6 +222,7 @@ function PropertyCard({
   const propertyId = property.id;
   const propertyName = property.name;
   const queryClient = useQueryClient();
+  const { setSelectedPropertyId } = usePropertyContext();
 
   // This branch's OWN installs — replaces the old tenant-wide
   // accommodationActive that was (incorrectly) shared across every card;
@@ -243,21 +231,6 @@ function PropertyCard({
   const activeUnits = useQuery({ queryKey: ["my-business-units", propertyId], queryFn: () => getMyBusinessUnits(propertyId) });
   const accommodationActive = (activeUnits.data ?? []).some((u) => u.id === "accommodation");
 
-  // Only fetch room types/rooms when Accommodation is actually installed —
-  // querying otherwise would just 403, since Room/RoomType CRUD stayed
-  // gated behind Accommodation (see accommodationPropertyRoutes.ts) while
-  // Property itself became platform-level.
-  const roomTypes = useQuery({
-    queryKey: ["room-types", propertyId],
-    queryFn: () => listRoomTypes(propertyId),
-    enabled: accommodationActive,
-  });
-  const rooms = useQuery({
-    queryKey: ["rooms", propertyId],
-    queryFn: () => listRooms(propertyId),
-    enabled: accommodationActive,
-  });
-
   const toggleStatus = useMutation({
     mutationFn: () => updateProperty(propertyId, { status: property.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" }),
     onSuccess: () => {
@@ -265,15 +238,6 @@ function PropertyCard({
       queryClient.invalidateQueries({ queryKey: ["properties"] });
     },
     onError: () => toast.error("Could not update the property's status."),
-  });
-
-  const deleteRoomMut = useMutation({
-    mutationFn: (roomId: string) => deleteRoom(roomId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["rooms", propertyId] });
-      toast.success("Room removed");
-    },
-    onError: (error: unknown) => toast.error(error instanceof ApiError ? error.message : "Could not remove the room."),
   });
 
   return (
@@ -301,112 +265,16 @@ function PropertyCard({
       )}
       <BranchBusinessUnits propertyId={propertyId} catalog={catalog} entitledIds={entitledIds} />
       {!accommodationActive ? (
-        <p className="p-6 text-sm text-subtle">
-          Enable Accommodation to manage room types and rooms for this property.
-        </p>
+        <p className="p-6 text-sm text-subtle">Enable Accommodation to manage room types and rooms for this branch.</p>
       ) : (
-        <div className="p-6 grid gap-8 md:grid-cols-2">
-          <div>
-            <div className="flex items-center justify-between">
-              <div className="eyebrow">Room types</div>
-              <RoomTypeFormDialog
-                propertyId={propertyId}
-                trigger={
-                  <button type="button" className="btn-ghost text-xs">
-                    <Plus className="h-3.5 w-3.5" /> New room type
-                  </button>
-                }
-              />
-            </div>
-            <ul className="mt-4 space-y-4">
-              {(roomTypes.data ?? []).map((rt) => (
-                <li key={rt.id} className="border-b border-hairline pb-4">
-                  <div className="flex justify-between items-start text-sm gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium">{rt.name}</span>
-                        <span className="text-[10px] uppercase tracking-wide text-subtle border border-hairline px-1.5 py-0.5">
-                          {ROOM_CATEGORY_LABELS[rt.category]}
-                        </span>
-                        {!rt.visibility && (
-                          <span className="text-[10px] uppercase tracking-wide text-subtle">Hidden</span>
-                        )}
-                      </div>
-                      <div className="text-xs text-subtle mt-1">
-                        {rt.maxOccupancy ? `Sleeps ${rt.maxOccupancy} · ` : ""}
-                        {rt.amenities.length} amenities
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-subtle">{currency(rt.basePrice)} / night</span>
-                      <RoomTypeFormDialog
-                        propertyId={propertyId}
-                        existing={rt}
-                        trigger={<button className="text-xs text-subtle hover:text-foreground underline">Edit</button>}
-                      />
-                    </div>
-                  </div>
-                  <div className="mt-2">
-                    <MediaUploader category="ROOM" linkedToId={rt.id} label="Photos" />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between">
-              <div className="eyebrow">Rooms</div>
-              <div className="flex items-center gap-2">
-                <RoomFormDialog
-                  propertyId={propertyId}
-                  roomTypes={roomTypes.data ?? []}
-                  trigger={
-                    <button type="button" className="btn-ghost text-xs" disabled={(roomTypes.data ?? []).length === 0}>
-                      <Plus className="h-3.5 w-3.5" /> New room
-                    </button>
-                  }
-                />
-                <BulkCreateRoomsDialog
-                  propertyId={propertyId}
-                  roomTypes={roomTypes.data ?? []}
-                  trigger={
-                    <button type="button" className="btn-ghost text-xs">
-                      <Plus className="h-3.5 w-3.5" /> Bulk create
-                    </button>
-                  }
-                />
-              </div>
-            </div>
-            <ul className="mt-4 flex flex-wrap gap-2">
-              {(rooms.data ?? []).map((r) => (
-                <li key={r.id} className="flex items-center gap-1.5 border border-hairline pl-3 pr-1.5 py-1 text-sm">
-                  {r.label}
-                  <RoomFormDialog
-                    propertyId={propertyId}
-                    roomTypes={roomTypes.data ?? []}
-                    existing={r}
-                    trigger={
-                      <button type="button" className="px-1 text-[11px] text-subtle underline hover:text-foreground" title="Edit room">
-                        Edit
-                      </button>
-                    }
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (confirm(`Remove room ${r.label}?`)) deleteRoomMut.mutate(r.id);
-                    }}
-                    className="px-1 text-subtle hover:text-destructive"
-                    title="Remove room"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {(rooms.data ?? []).length === 0 && <p className="mt-4 text-xs text-subtle">No rooms yet — add one above or bulk-create several at once.</p>}
-          </div>
+        <div className="px-6 pb-6">
+          <Link
+            to="/dashboard/rooms"
+            onClick={() => setSelectedPropertyId(propertyId)}
+            className="btn-ghost text-xs"
+          >
+            Manage room types &amp; rooms for {propertyName} →
+          </Link>
         </div>
       )}
     </Panel>
