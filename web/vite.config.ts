@@ -6,7 +6,17 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
+// VITE_BASE_PATH: unset by default (real deployments own their whole
+// domain, served from "/"). Only ever set explicitly, for a temporary
+// side-by-side preview under a sub-path of an already-live domain — see
+// src/router.tsx's matching basepath. Must be exported into the shell
+// before building (this file runs in plain Node, not through Vite's own
+// .env loading), same as every other env var this project's deploy steps
+// already export explicitly rather than rely on ambient dotenv loading.
+const basePath = process.env.VITE_BASE_PATH;
+
 export default defineConfig({
+  ...(basePath ? { vite: { base: basePath } } : {}),
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
