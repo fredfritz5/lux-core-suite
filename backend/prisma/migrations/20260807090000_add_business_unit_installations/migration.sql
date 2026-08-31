@@ -33,7 +33,26 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON "business_unit_installations" TO app_use
 -- before); it just makes that fact a real, queryable record instead of
 -- an unstated assumption. New tenants from here on get seeded by
 -- application code at signup instead (see businessUnitService.ts).
-INSERT INTO "business_unit_installations" ("id", "tenantId", "businessUnitId", "enabled", "installedAt")
-SELECT md5(random()::text || clock_timestamp()::text || t.id), t.id, 'accommodation', true, now()
-FROM "tenants" t
-ON CONFLICT ("tenantId", "businessUnitId") DO NOTHING;
+--
+-- Deployment gap-closure — the row-level security policy just created
+-- above requires app.current_tenant_id to already equal the row's own
+-- tenantId, which a plain migration connection never sets (that's a
+-- withTenant()-only thing, and this is raw SQL, not the app). A single
+-- bulk INSERT across every tenant at once only ever "worked" by
+-- coincidence, on a database with zero existing tenants to backfill in
+-- the first place — running this against a real database with real
+-- tenants surfaced the actual gap. Fixed with a per-tenant loop that
+-- sets the session's tenant context to each tenant's own id immediately
+-- before inserting that tenant's own row, satisfying the policy exactly
+-- the same way the app's own withTenant() wrapper does at runtime.
+DO $$
+DECLARE
+  t RECORD;
+BEGIN
+  FOR t IN SELECT id FROM "tenants" LOOP
+    PERFORM set_config('app.current_tenant_id', t.id, true);
+    INSERT INTO "business_unit_installations" ("id", "tenantId", "businessUnitId", "enabled", "installedAt")
+    VALUES (md5(random()::text || clock_timestamp()::text || t.id), t.id, 'accommodation', true, now())
+    ON CONFLICT ("tenantId", "businessUnitId") DO NOTHING;
+  END LOOP;
+END $$;
