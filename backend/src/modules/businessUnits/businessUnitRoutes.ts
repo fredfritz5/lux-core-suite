@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
-import { resolvePropertyContext, PropertyNotFoundError } from "../../shared/http/propertyContext.js";
+import { attachPropertyContext } from "../../shared/http/propertyContext.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import {
@@ -18,8 +18,6 @@ import {
 import { isBusinessUnitEntitled, getSubscription } from "../subscriptions/subscriptionService.js";
 
 const router = Router();
-
-const propertyIdQuerySchema = z.object({ propertyId: z.string().min(1).optional() });
 
 // The full registry — every unit that exists in code, regardless of any
 // tenant's install state. Static, platform-wide metadata (no tenant
@@ -46,34 +44,27 @@ router.get(
 // showing a nav link to it. Any signed-in staff member can call this about
 // their own organization, same bar as GET /my-permissions.
 //
-// ?propertyId= is the Current Property Context (Phase C) — resolved
-// through resolvePropertyContext so a signed-in user can never pull
-// another tenant's property's install list by guessing an id; an unowned
-// id 404s rather than silently falling back to "all properties."
+// ?propertyId= is the Current Property Context (Phase C), resolved through
+// attachPropertyContext — which, beyond confirming the property belongs to
+// the caller's own tenant, is also the branch-isolation enforcement point
+// (see that function's own comment): a branch-restricted staff member
+// whose ?propertyId= disagrees with their own assignment is rejected
+// outright (403), not silently served the other branch's install list.
+// EPIC1 gap-closure (2026-09-01) — this route predated that branch-
+// isolation fix and was never updated to use it, so it was still only
+// checking tenant ownership via the older, narrower resolvePropertyContext
+// — found via live testing (a branch-restricted staff account could
+// successfully request a *different* branch's active Business Units by
+// passing its id directly).
 router.get(
   "/my-business-units",
   requireAuth,
+  attachPropertyContext,
   asyncHandler(async (req, res) => {
-    const parsedQuery = propertyIdQuerySchema.safeParse(req.query);
-    if (!parsedQuery.success) {
-      res.status(400).json({ error: parsedQuery.error.flatten() });
-      return;
-    }
-    try {
-      const propertyId = await resolvePropertyContext(req.auth!.tenantId, parsedQuery.data.propertyId);
-      const units = await listActiveForNav(req.auth!.tenantId, propertyId);
-      res.json(units.map(({ routers: _routers, ...metadata }) => metadata));
-    } catch (error) {
-      if (error instanceof PropertyNotFoundError) {
-        res.status(404).json({ error: "Property not found" });
-        return;
-      }
-      throw error;
-    }
+    const units = await listActiveForNav(req.auth!.tenantId, req.propertyContext?.propertyId);
+    res.json(units.map(({ routers: _routers, ...metadata }) => metadata));
   }),
 );
-
-const installSchema = z.object({ propertyId: z.string().min(1).optional() });
 
 // Owner-facing activation — until Phase C this called installUnit with NO
 // entitlement check at all, so any Owner with business_units_manage could
@@ -82,22 +73,19 @@ const installSchema = z.object({ propertyId: z.string().min(1).optional() });
 // "entitlement is enforced server-side, never trust the frontend" design).
 // Fixed here: not entitled -> 403 upgrade_required, never reaches
 // installUnit. propertyId, when given, installs scoped to exactly that
-// property (validated via resolvePropertyContext, same as the nav route
-// above) rather than tenant-wide.
+// property (validated + branch-isolation-enforced via attachPropertyContext
+// — see that function's own comment, and /my-business-units above for the
+// matching 2026-09-01 gap-closure this route needed the same fix for)
+// rather than tenant-wide.
 router.post(
   "/business-units/:id/install",
   requireAuth,
+  attachPropertyContext,
   requirePermission("business_units_manage"),
   asyncHandler(async (req, res) => {
-    const parsed = installSchema.safeParse(req.body ?? {});
-    if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.flatten() });
-      return;
-    }
     const tenantId = req.auth!.tenantId;
+    const propertyId = req.propertyContext?.propertyId;
     try {
-      const propertyId = await resolvePropertyContext(tenantId, parsed.data.propertyId);
-
       const entitled = await isBusinessUnitEntitled(tenantId, req.params.id);
       if (!entitled) {
         const subscription = await getSubscription(tenantId);
@@ -114,10 +102,6 @@ router.post(
       await installUnit(tenantId, req.params.id, "ACTIVE", undefined, propertyId);
       res.status(201).json({ installed: true });
     } catch (error) {
-      if (error instanceof PropertyNotFoundError) {
-        res.status(404).json({ error: "Property not found" });
-        return;
-      }
       if (error instanceof BusinessUnitNotFoundError) {
         res.status(404).json({ error: `No business unit registered with id "${req.params.id}"` });
         return;
@@ -136,6 +120,7 @@ const setStatusSchema = z.object({ status: z.enum(["ACTIVE", "SUSPENDED", "DISAB
 router.patch(
   "/business-units/:id",
   requireAuth,
+  attachPropertyContext,
   requirePermission("business_units_manage"),
   asyncHandler(async (req, res) => {
     const parsed = setStatusSchema.safeParse(req.body);
@@ -144,14 +129,9 @@ router.patch(
       return;
     }
     try {
-      const propertyId = await resolvePropertyContext(req.auth!.tenantId, parsed.data.propertyId);
-      await setStatus(req.auth!.tenantId, req.params.id, parsed.data.status, propertyId);
+      await setStatus(req.auth!.tenantId, req.params.id, parsed.data.status, req.propertyContext?.propertyId);
       res.json({ status: parsed.data.status });
     } catch (error) {
-      if (error instanceof PropertyNotFoundError) {
-        res.status(404).json({ error: "Property not found" });
-        return;
-      }
       if (error instanceof BusinessUnitNotFoundError) {
         res.status(404).json({ error: `No business unit registered with id "${req.params.id}"` });
         return;
