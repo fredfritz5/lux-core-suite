@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
+  Bell,
   CalendarDays,
   CalendarRange,
   Car,
@@ -27,12 +28,22 @@ import { SiteShell } from "@/components/site/SiteShell";
 import roomSuite from "@/assets/room-suite.jpg";
 import { useGuestLogout, useRequireGuestAuth } from "@/hooks/use-guest-auth";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   cancelMyReservation,
   checkOutMyReservation,
   getMyGuestBusinessUnits,
   getMyReservationFolio,
+  listMyNotifications,
   listMyReservations,
   listMyTransferBookings,
+  markNotificationRead,
   payMyReservationWithMpesa,
 } from "@/lib/api/guest-portal";
 import { flattenFolioCharges } from "@/lib/api/reservations";
@@ -140,6 +151,16 @@ function GuestPage() {
     queryFn: getMyGuestBusinessUnits,
     enabled: isReady,
   });
+  const notifications = useQuery({
+    queryKey: ["guest", "notifications"],
+    queryFn: listMyNotifications,
+    enabled: isReady,
+  });
+
+  const markRead = useMutation({
+    mutationFn: (id: string) => markNotificationRead(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["guest", "notifications"] }),
+  });
 
   const cancel = useMutation({
     mutationFn: (id: string) => cancelMyReservation(id),
@@ -182,6 +203,9 @@ function GuestPage() {
     (b) => b.status !== "CANCELLED" && b.status !== "COMPLETED" && b.status !== "PAID" && new Date(b.scheduledTime) >= new Date(),
   ).length;
 
+  const notificationRows = notifications.data ?? [];
+  const unreadCount = notificationRows.filter((n) => !n.readAt).length;
+
   if (isLoading || !isReady) {
     return (
       <SiteShell>
@@ -209,9 +233,44 @@ function GuestPage() {
               {ACCESS_LEVEL_LABEL[accessLevel]}
             </div>
           </div>
-          <button onClick={() => logout.mutate()} disabled={logout.isPending} className="btn-ghost">
-            <LogOut className="h-4 w-4" /> Sign out
-          </button>
+          <div className="flex items-center gap-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="btn-ghost relative" aria-label="Notifications">
+                  <Bell className="h-4 w-4" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-[9px] font-semibold text-white">
+                      {unreadCount > 9 ? "9+" : unreadCount}
+                    </span>
+                  )}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-80">
+                <DropdownMenuLabel>Notifications</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {notificationRows.length === 0 ? (
+                  <p className="px-2 py-3 text-xs text-subtle">Nothing yet.</p>
+                ) : (
+                  notificationRows.slice(0, 10).map((n) => (
+                    <DropdownMenuItem
+                      key={n.id}
+                      onSelect={() => {
+                        if (!n.readAt) markRead.mutate(n.id);
+                      }}
+                      className={`flex-col items-start gap-0.5 whitespace-normal ${n.readAt ? "" : "bg-primary/5"}`}
+                    >
+                      <span className="text-sm font-medium">{n.title}</span>
+                      <span className="text-xs text-subtle">{n.body}</span>
+                      <span className="text-[10px] text-subtle">{formatDate(n.createdAt)}</span>
+                    </DropdownMenuItem>
+                  ))
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <button onClick={() => logout.mutate()} disabled={logout.isPending} className="btn-ghost">
+              <LogOut className="h-4 w-4" /> Sign out
+            </button>
+          </div>
         </div>
 
         {guest!.passwordIsTemporary && (

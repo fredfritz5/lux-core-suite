@@ -83,6 +83,26 @@ async function handleEvent(type: string, tenantId: string, payload: Record<strin
         type === "reservation.cancelled" ? "was cancelled" : "was marked as a no-show"
       }`,
     });
+  } else if (type === "guest_service_request.status_changed") {
+    const guestId = payload.guestId as string;
+    const propertyId = payload.propertyId as string | null;
+    const requestType = payload.requestType as string;
+    const status = payload.status as string;
+    const completed = status === "COMPLETED";
+
+    // In-app only, deliberately — no SMS/email here. Unlike a reservation
+    // confirmation, a routine "your towels are on the way" update isn't
+    // worth an outbound text; the guest sees it next time they open the
+    // portal, same as any other IN_APP notification.
+    await notifyGuest(tenantId, {
+      type,
+      title: completed ? "Request completed" : "Request cancelled",
+      body: completed
+        ? `Your request — ${requestType} — has been completed.`
+        : `Your request — ${requestType} — was cancelled. Contact the front desk if you still need this.`,
+      guestId,
+      propertyId: propertyId ?? undefined,
+    });
   }
 }
 

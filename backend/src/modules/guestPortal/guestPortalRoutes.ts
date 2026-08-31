@@ -53,6 +53,7 @@ import {
 import { toSafeGuest } from "../guests/guestService.js";
 import { initiateMpesaPayment } from "../payments/paymentService.js";
 import { listActiveForNav } from "../businessUnits/businessUnitService.js";
+import { listMyNotifications, markMyNotificationRead, NotificationNotFoundError } from "../notifications/notificationService.js";
 
 const router = Router();
 
@@ -1296,6 +1297,39 @@ router.get(
       typeof req.query.category === "string" ? (req.query.category as GuestServiceCategory) : undefined;
     const requests = await listMyGuestServiceRequests(req.guestAuth!.tenantId, req.guestAuth!.guestId, category);
     res.json(requests);
+  }),
+);
+
+// Phase 6.3 (guest-facing in-app notifications, 2026-08-31) — not gated
+// to any single Business Unit (a request completion, a future booking
+// reminder, anything notifyGuest ever writes with a guestId could show
+// up here), same reasoning as GET /guest/business-units above. No
+// requireGuestBusinessUnitActive check needed since this is purely
+// reading the guest's own already-created notification rows, not
+// touching any BU's operational data.
+router.get(
+  "/guest/notifications",
+  requireGuestAuth,
+  asyncHandler(async (req, res) => {
+    const notifications = await listMyNotifications(req.guestAuth!.tenantId, req.guestAuth!.guestId);
+    res.json(notifications);
+  }),
+);
+
+router.post(
+  "/guest/notifications/:id/read",
+  requireGuestAuth,
+  asyncHandler(async (req, res) => {
+    try {
+      await markMyNotificationRead(req.guestAuth!.tenantId, req.guestAuth!.guestId, req.params.id);
+      res.status(204).end();
+    } catch (error) {
+      if (error instanceof NotificationNotFoundError) {
+        res.status(404).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 

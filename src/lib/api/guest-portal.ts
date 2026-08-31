@@ -506,3 +506,27 @@ export function listMyServiceRequests(category?: GuestServiceCategory) {
     category ? `/guest/service-requests?category=${category}` : "/guest/service-requests",
   );
 }
+
+// --- Notifications (Phase 6.3, 2026-08-31) ---
+// The guest portal's own feed — separate from staff's IN_APP notification
+// bell, scoped to just this guest's own rows (see notificationService.ts's
+// listMyNotifications). Not tied to any single Business Unit: a completed
+// Housekeeping/Concierge request today, potentially anything else with a
+// guestId tomorrow.
+
+export interface GuestNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export function listMyNotifications() {
+  return api.get<GuestNotification[]>("/guest/notifications");
+}
+
+export function markNotificationRead(id: string) {
+  return api.post<void>(`/guest/notifications/${id}/read`);
+}
