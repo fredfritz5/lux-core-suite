@@ -128,6 +128,7 @@ model Tenant {
   staffSkills                      StaffSkill[]
   staffCertifications              StaffCertification[]
   staffAvailability                StaffAvailability[]
+  inventoryBatches                 InventoryBatch[]
   laundryServiceCategories         LaundryServiceCategory[]
   laundryServices                  LaundryService[]
   poolAreas                        PoolArea[]
@@ -468,6 +469,7 @@ model Staff {
   roomsAssigned                Room[]                   @relation("RoomAssigneeStaff")
   lostFoundItemsReported       LostFoundItem[]          @relation("LostFoundReporterStaff")
   lostFoundItemsResolved       LostFoundItem[]          @relation("LostFoundResolverStaff")
+  inventoryMovementsRecorded   InventoryMovement[]
 
   skills         StaffSkill[]
   certifications StaffCertification[]
@@ -2150,9 +2152,10 @@ model Supplier {
   businessUnitId String?
   createdAt DateTime         @default(now())
 
-  tenant         Tenant          @relation(fields: [tenantId], references: [id])
-  purchaseOrders PurchaseOrder[]
-  inventoryItems InventoryItem[]
+  tenant          Tenant           @relation(fields: [tenantId], references: [id])
+  purchaseOrders  PurchaseOrder[]
+  inventoryItems  InventoryItem[]
+  inventoryBatches InventoryBatch[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -2219,11 +2222,30 @@ enum InventoryCategory {
 // Purely categorical â€” why a movement happened â€” not sign-bearing. The
 // sign lives on InventoryMovement.quantity itself (see below), so this
 // never has to be interpreted to know which direction stock moved.
+// Phase 4 (inventory depth, 2026-08-31) — expanded from the original 4
+// (RECEIVED/CONSUMED/ADJUSTED/WASTAGE, all still exactly as they were)
+// to cover the brief's fuller stock-movement taxonomy. TRANSFER_IN/
+// TRANSFER_OUT and STOCK_COUNT are added now so the enum is ready for
+// Phase 5's cross-BU transfers and structured stocktakes, even though
+// nothing writes them yet.
 enum InventoryMovementType {
   RECEIVED
   CONSUMED
   ADJUSTED
   WASTAGE
+  PURCHASE_RETURN
+  SPOILAGE
+  EXPIRY
+  DAMAGE
+  BREAKAGE
+  COMPLIMENTARY_USE
+  TRANSFER_IN
+  TRANSFER_OUT
+  RETURN_TO_SUPPLIER
+  LOSS
+  THEFT
+  RECLASSIFICATION
+  STOCK_COUNT
 }
 
 enum InventoryDepartment {
@@ -2244,6 +2266,13 @@ enum InventoryDepartment {
   // EPIC 1 gap-closure — gym retail sales (sellGymRetailProduct), same
   // reasoning as SPA above.
   GYM
+  // Phase 4 (inventory depth, 2026-08-31) — Conference & Events, Pool &
+  // Recreation, and Transportation previously had no correct value
+  // either and fell back to OTHER, same gap as BAR/COFFEE_SHOP/SPA/GYM
+  // above before they were added.
+  CONFERENCE_EVENTS
+  POOL_RECREATION
+  TRANSPORTATION
   OTHER
 }
 
@@ -2277,12 +2306,31 @@ model InventoryItem {
   // A null value means "shared/ungrouped stock," same as before this
   // column existed.
   businessUnitId  String?
+  // Phase 4 (inventory depth, 2026-08-31) — unit-of-measure conversion,
+  // the brief's "1 carton = 24 bottles, 1 bottle = 750ml" example.
+  // Deliberately one conversion level, not a full multi-tier UoM engine:
+  // `unit` (above) stays the base unit currentQuantity is tracked in;
+  // purchaseUnit/unitsPerPurchase describe how many of that base unit
+  // one purchase-unit contains, so receiving stock in purchase-unit
+  // terms (e.g. "2 cartons") can convert to base-unit terms
+  // automatically. Both nullable — an item with no conversion set behaves
+  // exactly as before (receive/consume in `unit` directly).
+  purchaseUnit      String?
+  unitsPerPurchase  Decimal?  @db.Decimal(10, 2)
+  // Phase 4 (inventory depth, 2026-08-31) — opt-in batch/expiry tracking
+  // (the brief's own "do not force batch tracking onto things that do
+  // not need it"). When true, receiveStock additionally creates an
+  // InventoryBatch row, and consumption draws down batches FEFO (first
+  // expired, first out) instead of only touching the denormalized
+  // currentQuantity total.
+  trackBatches      Boolean   @default(false)
   createdAt       DateTime          @default(now())
 
   tenant                 Tenant                           @relation(fields: [tenantId], references: [id])
   property               Property                         @relation(fields: [propertyId], references: [id])
   supplier               Supplier?                        @relation(fields: [supplierId], references: [id])
   movements              InventoryMovement[]
+  batches                InventoryBatch[]
   recipeUses             RecipeIngredient[]
   consumptions           KitchenOrderItemConsumption[]
   barConsumptions        BarOrderItemConsumption[]
@@ -2292,7 +2340,48 @@ model InventoryItem {
   purchaseOrders         PurchaseOrder[]
 
   @@index([tenantId])
+  // Phase 4 (inventory depth, 2026-08-31) — duplicate-prevention (the
+  // brief's "Chicken Breast already exists" ask), same DB-level guard
+  // already used for Supplier.@@unique([tenantId, name]). Scoped by
+  // property + Business Unit too (unlike Supplier, InventoryItem is
+  // branch-specific) — a null businessUnitId doesn't collide in Postgres
+  // unique constraints, so pre-existing ungrouped items (created before
+  // businessUnitId existed) are exempt, same "don't retroactively force
+  // this" discipline as everywhere else in this pass. Verified against
+  // real data before adding: zero existing (propertyId, businessUnitId,
+  // name) duplicates in this database.
+  @@unique([tenantId, propertyId, businessUnitId, name])
   @@map("inventory_items")
+}
+
+// Phase 4 (inventory depth, 2026-08-31) — one row per received batch/lot
+// for an item with trackBatches = true. quantityRemaining is the same
+// "denormalized running total, kept correct in the same transaction as
+// the movement that changes it" discipline InventoryItem.currentQuantity
+// already uses — summing every batch's quantityRemaining for an item
+// should always equal that item's own currentQuantity.
+model InventoryBatch {
+  id                String    @id @default(cuid())
+  tenantId          String
+  itemId            String
+  batchNumber       String?
+  supplierId        String?
+  receivedDate      DateTime  @default(now())
+  expiryDate        DateTime?
+  quantityReceived  Decimal   @db.Decimal(10, 2)
+  quantityRemaining Decimal   @db.Decimal(10, 2)
+  createdAt         DateTime  @default(now())
+
+  tenant    Tenant              @relation(fields: [tenantId], references: [id])
+  item      InventoryItem       @relation(fields: [itemId], references: [id])
+  supplier  Supplier?           @relation(fields: [supplierId], references: [id])
+  movements InventoryMovement[]
+
+  // FEFO consumption queries this item's batches ordered by expiry —
+  // this index makes that the cheap, indexed path it needs to be given
+  // how often recipe-driven POS sales call it.
+  @@index([tenantId, itemId, expiryDate])
+  @@map("inventory_batches")
 }
 
 // An append-only ledger explaining every change to InventoryItem.
@@ -2306,16 +2395,32 @@ model InventoryMovement {
   id               String                @id @default(cuid())
   tenantId         String
   itemId           String
+  batchId          String?
   type             InventoryMovementType
   quantity         Decimal               @db.Decimal(10, 2)
+  // Phase 4 (inventory depth, 2026-08-31) — the brief's "every movement
+  // should record previous balance, new balance": previously only the
+  // signed delta was stored, so reading the ledger meant re-deriving
+  // running totals by hand. Both are computed and stored in the same
+  // recordMovement transaction that already knows them (it updates
+  // InventoryItem.currentQuantity right there), so this is a pure
+  // addition, not new logic.
+  previousQuantity Decimal?              @db.Decimal(10, 2)
+  newQuantity      Decimal?              @db.Decimal(10, 2)
   department       InventoryDepartment?
   note             String?
   recordedByUserId String?
+  // Phase 4 (inventory depth, 2026-08-31) — Staff-based attribution,
+  // same migration this session already applied to Room/LostFoundItem;
+  // recordedByUserId is left in place, deprecated, not dropped.
+  recordedByStaffId String?
   createdAt        DateTime              @default(now())
 
-  tenant     Tenant        @relation(fields: [tenantId], references: [id])
-  item       InventoryItem @relation(fields: [itemId], references: [id])
-  recordedBy User?         @relation(fields: [recordedByUserId], references: [id])
+  tenant      Tenant          @relation(fields: [tenantId], references: [id])
+  item        InventoryItem   @relation(fields: [itemId], references: [id])
+  batch       InventoryBatch? @relation(fields: [batchId], references: [id])
+  recordedBy  User?           @relation(fields: [recordedByUserId], references: [id])
+  recordedByStaff Staff?      @relation(fields: [recordedByStaffId], references: [id])
 
   @@index([tenantId, itemId])
   @@map("inventory_movements")

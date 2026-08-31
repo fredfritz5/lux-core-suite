@@ -4,6 +4,8 @@ import { InventoryCategory, InventoryDepartment } from "@prisma/client";
 import {
   listInventoryItems,
   createInventoryItem,
+  findSimilarInventoryItems,
+  DuplicateInventoryItemError,
   listInventoryMovements,
   listInventoryMovementsForBusinessUnit,
   receiveStock,
@@ -15,6 +17,7 @@ import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
+import { resolveStaffIdForUser } from "../staff/staffService.js";
 import { Prisma } from "@prisma/client";
 
 const router = Router();
@@ -60,6 +63,25 @@ router.get(
   }),
 );
 
+// Phase 4 gap-closure — "this might already exist" lookup, meant to be
+// called from the New Item form as the user types (a name + optional
+// businessUnitId), before they even submit.
+router.get(
+  "/inventory-items/similar",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("inventory_manage"),
+  asyncHandler(async (req, res) => {
+    const name = typeof req.query.name === "string" ? req.query.name : "";
+    const businessUnitId = typeof req.query.businessUnitId === "string" ? req.query.businessUnitId : undefined;
+    if (!name.trim() || !req.propertyContext?.propertyId) {
+      res.json([]);
+      return;
+    }
+    res.json(await findSimilarInventoryItems(req.auth!.tenantId, req.propertyContext.propertyId, businessUnitId, name));
+  }),
+);
+
 const createSchema = z.object({
   propertyId: z.string(),
   name: z.string().min(1),
@@ -69,6 +91,9 @@ const createSchema = z.object({
   reorderQuantity: z.coerce.number().nonnegative().optional(),
   supplierId: z.string().optional(),
   businessUnitId: z.string().optional(),
+  purchaseUnit: z.string().optional(),
+  unitsPerPurchase: z.coerce.number().positive().optional(),
+  trackBatches: z.boolean().optional(),
 });
 
 // Creating an item (and setting its par level) is a stocking decision —
@@ -85,8 +110,16 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const item = await createInventoryItem(req.auth!.tenantId, parsed.data);
-    res.status(201).json(item);
+    try {
+      const item = await createInventoryItem(req.auth!.tenantId, parsed.data);
+      res.status(201).json(item);
+    } catch (error) {
+      if (error instanceof DuplicateInventoryItemError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -112,23 +145,32 @@ router.get(
 const quantitySchema = z.object({ quantity: z.coerce.number().positive(), note: z.string().optional() });
 
 // Receiving a supplier delivery is a management action — it's the
-// counterpart to Suppliers' own mark-received step.
+// counterpart to Suppliers' own mark-received step. batchNumber/
+// expiryDate are only meaningful for an item with trackBatches = true —
+// recordMovement itself is the one place that decides whether to act on
+// them, this route just passes whatever was given through.
+const receiveSchema = quantitySchema.extend({
+  batchNumber: z.string().optional(),
+  expiryDate: z.coerce.date().optional(),
+});
+
 router.post(
   "/inventory-items/:id/receive",
   requireAuth,
   attachPropertyContext,
   requirePermission("inventory_manage"),
   asyncHandler(async (req, res) => {
-    const parsed = quantitySchema.safeParse(req.body);
+    const parsed = receiveSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
     try {
+      const recordedByStaffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
       const item = await receiveStock(
         req.auth!.tenantId,
         req.params.id,
-        { ...parsed.data, recordedByUserId: req.auth!.userId },
+        { ...parsed.data, recordedByUserId: req.auth!.userId, recordedByStaffId },
         req.propertyContext?.propertyId,
       );
       res.json(item);
@@ -156,10 +198,11 @@ router.post(
       return;
     }
     try {
+      const recordedByStaffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
       const item = await recordConsumption(
         req.auth!.tenantId,
         req.params.id,
-        { ...parsed.data, recordedByUserId: req.auth!.userId },
+        { ...parsed.data, recordedByUserId: req.auth!.userId, recordedByStaffId },
         req.propertyContext?.propertyId,
       );
       res.json(item);
@@ -185,10 +228,11 @@ router.post(
       return;
     }
     try {
+      const recordedByStaffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
       const item = await recordWastage(
         req.auth!.tenantId,
         req.params.id,
-        { ...parsed.data, recordedByUserId: req.auth!.userId },
+        { ...parsed.data, recordedByUserId: req.auth!.userId, recordedByStaffId },
         req.propertyContext?.propertyId,
       );
       res.json(item);
@@ -215,10 +259,11 @@ router.post(
       return;
     }
     try {
+      const recordedByStaffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
       const item = await adjustStock(
         req.auth!.tenantId,
         req.params.id,
-        { ...parsed.data, recordedByUserId: req.auth!.userId },
+        { ...parsed.data, recordedByUserId: req.auth!.userId, recordedByStaffId },
         req.propertyContext?.propertyId,
       );
       res.json(item);

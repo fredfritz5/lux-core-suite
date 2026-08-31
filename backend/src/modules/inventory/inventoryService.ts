@@ -16,6 +16,33 @@ export async function listInventoryItems(
   );
 }
 
+// Phase 4 gap-closure — the "this might already exist" check the brief
+// asks for, surfaced before a create attempt rather than only after a
+// 409 (a cheap `contains`-style prefix/substring scan across this
+// property+Business Unit's own items — not a fuzzy-match engine, just
+// enough to catch "Chicken Breast" vs. someone about to type "chicken
+// breast 2").
+export async function findSimilarInventoryItems(
+  tenantId: string,
+  propertyId: string,
+  businessUnitId: string | undefined,
+  name: string,
+) {
+  return withTenant(tenantId, (tx) =>
+    tx.inventoryItem.findMany({
+      where: { propertyId, businessUnitId, name: { contains: name, mode: "insensitive" } },
+      select: { id: true, name: true, category: true, unit: true, currentQuantity: true, supplier: { select: { name: true } } },
+      take: 5,
+    }),
+  );
+}
+
+export class DuplicateInventoryItemError extends Error {
+  constructor(name: string) {
+    super(`"${name}" already exists for this Business Unit.`);
+  }
+}
+
 export async function createInventoryItem(
   tenantId: string,
   input: {
@@ -27,9 +54,19 @@ export async function createInventoryItem(
     reorderQuantity?: number;
     supplierId?: string;
     businessUnitId?: string;
+    purchaseUnit?: string;
+    unitsPerPurchase?: number;
+    trackBatches?: boolean;
   },
 ) {
-  return withTenant(tenantId, (tx) => tx.inventoryItem.create({ data: { tenantId, ...input } }));
+  try {
+    return await withTenant(tenantId, (tx) => tx.inventoryItem.create({ data: { tenantId, ...input } }));
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      throw new DuplicateInventoryItemError(input.name);
+    }
+    throw error;
+  }
 }
 
 export async function listInventoryMovements(tenantId: string, itemId: string, contextPropertyId?: string) {
@@ -38,7 +75,7 @@ export async function listInventoryMovements(tenantId: string, itemId: string, c
     assertPropertyContextMatch(item.propertyId, contextPropertyId);
     return tx.inventoryMovement.findMany({
       where: { itemId },
-      include: { recordedBy: { select: { id: true, email: true } } },
+      include: { recordedBy: { select: { id: true, email: true } }, recordedByStaff: { select: { id: true, fullName: true } }, batch: true },
       orderBy: { createdAt: "desc" },
     });
   });
@@ -58,11 +95,43 @@ export async function listInventoryMovementsForBusinessUnit(
       where: {
         item: { businessUnitId: filters.businessUnitId, propertyId: filters.propertyId },
       },
-      include: { recordedBy: { select: { id: true, email: true } }, item: { select: { id: true, name: true, unit: true } } },
+      include: {
+        recordedBy: { select: { id: true, email: true } },
+        recordedByStaff: { select: { id: true, fullName: true } },
+        item: { select: { id: true, name: true, unit: true } },
+      },
       orderBy: { createdAt: "desc" },
       take: 200,
     }),
   );
+}
+
+// FEFO (first expired, first out) drawdown across an item's open batches
+// — greedily deducts `quantity` starting from the earliest expiryDate
+// (nulls-last, since an unknown expiry shouldn't jump the queue ahead of
+// a batch with a real date). Returns the single batch id touched when
+// exactly one batch covered the whole deduction (so the movement row can
+// link to it directly), or undefined when it split across several (or
+// none had enough stock — deliberately not clamped, same "negative is a
+// real signal" philosophy recordMovement already documents below).
+async function drawDownBatchesFefo(tx: Prisma.TransactionClient, itemId: string, quantity: number): Promise<string | undefined> {
+  const batches = await tx.inventoryBatch.findMany({
+    where: { itemId, quantityRemaining: { gt: 0 } },
+    orderBy: [{ expiryDate: { sort: "asc", nulls: "last" } }, { receivedDate: "asc" }],
+  });
+
+  let remaining = quantity;
+  const touched: string[] = [];
+  for (const batch of batches) {
+    if (remaining <= 0) break;
+    const take = Math.min(remaining, Number(batch.quantityRemaining));
+    if (take <= 0) continue;
+    await tx.inventoryBatch.update({ where: { id: batch.id }, data: { quantityRemaining: { decrement: take } } });
+    touched.push(batch.id);
+    remaining -= take;
+  }
+
+  return touched.length === 1 ? touched[0] : undefined;
 }
 
 // The one place currentQuantity ever changes — every mutation below goes
@@ -81,7 +150,15 @@ export async function recordMovement(
   itemId: string,
   type: InventoryMovementType,
   signedQuantity: number,
-  extra: { department?: InventoryDepartment; note?: string; recordedByUserId?: string } = {},
+  extra: {
+    department?: InventoryDepartment;
+    note?: string;
+    recordedByUserId?: string;
+    recordedByStaffId?: string;
+    batchNumber?: string;
+    expiryDate?: Date;
+    supplierId?: string;
+  } = {},
   contextPropertyId?: string,
 ) {
   const before = await tx.inventoryItem.findUniqueOrThrow({ where: { id: itemId } });
@@ -91,8 +168,47 @@ export async function recordMovement(
     where: { id: itemId },
     data: { currentQuantity: { increment: signedQuantity } },
   });
+
+  // Phase 4 (inventory depth, 2026-08-31) — opt-in batch bookkeeping.
+  // RECEIVED (positive) opens a new batch; a negative movement (CONSUMED/
+  // WASTAGE/etc.) draws down existing batches FEFO. Movements that don't
+  // touch a physical unit of stock the guest/staff can point at (a pure
+  // ADJUSTED count correction, for instance) don't try to attribute to a
+  // batch at all — only RECEIVED and negative movements do.
+  let batchId: string | undefined;
+  if (before.trackBatches) {
+    if (type === "RECEIVED" && signedQuantity > 0) {
+      const batch = await tx.inventoryBatch.create({
+        data: {
+          tenantId,
+          itemId,
+          batchNumber: extra.batchNumber,
+          supplierId: extra.supplierId ?? before.supplierId ?? undefined,
+          expiryDate: extra.expiryDate,
+          quantityReceived: signedQuantity,
+          quantityRemaining: signedQuantity,
+        },
+      });
+      batchId = batch.id;
+    } else if (signedQuantity < 0) {
+      batchId = await drawDownBatchesFefo(tx, itemId, Math.abs(signedQuantity));
+    }
+  }
+
   await tx.inventoryMovement.create({
-    data: { tenantId, itemId, type, quantity: signedQuantity, ...extra },
+    data: {
+      tenantId,
+      itemId,
+      type,
+      quantity: signedQuantity,
+      previousQuantity: before.currentQuantity,
+      newQuantity: item.currentQuantity,
+      department: extra.department,
+      note: extra.note,
+      recordedByUserId: extra.recordedByUserId,
+      recordedByStaffId: extra.recordedByStaffId,
+      batchId,
+    },
   });
 
   // Fires once, on the crossing from above-par to at-or-below-par — not on
@@ -118,7 +234,7 @@ export async function recordMovement(
 export async function receiveStock(
   tenantId: string,
   itemId: string,
-  input: { quantity: number; note?: string; recordedByUserId?: string },
+  input: { quantity: number; note?: string; recordedByUserId?: string; recordedByStaffId?: string; batchNumber?: string; expiryDate?: Date },
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, (tx) =>
@@ -128,7 +244,13 @@ export async function receiveStock(
       itemId,
       "RECEIVED",
       Math.abs(input.quantity),
-      { note: input.note, recordedByUserId: input.recordedByUserId },
+      {
+        note: input.note,
+        recordedByUserId: input.recordedByUserId,
+        recordedByStaffId: input.recordedByStaffId,
+        batchNumber: input.batchNumber,
+        expiryDate: input.expiryDate,
+      },
       contextPropertyId,
     ),
   );
@@ -143,7 +265,7 @@ export async function receiveStock(
 export async function recordConsumption(
   tenantId: string,
   itemId: string,
-  input: { quantity: number; department?: InventoryDepartment; note?: string; recordedByUserId?: string },
+  input: { quantity: number; department?: InventoryDepartment; note?: string; recordedByUserId?: string; recordedByStaffId?: string },
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, (tx) =>
@@ -153,7 +275,7 @@ export async function recordConsumption(
       itemId,
       "CONSUMED",
       -Math.abs(input.quantity),
-      { department: input.department, note: input.note, recordedByUserId: input.recordedByUserId },
+      { department: input.department, note: input.note, recordedByUserId: input.recordedByUserId, recordedByStaffId: input.recordedByStaffId },
       contextPropertyId,
     ),
   );
@@ -162,7 +284,7 @@ export async function recordConsumption(
 export async function recordWastage(
   tenantId: string,
   itemId: string,
-  input: { quantity: number; note?: string; recordedByUserId?: string },
+  input: { quantity: number; note?: string; recordedByUserId?: string; recordedByStaffId?: string },
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, (tx) =>
@@ -172,7 +294,7 @@ export async function recordWastage(
       itemId,
       "WASTAGE",
       -Math.abs(input.quantity),
-      { note: input.note, recordedByUserId: input.recordedByUserId },
+      { note: input.note, recordedByUserId: input.recordedByUserId, recordedByStaffId: input.recordedByStaffId },
       contextPropertyId,
     ),
   );
@@ -185,7 +307,7 @@ export async function recordWastage(
 export async function adjustStock(
   tenantId: string,
   itemId: string,
-  input: { delta: number; note?: string; recordedByUserId?: string },
+  input: { delta: number; note?: string; recordedByUserId?: string; recordedByStaffId?: string },
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, (tx) =>
@@ -195,7 +317,7 @@ export async function adjustStock(
       itemId,
       "ADJUSTED",
       input.delta,
-      { note: input.note, recordedByUserId: input.recordedByUserId },
+      { note: input.note, recordedByUserId: input.recordedByUserId, recordedByStaffId: input.recordedByStaffId },
       contextPropertyId,
     ),
   );
