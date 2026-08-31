@@ -169,3 +169,95 @@ export async function resolveStaffIdForUser(tenantId: string, userId: string): P
   const staff = await withTenant(tenantId, (tx) => tx.staff.findFirst({ where: { userId }, select: { id: true } }));
   return staff?.id;
 }
+
+// --- Skills, Certifications, Availability ---
+// Phase 3 (shared workforce foundation, 2026-08-31) — see the schema
+// comments on StaffSkill/StaffCertification/StaffAvailability for the
+// design reasoning. Deliberately plain CRUD, no gating logic: the brief
+// itself says not to force certification checks onto assignments unless
+// a task actually requires it, which this pass doesn't attempt.
+
+async function assertStaffPropertyContext(tx: Prisma.TransactionClient, staffId: string, contextPropertyId?: string) {
+  const staff = await tx.staff.findUniqueOrThrow({ where: { id: staffId }, select: { primaryPropertyId: true } });
+  assertPropertyContextMatch(staff.primaryPropertyId, contextPropertyId);
+}
+
+export async function listStaffSkills(tenantId: string, staffId: string) {
+  return withTenant(tenantId, (tx) => tx.staffSkill.findMany({ where: { staffId }, orderBy: { createdAt: "asc" } }));
+}
+
+export async function addStaffSkill(tenantId: string, staffId: string, input: { name: string; notes?: string }, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    await assertStaffPropertyContext(tx, staffId, contextPropertyId);
+    return tx.staffSkill.create({ data: { tenantId, staffId, ...input } });
+  });
+}
+
+export async function removeStaffSkill(tenantId: string, id: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const skill = await tx.staffSkill.findUniqueOrThrow({ where: { id }, select: { staffId: true } });
+    await assertStaffPropertyContext(tx, skill.staffId, contextPropertyId);
+    return tx.staffSkill.delete({ where: { id } });
+  });
+}
+
+export async function listStaffCertifications(tenantId: string, staffId: string) {
+  return withTenant(tenantId, (tx) => tx.staffCertification.findMany({ where: { staffId }, orderBy: { createdAt: "asc" } }));
+}
+
+export async function addStaffCertification(
+  tenantId: string,
+  staffId: string,
+  input: { name: string; issuingBody?: string; issueDate?: Date; expiryDate?: Date },
+  contextPropertyId?: string,
+) {
+  return withTenant(tenantId, async (tx) => {
+    await assertStaffPropertyContext(tx, staffId, contextPropertyId);
+    return tx.staffCertification.create({ data: { tenantId, staffId, ...input } });
+  });
+}
+
+export async function updateStaffCertificationStatus(
+  tenantId: string,
+  id: string,
+  status: "ACTIVE" | "EXPIRED" | "REVOKED",
+  contextPropertyId?: string,
+) {
+  return withTenant(tenantId, async (tx) => {
+    const cert = await tx.staffCertification.findUniqueOrThrow({ where: { id }, select: { staffId: true } });
+    await assertStaffPropertyContext(tx, cert.staffId, contextPropertyId);
+    return tx.staffCertification.update({ where: { id }, data: { status } });
+  });
+}
+
+export async function removeStaffCertification(tenantId: string, id: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const cert = await tx.staffCertification.findUniqueOrThrow({ where: { id }, select: { staffId: true } });
+    await assertStaffPropertyContext(tx, cert.staffId, contextPropertyId);
+    return tx.staffCertification.delete({ where: { id } });
+  });
+}
+
+export async function listStaffAvailability(tenantId: string, staffId: string) {
+  return withTenant(tenantId, (tx) => tx.staffAvailability.findMany({ where: { staffId }, orderBy: { startDate: "desc" } }));
+}
+
+export async function addStaffAvailability(
+  tenantId: string,
+  staffId: string,
+  input: { status: "AVAILABLE" | "UNAVAILABLE" | "ON_LEAVE" | "OFF_DAY"; startDate: Date; endDate: Date; notes?: string },
+  contextPropertyId?: string,
+) {
+  return withTenant(tenantId, async (tx) => {
+    await assertStaffPropertyContext(tx, staffId, contextPropertyId);
+    return tx.staffAvailability.create({ data: { tenantId, staffId, ...input } });
+  });
+}
+
+export async function removeStaffAvailability(tenantId: string, id: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const availability = await tx.staffAvailability.findUniqueOrThrow({ where: { id }, select: { staffId: true } });
+    await assertStaffPropertyContext(tx, availability.staffId, contextPropertyId);
+    return tx.staffAvailability.delete({ where: { id } });
+  });
+}

@@ -80,7 +80,14 @@ router.patch(
       return;
     }
     try {
-      const task = await assignMaintenanceTask(req.auth!.tenantId, req.params.id, parsed.data.staffId, req.propertyContext?.propertyId);
+      const assignedByStaffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
+      const task = await assignMaintenanceTask(
+        req.auth!.tenantId,
+        req.params.id,
+        parsed.data.staffId,
+        req.propertyContext?.propertyId,
+        assignedByStaffId,
+      );
       res.json(task);
     } catch (error) {
       if (isNotFoundError(error) || error instanceof PropertyMismatchError) {

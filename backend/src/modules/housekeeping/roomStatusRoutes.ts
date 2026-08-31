@@ -17,6 +17,7 @@ import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { PropertyMismatchError } from "../../shared/http/propertyContext.js";
+import { resolveStaffIdForUser } from "../staff/staffService.js";
 
 const router = Router();
 
@@ -76,7 +77,8 @@ router.patch(
       return;
     }
     try {
-      const room = await assignRoom(req.auth!.tenantId, req.params.id, parsed.data.staffId, req.propertyContext?.propertyId);
+      const assignedByStaffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
+      const room = await assignRoom(req.auth!.tenantId, req.params.id, parsed.data.staffId, req.propertyContext?.propertyId, assignedByStaffId);
       res.json(room);
     } catch (error) {
       if (error instanceof RoomAssigneePropertyMismatchError) {

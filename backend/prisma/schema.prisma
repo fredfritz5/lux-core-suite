@@ -124,6 +124,10 @@ model Tenant {
   poolBookings                     PoolBooking[]
   transferBookings                 TransferBooking[]
   staff                            Staff[]
+  workAssignments                  WorkAssignment[]
+  staffSkills                      StaffSkill[]
+  staffCertifications              StaffCertification[]
+  staffAvailability                StaffAvailability[]
   laundryServiceCategories         LaundryServiceCategory[]
   laundryServices                  LaundryService[]
   poolAreas                        PoolArea[]
@@ -465,9 +469,155 @@ model Staff {
   lostFoundItemsReported       LostFoundItem[]          @relation("LostFoundReporterStaff")
   lostFoundItemsResolved       LostFoundItem[]          @relation("LostFoundResolverStaff")
 
+  skills         StaffSkill[]
+  certifications StaffCertification[]
+  availability   StaffAvailability[]
+  workAssignedToMe WorkAssignment[] @relation("WorkAssignmentStaff")
+  workAssignedByMe WorkAssignment[] @relation("WorkAssignmentAssignedBy")
+
   @@index([tenantId])
   @@index([tenantId, primaryPropertyId])
   @@map("staff")
+}
+
+// Phase 3 (shared workforce foundation, 2026-08-31) — "who's responsible
+// for this, what's its status, when's it due" as one cross-Business-Unit
+// concept, instead of a manager having to check Housekeeping's board,
+// Maintenance's board, and Guest Services' queue separately to see one
+// person's actual workload. assignedEntityType/assignedEntityId is a
+// polymorphic soft-reference (same established convention as
+// Payment.referenceType/referenceId and RecipeIngredient.itemType/
+// itemId — not a new pattern), because different assignment types point
+// at genuinely different tables (a Room for housekeeping, a
+// MaintenanceTask for maintenance, a GuestServiceRequest for guest
+// services).
+//
+// Deliberately additive, not a replacement: Room.assignedToStaffId,
+// MaintenanceTask.assignedToStaffId, and GuestServiceRequest
+// .assignedToStaffId are all left in place and remain the source of
+// truth their own domain reads from directly — the service layer that
+// writes those also writes a WorkAssignment row alongside, so this table
+// is a queryable index over "current + historical assignments across
+// every domain," not a second place those columns need to be kept in
+// sync from the read side. Reassigning an entity supersedes (cancels)
+// its previous open WorkAssignment row and creates a fresh one, rather
+// than mutating staffId in place, so the history is a real audit trail.
+enum WorkAssignmentStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum WorkAssignmentPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model WorkAssignment {
+  id                 String                 @id @default(cuid())
+  tenantId           String
+  propertyId         String
+  businessUnitId     String?
+  staffId            String
+  assignedEntityType String
+  assignedEntityId   String
+  priority           WorkAssignmentPriority @default(MEDIUM)
+  status             WorkAssignmentStatus   @default(PENDING)
+  dueAt              DateTime?
+  assignedByStaffId  String?
+  notes              String?
+  completedAt        DateTime?
+  createdAt          DateTime               @default(now())
+
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+  property   Property @relation(fields: [propertyId], references: [id])
+  staff      Staff    @relation("WorkAssignmentStaff", fields: [staffId], references: [id])
+  assignedBy Staff?   @relation("WorkAssignmentAssignedBy", fields: [assignedByStaffId], references: [id])
+
+  @@index([tenantId, propertyId, staffId, status])
+  @@index([tenantId, assignedEntityType, assignedEntityId])
+  @@map("work_assignments")
+}
+
+// Phase 3 (shared workforce foundation, 2026-08-31) — a reusable
+// workforce-capability system (the brief's "food handling," "massage
+// certification," "lifeguard certification," "driver's license"), kept
+// deliberately simple: no automatic gating of assignments on having the
+// right skill/certification in this pass (the brief itself says "do not
+// force certification validation on every task unless the task actually
+// requires it") — just the record itself, so it exists to build on.
+model StaffSkill {
+  id        String   @id @default(cuid())
+  tenantId  String
+  staffId   String
+  name      String
+  notes     String?
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  staff  Staff  @relation(fields: [staffId], references: [id])
+
+  @@index([tenantId, staffId])
+  @@map("staff_skills")
+}
+
+enum StaffCertificationStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+}
+
+model StaffCertification {
+  id           String                    @id @default(cuid())
+  tenantId     String
+  staffId      String
+  name         String
+  issuingBody  String?
+  issueDate    DateTime?
+  expiryDate   DateTime?
+  status       StaffCertificationStatus  @default(ACTIVE)
+  createdAt    DateTime                  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  staff  Staff  @relation(fields: [staffId], references: [id])
+
+  @@index([tenantId, staffId])
+  @@map("staff_certifications")
+}
+
+// Phase 3 (shared workforce foundation, 2026-08-31) — availability is
+// deliberately separate from StaffShift: a shift is a scheduled work
+// period; availability is the broader "can this person even be
+// scheduled" fact (on leave, off day, temporarily unavailable) a manager
+// checks *before* building a schedule. One row per date range per staff
+// member, not a recurring pattern — kept simple per the brief's own
+// "avoid creating an overly complicated workforce scheduling system
+// prematurely."
+enum StaffAvailabilityStatus {
+  AVAILABLE
+  UNAVAILABLE
+  ON_LEAVE
+  OFF_DAY
+}
+
+model StaffAvailability {
+  id        String                  @id @default(cuid())
+  tenantId  String
+  staffId   String
+  status    StaffAvailabilityStatus
+  startDate DateTime
+  endDate   DateTime
+  notes     String?
+  createdAt DateTime                @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  staff  Staff  @relation(fields: [staffId], references: [id])
+
+  @@index([tenantId, staffId])
+  @@map("staff_availability")
 }
 
 model User {
@@ -549,6 +699,7 @@ model Property {
   tenant                      Tenant                       @relation(fields: [tenantId], references: [id])
   roomTypes                   RoomType[]
   rooms                       Room[]
+  workAssignments             WorkAssignment[]
   reservations                Reservation[]
   menuCategories              MenuCategory[]
   menuItems                   MenuItem[]

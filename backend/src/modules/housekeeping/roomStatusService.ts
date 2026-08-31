@@ -4,6 +4,7 @@ import { assertValidRoomStatusTransition } from "./roomStatusStateMachine.js";
 import { publishEvent } from "../../shared/events/outbox.js";
 import { logStaffActivity } from "../../shared/staffActivity/staffActivityLog.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
+import { syncWorkAssignmentForEntity, closeWorkAssignmentsForEntity } from "../workAssignments/workAssignmentService.js";
 
 async function runTransition(
   tx: Prisma.TransactionClient,
@@ -29,6 +30,11 @@ async function runTransition(
       roomId,
       roomLabel: updated.label,
     });
+
+    // Phase 3 (shared workforce foundation, 2026-08-31) — the task this
+    // room's WorkAssignment represents is done the instant it passes
+    // inspection, same moment its own assignedToStaffId is cleared above.
+    await closeWorkAssignmentsForEntity(tx, tenantId, "room", roomId, "COMPLETED");
 
     // Productivity is credited to whoever was assigned the task, not
     // whoever happened to click "pass" — a GM inspecting a room a
@@ -125,7 +131,13 @@ export class RoomAssigneePropertyMismatchError extends Error {
 // Staff id (assignedToStaffId), not a User id, so a housekeeper with no
 // login account can be assigned; assignedToUserId is left null going
 // forward (deprecated, see its own schema comment).
-export async function assignRoom(tenantId: string, roomId: string, staffId: string | null, contextPropertyId?: string) {
+export async function assignRoom(
+  tenantId: string,
+  roomId: string,
+  staffId: string | null,
+  contextPropertyId?: string,
+  assignedByStaffId?: string,
+) {
   return withTenant(tenantId, async (tx) => {
     const room = await tx.room.findUniqueOrThrow({ where: { id: roomId }, select: { propertyId: true } });
     assertPropertyContextMatch(room.propertyId, contextPropertyId);
@@ -137,6 +149,21 @@ export async function assignRoom(tenantId: string, roomId: string, staffId: stri
       }
     }
 
-    return tx.room.update({ where: { id: roomId }, data: { assignedToStaffId: staffId } });
+    const updated = await tx.room.update({ where: { id: roomId }, data: { assignedToStaffId: staffId } });
+
+    // Phase 3 (shared workforce foundation, 2026-08-31) — keep the
+    // cross-BU WorkAssignment index in sync with this domain's own
+    // assignedToStaffId write, inside the same transaction.
+    await syncWorkAssignmentForEntity(tx, {
+      tenantId,
+      propertyId: room.propertyId,
+      businessUnitId: "accommodation",
+      assignedEntityType: "room",
+      assignedEntityId: roomId,
+      staffId,
+      assignedByStaffId,
+    });
+
+    return updated;
   });
 }

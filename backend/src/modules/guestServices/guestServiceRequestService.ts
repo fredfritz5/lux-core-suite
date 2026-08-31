@@ -2,6 +2,7 @@ import type { GuestServiceCategory, GuestServiceRequestStatus } from "@prisma/cl
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { getActiveReservation } from "../guestAuth/activeReservation.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
+import { syncWorkAssignmentForEntity, closeWorkAssignmentsForEntity } from "../workAssignments/workAssignmentService.js";
 
 // Covers both Housekeeping (extra towels, DND, make-up room...) and
 // Concierge (taxi, wake-up call, tours...) — see the schema comment on
@@ -65,7 +66,14 @@ export async function updateGuestServiceRequestStatus(
   return withTenant(tenantId, async (tx) => {
     const request = await tx.guestServiceRequest.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
     assertPropertyContextMatch(request.propertyId, contextPropertyId);
-    return tx.guestServiceRequest.update({ where: { id }, data: { status } });
+    const updated = await tx.guestServiceRequest.update({ where: { id }, data: { status } });
+
+    // Phase 3 (shared workforce foundation, 2026-08-31).
+    if (status === "COMPLETED" || status === "CANCELLED") {
+      await closeWorkAssignmentsForEntity(tx, tenantId, "guest_service_request", id, status);
+    }
+
+    return updated;
   });
 }
 
@@ -79,14 +87,28 @@ export async function assignGuestServiceRequest(
   id: string,
   assignedToStaffId: string | null,
   contextPropertyId?: string,
+  assignedByStaffId?: string,
 ) {
   return withTenant(tenantId, async (tx) => {
     const request = await tx.guestServiceRequest.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
     assertPropertyContextMatch(request.propertyId, contextPropertyId);
-    return tx.guestServiceRequest.update({
+    const updated = await tx.guestServiceRequest.update({
       where: { id },
       data: { assignedToStaffId },
       include: { assignedToStaff: { select: { id: true, fullName: true } } },
     });
+
+    // Phase 3 (shared workforce foundation, 2026-08-31).
+    await syncWorkAssignmentForEntity(tx, {
+      tenantId,
+      propertyId: request.propertyId,
+      businessUnitId: "accommodation",
+      assignedEntityType: "guest_service_request",
+      assignedEntityId: id,
+      staffId: assignedToStaffId,
+      assignedByStaffId,
+    });
+
+    return updated;
   });
 }

@@ -15,6 +15,16 @@ import {
   RoleNotAssignableError,
   StaffAlreadyHasAccountError,
   EmailAlreadyInUseError,
+  listStaffSkills,
+  addStaffSkill,
+  removeStaffSkill,
+  listStaffCertifications,
+  addStaffCertification,
+  updateStaffCertificationStatus,
+  removeStaffCertification,
+  listStaffAvailability,
+  addStaffAvailability,
+  removeStaffAvailability,
 } from "./staffService.js";
 
 const router = Router();
@@ -168,6 +178,207 @@ router.post(
       }
       if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Staff member not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+// --- Skills, Certifications, Availability ---
+// Phase 3 (shared workforce foundation, 2026-08-31).
+
+router.get(
+  "/staff/:staffId/skills",
+  requireAuth,
+  requirePermission("staff"),
+  asyncHandler(async (req, res) => {
+    res.json(await listStaffSkills(req.auth!.tenantId, req.params.staffId));
+  }),
+);
+
+const addSkillSchema = z.object({ name: z.string().min(1), notes: z.string().optional() });
+
+router.post(
+  "/staff/:staffId/skills",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("staff"),
+  asyncHandler(async (req, res) => {
+    const parsed = addSkillSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const skill = await addStaffSkill(req.auth!.tenantId, req.params.staffId, parsed.data, req.propertyContext?.propertyId);
+      res.status(201).json(skill);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Staff member not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.delete(
+  "/staff/skills/:id",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("staff"),
+  asyncHandler(async (req, res) => {
+    try {
+      await removeStaffSkill(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
+      res.status(204).end();
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Skill not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.get(
+  "/staff/:staffId/certifications",
+  requireAuth,
+  requirePermission("staff"),
+  asyncHandler(async (req, res) => {
+    res.json(await listStaffCertifications(req.auth!.tenantId, req.params.staffId));
+  }),
+);
+
+const addCertificationSchema = z.object({
+  name: z.string().min(1),
+  issuingBody: z.string().optional(),
+  issueDate: z.coerce.date().optional(),
+  expiryDate: z.coerce.date().optional(),
+});
+
+router.post(
+  "/staff/:staffId/certifications",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("staff"),
+  asyncHandler(async (req, res) => {
+    const parsed = addCertificationSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const cert = await addStaffCertification(req.auth!.tenantId, req.params.staffId, parsed.data, req.propertyContext?.propertyId);
+      res.status(201).json(cert);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Staff member not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const updateCertificationStatusSchema = z.object({ status: z.enum(["ACTIVE", "EXPIRED", "REVOKED"]) });
+
+router.patch(
+  "/staff/certifications/:id/status",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("staff"),
+  asyncHandler(async (req, res) => {
+    const parsed = updateCertificationStatusSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const cert = await updateStaffCertificationStatus(req.auth!.tenantId, req.params.id, parsed.data.status, req.propertyContext?.propertyId);
+      res.json(cert);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Certification not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.delete(
+  "/staff/certifications/:id",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("staff"),
+  asyncHandler(async (req, res) => {
+    try {
+      await removeStaffCertification(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
+      res.status(204).end();
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Certification not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.get(
+  "/staff/:staffId/availability",
+  requireAuth,
+  requirePermission("staff"),
+  asyncHandler(async (req, res) => {
+    res.json(await listStaffAvailability(req.auth!.tenantId, req.params.staffId));
+  }),
+);
+
+const addAvailabilitySchema = z.object({
+  status: z.enum(["AVAILABLE", "UNAVAILABLE", "ON_LEAVE", "OFF_DAY"]),
+  startDate: z.coerce.date(),
+  endDate: z.coerce.date(),
+  notes: z.string().optional(),
+});
+
+router.post(
+  "/staff/:staffId/availability",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("staff"),
+  asyncHandler(async (req, res) => {
+    const parsed = addAvailabilitySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const availability = await addStaffAvailability(req.auth!.tenantId, req.params.staffId, parsed.data, req.propertyContext?.propertyId);
+      res.status(201).json(availability);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Staff member not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.delete(
+  "/staff/availability/:id",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("staff"),
+  asyncHandler(async (req, res) => {
+    try {
+      await removeStaffAvailability(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
+      res.status(204).end();
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Availability entry not found" });
         return;
       }
       throw error;

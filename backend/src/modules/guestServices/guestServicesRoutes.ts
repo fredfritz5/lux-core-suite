@@ -7,6 +7,7 @@ import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { listGuestServiceRequests, updateGuestServiceRequestStatus, assignGuestServiceRequest } from "./guestServiceRequestService.js";
 import { toSafeGuest } from "../guests/guestService.js";
 import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
+import { resolveStaffIdForUser } from "../staff/staffService.js";
 
 const router = Router();
 
@@ -72,11 +73,13 @@ router.patch(
       return;
     }
     try {
+      const assignedByStaffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
       const updated = await assignGuestServiceRequest(
         req.auth!.tenantId,
         req.params.id,
         parsed.data.assignedToStaffId,
         req.propertyContext?.propertyId,
+        assignedByStaffId,
       );
       res.json(updated);
     } catch (error) {

@@ -2,6 +2,14 @@ import { MaintenanceCategory, MaintenancePriority, MaintenanceStatus, Prisma } f
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertValidMaintenanceTransition } from "./maintenanceStateMachine.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
+import { syncWorkAssignmentForEntity, closeWorkAssignmentsForEntity } from "../workAssignments/workAssignmentService.js";
+
+const MAINTENANCE_PRIORITY_TO_WORK_ASSIGNMENT: Record<MaintenancePriority, "LOW" | "MEDIUM" | "HIGH" | "URGENT"> = {
+  LOW: "LOW",
+  MEDIUM: "MEDIUM",
+  HIGH: "HIGH",
+  URGENT: "URGENT",
+};
 
 export async function listMaintenanceTasks(
   tenantId: string,
@@ -53,8 +61,30 @@ async function runTransition(
   return tx.maintenanceTask.update({ where: { id: taskId }, data: { status: to, ...extra } });
 }
 
-export async function assignMaintenanceTask(tenantId: string, taskId: string, staffId: string, contextPropertyId?: string) {
-  return withTenant(tenantId, (tx) => runTransition(tx, taskId, "ASSIGNED", { assignedToStaffId: staffId }, contextPropertyId));
+export async function assignMaintenanceTask(
+  tenantId: string,
+  taskId: string,
+  staffId: string,
+  contextPropertyId?: string,
+  assignedByStaffId?: string,
+) {
+  return withTenant(tenantId, async (tx) => {
+    const task = await runTransition(tx, taskId, "ASSIGNED", { assignedToStaffId: staffId }, contextPropertyId);
+    // Phase 3 (shared workforce foundation, 2026-08-31) — no
+    // businessUnitId: MaintenanceTask itself is tenant-wide/cross-BU
+    // (a broken generator or a leaking roof isn't any one Business
+    // Unit's concern), so this stays unset rather than guessing one.
+    await syncWorkAssignmentForEntity(tx, {
+      tenantId,
+      propertyId: task.propertyId,
+      assignedEntityType: "maintenance_task",
+      assignedEntityId: taskId,
+      staffId,
+      assignedByStaffId,
+      priority: MAINTENANCE_PRIORITY_TO_WORK_ASSIGNMENT[task.priority],
+    });
+    return task;
+  });
 }
 
 export async function startMaintenanceTask(tenantId: string, taskId: string, contextPropertyId?: string) {
@@ -86,6 +116,9 @@ export async function completeMaintenanceTask(
       contextPropertyId,
     );
 
+    // Phase 3 (shared workforce foundation, 2026-08-31).
+    await closeWorkAssignmentsForEntity(tx, tenantId, "maintenance_task", taskId, "COMPLETED");
+
     if (task.isRecurring && task.recurAfterDays) {
       const nextDueAt = new Date(Date.now() + task.recurAfterDays * 24 * 60 * 60 * 1000);
       await tx.maintenanceTask.create({
@@ -108,5 +141,10 @@ export async function completeMaintenanceTask(
 }
 
 export async function cancelMaintenanceTask(tenantId: string, taskId: string, contextPropertyId?: string) {
-  return withTenant(tenantId, (tx) => runTransition(tx, taskId, "CANCELLED", {}, contextPropertyId));
+  return withTenant(tenantId, async (tx) => {
+    const task = await runTransition(tx, taskId, "CANCELLED", {}, contextPropertyId);
+    // Phase 3 (shared workforce foundation, 2026-08-31).
+    await closeWorkAssignmentsForEntity(tx, tenantId, "maintenance_task", taskId, "CANCELLED");
+    return task;
+  });
 }
