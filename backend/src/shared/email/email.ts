@@ -21,6 +21,25 @@ function getGmailTransporter() {
   return gmailTransporter;
 }
 
+// Ported from main (Configure Brevo SMTP email integration, 2026-08-17) —
+// production runs on this provider. Same lazy-singleton shape as
+// getGmailTransporter above.
+let brevoTransporter: ReturnType<typeof nodemailer.createTransport> | null = null;
+function getBrevoTransporter() {
+  if (!brevoTransporter) {
+    if (!env.email.brevo.user || !env.email.brevo.password) {
+      throw new Error("EMAIL_PROVIDER=brevo requires BREVO_SMTP_USER and BREVO_SMTP_PASSWORD to be set.");
+    }
+    brevoTransporter = nodemailer.createTransport({
+      host: env.email.brevo.host,
+      port: env.email.brevo.port,
+      secure: false,
+      auth: { user: env.email.brevo.user, pass: env.email.brevo.password },
+    });
+  }
+  return brevoTransporter;
+}
+
 // The one place any real transactional email (guest portal activation,
 // password resets, future booking confirmations) actually goes out —
 // everything else builds an HTML string and calls this. Distinct from
@@ -40,6 +59,19 @@ export async function sendEmail(input: { to: string; subject: string; html: stri
       const fromAddress = env.email.gmail.fromAddress ?? env.email.gmail.user!;
       await getGmailTransporter().sendMail({
         from: fromAddress,
+        to: input.to,
+        subject: input.subject,
+        html: input.html,
+      });
+      return { delivered: true };
+    }
+
+    if (env.email.provider === "brevo") {
+      if (!env.email.brevo.fromAddress) {
+        throw new Error("EMAIL_PROVIDER=brevo requires BREVO_FROM_ADDRESS to be set.");
+      }
+      await getBrevoTransporter().sendMail({
+        from: env.email.brevo.fromAddress,
         to: input.to,
         subject: input.subject,
         html: input.html,
