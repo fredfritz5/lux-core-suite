@@ -85,13 +85,17 @@ export function BusinessUnitInventoryPanel({ businessUnitId, businessUnitLabel }
     queryFn: () => listInventoryItems({ propertyId: filterPropertyId, businessUnitId }),
   });
   const movements = useQuery({
-    queryKey: ["inventory-movements", businessUnitId],
+    // Gap-closure — filterPropertyId was missing from this key; see
+    // dashboard.inventory.tsx's matching fix for why that's a stale-cache
+    // risk across a branch switch even though the backend route itself is
+    // already branch-scoped.
+    queryKey: ["inventory-movements", filterPropertyId, businessUnitId],
     queryFn: () => listInventoryMovementsForBusinessUnit(businessUnitId),
   });
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["inventory-items"] });
-    queryClient.invalidateQueries({ queryKey: ["inventory-movements", businessUnitId] });
+    queryClient.invalidateQueries({ queryKey: ["inventory-movements", filterPropertyId, businessUnitId] });
   };
   const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
 

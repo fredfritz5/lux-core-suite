@@ -112,7 +112,13 @@ function InventoryPage() {
   // selected: "every movement across every stocked item" with no filter
   // isn't a meaningful view, it's just noise.
   const movements = useQuery({
-    queryKey: ["inventory-movements", businessUnitFilter],
+    // Gap-closure — filterPropertyId was missing from this key even
+    // though the backend route (/inventory-items/movements) is already
+    // branch-scoped via attachPropertyContext reading the x-property-id
+    // header on every request. Without it in the key, switching branches
+    // via PropertySwitcher kept showing the previous branch's cached
+    // movements until something else happened to invalidate the query.
+    queryKey: ["inventory-movements", filterPropertyId, businessUnitFilter],
     queryFn: () => listInventoryMovementsForBusinessUnit(businessUnitFilter),
     enabled: isReady && !!businessUnitFilter,
   });

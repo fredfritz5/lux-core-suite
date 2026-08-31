@@ -12,6 +12,7 @@ import { cancelReservation, checkOutReservation } from "../reservations/reservat
 import { InvalidStatusTransitionError } from "../reservations/reservationStateMachine.js";
 import { createFacilityBooking, FacilityNotAvailableError } from "../facilities/facilityService.js";
 import { FacilityLockError } from "../../shared/redis/roomLock.js";
+import { PropertyMismatchError } from "../../shared/http/propertyContext.js";
 import { listMenuItems, createKitchenOrder, InvalidMenuItemOptionsError } from "../kitchen/kitchenService.js";
 import { listDrinks } from "../bar/barDrinkService.js";
 import { createBarOrder, InvalidDrinkVariantError, InvalidBarModifierError, InvalidBarComboSelectionError } from "../bar/barOrderService.js";
@@ -254,19 +255,38 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const guest = await withTenant(req.guestAuth!.tenantId, (tx) =>
-      tx.guest.findUniqueOrThrow({ where: { id: req.guestAuth!.guestId } }),
-    );
     try {
-      const booking = await createFacilityBooking({
-        tenantId: req.guestAuth!.tenantId,
-        facilityId: parsed.data.facilityId,
-        guest: { name: guest.name, phone: guest.phone ?? undefined, email: guest.email ?? undefined },
-        startsAt: parsed.data.startsAt,
-        endsAt: parsed.data.endsAt,
+      // Gap-closure — every other guest business-unit route derives
+      // propertyId from the guest's own active reservation and passes it
+      // through as a context check (see /guest/spa/appointments et al.
+      // above); this route used to skip that entirely, so a logged-in
+      // guest at a multi-property tenant could book a Facility at any
+      // branch, not just the one they're actually staying at.
+      // createFacilityBooking already accepts contextPropertyId and
+      // asserts it against the facility's own propertyId — it was simply
+      // never passed from here.
+      const booking = await withTenant(req.guestAuth!.tenantId, async (tx) => {
+        const reservation = await getActiveReservation(tx, req.guestAuth!.guestId);
+        const guest = await tx.guest.findUniqueOrThrow({ where: { id: req.guestAuth!.guestId } });
+        return createFacilityBooking({
+          tenantId: req.guestAuth!.tenantId,
+          facilityId: parsed.data.facilityId,
+          guest: { name: guest.name, phone: guest.phone ?? undefined, email: guest.email ?? undefined },
+          startsAt: parsed.data.startsAt,
+          endsAt: parsed.data.endsAt,
+          contextPropertyId: reservation.propertyId,
+        });
       });
       res.status(201).json({ ...booking, guest: toSafeGuest(booking.guest) });
     } catch (error) {
+      if (error instanceof NoActiveStayError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      if (error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Facility not found" });
+        return;
+      }
       if (error instanceof FacilityNotAvailableError || error instanceof FacilityLockError) {
         res.status(409).json({ error: error.message });
         return;
