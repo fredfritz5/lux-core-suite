@@ -453,6 +453,17 @@ model Staff {
   poolBookingsServed           PoolBooking[]         @relation("PoolBookingStaff")
   poolInstructorProfile        PoolInstructor?       @relation("PoolInstructorStaff")
   transferBookingsHandled      TransferBooking[]     @relation("TransferBookingStaff")
+  // Phase 2 (staff-linking pattern extension, 2026-08-31) — operational
+  // "who's stationed here" assignments, not identity links (see each
+  // model's own assignedStaffId comment for why these aren't shaped like
+  // spaTherapistProfile/driverProfile above).
+  kitchenStationsAssigned      KitchenStation[]         @relation("KitchenStationAssignee")
+  diningAreasAssigned          RestaurantDiningArea[]   @relation("DiningAreaAssignee")
+  barAreasAssigned             BarArea[]                @relation("BarAreaAssignee")
+  coffeeShopCountersAssigned   CoffeeShopCounter[]      @relation("CoffeeShopCounterAssignee")
+  roomsAssigned                Room[]                   @relation("RoomAssigneeStaff")
+  lostFoundItemsReported       LostFoundItem[]          @relation("LostFoundReporterStaff")
+  lostFoundItemsResolved       LostFoundItem[]          @relation("LostFoundResolverStaff")
 
   @@index([tenantId])
   @@index([tenantId, primaryPropertyId])
@@ -830,7 +841,19 @@ model Room {
   // Which housekeeping staff member this room's current cleaning task is
   // assigned to â€” cleared automatically once the room passes inspection
   // (the task is done), not a permanent "owner" of the room.
+  // Deprecated in favor of assignedToStaffId below (Phase 2, 2026-08-31)
+  // â€” left wired but no longer written to by new code, same "leave the
+  // old column in place" stance as User.primaryPropertyId's own
+  // deprecation comment. Not dropped: nothing has backfilled it into
+  // assignedToStaffId yet, and some existing rows may only have this set.
   assignedToUserId String?
+  // Phase 2 (staff-linking pattern extension, 2026-08-31) â€” the real fix
+  // for "a housekeeper without a login account can't be the recorded
+  // assignee of a room-cleaning task": assignedToUserId required a User,
+  // so a login-less Staff member could never be assigned. Points at
+  // Staff instead, which every housekeeper has whether or not they have
+  // login credentials.
+  assignedToStaffId String?
 
   // Housekeeping detail â€” not shown on the guest site, only on internal
   // housekeeping/front-desk views.
@@ -852,6 +875,7 @@ model Room {
   lostFoundItems       LostFoundItem[]
   channels             Channel[]
   assignedTo           User?                 @relation("RoomAssignee", fields: [assignedToUserId], references: [id])
+  assignedToStaff      Staff?                @relation("RoomAssigneeStaff", fields: [assignedToStaffId], references: [id])
   guestServiceRequests GuestServiceRequest[]
   transferBookings     TransferBooking[]
   laundryOrders        LaundryOrder[]
@@ -1081,11 +1105,19 @@ model KitchenStation {
   name         String
   isActive     Boolean  @default(true)
   displayOrder Int      @default(0)
+  // Phase 2 (staff-linking pattern extension, 2026-08-31) — which Staff
+  // member currently runs this station (e.g. "Chef Mary, station: Grill"
+  // from the brief). Nullable, no uniqueness constraint — this is an
+  // operational "who's on this right now" assignment, not an identity
+  // link like SpaTherapist/Driver's staffId (a station isn't a
+  // guest-selectable bookable resource, it doesn't need one).
+  assignedStaffId String?
   createdAt    DateTime @default(now())
 
-  tenant    Tenant     @relation(fields: [tenantId], references: [id])
-  property  Property   @relation(fields: [propertyId], references: [id])
-  menuItems MenuItem[]
+  tenant        Tenant     @relation(fields: [tenantId], references: [id])
+  property      Property   @relation(fields: [propertyId], references: [id])
+  assignedStaff Staff?     @relation("KitchenStationAssignee", fields: [assignedStaffId], references: [id])
+  menuItems     MenuItem[]
 
   @@index([tenantId, propertyId])
   @@map("kitchen_stations")
@@ -1887,15 +1919,30 @@ model LostFoundItem {
   claimedByContact String?
   resolutionNotes  String?
   resolvedAt       DateTime?
+  // Deprecated in favor of reportedByStaffId/resolvedByStaffId below
+  // (Phase 2, 2026-08-31) — left wired but no longer written to by new
+  // code, same stance as Room.assignedToUserId's own deprecation.
   reportedByUserId String?
   resolvedByUserId String?
+  // Phase 2 (staff-linking pattern extension, 2026-08-31) — aligns Lost &
+  // Found with the rest of the schema's Staff-based attribution
+  // convention. Resolved from the logged-in user's own Staff record via
+  // resolveStaffIdForUser (same bridge leaveRoutes.ts already uses for
+  // approvedByStaffId) — reporting/resolving still requires being logged
+  // in to call the route at all, so this doesn't let a login-less person
+  // self-report, but it does mean the recorded attribution is Staff, not
+  // User, matching every other "who did this" FK added since Phase D3.1.
+  reportedByStaffId String?
+  resolvedByStaffId String?
   createdAt        DateTime          @default(now())
 
-  tenant     Tenant   @relation(fields: [tenantId], references: [id])
-  property   Property @relation(fields: [propertyId], references: [id])
-  room       Room?    @relation(fields: [roomId], references: [id])
-  reportedBy User?    @relation("LostFoundReporter", fields: [reportedByUserId], references: [id])
-  resolvedBy User?    @relation("LostFoundResolver", fields: [resolvedByUserId], references: [id])
+  tenant          Tenant   @relation(fields: [tenantId], references: [id])
+  property        Property @relation(fields: [propertyId], references: [id])
+  room            Room?    @relation(fields: [roomId], references: [id])
+  reportedBy      User?    @relation("LostFoundReporter", fields: [reportedByUserId], references: [id])
+  resolvedBy      User?    @relation("LostFoundResolver", fields: [resolvedByUserId], references: [id])
+  reportedByStaff Staff?   @relation("LostFoundReporterStaff", fields: [reportedByStaffId], references: [id])
+  resolvedByStaff Staff?   @relation("LostFoundResolverStaff", fields: [resolvedByStaffId], references: [id])
 
   @@index([tenantId])
   @@map("lost_found_items")
@@ -2669,11 +2716,17 @@ model RestaurantDiningArea {
   location     RestaurantAreaLocation?
   view         RestaurantAreaView?
   amenities    RestaurantDiningAreaAmenity[] @default([])
+  // Phase 2 (staff-linking pattern extension, 2026-08-31) — which Staff
+  // member covers this section (the brief's "a waiter should be
+  // assignable to a section"). Same nullable, non-unique operational
+  // assignment shape as KitchenStation.assignedStaffId.
+  assignedStaffId String?
   createdAt    DateTime @default(now())
 
-  tenant   Tenant            @relation(fields: [tenantId], references: [id])
-  property Property          @relation(fields: [propertyId], references: [id])
-  tables   RestaurantTable[]
+  tenant        Tenant            @relation(fields: [tenantId], references: [id])
+  property      Property          @relation(fields: [propertyId], references: [id])
+  assignedStaff Staff?            @relation("DiningAreaAssignee", fields: [assignedStaffId], references: [id])
+  tables        RestaurantTable[]
 
   @@index([tenantId, propertyId])
   @@map("restaurant_dining_areas")
@@ -3553,11 +3606,17 @@ model CoffeeShopCounter {
   description  String?
   isActive     Boolean  @default(true)
   displayOrder Int      @default(0)
+  // Phase 2 (staff-linking pattern extension, 2026-08-31) — which Staff
+  // member is stationed at this counter right now. Same nullable,
+  // non-unique operational assignment shape as
+  // KitchenStation/RestaurantDiningArea/BarArea.assignedStaffId.
+  assignedStaffId String?
   createdAt    DateTime @default(now())
 
-  tenant   Tenant            @relation(fields: [tenantId], references: [id])
-  property Property          @relation(fields: [propertyId], references: [id])
-  orders   CoffeeShopOrder[]
+  tenant        Tenant            @relation(fields: [tenantId], references: [id])
+  property      Property          @relation(fields: [propertyId], references: [id])
+  assignedStaff Staff?            @relation("CoffeeShopCounterAssignee", fields: [assignedStaffId], references: [id])
+  orders        CoffeeShopOrder[]
 
   @@index([tenantId, propertyId])
   @@map("coffee_shop_counters")
@@ -3864,12 +3923,18 @@ model BarArea {
   description  String?
   isActive     Boolean  @default(true)
   displayOrder Int      @default(0)
+  // Phase 2 (staff-linking pattern extension, 2026-08-31) — which Staff
+  // member is stationed at this bar area right now. Same nullable,
+  // non-unique operational assignment shape as
+  // KitchenStation/RestaurantDiningArea.assignedStaffId.
+  assignedStaffId String?
   createdAt    DateTime @default(now())
 
-  tenant   Tenant     @relation(fields: [tenantId], references: [id])
-  property Property   @relation(fields: [propertyId], references: [id])
-  tables   BarTable[]
-  seats    BarSeat[]
+  tenant        Tenant     @relation(fields: [tenantId], references: [id])
+  property      Property   @relation(fields: [propertyId], references: [id])
+  assignedStaff Staff?     @relation("BarAreaAssignee", fields: [assignedStaffId], references: [id])
+  tables        BarTable[]
+  seats         BarSeat[]
 
   @@index([tenantId, propertyId])
   @@map("bar_areas")

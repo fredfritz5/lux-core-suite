@@ -8,6 +8,8 @@ export interface BarArea {
   displayOrder: number;
   createdAt: string;
   _count?: { tables: number; seats: number };
+  assignedStaffId: string | null;
+  assignedStaff?: { id: string; fullName: string } | null;
 }
 
 export interface BarTable {
@@ -64,6 +66,11 @@ export function updateArea(id: string, input: Partial<{ name: string; descriptio
 }
 export function deleteArea(id: string) {
   return api.delete<void>(`/bar/areas/${id}`);
+}
+// Phase 2 (staff-linking pattern extension, 2026-08-31) — who's stationed
+// at this bar area right now.
+export function assignAreaStaff(id: string, staffId: string | null) {
+  return api.patch<BarArea>(`/bar/areas/${id}/staff`, { staffId });
 }
 
 export function listTables(areaId?: string) {

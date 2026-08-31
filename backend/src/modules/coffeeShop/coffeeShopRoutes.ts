@@ -10,6 +10,8 @@ import {
   createCounter,
   updateCounter,
   deleteCounter,
+  assignCounterStaff,
+  StationStaffPropertyMismatchError,
   listSeatingAreas,
   createSeatingArea,
   updateSeatingArea,
@@ -97,6 +99,36 @@ router.patch(
     } catch (error) {
       if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Counter not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const assignCounterStaffSchema = z.object({ staffId: z.string().min(1).nullable() });
+
+router.patch(
+  "/coffee-shop/counters/:id/staff",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("coffeeShop.counters.manage"),
+  asyncHandler(async (req, res) => {
+    const parsed = assignCounterStaffSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const counter = await assignCounterStaff(req.auth!.tenantId, req.params.id, parsed.data.staffId, req.propertyContext?.propertyId);
+      res.json(counter);
+    } catch (error) {
+      if (error instanceof StationStaffPropertyMismatchError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Counter or staff member not found" });
         return;
       }
       throw error;

@@ -21,7 +21,7 @@ async function runTransition(
   // step, so an assignee's board never shows a room they've finished.
   const updated = await tx.room.update({
     where: { id: roomId },
-    data: { status: to, ...(to === "READY" ? { assignedToUserId: null } : {}) },
+    data: { status: to, ...(to === "READY" ? { assignedToUserId: null, assignedToStaffId: null } : {}) },
   });
 
   if (to === "READY") {
@@ -34,12 +34,19 @@ async function runTransition(
     // whoever happened to click "pass" — a GM inspecting a room a
     // housekeeper actually cleaned shouldn't take credit for the clean.
     // If nobody was ever assigned, there's no honest attribution to make,
-    // so nothing is logged rather than guessing.
-    if (room.assignedToUserId) {
+    // so nothing is logged rather than guessing. StaffActivityLog itself
+    // is still User-keyed (a wider migration than this pass attempts —
+    // see the schema comment on Room.assignedToStaffId), so a login-less
+    // assignee's clean is honestly not logged here either, same
+    // "nothing to guess" principle one step further.
+    const assigneeUserId = room.assignedToStaffId
+      ? (await tx.staff.findUnique({ where: { id: room.assignedToStaffId }, select: { userId: true } }))?.userId
+      : room.assignedToUserId;
+    if (assigneeUserId) {
       await logStaffActivity(tx, {
         tenantId,
         propertyId: room.propertyId,
-        userId: room.assignedToUserId,
+        userId: assigneeUserId,
         action: "room.cleaned",
         refLabel: `Room ${updated.label}`,
       });
@@ -105,13 +112,31 @@ export const markOccupied = (tenantId: string, roomId: string, tx?: Prisma.Trans
 export const markDirty = (tenantId: string, roomId: string, tx?: Prisma.TransactionClient) =>
   transitionRoomStatus(tenantId, roomId, "DIRTY", tx);
 
+export class RoomAssigneePropertyMismatchError extends Error {
+  constructor(propertyId: string) {
+    super(`That staff member is not assigned to property ${propertyId}`);
+  }
+}
+
 // A supervisor (OWNER/GM) assigns a room's current cleaning task to a
-// housekeeping staff member. Not a permanent owner of the room — just who's
-// responsible for it right now. Pass userId: null to unassign.
-export async function assignRoom(tenantId: string, roomId: string, userId: string | null, contextPropertyId?: string) {
+// housekeeping staff member. Not a permanent owner of the room — just
+// who's responsible for it right now. Pass staffId: null to unassign.
+// Phase 2 (staff-linking pattern extension, 2026-08-31) — now takes a
+// Staff id (assignedToStaffId), not a User id, so a housekeeper with no
+// login account can be assigned; assignedToUserId is left null going
+// forward (deprecated, see its own schema comment).
+export async function assignRoom(tenantId: string, roomId: string, staffId: string | null, contextPropertyId?: string) {
   return withTenant(tenantId, async (tx) => {
     const room = await tx.room.findUniqueOrThrow({ where: { id: roomId }, select: { propertyId: true } });
     assertPropertyContextMatch(room.propertyId, contextPropertyId);
-    return tx.room.update({ where: { id: roomId }, data: { assignedToUserId: userId } });
+
+    if (staffId) {
+      const staff = await tx.staff.findUniqueOrThrow({ where: { id: staffId }, select: { primaryPropertyId: true } });
+      if (staff.primaryPropertyId && staff.primaryPropertyId !== room.propertyId) {
+        throw new RoomAssigneePropertyMismatchError(room.propertyId);
+      }
+    }
+
+    return tx.room.update({ where: { id: roomId }, data: { assignedToStaffId: staffId } });
   });
 }

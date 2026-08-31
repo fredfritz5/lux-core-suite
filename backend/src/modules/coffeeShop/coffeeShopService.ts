@@ -8,6 +8,7 @@ export function listCounters(tenantId: string, propertyId?: string) {
     tx.coffeeShopCounter.findMany({
       where: { tenantId, propertyId },
       orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }],
+      include: { assignedStaff: { select: { id: true, fullName: true } } },
     }),
   );
 }
@@ -30,6 +31,30 @@ export async function updateCounter(
     const existing = await tx.coffeeShopCounter.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
     assertPropertyContextMatch(existing.propertyId, contextPropertyId);
     return tx.coffeeShopCounter.update({ where: { id }, data: input });
+  });
+}
+
+export class StationStaffPropertyMismatchError extends Error {
+  constructor(propertyId: string) {
+    super(`That staff member is not assigned to property ${propertyId}`);
+  }
+}
+
+// Phase 2 (staff-linking pattern extension, 2026-08-31) — same shape as
+// kitchenStationService.assignKitchenStationStaff/barService.assignAreaStaff.
+export async function assignCounterStaff(tenantId: string, id: string, staffId: string | null, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const counter = await tx.coffeeShopCounter.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
+    assertPropertyContextMatch(counter.propertyId, contextPropertyId);
+
+    if (staffId) {
+      const staff = await tx.staff.findUniqueOrThrow({ where: { id: staffId }, select: { primaryPropertyId: true } });
+      if (staff.primaryPropertyId && staff.primaryPropertyId !== counter.propertyId) {
+        throw new StationStaffPropertyMismatchError(counter.propertyId);
+      }
+    }
+
+    return tx.coffeeShopCounter.update({ where: { id }, data: { assignedStaffId: staffId } });
   });
 }
 

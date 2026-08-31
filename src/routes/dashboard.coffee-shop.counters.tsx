@@ -7,7 +7,8 @@ import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
-import { createCounter, deleteCounter, listCounters, updateCounter } from "@/lib/api/coffeeShop";
+import { assignCounterStaff, createCounter, deleteCounter, listCounters, updateCounter } from "@/lib/api/coffeeShop";
+import { listStaff } from "@/lib/api/staff";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/coffee-shop/counters")({
@@ -23,6 +24,11 @@ function CountersPage() {
   const counters = useQuery({
     queryKey: ["coffee-shop", "counters", filterPropertyId],
     queryFn: listCounters,
+    enabled: isReady,
+  });
+  const staff = useQuery({
+    queryKey: ["staff", filterPropertyId, "coffee_shop"],
+    queryFn: () => listStaff(filterPropertyId, "coffee_shop"),
     enabled: isReady,
   });
   const [name, setName] = useState("");
@@ -50,6 +56,13 @@ function CountersPage() {
       toast.success("Counter removed");
       invalidate();
     },
+    onError,
+  });
+  // Phase 2 (staff-linking pattern extension, 2026-08-31) — who's
+  // stationed at this counter right now.
+  const assignStaff = useMutation({
+    mutationFn: ({ id, staffId }: { id: string; staffId: string | null }) => assignCounterStaff(id, staffId),
+    onSuccess: invalidate,
     onError,
   });
 
@@ -105,6 +118,21 @@ function CountersPage() {
                   <div>
                     <div className="font-medium">{counter.name}</div>
                     {counter.description && <div className="text-[11px] text-subtle">{counter.description}</div>}
+                    <label className="mt-1.5 flex items-center gap-2 text-[11px] text-subtle">
+                      <span>Staff:</span>
+                      <select
+                        value={counter.assignedStaffId ?? ""}
+                        onChange={(e) => assignStaff.mutate({ id: counter.id, staffId: e.target.value || null })}
+                        className="border border-hairline bg-background px-1.5 py-0.5"
+                      >
+                        <option value="">Not assigned</option>
+                        {(staff.data ?? []).map((member) => (
+                          <option key={member.id} value={member.id}>
+                            {member.fullName}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                   </div>
                   <div className="flex items-center gap-2">
                     <button

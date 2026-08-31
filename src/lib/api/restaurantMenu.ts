@@ -87,6 +87,8 @@ export interface KitchenStation {
   name: string;
   isActive: boolean;
   displayOrder: number;
+  assignedStaffId: string | null;
+  assignedStaff?: { id: string; fullName: string } | null;
 }
 
 export function listKitchenStations() {
@@ -103,6 +105,13 @@ export function updateKitchenStation(id: string, input: Partial<{ name: string; 
 
 export function deleteKitchenStation(id: string) {
   return api.delete<void>(`/kitchen-stations/${id}`);
+}
+
+// Phase 2 (staff-linking pattern extension, 2026-08-31) — "who's on this
+// station right now," not an identity link (see the backend's own
+// comment on KitchenStation.assignedStaffId).
+export function assignKitchenStationStaff(id: string, staffId: string | null) {
+  return api.patch<KitchenStation>(`/kitchen-stations/${id}/staff`, { staffId });
 }
 
 // Gap-closure — the flat, cross-order production queue for one station

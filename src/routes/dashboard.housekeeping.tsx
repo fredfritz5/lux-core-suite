@@ -89,11 +89,17 @@ function HousekeepingPage() {
     queryFn: () => listReservations(filterPropertyId),
     enabled: isReady,
   });
-  const staff = useQuery({ queryKey: ["staff"], queryFn: () => listStaff(), enabled: isReady && canAssign });
-  // Room assignment is still User-based (Room.assignedToUserId, untouched
-  // by the D3.1 Staff migration — see that phase's report), so only staff
-  // with a linked login can be offered here.
-  const housekeepers = (staff.data ?? []).flatMap((s) => (s.user?.role === "HOUSEKEEPING" ? [{ id: s.user.id, label: s.fullName }] : []));
+  // Phase 2 (staff-linking pattern extension, 2026-08-31) — Room
+  // assignment is now Staff-based (Room.assignedToStaffId), not
+  // User-based, so a housekeeper with no login account can be offered
+  // here too — scoped to Accommodation the same way every other
+  // station-assignment dropdown this pass added is scoped to its own BU.
+  const staff = useQuery({
+    queryKey: ["staff", filterPropertyId, "accommodation"],
+    queryFn: () => listStaff(filterPropertyId, "accommodation"),
+    enabled: isReady && canAssign,
+  });
+  const housekeepers = (staff.data ?? []).map((s) => ({ id: s.id, label: s.fullName }));
   const activity = useQuery({
     queryKey: ["staff-activity", filterPropertyId],
     queryFn: () => listStaffActivity(filterPropertyId),
@@ -111,7 +117,7 @@ function HousekeepingPage() {
   const doFlagOutOfOrder = useMutation({ mutationFn: flagOutOfOrder, onSuccess: invalidate, onError });
   const doMarkBackInService = useMutation({ mutationFn: markBackInService, onSuccess: invalidate, onError });
   const doAssign = useMutation({
-    mutationFn: ({ roomId, userId }: { roomId: string; userId: string | null }) => assignRoom(roomId, userId),
+    mutationFn: ({ roomId, staffId }: { roomId: string; staffId: string | null }) => assignRoom(roomId, staffId),
     onSuccess: invalidate,
     onError,
   });
@@ -181,8 +187,8 @@ function HousekeepingPage() {
                           <div className="mt-2">
                             {canAssign ? (
                               <Select
-                                value={r.assignedToUserId ?? UNASSIGNED}
-                                onValueChange={(value) => doAssign.mutate({ roomId: r.id, userId: value === UNASSIGNED ? null : value })}
+                                value={r.assignedToStaffId ?? UNASSIGNED}
+                                onValueChange={(value) => doAssign.mutate({ roomId: r.id, staffId: value === UNASSIGNED ? null : value })}
                               >
                                 <SelectTrigger className="h-7 text-[11px]">
                                   <SelectValue placeholder="Unassigned" />
@@ -196,10 +202,10 @@ function HousekeepingPage() {
                                   ))}
                                 </SelectContent>
                               </Select>
-                            ) : r.assignedTo ? (
+                            ) : r.assignedToStaff ? (
                               <div className="flex items-center gap-1.5 text-[11px] text-subtle">
                                 <UserCircle2 className="h-3.5 w-3.5" />
-                                {r.assignedTo.email}
+                                {r.assignedToStaff.fullName}
                               </div>
                             ) : (
                               <div className="text-[11px] text-subtle">Unassigned</div>

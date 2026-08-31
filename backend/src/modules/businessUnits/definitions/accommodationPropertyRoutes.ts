@@ -295,6 +295,7 @@ router.get(
           roomType: true,
           property: true,
           assignedTo: { select: { id: true, email: true } },
+          assignedToStaff: { select: { id: true, fullName: true } },
         },
         orderBy: { label: "asc" },
       }),

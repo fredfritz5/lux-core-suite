@@ -11,6 +11,7 @@ export function listKitchenStations(tenantId: string, propertyId?: string) {
     tx.kitchenStation.findMany({
       where: { tenantId, propertyId },
       orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }],
+      include: { assignedStaff: { select: { id: true, fullName: true } } },
     }),
   );
 }
@@ -33,6 +34,33 @@ export async function updateKitchenStation(
     const existing = await tx.kitchenStation.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
     assertPropertyContextMatch(existing.propertyId, contextPropertyId);
     return tx.kitchenStation.update({ where: { id }, data: input });
+  });
+}
+
+export class StationStaffPropertyMismatchError extends Error {
+  constructor(propertyId: string) {
+    super(`That staff member is not assigned to property ${propertyId}`);
+  }
+}
+
+// Phase 2 (staff-linking pattern extension, 2026-08-31) — same
+// Staff-vs-User separation pattern as transportationDriverService
+// .linkDriverToStaff, adapted for an operational "who's on this station
+// right now" assignment (nullable, no uniqueness) rather than an
+// identity link.
+export async function assignKitchenStationStaff(tenantId: string, id: string, staffId: string | null, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const station = await tx.kitchenStation.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
+    assertPropertyContextMatch(station.propertyId, contextPropertyId);
+
+    if (staffId) {
+      const staff = await tx.staff.findUniqueOrThrow({ where: { id: staffId }, select: { primaryPropertyId: true } });
+      if (staff.primaryPropertyId && staff.primaryPropertyId !== station.propertyId) {
+        throw new StationStaffPropertyMismatchError(station.propertyId);
+      }
+    }
+
+    return tx.kitchenStation.update({ where: { id }, data: { assignedStaffId: staffId } });
   });
 }
 

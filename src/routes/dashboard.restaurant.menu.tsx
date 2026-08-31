@@ -11,12 +11,14 @@ import { useNavForRole } from "@/lib/role-nav";
 import { listMenuCategories } from "@/lib/api/restaurantMenu";
 import { createMenuItem, deleteMenuItem, listMenuItems, updateMenuItem } from "@/lib/api/restaurantMenu";
 import {
+  assignKitchenStationStaff,
   createKitchenStation,
   deleteKitchenStation,
   listKitchenStations,
   updateKitchenStation,
 } from "@/lib/api/restaurantMenu";
 import type { KitchenStation, RestaurantMenuItem } from "@/lib/api/restaurantMenu";
+import { listStaff } from "@/lib/api/staff";
 import { createItemVariant, deleteItemVariant, listItemVariants } from "@/lib/api/pricing";
 import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
@@ -367,6 +369,12 @@ function ManageStationsDialog({ stations }: { stations: KitchenStation[] }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const queryClient = useQueryClient();
+  const { filterPropertyId } = usePropertyContext();
+  const staff = useQuery({
+    queryKey: ["staff", filterPropertyId, "restaurant"],
+    queryFn: () => listStaff(filterPropertyId, "restaurant"),
+    enabled: open,
+  });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["kitchen-stations"] });
   const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
@@ -392,6 +400,13 @@ function ManageStationsDialog({ stations }: { stations: KitchenStation[] }) {
     },
     onError,
   });
+  // Phase 2 (staff-linking pattern extension, 2026-08-31) — "Chef John,
+  // station: Grill" from the brief — who's running this station right now.
+  const assignStaff = useMutation({
+    mutationFn: ({ id, staffId }: { id: string; staffId: string | null }) => assignKitchenStationStaff(id, staffId),
+    onSuccess: invalidate,
+    onError,
+  });
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -408,21 +423,38 @@ function ManageStationsDialog({ stations }: { stations: KitchenStation[] }) {
         </p>
         <div className="space-y-2 max-h-[40vh] overflow-y-auto">
           {stations.map((s) => (
-            <div key={s.id} className="flex items-center justify-between border border-hairline p-3 text-sm">
-              <span className={s.isActive ? "" : "text-subtle line-through"}>{s.name}</span>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => toggleActive.mutate({ id: s.id, isActive: !s.isActive })}
-                  className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${
-                    s.isActive ? "bg-primary text-primary-foreground" : "bg-subtle/20 text-subtle"
-                  }`}
-                >
-                  {s.isActive ? "Active" : "Inactive"}
-                </button>
-                <button onClick={() => remove.mutate(s.id)} className="text-subtle hover:text-destructive">
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+            <div key={s.id} className="border border-hairline p-3 text-sm">
+              <div className="flex items-center justify-between">
+                <span className={s.isActive ? "" : "text-subtle line-through"}>{s.name}</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => toggleActive.mutate({ id: s.id, isActive: !s.isActive })}
+                    className={`px-2 py-1 text-[10px] uppercase tracking-wide font-medium ${
+                      s.isActive ? "bg-primary text-primary-foreground" : "bg-subtle/20 text-subtle"
+                    }`}
+                  >
+                    {s.isActive ? "Active" : "Inactive"}
+                  </button>
+                  <button onClick={() => remove.mutate(s.id)} className="text-subtle hover:text-destructive">
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
+              <label className="mt-2 flex items-center gap-2 text-[11px] text-subtle">
+                <span>Staff:</span>
+                <select
+                  value={s.assignedStaffId ?? ""}
+                  onChange={(e) => assignStaff.mutate({ id: s.id, staffId: e.target.value || null })}
+                  className="border border-hairline bg-background px-1.5 py-0.5"
+                >
+                  <option value="">Not assigned</option>
+                  {(staff.data ?? []).map((member) => (
+                    <option key={member.id} value={member.id}>
+                      {member.fullName}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
           ))}
           {stations.length === 0 && <p className="text-sm text-subtle">No stations yet.</p>}

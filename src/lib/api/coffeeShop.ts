@@ -7,6 +7,8 @@ export interface CoffeeShopCounter {
   isActive: boolean;
   displayOrder: number;
   createdAt: string;
+  assignedStaffId: string | null;
+  assignedStaff?: { id: string; fullName: string } | null;
 }
 
 export interface CoffeeShopSeatingArea {
@@ -50,6 +52,11 @@ export function updateCounter(id: string, input: Partial<{ name: string; descrip
 }
 export function deleteCounter(id: string) {
   return api.delete<void>(`/coffee-shop/counters/${id}`);
+}
+// Phase 2 (staff-linking pattern extension, 2026-08-31) — who's stationed
+// at this counter right now.
+export function assignCounterStaff(id: string, staffId: string | null) {
+  return api.patch<CoffeeShopCounter>(`/coffee-shop/counters/${id}/staff`, { staffId });
 }
 
 export function listSeatingAreas() {

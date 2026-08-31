@@ -8,6 +8,7 @@ import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
 import {
+  assignDiningAreaStaff,
   createDiningArea,
   deleteDiningArea,
   listDiningAreas,
@@ -16,6 +17,7 @@ import {
   type RestaurantAreaView,
   type RestaurantDiningAreaAmenity,
 } from "@/lib/api/restaurant";
+import { listStaff } from "@/lib/api/staff";
 import { ApiError } from "@/lib/api/client";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -62,6 +64,11 @@ function DiningAreasPage() {
     queryFn: listDiningAreas,
     enabled: isReady,
   });
+  const staff = useQuery({
+    queryKey: ["staff", filterPropertyId, "restaurant"],
+    queryFn: () => listStaff(filterPropertyId, "restaurant"),
+    enabled: isReady,
+  });
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [location, setLocation] = useState<RestaurantAreaLocation | "">("");
@@ -105,6 +112,13 @@ function DiningAreasPage() {
       toast.success("Dining area removed");
       invalidate();
     },
+    onError,
+  });
+  // Phase 2 (staff-linking pattern extension, 2026-08-31) — "a waiter
+  // should be assignable to a section" from the brief.
+  const assignStaff = useMutation({
+    mutationFn: ({ id, staffId }: { id: string; staffId: string | null }) => assignDiningAreaStaff(id, staffId),
+    onSuccess: invalidate,
     onError,
   });
 
@@ -208,6 +222,21 @@ function DiningAreasPage() {
                       {area._count?.tables ?? 0} table{area._count?.tables === 1 ? "" : "s"}
                       {area.description ? ` · ${area.description}` : ""}
                     </div>
+                    <label className="mt-1.5 flex items-center gap-2 text-[11px] text-subtle">
+                      <span>Staff:</span>
+                      <select
+                        value={area.assignedStaffId ?? ""}
+                        onChange={(e) => assignStaff.mutate({ id: area.id, staffId: e.target.value || null })}
+                        className="border border-hairline bg-background px-1.5 py-0.5"
+                      >
+                        <option value="">Not assigned</option>
+                        {(staff.data ?? []).map((member) => (
+                          <option key={member.id} value={member.id}>
+                            {member.fullName}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                   </div>
                   <div className="flex items-center gap-2">
                     <button

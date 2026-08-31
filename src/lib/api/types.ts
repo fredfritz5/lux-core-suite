@@ -204,6 +204,10 @@ export interface Room {
   wing: string | null;
   status: RoomStatus;
   assignedToUserId: string | null;
+  // Phase 2 (staff-linking pattern extension, 2026-08-31) — the current
+  // field new assignments write to; assignedToUserId/assignedTo are
+  // deprecated (see the backend schema's own comment).
+  assignedToStaffId: string | null;
   lastCleanedAt: string | null;
   lastInspectedAt: string | null;
   linenChanged: boolean;
@@ -214,6 +218,7 @@ export interface Room {
   roomType?: RoomType;
   property?: Property;
   assignedTo?: { id: string; email: string } | null;
+  assignedToStaff?: { id: string; fullName: string } | null;
 }
 
 export interface Guest {

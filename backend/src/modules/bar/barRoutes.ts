@@ -10,6 +10,8 @@ import {
   createArea,
   updateArea,
   deleteArea,
+  assignAreaStaff,
+  StationStaffPropertyMismatchError,
   AreaHasSeatingError,
   listTables,
   createTable,
@@ -103,6 +105,36 @@ router.patch(
     } catch (error) {
       if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Area not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const assignAreaStaffSchema = z.object({ staffId: z.string().min(1).nullable() });
+
+router.patch(
+  "/bar/areas/:id/staff",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("bar.areas.manage"),
+  asyncHandler(async (req, res) => {
+    const parsed = assignAreaStaffSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const area = await assignAreaStaff(req.auth!.tenantId, req.params.id, parsed.data.staffId, req.propertyContext?.propertyId);
+      res.json(area);
+    } catch (error) {
+      if (error instanceof StationStaffPropertyMismatchError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Area or staff member not found" });
         return;
       }
       throw error;

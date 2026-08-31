@@ -17,6 +17,8 @@ export interface RestaurantDiningArea {
   view: RestaurantAreaView | null;
   amenities: RestaurantDiningAreaAmenity[];
   _count?: { tables: number };
+  assignedStaffId: string | null;
+  assignedStaff?: { id: string; fullName: string } | null;
 }
 
 export interface RestaurantTable {
@@ -93,6 +95,12 @@ export function updateDiningArea(
 
 export function deleteDiningArea(id: string) {
   return api.delete<void>(`/restaurant/dining-areas/${id}`);
+}
+
+// Phase 2 (staff-linking pattern extension, 2026-08-31) — the brief's "a
+// waiter should be assignable to a section."
+export function assignDiningAreaStaff(id: string, staffId: string | null) {
+  return api.patch<RestaurantDiningArea>(`/restaurant/dining-areas/${id}/staff`, { staffId });
 }
 
 export function listTables(diningAreaId?: string) {

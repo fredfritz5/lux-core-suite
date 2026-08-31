@@ -11,6 +11,7 @@ import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
+import { resolveStaffIdForUser } from "../staff/staffService.js";
 
 const router = Router();
 
@@ -53,9 +54,15 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
+    // Phase 2 (staff-linking pattern extension, 2026-08-31) — resolve the
+    // logged-in user's own Staff record the same way leaveRoutes.ts
+    // resolves approvedByStaffId, so this item's attribution is Staff-
+    // based (matching the rest of the schema) rather than User-only.
+    const reportedByStaffId = (await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId)) ?? undefined;
     const item = await createLostFoundItem(req.auth!.tenantId, {
       ...parsed.data,
       reportedByUserId: req.auth!.userId,
+      reportedByStaffId,
     });
     res.status(201).json(item);
   }),
@@ -75,10 +82,11 @@ router.patch(
       return;
     }
     try {
+      const resolvedByStaffId = (await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId)) ?? undefined;
       const item = await claimLostFoundItem(
         req.auth!.tenantId,
         req.params.id,
-        { ...parsed.data, resolvedByUserId: req.auth!.userId },
+        { ...parsed.data, resolvedByUserId: req.auth!.userId, resolvedByStaffId },
         req.propertyContext?.propertyId,
       );
       res.json(item);
@@ -104,10 +112,11 @@ router.patch(
       return;
     }
     try {
+      const resolvedByStaffId = (await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId)) ?? undefined;
       const item = await disposeLostFoundItem(
         req.auth!.tenantId,
         req.params.id,
-        { ...parsed.data, resolvedByUserId: req.auth!.userId },
+        { ...parsed.data, resolvedByUserId: req.auth!.userId, resolvedByStaffId },
         req.propertyContext?.propertyId,
       );
       res.json(item);

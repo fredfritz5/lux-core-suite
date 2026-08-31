@@ -17,6 +17,8 @@ export async function listLostFoundItems(
         room: true,
         reportedBy: { select: { id: true, email: true } },
         resolvedBy: { select: { id: true, email: true } },
+        reportedByStaff: { select: { id: true, fullName: true } },
+        resolvedByStaff: { select: { id: true, fullName: true } },
       },
       orderBy: [{ status: "asc" }, { createdAt: "desc" }],
     }),
@@ -32,6 +34,7 @@ export async function createLostFoundItem(
     category?: LostFoundCategory;
     description: string;
     reportedByUserId?: string;
+    reportedByStaffId?: string;
   },
 ) {
   return withTenant(tenantId, (tx) => tx.lostFoundItem.create({ data: { tenantId, ...input } }));
@@ -53,7 +56,7 @@ async function runTransition(
 export async function claimLostFoundItem(
   tenantId: string,
   itemId: string,
-  input: { claimedByName: string; claimedByContact?: string; resolvedByUserId?: string },
+  input: { claimedByName: string; claimedByContact?: string; resolvedByUserId?: string; resolvedByStaffId?: string },
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, (tx) =>
@@ -66,6 +69,7 @@ export async function claimLostFoundItem(
         claimedByName: input.claimedByName,
         claimedByContact: input.claimedByContact,
         resolvedByUserId: input.resolvedByUserId,
+        resolvedByStaffId: input.resolvedByStaffId,
       },
       contextPropertyId,
     ),
@@ -75,7 +79,7 @@ export async function claimLostFoundItem(
 export async function disposeLostFoundItem(
   tenantId: string,
   itemId: string,
-  input: { resolutionNotes?: string; resolvedByUserId?: string },
+  input: { resolutionNotes?: string; resolvedByUserId?: string; resolvedByStaffId?: string },
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, (tx) =>
@@ -87,6 +91,7 @@ export async function disposeLostFoundItem(
         resolvedAt: new Date(),
         resolutionNotes: input.resolutionNotes,
         resolvedByUserId: input.resolvedByUserId,
+        resolvedByStaffId: input.resolvedByStaffId,
       },
       contextPropertyId,
     ),

@@ -12,5 +12,7 @@ export const flagOutOfService = (roomId: string) => transition(roomId, "flag-out
 export const flagOutOfOrder = (roomId: string) => transition(roomId, "flag-out-of-order");
 export const markBackInService = (roomId: string) => transition(roomId, "mark-back-in-service");
 
-export const assignRoom = (roomId: string, userId: string | null) =>
-  api.patch<Room>(`/rooms/${roomId}/assign`, { userId });
+// Phase 2 (staff-linking pattern extension, 2026-08-31) — staffId, not
+// userId, so a housekeeper with no login account can be assigned.
+export const assignRoom = (roomId: string, staffId: string | null) =>
+  api.patch<Room>(`/rooms/${roomId}/assign`, { staffId });

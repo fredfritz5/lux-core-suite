@@ -7,7 +7,8 @@ import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
-import { createArea, deleteArea, listAreas, updateArea } from "@/lib/api/bar";
+import { assignAreaStaff, createArea, deleteArea, listAreas, updateArea } from "@/lib/api/bar";
+import { listStaff } from "@/lib/api/staff";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/bar/areas")({
@@ -21,6 +22,11 @@ function AreasPage() {
   const queryClient = useQueryClient();
   const { filterPropertyId } = usePropertyContext();
   const areas = useQuery({ queryKey: ["bar", "areas", filterPropertyId], queryFn: listAreas, enabled: isReady });
+  const staff = useQuery({
+    queryKey: ["staff", filterPropertyId, "bar"],
+    queryFn: () => listStaff(filterPropertyId, "bar"),
+    enabled: isReady,
+  });
   const [name, setName] = useState("");
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["bar", "areas"] });
@@ -46,6 +52,13 @@ function AreasPage() {
       toast.success("Area removed");
       invalidate();
     },
+    onError,
+  });
+  // Phase 2 (staff-linking pattern extension, 2026-08-31) — who's
+  // stationed at this bar area right now.
+  const assignStaff = useMutation({
+    mutationFn: ({ id, staffId }: { id: string; staffId: string | null }) => assignAreaStaff(id, staffId),
+    onSuccess: invalidate,
     onError,
   });
 
@@ -106,6 +119,21 @@ function AreasPage() {
                         {area._count?.tables ?? 0} table{area._count?.tables === 1 ? "" : "s"} · {area._count?.seats ?? 0} bar seat
                         {area._count?.seats === 1 ? "" : "s"}
                       </div>
+                      <label className="mt-1.5 flex items-center gap-2 text-[11px] text-subtle">
+                        <span>Staff:</span>
+                        <select
+                          value={area.assignedStaffId ?? ""}
+                          onChange={(e) => assignStaff.mutate({ id: area.id, staffId: e.target.value || null })}
+                          className="border border-hairline bg-background px-1.5 py-0.5"
+                        >
+                          <option value="">Not assigned</option>
+                          {(staff.data ?? []).map((member) => (
+                            <option key={member.id} value={member.id}>
+                              {member.fullName}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
                     </div>
                     <div className="flex items-center gap-2">
                       <button

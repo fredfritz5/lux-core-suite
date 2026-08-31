@@ -10,6 +10,7 @@ import {
   flagOutOfOrder,
   markBackInService,
   assignRoom,
+  RoomAssigneePropertyMismatchError,
 } from "./roomStatusService.js";
 import { InvalidRoomStatusTransitionError } from "./roomStatusStateMachine.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
@@ -58,7 +59,9 @@ registerTransitionRoute("/rooms/:id/flag-out-of-service", flagOutOfService);
 registerTransitionRoute("/rooms/:id/flag-out-of-order", flagOutOfOrder);
 registerTransitionRoute("/rooms/:id/mark-back-in-service", markBackInService);
 
-const assignRoomSchema = z.object({ userId: z.string().nullable() });
+// Phase 2 (staff-linking pattern extension, 2026-08-31) — staffId, not
+// userId, so a housekeeper with no login account can be assigned.
+const assignRoomSchema = z.object({ staffId: z.string().nullable() });
 
 // Assigning a task is a supervisor action, not something housekeeping
 // staff do to themselves — deliberately excludes the HOUSEKEEPING role.
@@ -73,9 +76,13 @@ router.patch(
       return;
     }
     try {
-      const room = await assignRoom(req.auth!.tenantId, req.params.id, parsed.data.userId, req.propertyContext?.propertyId);
+      const room = await assignRoom(req.auth!.tenantId, req.params.id, parsed.data.staffId, req.propertyContext?.propertyId);
       res.json(room);
     } catch (error) {
+      if (error instanceof RoomAssigneePropertyMismatchError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
       if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Room not found" });
         return;

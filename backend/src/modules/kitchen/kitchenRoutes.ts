@@ -57,7 +57,15 @@ import {
 } from "./kitchenService.js";
 import { env } from "../../config/env.js";
 import { InvalidKitchenOrderTransitionError } from "./kitchenOrderStateMachine.js";
-import { listKitchenStations, createKitchenStation, updateKitchenStation, deleteKitchenStation, getKitchenStationQueue } from "./kitchenStationService.js";
+import {
+  listKitchenStations,
+  createKitchenStation,
+  updateKitchenStation,
+  deleteKitchenStation,
+  getKitchenStationQueue,
+  assignKitchenStationStaff,
+  StationStaffPropertyMismatchError,
+} from "./kitchenStationService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission, requireAnyPermission } from "../permissions/permissionMiddleware.js";
@@ -144,6 +152,36 @@ router.delete(
     } catch (error) {
       if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Station not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const assignStationStaffSchema = z.object({ staffId: z.string().min(1).nullable() });
+
+router.patch(
+  "/kitchen-stations/:id/staff",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("kitchen_menu"),
+  asyncHandler(async (req, res) => {
+    const parsed = assignStationStaffSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const station = await assignKitchenStationStaff(req.auth!.tenantId, req.params.id, parsed.data.staffId, req.propertyContext?.propertyId);
+      res.json(station);
+    } catch (error) {
+      if (error instanceof StationStaffPropertyMismatchError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Station or staff member not found" });
         return;
       }
       throw error;
