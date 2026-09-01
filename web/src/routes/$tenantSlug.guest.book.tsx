@@ -15,9 +15,9 @@ interface BookSearch {
 export const Route = createFileRoute("/$tenantSlug/guest/book")({
   head: () => ({
     meta: [
-      { title: "Reserve — Razzo Stay" },
+      { title: "Reserve | Razzo Stay" },
       { name: "description", content: "Check availability and book your stay." },
-      { property: "og:title", content: "Reserve — Razzo Stay" },
+      { property: "og:title", content: "Reserve | Razzo Stay" },
       { property: "og:description", content: "Reserve a room in a few quiet steps." },
     ],
   }),

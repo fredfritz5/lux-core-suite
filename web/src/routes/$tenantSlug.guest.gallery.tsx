@@ -10,9 +10,9 @@ import heroAerial from "@/assets/hero-aerial.jpg";
 export const Route = createFileRoute("/$tenantSlug/guest/gallery")({
   head: () => ({
     meta: [
-      { title: "Gallery — Razzo Stay" },
+      { title: "Gallery | Razzo Stay" },
       { name: "description", content: "A visual walk through the property." },
-      { property: "og:title", content: "Gallery — Razzo Stay" },
+      { property: "og:title", content: "Gallery | Razzo Stay" },
     ],
   }),
   component: GalleryPage,

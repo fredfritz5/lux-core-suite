@@ -30,7 +30,7 @@ import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 export const coffeeShopBusinessUnit: BusinessUnitDefinition = {
   id: "coffee_shop",
   name: "Coffee Shop / Cafeteria",
-  description: "Counters, seating, menu, modifiers, and orders for organizations that run a coffee shop or cafeteria — with or without Accommodation.",
+  description: "Counters, seating, menu, modifiers, and orders for organizations that run a coffee shop or cafeteria, with or without Accommodation.",
   icon: "Coffee",
   navigation: [
     { label: "Dashboard", to: "/dashboard/coffee-shop", icon: "LayoutDashboard", section: "Business Units", roles: ["OWNER", "GM"], resource: "coffeeShop.dashboard.view" },

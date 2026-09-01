@@ -27,7 +27,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { AutomationRule } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/automation")({
-  head: () => ({ meta: [{ title: "Automation — Razzo Stay" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Automation | Razzo Stay" }, { name: "robots", content: "noindex" }] }),
   component: AutomationPage,
 });
 
@@ -69,7 +69,7 @@ function AutomationPage() {
         <NewRuleDialog onCreated={invalidate} />
       </div>
       <p className="mt-2 text-sm text-subtle">
-        When something happens in the property, notify staff automatically — no code, no waiting for someone to notice.
+        When something happens in the property, notify staff automatically: no code, no waiting for someone to notice.
       </p>
 
       <div className="mt-8">
@@ -79,7 +79,7 @@ function AutomationPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : all.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No rules yet — add one to get started.</p>
+            <p className="p-8 text-center text-sm text-subtle">No rules yet. Add one to get started.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {all.map((rule) => (

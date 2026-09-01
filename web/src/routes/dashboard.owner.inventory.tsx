@@ -10,7 +10,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { InventoryItem } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/owner/inventory")({
-  head: () => ({ meta: [{ title: "Inventory — Owner" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Inventory | Owner" }, { name: "robots", content: "noindex" }] }),
   component: OwnerInventoryPage,
 });
 
@@ -89,7 +89,7 @@ function OwnerInventoryPage() {
   const totalLowStock = (items.data ?? []).filter(isLowStock).length;
   const totalOutOfStock = (items.data ?? []).filter(isOutOfStock).length;
 
-  const propertyName = (id: string) => properties.data?.find((p) => p.id === id)?.name ?? "—";
+  const propertyName = (id: string) => properties.data?.find((p) => p.id === id)?.name ?? "–";
 
   return (
     <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={navItems} propertySwitcher>

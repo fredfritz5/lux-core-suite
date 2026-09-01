@@ -27,7 +27,7 @@ import { ApiError } from "@/lib/api/client";
 import { PageHeader } from "@/components/shared/PageHeader";
 
 export const Route = createFileRoute("/dashboard/laundry-services/orders")({
-  head: () => ({ meta: [{ title: "Orders — Laundry Services" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Orders | Laundry Services" }, { name: "robots", content: "noindex" }] }),
   component: LaundryOrdersPage,
 });
 
@@ -159,7 +159,7 @@ function LaundryOrdersPage() {
     <OpsShell brand="Hospitality" role={`Laundry Services · ${user!.email}`} items={navItems} propertySwitcher>
       <PageHeader
         title="Orders"
-        subtitle="A real production pipeline, not just a drop-off log — Received → Inspection → Sorting → Washing → Drying → Ironing → Folding → Quality Check → Ready."
+        subtitle="A real production pipeline, not just a drop-off log: Received → Inspection → Sorting → Washing → Drying → Ironing → Folding → Quality Check → Ready."
       />
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
@@ -194,7 +194,7 @@ function LaundryOrdersPage() {
                   <option value="">Select a service…</option>
                   {serviceRows.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.name} — {currency(Number(s.price))}
+                      {s.name} · {currency(Number(s.price))}
                     </option>
                   ))}
                 </select>

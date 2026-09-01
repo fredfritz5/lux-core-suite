@@ -23,7 +23,7 @@ import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/pool-recreation/rentals")({
-  head: () => ({ meta: [{ title: "Rentals — Pool & Recreation" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Rentals | Pool & Recreation" }, { name: "robots", content: "noindex" }] }),
   component: RentalsPage,
 });
 
@@ -145,7 +145,7 @@ function RentalsPage() {
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Rentals</h1>
         </div>
         <div className="mt-16 flex flex-col items-center gap-3 border border-hairline bg-card p-16 text-center">
-          <p className="text-sm text-subtle">Create a pool first — cabanas and loungers belong to one.</p>
+          <p className="text-sm text-subtle">Create a pool. Cabanas and loungers belong to one.</p>
           <Link to="/dashboard/pool-recreation/areas" className="btn-primary mt-2">
             Go to Pools
           </Link>
@@ -166,7 +166,7 @@ function RentalsPage() {
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Rentals</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Cabanas and loungers are sited at a specific pool. Equipment is loanable gear — often shared across pools, so it doesn't require one.
+        Cabanas and loungers are sited at a specific pool. Equipment is loanable gear. Often shared across pools, so it doesn't require one.
       </p>
 
       <div className="mt-6">

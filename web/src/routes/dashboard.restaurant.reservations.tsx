@@ -31,7 +31,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/dashboard/restaurant/reservations")({
-  head: () => ({ meta: [{ title: "Reservations — Restaurant" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Reservations | Restaurant" }, { name: "robots", content: "noindex" }] }),
   component: ReservationsPage,
 });
 
@@ -85,7 +85,7 @@ function ReservationsPage() {
         <NewReservationDialog tables={tables.data ?? []} areas={areas.data ?? []} onCreated={invalidate} />
       </div>
       <p className="mt-2 text-sm text-subtle">
-        A real future-dated table booking — a table's live floor status (Available/Occupied/Cleaning) is separate and
+        A real future-dated table booking. A table's live floor status (Available/Occupied/Cleaning) is separate and
         unaffected by these.
       </p>
 
@@ -229,7 +229,7 @@ function NewReservationDialog({
                 const area = areas.find((a) => a.id === t.diningAreaId);
                 return (
                   <option key={t.id} value={t.id}>
-                    {area ? `${area.name} — ${t.name}` : t.name} (seats {t.capacity})
+                    {area ? `${area.name} · ${t.name}` : t.name} (seats {t.capacity})
                   </option>
                 );
               })}

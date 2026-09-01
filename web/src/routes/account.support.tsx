@@ -6,7 +6,7 @@ import { useRequireGuestAuth } from "@/hooks/use-guest-auth";
 import { getPublicFooter } from "@/lib/api/public";
 
 export const Route = createFileRoute("/account/support")({
-  head: () => ({ meta: [{ title: "Support — Guest Portal" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Support | Guest Portal" }, { name: "robots", content: "noindex" }] }),
   component: SupportPage,
 });
 
@@ -47,7 +47,7 @@ function SupportPage() {
               <ShieldAlert className="h-5 w-5 text-destructive" />
               <div>
                 <div className="font-medium">Emergency</div>
-                <div className="text-sm text-subtle">Call reception immediately — {phone}</div>
+                <div className="text-sm text-subtle">Call reception immediately: {phone}</div>
               </div>
             </a>
           )}
@@ -78,7 +78,7 @@ function SupportPage() {
           )}
 
           {!phone && !email && (
-            <p className="text-sm text-subtle">The property hasn't added contact details yet — ask at the front desk.</p>
+            <p className="text-sm text-subtle">The property hasn't added contact details yet. Ask at the front desk.</p>
           )}
         </div>
       </div>

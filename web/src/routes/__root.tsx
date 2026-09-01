@@ -77,10 +77,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Razzo Stay — The Operating System for Modern Hotels" },
+      { title: "Razzo Stay | The Operating System for Modern Hotels" },
       { name: "description", content: "One platform for reservations, front desk, housekeeping, dining, spa, and ownership. Built for hotels that care about every detail." },
       { name: "author", content: "Razzo Stay" },
-      { property: "og:title", content: "Razzo Stay — The Operating System for Modern Hotels" },
+      { property: "og:title", content: "Razzo Stay | The Operating System for Modern Hotels" },
       { property: "og:description", content: "Bookings, operations, and guest experience unified in one quiet, powerful platform." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

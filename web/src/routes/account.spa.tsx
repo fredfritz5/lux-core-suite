@@ -33,7 +33,7 @@ const STATUS_LABEL: Record<GuestSpaAppointment["status"], string> = {
 };
 
 export const Route = createFileRoute("/account/spa")({
-  head: () => ({ meta: [{ title: "Spa & Wellness — Guest Portal" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Spa & Wellness | Guest Portal" }, { name: "robots", content: "noindex" }] }),
   component: SpaPage,
 });
 
@@ -65,7 +65,7 @@ function SpaPage() {
         specialRequests: specialRequests || undefined,
       }),
     onSuccess: () => {
-      toast.success("Appointment requested — the spa will confirm shortly");
+      toast.success("Appointment requested. The spa will confirm shortly");
       setTreatmentId("");
       setStartTime("");
       setSpecialRequests("");
@@ -107,7 +107,7 @@ function SpaPage() {
                   <option value="">Select a treatment…</option>
                   {treatmentRows.map((t) => (
                     <option key={t.id} value={t.id}>
-                      {t.name} — {currency(t.price)} · {t.durationMinutes} min
+                      {t.name} · {currency(t.price)} · {t.durationMinutes} min
                     </option>
                   ))}
                 </select>

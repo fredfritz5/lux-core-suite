@@ -24,7 +24,7 @@ import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/gym/personal-training")({
-  head: () => ({ meta: [{ title: "Personal Training — Gym" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Personal Training | Gym" }, { name: "robots", content: "noindex" }] }),
   component: PersonalTrainingPage,
 });
 
@@ -124,7 +124,7 @@ function PersonalTrainingPage() {
     <OpsShell brand="Hospitality" role={`Gym · ${user!.email}`} items={navItems} propertySwitcher>
       <PageHeader
         title="Personal Training"
-        subtitle="One-on-one sessions — a trainer can't be double-booked for an overlapping slot."
+        subtitle="One-on-one sessions. A trainer can't be double-booked for an overlapping slot."
       />
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
@@ -153,7 +153,7 @@ function PersonalTrainingPage() {
               <input value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Walk-in" className="border border-hairline bg-background px-3 py-2" />
             </label>
             <label className="grid gap-1.5 text-sm">
-              <span className="text-subtle">Client phone (optional — links to guest record)</span>
+              <span className="text-subtle">Client phone (optional, links to guest record)</span>
               <input value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} placeholder="254..." className="border border-hairline bg-background px-3 py-2" />
             </label>
             <label className="grid gap-1.5 text-sm">
@@ -195,7 +195,7 @@ function PersonalTrainingPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : appointmentRows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No sessions yet — book your first one.</p>
+            <p className="p-8 text-center text-sm text-subtle">No sessions yet. Book your first one.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {appointmentRows.map((a) => (
@@ -203,7 +203,7 @@ function PersonalTrainingPage() {
                   <div className="flex items-center justify-between gap-4">
                     <div>
                       <div className="font-medium">
-                        {a.trainer?.name} — {a.guestName ?? a.guest?.name ?? a.member?.fullName ?? "Walk-in"}
+                        {a.trainer?.name} · {a.guestName ?? a.guest?.name ?? a.member?.fullName ?? "Walk-in"}
                       </div>
                       <div className="text-[11px] text-subtle">
                         {new Date(a.startTime).toLocaleString()} – {new Date(a.endsAt).toLocaleTimeString()} · {currency(Number(a.price))}

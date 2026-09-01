@@ -13,7 +13,7 @@ export const Route = createFileRoute("/platform-login")({
   },
   head: () => ({
     meta: [
-      { title: "Platform Sign In — Razzo Stay" },
+      { title: "Platform Sign In | Razzo Stay" },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -51,7 +51,7 @@ function SuperAdminLogin() {
           <div className="max-w-md">
             <div className="eyebrow !text-white/70">Platform Console</div>
             <h1 className="display-lg mt-4">Every property, one view.</h1>
-            <p className="mt-4 text-white/70 leading-relaxed">Internal only — tenant oversight, plans, and facility permissions.</p>
+            <p className="mt-4 text-white/70 leading-relaxed">Internal only: tenant oversight, plans, and facility permissions.</p>
           </div>
         </div>
       </div>

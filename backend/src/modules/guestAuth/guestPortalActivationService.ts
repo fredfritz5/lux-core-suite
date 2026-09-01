@@ -14,7 +14,7 @@ export class ReservationNotFoundError extends Error {
 
 export class GuestHasNoEmailError extends Error {
   constructor() {
-    super("This guest has no email on file — add one before activating the portal.");
+    super("This guest has no email on file. Add one before activating the portal.");
   }
 }
 

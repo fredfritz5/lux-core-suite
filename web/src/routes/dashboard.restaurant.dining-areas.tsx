@@ -50,7 +50,7 @@ const RESTAURANT_DINING_AREA_AMENITY_LABELS: Record<RestaurantDiningAreaAmenity,
 };
 
 export const Route = createFileRoute("/dashboard/restaurant/dining-areas")({
-  head: () => ({ meta: [{ title: "Dining Areas — Restaurant" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Dining Areas | Restaurant" }, { name: "robots", content: "noindex" }] }),
   component: DiningAreasPage,
 });
 
@@ -138,7 +138,7 @@ function DiningAreasPage() {
         <MapPinned className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Dining Areas</h1>
       </div>
-      <p className="mt-2 text-sm text-subtle">Main Dining, Terrace, Rooftop, Poolside, Private Dining — however your restaurant is laid out.</p>
+      <p className="mt-2 text-sm text-subtle">Main Dining, Terrace, Rooftop, Poolside, Private Dining: however your restaurant is laid out.</p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
         <Panel title="New dining area">
@@ -211,7 +211,7 @@ function DiningAreasPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : rows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No dining areas yet — add your first one.</p>
+            <p className="p-8 text-center text-sm text-subtle">No dining areas yet. Add your first one.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {rows.map((area) => (

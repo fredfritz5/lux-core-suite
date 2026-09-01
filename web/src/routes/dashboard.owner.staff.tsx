@@ -25,7 +25,7 @@ import { roleLabel } from "@/lib/format";
 import type { EmploymentStatus, Staff, UserRole } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/owner/staff")({
-  head: () => ({ meta: [{ title: "Staff — Owner" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Staff | Owner" }, { name: "robots", content: "noindex" }] }),
   component: OwnerStaffPage,
 });
 
@@ -99,7 +99,7 @@ function OwnerStaffPage() {
         <NewStaffDialog onCreated={invalidate} />
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Every person who works here — most don't need to log in. Grant system access only to those who do.
+        Every person who works here. Most don't need to log in. Grant system access only to those who do.
       </p>
 
       {!workAssignments.isLoading && openAssignments.length > 0 && (
@@ -169,7 +169,7 @@ function OwnerStaffPage() {
                         <div className="font-medium">{s.fullName}</div>
                         {s.phone && <div className="text-[11px] text-subtle">{s.phone}</div>}
                       </td>
-                      <td className="px-6 py-3 text-subtle">{s.jobTitle ?? "—"}</td>
+                      <td className="px-6 py-3 text-subtle">{s.jobTitle ?? "–"}</td>
                       <td className="px-6 py-3">
                         {s.user ? (
                           <div>
@@ -262,7 +262,7 @@ function NewStaffDialog({ onCreated }: { onCreated: () => void }) {
           <DialogTitle className="font-sans">Add a staff member</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-subtle -mt-2">
-          Just their profile — most staff never need a login. Grant system access separately, only for the few who do.
+          Just their profile. Most staff never need a login. Grant system access separately, only for the few who do.
         </p>
         <div className="grid gap-4">
           <div>
@@ -323,7 +323,7 @@ function EditStaffDialog({ staff, onClose, onUpdated }: { staff: Staff; onClose:
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-sans">Edit — {staff.fullName}</DialogTitle>
+          <DialogTitle className="font-sans">Edit: {staff.fullName}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-4">
           <div>
@@ -400,7 +400,7 @@ function GrantAccessDialog({ staff, onClose, onGranted }: { staff: Staff; onClos
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-sans">Grant system access — {staff.fullName}</DialogTitle>
+          <DialogTitle className="font-sans">Grant system access: {staff.fullName}</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-subtle -mt-2">They'll sign in with this email and password at the same login page you use.</p>
         <div className="grid gap-4">

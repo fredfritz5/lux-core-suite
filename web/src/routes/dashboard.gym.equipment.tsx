@@ -12,7 +12,7 @@ import { createEquipment, deleteEquipment, listEquipment, updateEquipment } from
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/gym/equipment")({
-  head: () => ({ meta: [{ title: "Equipment — Gym" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Equipment | Gym" }, { name: "robots", content: "noindex" }] }),
   component: EquipmentPage,
 });
 
@@ -80,7 +80,7 @@ function EquipmentPage() {
         <Wrench className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Equipment</h1>
       </div>
-      <p className="mt-2 text-sm text-subtle">Treadmills, dumbbells, machines — optionally assigned to a fitness area.</p>
+      <p className="mt-2 text-sm text-subtle">Treadmills, dumbbells, machines, optionally assigned to a fitness area.</p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
         <Panel title="New equipment">
@@ -123,7 +123,7 @@ function EquipmentPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : equipmentRows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No equipment yet — add your first item.</p>
+            <p className="p-8 text-center text-sm text-subtle">No equipment yet. Add your first item.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {equipmentRows.map((item) => (

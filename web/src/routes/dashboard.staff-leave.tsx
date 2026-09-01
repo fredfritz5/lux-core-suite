@@ -23,7 +23,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { LeaveRequest, LeaveStatus, LeaveType } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/staff-leave")({
-  head: () => ({ meta: [{ title: "Leave — Razzo Stay" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Leave | Razzo Stay" }, { name: "robots", content: "noindex" }] }),
   component: () => <StaffLeavePage />,
 });
 

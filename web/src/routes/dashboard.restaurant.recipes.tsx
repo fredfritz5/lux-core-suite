@@ -83,7 +83,7 @@ function RecipesPage() {
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Recipes</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Link a Restaurant, Bar, or Coffee Shop item to what it actually uses from Inventory — every order for it
+        Link a Restaurant, Bar, or Coffee Shop item to what it actually uses from Inventory. Every order for it
         then deducts stock automatically. An item with no recipe here is unaffected: nothing is required.
       </p>
 
@@ -138,7 +138,7 @@ function RecipesPage() {
           )}
         </Panel>
 
-        <Panel title={selectedItem ? `Recipe — ${selectedItem.name}` : "Recipe"}>
+        <Panel title={selectedItem ? `Recipe: ${selectedItem.name}` : "Recipe"}>
           {!selectedItem ? (
             <p className="p-8 text-center text-sm text-subtle">Select an item on the left to manage its recipe.</p>
           ) : (
@@ -205,7 +205,7 @@ function RecipeEditor({ itemType, itemId, propertyId }: { itemType: RecipeItemTy
           <Loader2 className="h-5 w-5 animate-spin text-subtle" />
         </div>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-subtle">No ingredients linked yet — every order for this item is currently a no-op on Inventory.</p>
+        <p className="text-sm text-subtle">No ingredients linked yet. Every order for this item is currently a no-op on Inventory.</p>
       ) : (
         <div className="space-y-2">
           {rows.map((r) => (
@@ -273,7 +273,7 @@ function RecipeEditor({ itemType, itemId, propertyId }: { itemType: RecipeItemTy
         {availableInventoryItems.length === 0 && !inventoryItems.isLoading && (
           <p className="text-[11px] text-subtle">
             {(inventoryItems.data ?? []).length === 0
-              ? "No inventory items at this property yet — add some from Inventory first."
+              ? "No inventory items at this property yet. Add some from Inventory first."
               : "Every inventory item at this property is already linked."}
           </p>
         )}

@@ -31,7 +31,7 @@ export function GuestCredentialsDialog({
         <p className="text-sm text-subtle -mt-2">
           {result.emailSent
             ? "An email with these details was also sent to the guest."
-            : "The email could not be sent — read these to the guest directly, or share them another way."}
+            : "The email could not be sent. Read these to the guest directly, or share them another way."}
         </p>
         <div className="border border-hairline p-4 space-y-4">
           <div>

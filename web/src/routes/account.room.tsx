@@ -8,7 +8,7 @@ import { formatDate } from "@/lib/format";
 import { BED_TYPE_LABELS, ROOM_AMENITY_GROUPS } from "@/lib/room-taxonomy";
 
 export const Route = createFileRoute("/account/room")({
-  head: () => ({ meta: [{ title: "Your Room — Guest Portal" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Your Room | Guest Portal" }, { name: "robots", content: "noindex" }] }),
   component: RoomInfoPage,
 });
 
@@ -50,7 +50,7 @@ function RoomInfoPage() {
           <div className="mt-8 max-w-lg">
             <h1 className="display-lg">Room info becomes available once you're checked in.</h1>
             <p className="mt-4 text-subtle">
-              Once front desk checks you in, everything about your room — layout, amenities, and your checkout time — shows up here.
+              Once front desk checks you in, everything about your room (layout, amenities, and your checkout time) shows up here.
             </p>
             <Link to="/account" className="btn-ghost mt-6 inline-flex">
               Back to portal

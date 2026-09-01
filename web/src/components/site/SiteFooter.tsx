@@ -17,7 +17,7 @@ export function SiteFooter() {
             <div className="font-display text-3xl">{propertyName}</div>
             <p className="mt-6 max-w-sm text-white/60 leading-relaxed">
               {footer.data?.tagline ||
-                "Book directly with the property — real-time availability, instant confirmation, and settlement via M-Pesa, with no third-party booking fees."}
+                "Book directly with the property: real-time availability, instant confirmation, and settlement via M-Pesa, with no third-party booking fees."}
             </p>
             {(footer.data?.contactEmail || footer.data?.contactPhone) && (
               <div className="mt-6 space-y-1 text-[14px] text-white/60">

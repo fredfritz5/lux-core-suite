@@ -9,7 +9,7 @@ import { getCoffeeShopDashboard } from "@/lib/api/coffeeShop";
 import { currency } from "@/lib/format";
 
 export const Route = createFileRoute("/dashboard/coffee-shop/")({
-  head: () => ({ meta: [{ title: "Coffee Shop Dashboard — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Coffee Shop Dashboard | Admin" }, { name: "robots", content: "noindex" }] }),
   component: CoffeeShopDashboardPage,
 });
 

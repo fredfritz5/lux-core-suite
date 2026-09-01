@@ -9,7 +9,7 @@ import { ApiError } from "@/lib/api/client";
 export const Route = createFileRoute("/account/profile")({
   head: () => ({
     meta: [
-      { title: "Profile — Guest Portal" },
+      { title: "Profile | Guest Portal" },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -47,7 +47,7 @@ function ProfilePage() {
           <h2 className="display-md mt-3">Change your password.</h2>
           {guest!.passwordIsTemporary && (
             <p className="mt-3 text-sm text-primary">
-              You're still using the temporary password we emailed you — choose one of your own below.
+              You're still using the temporary password we emailed you. Choose one of your own below.
             </p>
           )}
           <div className="mt-8">

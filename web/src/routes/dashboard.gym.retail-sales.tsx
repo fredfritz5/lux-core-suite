@@ -13,7 +13,7 @@ import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/gym/retail-sales")({
-  head: () => ({ meta: [{ title: "Retail Sales — Gym" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Retail Sales | Gym" }, { name: "robots", content: "noindex" }] }),
   component: RetailSalesPage,
 });
 
@@ -78,7 +78,7 @@ function RetailSalesPage() {
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Retail Sales</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Supplements and gear sold at the counter — decrements the same stock ledger as every other sale. Add products under Inventory first.
+        Supplements and gear sold at the counter. Decrements the same stock ledger as every other sale. Add products under Inventory first.
       </p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
@@ -97,12 +97,12 @@ function RetailSalesPage() {
                 <option value="">Select a product…</option>
                 {itemRows.map((i) => (
                   <option key={i.id} value={i.id}>
-                    {i.name} — {Number(i.currentQuantity)} {i.unit} in stock
+                    {i.name} · {Number(i.currentQuantity)} {i.unit} in stock
                   </option>
                 ))}
               </select>
               {itemRows.length === 0 && (
-                <span className="text-[11px] text-subtle">No products tagged for Gym yet — add one under Inventory with Business Unit set to Gym.</span>
+                <span className="text-[11px] text-subtle">No products tagged for Gym yet. Add one under Inventory with Business Unit set to Gym.</span>
               )}
             </label>
             <label className="grid gap-1.5 text-sm">
@@ -150,7 +150,7 @@ function RetailSalesPage() {
                 <div key={s.id} className="flex items-center justify-between gap-4 p-4">
                   <div>
                     <div className="font-medium">
-                      {Number(s.quantity)}× {s.inventoryItem?.name ?? "Product"} — {s.guestName ?? s.member?.fullName ?? "Walk-in"}
+                      {Number(s.quantity)}× {s.inventoryItem?.name ?? "Product"} · {s.guestName ?? s.member?.fullName ?? "Walk-in"}
                     </div>
                     <div className="text-[11px] text-subtle">{new Date(s.createdAt).toLocaleString()}</div>
                   </div>

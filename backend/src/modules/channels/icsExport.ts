@@ -27,7 +27,7 @@ export function buildAvailabilityIcs(roomLabel: string, busyPeriods: BusyPeriod[
       `DTSTAMP:${now}`,
       `DTSTART;VALUE=DATE:${formatDateOnly(period.checkIn)}`,
       `DTEND;VALUE=DATE:${formatDateOnly(period.checkOut)}`,
-      `SUMMARY:Reserved — Room ${roomLabel}`,
+      `SUMMARY:Reserved: Room ${roomLabel}`,
       "END:VEVENT",
     );
   }

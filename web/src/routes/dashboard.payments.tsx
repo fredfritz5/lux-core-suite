@@ -24,7 +24,7 @@ import { currency } from "@/lib/format";
 import type { PaymentStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/payments")({
-  head: () => ({ meta: [{ title: "Master POS — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Master POS | Admin" }, { name: "robots", content: "noindex" }] }),
   component: () => <PaymentsPage />,
 });
 
@@ -98,7 +98,7 @@ function PaymentsPage() {
           <RecordPaymentDialog onRecorded={() => queryClient.invalidateQueries({ queryKey: ["payments"] })} />
         </div>
       </div>
-      <p className="mt-2 text-sm text-subtle">Every Business Unit's sales in one place — filterable, not siloed per unit.</p>
+      <p className="mt-2 text-sm text-subtle">Every Business Unit's sales in one place, filterable, not siloed per unit.</p>
 
       <div className="mt-6">
         <Panel title="Collected today, by unit">
@@ -171,7 +171,7 @@ function PaymentsPage() {
                       <td className="px-6 py-3 text-[11px] uppercase tracking-wide text-subtle">{prettifyBusinessUnitId(p.businessUnitId)}</td>
                       <td className="px-6 py-3 font-medium">{p.description}</td>
                       <td className="px-6 py-3 text-subtle">{p.method}</td>
-                      <td className="px-6 py-3 font-mono text-[11px] text-subtle">{p.mpesaReceiptNumber ?? "—"}</td>
+                      <td className="px-6 py-3 font-mono text-[11px] text-subtle">{p.mpesaReceiptNumber ?? "–"}</td>
                       <td className="px-6 py-3 text-subtle">{new Date(p.createdAt).toLocaleDateString()}</td>
                       <td className="px-6 py-3">
                         <Badge variant={STATUS_VARIANT[p.status]}>{p.status}</Badge>
@@ -245,7 +245,7 @@ function RecordPaymentDialog({ onRecorded }: { onRecorded: () => void }) {
           <DialogTitle className="font-sans">Record payment</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-subtle -mt-2">
-          Cash is recorded immediately. M-Pesa sends a real STK push to the guest's phone — the payment stays pending
+          Cash is recorded immediately. M-Pesa sends a real STK push to the guest's phone. The payment stays pending
           until they enter their PIN.
         </p>
         <div className="grid gap-4">

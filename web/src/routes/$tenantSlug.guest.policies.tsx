@@ -10,7 +10,7 @@ import heroLobby from "@/assets/hero-lobby.jpg";
 export const Route = createFileRoute("/$tenantSlug/guest/policies")({
   head: () => ({
     meta: [
-      { title: "Policies — Razzo Stay" },
+      { title: "Policies | Razzo Stay" },
       { name: "description", content: "Check-in, cancellation, and house policies." },
     ],
   }),
@@ -29,7 +29,7 @@ function PoliciesPage() {
             <Loader2 className="h-6 w-6 animate-spin text-subtle" />
           </div>
         ) : (policies.data ?? []).length === 0 ? (
-          <p className="text-subtle max-w-xl">This property hasn't published its policies yet — reach out directly with any questions.</p>
+          <p className="text-subtle max-w-xl">This property hasn't published its policies yet. Reach out directly with any questions.</p>
         ) : (
           <div className="max-w-2xl space-y-16">
             {(policies.data ?? []).map((p) => (

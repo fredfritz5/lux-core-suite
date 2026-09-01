@@ -22,7 +22,7 @@ import { currency } from "@/lib/format";
 import type { ExpenseCategory } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/accounting")({
-  head: () => ({ meta: [{ title: "Accounting — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Accounting | Admin" }, { name: "robots", content: "noindex" }] }),
   component: () => <AccountingPage />,
 });
 
@@ -98,7 +98,7 @@ function AccountingPage() {
           ) : (
             <>
               <p className="px-6 pt-4 text-xs text-subtle">
-                What each department has charged for real stays and orders — not the same as revenue collected
+                What each department has charged for real stays and orders, not the same as revenue collected
                 above, since a guest can be billed before they've paid.
               </p>
               <div className="mt-2 grid grid-cols-2 gap-px bg-hairline md:grid-cols-4">
@@ -129,7 +129,7 @@ function AccountingPage() {
                   <div className="mt-1 font-semibold text-lg text-primary">{currency(byDepartment.data.foodAndBeverage)}</div>
                 </div>
                 <div className="bg-card p-5">
-                  <div className="text-[10px] uppercase tracking-widest text-subtle">Total — every department</div>
+                  <div className="text-[10px] uppercase tracking-widest text-subtle">Total: every department</div>
                   <div className="mt-1 font-semibold text-lg">{currency(byDepartment.data.total)}</div>
                 </div>
               </div>
@@ -214,7 +214,7 @@ function NewExpenseDialog({ propertyId, onCreated }: { propertyId: string; onCre
         <DialogHeader>
           <DialogTitle className="font-sans">Record expense</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-subtle -mt-2">Money going out — supplies, utilities, payroll, maintenance.</p>
+        <p className="text-sm text-subtle -mt-2">Money going out: supplies, utilities, payroll, maintenance.</p>
         <div className="grid gap-4">
           <div>
             <Label>Category</Label>

@@ -9,7 +9,7 @@ export class NoGuestRecordError extends Error {
 
 export class AccountAlreadyExistsError extends Error {
   constructor() {
-    super("An account already exists for this phone number — try logging in instead.");
+    super("An account already exists for this phone number. Try logging in instead.");
   }
 }
 
@@ -27,7 +27,7 @@ export class InvalidCredentialsError extends Error {
 
 export class InvalidOrExpiredTokenError extends Error {
   constructor() {
-    super("This link is invalid or has expired — ask front desk to resend your portal invite.");
+    super("This link is invalid or has expired. Ask front desk to resend your portal invite.");
   }
 }
 

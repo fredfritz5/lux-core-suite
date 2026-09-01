@@ -45,9 +45,9 @@ export function guestJourneyStage(reservation: Reservation | undefined, now: Dat
 
 export const STAGE_COPY: Record<GuestJourneyStage, { eyebrow: string; message: string }> = {
   CONFIRMED: { eyebrow: "Booked", message: "Your stay is confirmed. We'll be in touch as your arrival date gets closer." },
-  PREPARING_ARRIVAL: { eyebrow: "Almost time", message: "Your stay is coming up soon — everything's on track for your arrival." },
+  PREPARING_ARRIVAL: { eyebrow: "Almost time", message: "Your stay is coming up soon. Everything's on track for your arrival." },
   ARRIVAL_DAY: { eyebrow: "Today's the day", message: "We're expecting you today. Front desk will have your room ready." },
-  DURING_STAY: { eyebrow: "You're here", message: "Enjoy your stay — everything below is ready for you." },
+  DURING_STAY: { eyebrow: "You're here", message: "Enjoy your stay. Everything below is ready for you." },
   CHECKOUT_DAY: { eyebrow: "Departure day", message: "Today's your last day with us. Settle up and check out whenever you're ready." },
   CHECKED_OUT: { eyebrow: "Thank you", message: "We hope you enjoyed your stay. Come back soon." },
   NO_STAY: { eyebrow: "No active stay", message: "Book your next stay whenever you're ready." },

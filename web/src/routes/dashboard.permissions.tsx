@@ -16,7 +16,7 @@ import {
 } from "@/lib/api/permissions";
 
 export const Route = createFileRoute("/dashboard/permissions")({
-  head: () => ({ meta: [{ title: "Staff Permissions — Owner" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Staff Permissions | Owner" }, { name: "robots", content: "noindex" }] }),
   component: PermissionsPage,
 });
 
@@ -79,7 +79,7 @@ function PermissionsPage() {
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Staff Permissions</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Control exactly what each staff role can see and do. Owner always has full access — nothing here can lock you
+        Control exactly what each staff role can see and do. Owner always has full access. Nothing here can lock you
         out of your own account.
       </p>
 

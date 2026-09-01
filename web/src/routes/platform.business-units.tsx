@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/platform/business-units")({
-  head: () => ({ meta: [{ title: "Business Units — Platform Console" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Business Units | Platform Console" }, { name: "robots", content: "noindex" }] }),
   component: BusinessUnitsPage,
 });
 
@@ -90,7 +90,7 @@ function BusinessUnitsPage() {
       <h1 className="font-sans text-2xl font-semibold tracking-tight text-white">Business Units</h1>
       <p className="mt-2 text-sm text-white/60">
         Every Business Unit registered on the platform, which organizations have installed each one, and its
-        lifecycle status. Purely platform-level controls — day-to-day operation of a Business Unit still belongs to
+        lifecycle status. Purely platform-level controls. Day-to-day operation of a Business Unit still belongs to
         the organization's own Owner.
       </p>
 
@@ -312,7 +312,7 @@ function InstallScopePicker({
   return (
     <div className="grid gap-3">
       <p className="text-sm text-subtle">
-        Installing for <span className="font-medium text-foreground">{tenantName}</span> — tenant-wide, or scoped to
+        Installing for <span className="font-medium text-foreground">{tenantName}</span>: tenant-wide, or scoped to
         one property?
       </p>
       {properties.isLoading ? (
@@ -366,7 +366,7 @@ function ConfigDialog({ tenantId, businessUnitId, tenantName }: { tenantId: stri
       queryClient.invalidateQueries({ queryKey: ["super-admin", "business-unit-config", tenantId, businessUnitId] });
       setOpen(false);
     },
-    onError: () => toast.error("Could not save — check it's valid JSON."),
+    onError: () => toast.error("Could not save. Check it's valid JSON."),
   });
 
   return (
@@ -382,10 +382,10 @@ function ConfigDialog({ tenantId, businessUnitId, tenantName }: { tenantId: stri
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-sans">Configuration — {tenantName}</DialogTitle>
+          <DialogTitle className="font-sans">Configuration: {tenantName}</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-subtle -mt-2">
-          A generic JSON settings bag for this Business Unit's installation — no fixed schema this phase.
+          A generic JSON settings bag for this Business Unit's installation, no fixed schema this phase.
         </p>
         {config.isLoading ? (
           <div className="grid h-24 place-items-center">

@@ -221,7 +221,7 @@ export async function resolvePropertyOrRespond(req: Request, res: Response): Pro
     return await resolveCreatePropertyId(req.auth.tenantId, req.propertyContext?.propertyId);
   } catch (error) {
     if (error instanceof NoPropertySelectedError) {
-      res.status(400).json({ error: "This organization has no properties yet — create one first." });
+      res.status(400).json({ error: "This organization has no properties yet. Create one first." });
       return undefined;
     }
     if (error instanceof AmbiguousPropertySelectionError) {

@@ -11,9 +11,9 @@ import heroLobby from "@/assets/hero-lobby.jpg";
 export const Route = createFileRoute("/$tenantSlug/guest/contact")({
   head: () => ({
     meta: [
-      { title: "Contact — Razzo Stay" },
+      { title: "Contact | Razzo Stay" },
       { name: "description", content: "Reach the property directly." },
-      { property: "og:title", content: "Contact — Razzo Stay" },
+      { property: "og:title", content: "Contact | Razzo Stay" },
     ],
   }),
   component: ContactPage,
@@ -83,7 +83,7 @@ function ContactPage() {
             <div>
               <div className="text-[11px] tracking-[0.2em] uppercase text-subtle">Direct line</div>
               <div className="mt-1 text-subtle leading-relaxed">
-                Send a message and the property's own front desk will respond directly — there's no
+                Send a message and the property's own front desk will respond directly. There's no
                 call centre in between.
               </div>
             </div>

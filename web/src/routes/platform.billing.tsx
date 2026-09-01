@@ -18,7 +18,7 @@ import { ApiError } from "@/lib/api/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/platform/billing")({
-  head: () => ({ meta: [{ title: "Billing — Platform Console" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Billing | Platform Console" }, { name: "robots", content: "noindex" }] }),
   component: BillingPage,
 });
 
@@ -82,7 +82,7 @@ function BillingPage() {
       <h1 className="font-sans text-2xl font-semibold tracking-tight text-white">Billing</h1>
       <p className="mt-2 text-sm text-white/60">
         Each organization's subscription plan, entitlements, and lifecycle status. A tenant with no subscription row
-        here is grandfathered — unrestricted, exactly as every tenant behaved before this model existed.
+        here is grandfathered, unrestricted, exactly as every tenant behaved before this model existed.
       </p>
 
       <div className="mt-8 grid gap-4 md:grid-cols-3">
@@ -99,7 +99,7 @@ function BillingPage() {
         <div className="mt-8 flex flex-col items-center gap-3 border border-white/10 bg-card p-12 text-center">
           <CreditCard className="h-6 w-6 text-subtle" />
           <p className="max-w-md text-sm text-subtle">
-            No organization has a subscription yet — every tenant today is grandfathered. New signups through the
+            No organization has a subscription yet. Every tenant today is grandfathered. New signups through the
             onboarding flow will appear here.
           </p>
         </div>
@@ -179,7 +179,7 @@ function ChangePlanDialog({
       <DialogTrigger className="btn-ghost text-xs">Change plan</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-sans">Change plan — {tenantName}</DialogTitle>
+          <DialogTitle className="font-sans">Change plan: {tenantName}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-2">
           {plans.map((p) => (

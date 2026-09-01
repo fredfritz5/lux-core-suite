@@ -31,7 +31,7 @@ import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/transportation/bookings")({
-  head: () => ({ meta: [{ title: "Bookings — Transportation" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Bookings | Transportation" }, { name: "robots", content: "noindex" }] }),
   component: TransferBookingsPage,
 });
 
@@ -155,7 +155,7 @@ function TransferBookingsPage() {
     <OpsShell brand="Hospitality" role={`Transportation · ${user!.email}`} items={navItems} propertySwitcher>
       <PageHeader
         title="Bookings"
-        subtitle="Book a trip, dispatch it, settle it — works whether or not this property runs Accommodation."
+        subtitle="Book a trip, dispatch it, settle it. Works whether or not this property runs Accommodation."
       />
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
@@ -174,7 +174,7 @@ function TransferBookingsPage() {
                 <option value="">Select a service…</option>
                 {serviceRows.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name} — {currency(Number(s.price))}
+                    {s.name} · {currency(Number(s.price))}
                   </option>
                 ))}
               </select>
@@ -232,7 +232,7 @@ function TransferBookingsPage() {
               <input value={guestName} onChange={(e) => setGuestName(e.target.value)} className="border border-hairline bg-background px-3 py-2" />
             </label>
             <label className="grid gap-1.5 text-sm">
-              <span className="text-subtle">Guest phone (optional — links to guest record)</span>
+              <span className="text-subtle">Guest phone (optional, links to guest record)</span>
               <input value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} placeholder="254..." className="border border-hairline bg-background px-3 py-2" />
             </label>
             <label className="grid gap-1.5 text-sm">
@@ -271,7 +271,7 @@ function TransferBookingsPage() {
                 <div key={b.id} className="p-4">
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <div className="font-medium">{b.service?.name} — {b.guestName ?? b.guest?.name ?? "Walk-in"}</div>
+                      <div className="font-medium">{b.service?.name} · {b.guestName ?? b.guest?.name ?? "Walk-in"}</div>
                       <div className="text-[11px] text-subtle">
                         {new Date(b.scheduledTime).toLocaleString()}
                         {b.vehicle ? ` · ${b.vehicle.plateNumber}` : ""} {b.driver ? ` · ${b.driver.name}` : ""} · {currency(Number(b.price))}

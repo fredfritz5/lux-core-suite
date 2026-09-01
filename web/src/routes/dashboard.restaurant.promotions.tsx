@@ -27,7 +27,7 @@ import { Label } from "@/components/ui/label";
 // write through the same discountAmount field, one at a time.
 
 export const Route = createFileRoute("/dashboard/restaurant/promotions")({
-  head: () => ({ meta: [{ title: "Promotions — Restaurant" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Promotions | Restaurant" }, { name: "robots", content: "noindex" }] }),
   component: PromotionsPage,
 });
 
@@ -126,7 +126,7 @@ function PromotionsPage() {
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Promotions</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Promo codes staff redeem at the register — separate from a manager's one-off discount, with its own
+        Promo codes staff redeem at the register, separate from a manager's one-off discount, with its own
         validity window, minimum order, and usage limits.
       </p>
 

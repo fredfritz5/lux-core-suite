@@ -12,7 +12,7 @@ import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/laundry-services/services")({
-  head: () => ({ meta: [{ title: "Services — Laundry Services" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Services | Laundry Services" }, { name: "robots", content: "noindex" }] }),
   component: ServicesPage,
 });
 
@@ -85,7 +85,7 @@ function ServicesPage() {
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Services</h1>
         </div>
         <div className="mt-16 flex flex-col items-center gap-3 border border-hairline bg-card p-16 text-center">
-          <p className="text-sm text-subtle">Create a service category first — every service belongs to one.</p>
+          <p className="text-sm text-subtle">Create a service category first. Every service belongs to one.</p>
           <Link to="/dashboard/laundry-services/categories" className="btn-primary mt-2">
             Go to Categories
           </Link>
@@ -101,7 +101,7 @@ function ServicesPage() {
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Services</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        "Unavailable" keeps a service in the catalog but hides it from booking today — it's never deleted just because you're short-staffed.
+        "Unavailable" keeps a service in the catalog but hides it from booking. It's never deleted just because you're short-staffed.
       </p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
@@ -169,7 +169,7 @@ function ServicesPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : serviceRows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No services yet — add your first one.</p>
+            <p className="p-8 text-center text-sm text-subtle">No services yet. Add your first one.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {serviceRows.map((service) => (

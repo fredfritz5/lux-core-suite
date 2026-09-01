@@ -19,7 +19,7 @@ export function renderPasswordResetEmail(input: { guestName: string; hotelName: 
 
     <a href="${input.resetUrl}" style="display: inline-block; background: ${PRIMARY}; color: #fff; padding: 12px 28px; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; text-decoration: none;">Reset password</a>
 
-    <p style="margin-top: 16px; font-size: 13px; color: #6B7280;">This link expires in 24 hours. If you didn't request this, you can safely ignore this email — your password won't change.</p>
+    <p style="margin-top: 16px; font-size: 13px; color: #6B7280;">This link expires in 24 hours. If you didn't request this, you can safely ignore this email; your password won't change.</p>
 
     <p style="margin-top: 32px; font-size: 13px; color: #6B7280; border-top: 1px solid #E5E7EB; padding-top: 16px;">
       Questions about your stay? Reply to this email or contact the front desk directly.

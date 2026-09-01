@@ -8,7 +8,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import { getTransportationDashboard } from "@/lib/api/transportationVehicles";
 
 export const Route = createFileRoute("/dashboard/transportation/")({
-  head: () => ({ meta: [{ title: "Transportation Dashboard — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Transportation Dashboard | Admin" }, { name: "robots", content: "noindex" }] }),
   component: TransportationDashboardPage,
 });
 

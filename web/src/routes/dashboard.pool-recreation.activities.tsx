@@ -13,7 +13,7 @@ import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/pool-recreation/activities")({
-  head: () => ({ meta: [{ title: "Activities — Pool & Recreation" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Activities | Pool & Recreation" }, { name: "robots", content: "noindex" }] }),
   component: ActivitiesPage,
 });
 
@@ -103,7 +103,7 @@ function ActivitiesPage() {
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Activities</h1>
         </div>
         <div className="mt-16 flex flex-col items-center gap-3 border border-hairline bg-card p-16 text-center">
-          <p className="text-sm text-subtle">Create an activity category first — every activity belongs to one.</p>
+          <p className="text-sm text-subtle">Create an activity category first. Every activity belongs to one.</p>
           <Link to="/dashboard/pool-recreation/activity-categories" className="btn-primary mt-2">
             Go to Categories
           </Link>
@@ -119,7 +119,7 @@ function ActivitiesPage() {
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Activities</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Sessions, day passes, and lessons. A pool is optional — a day pass usually isn't tied to one specific pool, but a lesson often is.
+        Sessions, day passes, and lessons. A pool is optional. A day pass usually isn't tied to one specific pool, but a lesson often is.
       </p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
@@ -196,7 +196,7 @@ function ActivitiesPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : activityRows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No activities yet — add your first one.</p>
+            <p className="p-8 text-center text-sm text-subtle">No activities yet. Add your first one.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {activityRows.map((activity) => (

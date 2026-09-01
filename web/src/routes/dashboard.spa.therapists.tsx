@@ -22,7 +22,7 @@ import { ApiError } from "@/lib/api/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/dashboard/spa/therapists")({
-  head: () => ({ meta: [{ title: "Therapists — Spa" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Therapists | Spa" }, { name: "robots", content: "noindex" }] }),
   component: TherapistsPage,
 });
 
@@ -149,7 +149,7 @@ function TherapistsPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : rows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No therapists yet — add your first one.</p>
+            <p className="p-8 text-center text-sm text-subtle">No therapists yet. Add your first one.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {rows.map((therapist) => (
@@ -186,7 +186,7 @@ function TherapistsPage() {
                       <DialogTrigger className="btn-ghost text-xs">Photo</DialogTrigger>
                       <DialogContent>
                         <DialogHeader>
-                          <DialogTitle className="font-sans">Photo — {therapist.name}</DialogTitle>
+                          <DialogTitle className="font-sans">Photo: {therapist.name}</DialogTitle>
                         </DialogHeader>
                         <MediaUploader category="SPA_THERAPIST" linkedToId={therapist.id} label="Photo" />
                       </DialogContent>
@@ -253,7 +253,7 @@ function ScheduleDialog({ therapist, onSaved }: { therapist: SpaTherapist; onSav
       <DialogTrigger className="btn-ghost text-xs">Schedule</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-sans">Weekly schedule — {therapist.name}</DialogTitle>
+          <DialogTitle className="font-sans">Weekly schedule: {therapist.name}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-2 py-2">
           {DAY_LABELS.map((label, d) => (

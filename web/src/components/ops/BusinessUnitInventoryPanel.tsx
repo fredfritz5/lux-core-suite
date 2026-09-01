@@ -422,7 +422,7 @@ function CreatePurchaseOrderDialog({ item }: { item: InventoryItem }) {
       createPurchaseOrder({
         propertyId: item.propertyId,
         supplierId: item.supplierId!,
-        description: `Restock ${item.name}${item.reorderQuantity ? ` — ${Number(item.reorderQuantity).toLocaleString()} ${item.unit}` : ""}`,
+        description: `Restock ${item.name}${item.reorderQuantity ? ` (${Number(item.reorderQuantity).toLocaleString()} ${item.unit})` : ""}`,
         amount: Number(amount),
         inventoryItemId: item.id,
         quantity: item.reorderQuantity ? Number(item.reorderQuantity) : undefined,

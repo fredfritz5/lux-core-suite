@@ -11,7 +11,7 @@ import type { KitchenOrderStatusForDashboard, RestaurantTableStatus } from "@/li
 import { currency } from "@/lib/format";
 
 export const Route = createFileRoute("/dashboard/restaurant/")({
-  head: () => ({ meta: [{ title: "Restaurant Dashboard — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Restaurant Dashboard | Admin" }, { name: "robots", content: "noindex" }] }),
   component: RestaurantDashboardPage,
 });
 
@@ -71,7 +71,7 @@ function RestaurantDashboardPage() {
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Restaurant Dashboard</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        What's happening in your restaurant right now — dining areas, tables, and menu, at a glance.
+        What's happening in your restaurant right now: dining areas, tables, and menu, at a glance.
       </p>
 
       {stats.isLoading || !data ? (
@@ -86,8 +86,8 @@ function RestaurantDashboardPage() {
               className="mt-6 flex items-center gap-3 border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-700 transition hover:bg-amber-500/15"
             >
               <AlertTriangle className="h-4 w-4 shrink-0" />
-              {data.lowStockIngredientCount} food/beverage ingredient{data.lowStockIngredientCount === 1 ? " is" : "s are"} at or below par —
-              review Inventory.
+              {data.lowStockIngredientCount} food/beverage ingredient{data.lowStockIngredientCount === 1 ? " is" : "s are"} at or below par.
+              Review Inventory.
             </Link>
           )}
 

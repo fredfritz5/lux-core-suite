@@ -130,7 +130,7 @@ router.patch(
     if (reservation.status !== "CONFIRMED") {
       res
         .status(400)
-        .json({ error: "This reservation can no longer be cancelled online — please contact the property." });
+        .json({ error: "This reservation can no longer be cancelled online. Please contact the property." });
       return;
     }
     try {

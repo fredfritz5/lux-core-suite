@@ -29,7 +29,7 @@ import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 export const spaBusinessUnit: BusinessUnitDefinition = {
   id: "spa",
   name: "Spa & Wellness",
-  description: "Treatments, treatment rooms, therapists, and packages for organizations that run a spa — with or without Accommodation.",
+  description: "Treatments, treatment rooms, therapists, and packages for organizations that run a spa, with or without Accommodation.",
   icon: "Sparkles",
   navigation: [
     { label: "Dashboard", to: "/dashboard/spa", icon: "LayoutDashboard", section: "Business Units", roles: ["OWNER", "GM"], resource: "spa.dashboard.view" },

@@ -12,7 +12,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
 
 export const Route = createFileRoute("/dashboard/owner/revenue")({
-  head: () => ({ meta: [{ title: "Revenue — Owner" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Revenue | Owner" }, { name: "robots", content: "noindex" }] }),
   component: OwnerRevenuePage,
 });
 

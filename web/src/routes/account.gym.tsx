@@ -18,7 +18,7 @@ import {
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/account/gym")({
-  head: () => ({ meta: [{ title: "Gym & Fitness — Guest Portal" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Gym & Fitness | Guest Portal" }, { name: "robots", content: "noindex" }] }),
   component: GymPage,
 });
 
@@ -52,7 +52,7 @@ function GymPage() {
       return requestGymMembership({ planId, startDate: today, endDate });
     },
     onSuccess: () => {
-      toast.success("Request sent — front desk will activate it when you arrive to pay");
+      toast.success("Request sent. Front desk will activate it when you arrive to pay");
       setPlanId("");
       queryClient.invalidateQueries({ queryKey: ["guest", "gym", "membership"] });
     },
@@ -119,7 +119,7 @@ function GymPage() {
                     <option value="">Select a plan…</option>
                     {planRows.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.name} — KSh {Number(p.price).toLocaleString()} / {p.durationDays} days
+                        {p.name} · KSh {Number(p.price).toLocaleString()} / {p.durationDays} days
                       </option>
                     ))}
                   </select>
@@ -176,7 +176,7 @@ function GymPage() {
                       <li key={c.id} className="flex items-center justify-between gap-3 p-4">
                         <div>
                           <div className="font-medium text-sm">
-                            {c.name} {c.trainer && `— ${c.trainer.name}`}
+                            {c.name} {c.trainer && `· ${c.trainer.name}`}
                           </div>
                           <div className="mt-1 text-[11px] text-subtle">{new Date(c.startTime).toLocaleString()}</div>
                         </div>

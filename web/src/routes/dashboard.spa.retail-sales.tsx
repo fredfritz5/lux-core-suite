@@ -19,7 +19,7 @@ import { ApiError } from "@/lib/api/client";
 // items tagged businessUnitId="spa".
 
 export const Route = createFileRoute("/dashboard/spa/retail-sales")({
-  head: () => ({ meta: [{ title: "Retail Sales — Spa" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Retail Sales | Spa" }, { name: "robots", content: "noindex" }] }),
   component: RetailSalesPage,
 });
 
@@ -91,7 +91,7 @@ function RetailSalesPage() {
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Retail Sales</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Oils, creams, and gift sets sold at the counter — decrements the same stock ledger as every other sale. Add products under Inventory first.
+        Oils, creams, and gift sets sold at the counter. Decrements the same stock ledger as every other sale. Add products under Inventory first.
       </p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
@@ -116,12 +116,12 @@ function RetailSalesPage() {
                 <option value="">Select a product…</option>
                 {itemRows.map((i) => (
                   <option key={i.id} value={i.id}>
-                    {i.name} — {Number(i.currentQuantity)} {i.unit} in stock
+                    {i.name} · {Number(i.currentQuantity)} {i.unit} in stock
                   </option>
                 ))}
               </select>
               {itemRows.length === 0 && (
-                <span className="text-[11px] text-subtle">No products tagged for Spa yet — add one under Inventory with Business Unit set to Spa.</span>
+                <span className="text-[11px] text-subtle">No products tagged for Spa yet. Add one under Inventory with Business Unit set to Spa.</span>
               )}
             </label>
             <label className="grid gap-1.5 text-sm">
@@ -144,7 +144,7 @@ function RetailSalesPage() {
               <input value={guestName} onChange={(e) => setGuestName(e.target.value)} className="border border-hairline bg-background px-3 py-2" />
             </label>
             <label className="grid gap-1.5 text-sm">
-              <span className="text-subtle">Guest phone (optional — links to guest record)</span>
+              <span className="text-subtle">Guest phone (optional, links to guest record)</span>
               <input value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} placeholder="254..." className="border border-hairline bg-background px-3 py-2" />
             </label>
             <label className="grid gap-1.5 text-sm">
@@ -173,7 +173,7 @@ function RetailSalesPage() {
                 <div key={s.id} className="flex items-center justify-between gap-4 p-4">
                   <div>
                     <div className="font-medium">
-                      {Number(s.quantity)}× {s.inventoryItem?.name ?? "Product"} — {s.guestName ?? s.guest?.name ?? "Walk-in"}
+                      {Number(s.quantity)}× {s.inventoryItem?.name ?? "Product"} · {s.guestName ?? s.guest?.name ?? "Walk-in"}
                     </div>
                     <div className="text-[11px] text-subtle">{new Date(s.createdAt).toLocaleString()}</div>
                   </div>

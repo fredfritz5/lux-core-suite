@@ -8,7 +8,7 @@ import { getDashboardReport } from "@/lib/api/reports";
 import { useNavForRole } from "@/lib/role-nav";
 
 export const Route = createFileRoute("/dashboard/owner/analytics")({
-  head: () => ({ meta: [{ title: "Analytics — Owner" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Analytics | Owner" }, { name: "robots", content: "noindex" }] }),
   component: OwnerAnalyticsPage,
 });
 
@@ -59,7 +59,7 @@ function OwnerAnalyticsPage() {
         <LineChartIcon className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Analytics</h1>
       </div>
-      <p className="mt-2 text-sm text-subtle">Channel mix, cancellations and staff output — across the whole portfolio.</p>
+      <p className="mt-2 text-sm text-subtle">Channel mix, cancellations and staff output, across the whole portfolio.</p>
 
       <div className="mt-8 grid gap-6 xl:grid-cols-3">
         <Panel title="Booking sources">

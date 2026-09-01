@@ -41,7 +41,7 @@ import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 export const poolRecreationBusinessUnit: BusinessUnitDefinition = {
   id: "pool_recreation",
   name: "Pool & Recreation",
-  description: "Pools, activities (sessions, day passes, lessons), instructors, cabanas, loungers, and equipment for organizations that run a pool or recreation area — with or without Accommodation.",
+  description: "Pools, activities (sessions, day passes, lessons), instructors, cabanas, loungers, and equipment for organizations that run a pool or recreation area, with or without Accommodation.",
   icon: "Waves",
   navigation: [
     { label: "Dashboard", to: "/dashboard/pool-recreation", icon: "LayoutDashboard", section: "Business Units", roles: ["OWNER", "GM"], resource: "poolRecreation.dashboard.view" },

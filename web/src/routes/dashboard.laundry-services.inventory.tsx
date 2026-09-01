@@ -6,7 +6,7 @@ import { useRequireAuth } from "@/hooks/use-auth";
 import { useNavForRole } from "@/lib/role-nav";
 
 export const Route = createFileRoute("/dashboard/laundry-services/inventory")({
-  head: () => ({ meta: [{ title: "Inventory — Laundry Services" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Inventory | Laundry Services" }, { name: "robots", content: "noindex" }] }),
   component: LaundryServicesInventoryPage,
 });
 
@@ -28,7 +28,7 @@ function LaundryServicesInventoryPage() {
         <Boxes className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Inventory</h1>
       </div>
-      <p className="mt-2 text-sm text-subtle">Detergents and laundry supplies — stock on hand, logged usage, and what needs reordering.</p>
+      <p className="mt-2 text-sm text-subtle">Detergents and laundry supplies: stock on hand, logged usage, and what needs reordering.</p>
 
       <BusinessUnitInventoryPanel businessUnitId="laundry_services" businessUnitLabel="Laundry Services" />
     </OpsShell>

@@ -180,7 +180,7 @@ router.post(
       // brand-new one with the same email hits this constraint. Previously
       // unhandled, surfacing as a raw 500 with no real explanation.
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        res.status(409).json({ error: "An account with this email already exists — sign in instead, or use a different email." });
+        res.status(409).json({ error: "An account with this email already exists. Sign in instead, or use a different email." });
         return;
       }
       // Never silently trim the Business Unit selection to fit the plan —

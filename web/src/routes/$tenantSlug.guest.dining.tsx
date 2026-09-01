@@ -5,9 +5,9 @@ import dining from "@/assets/dining.jpg";
 export const Route = createFileRoute("/$tenantSlug/guest/dining")({
   head: () => ({
     meta: [
-      { title: "Dining — Razzo Stay" },
+      { title: "Dining | Razzo Stay" },
       { name: "description", content: "Dining at the property." },
-      { property: "og:title", content: "Dining — Razzo Stay" },
+      { property: "og:title", content: "Dining | Razzo Stay" },
     ],
   }),
   component: DiningPage,

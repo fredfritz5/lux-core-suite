@@ -7,7 +7,7 @@ import { useRequireAuth } from "@/hooks/use-auth";
 import { useNavForRole } from "@/lib/role-nav";
 
 export const Route = createFileRoute("/dashboard/accommodation/finance")({
-  head: () => ({ meta: [{ title: "Finance — Accommodation" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Finance | Accommodation" }, { name: "robots", content: "noindex" }] }),
   component: AccommodationFinancePage,
 });
 

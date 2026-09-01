@@ -28,7 +28,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { Reservation, Room, RoomStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/housekeeping")({
-  head: () => ({ meta: [{ title: "Housekeeping — Razzo Stay" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Housekeeping | Razzo Stay" }, { name: "robots", content: "noindex" }] }),
   component: () => <HousekeepingPage />,
 });
 
@@ -144,7 +144,7 @@ function HousekeepingPage() {
         </div>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Every room's real servicing status. Move a room forward as work happens — nothing here is simulated.
+        Every room's real servicing status. Move a room forward as work happens. Nothing here is simulated.
       </p>
 
       {rooms.isLoading ? (
@@ -271,7 +271,7 @@ function HousekeepingPage() {
         <div className="mt-8">
           <Panel title="Recent activity">
             <p className="px-6 pt-4 text-xs text-subtle">
-              A real record of completed work — who cleaned a room, who checked a guest in, and when.
+              A real record of completed work: who cleaned a room, who checked a guest in, and when.
             </p>
             {activity.isLoading ? (
               <div className="grid h-24 place-items-center">

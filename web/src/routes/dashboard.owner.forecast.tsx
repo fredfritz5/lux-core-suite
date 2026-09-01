@@ -5,7 +5,7 @@ import { useRequireAuth } from "@/hooks/use-auth";
 import { useNavForRole } from "@/lib/role-nav";
 
 export const Route = createFileRoute("/dashboard/owner/forecast")({
-  head: () => ({ meta: [{ title: "Forecast — Owner" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Forecast | Owner" }, { name: "robots", content: "noindex" }] }),
   component: ForecastPage,
 });
 
@@ -29,7 +29,7 @@ function ForecastPage() {
         <PiggyBank className="h-8 w-8 text-subtle" />
         <h2 className="font-sans font-semibold text-lg">Not built yet</h2>
         <p className="max-w-md text-sm text-subtle">
-          Forecasting needs enough historical occupancy and revenue data to project against — the Analytics and
+          Forecasting needs enough historical occupancy and revenue data to project against. The Analytics and
           Revenue pages already surface everything real that exists today. This view will come later, once the AI
           Operations Intelligence agent is built.
         </p>

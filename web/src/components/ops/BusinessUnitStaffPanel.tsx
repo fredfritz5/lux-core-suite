@@ -90,14 +90,14 @@ export function BusinessUnitStaffPanel({ businessUnitId, businessUnitLabel }: { 
                     <td className="px-6 py-3">
                       <div className="font-medium">{s.fullName}</div>
                     </td>
-                    <td className="px-6 py-3 text-subtle">{s.employeeNumber ?? "—"}</td>
-                    <td className="px-6 py-3 text-subtle">{s.jobTitle ?? "—"}</td>
+                    <td className="px-6 py-3 text-subtle">{s.employeeNumber ?? "–"}</td>
+                    <td className="px-6 py-3 text-subtle">{s.jobTitle ?? "–"}</td>
                     <td className="px-6 py-3 text-subtle">
                       {s.phone && <div>{s.phone}</div>}
                       {s.email && <div className="text-[11px]">{s.email}</div>}
-                      {!s.phone && !s.email && "—"}
+                      {!s.phone && !s.email && "–"}
                     </td>
-                    <td className="px-6 py-3 text-subtle">{s.hireDate ? new Date(s.hireDate).toLocaleDateString() : "—"}</td>
+                    <td className="px-6 py-3 text-subtle">{s.hireDate ? new Date(s.hireDate).toLocaleDateString() : "–"}</td>
                     <td className="px-6 py-3 text-subtle">
                       {s.responsibilities.length > 0 ? (
                         <div className="flex flex-wrap gap-1">
@@ -108,7 +108,7 @@ export function BusinessUnitStaffPanel({ businessUnitId, businessUnitLabel }: { 
                           ))}
                         </div>
                       ) : (
-                        "—"
+                        "–"
                       )}
                     </td>
                     <td className="px-6 py-3">
@@ -211,7 +211,7 @@ function NewStaffDialog({ businessUnitId, onCreated }: { businessUnitId: string;
           <DialogTitle className="font-sans">Add a staff member</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-subtle -mt-2">
-          Just their profile — most staff never need a login. Grant system access separately, only for the few who do.
+          Just their profile. Most staff never need a login. Grant system access separately, only for the few who do.
         </p>
         <div className="grid gap-4">
           <div>
@@ -295,7 +295,7 @@ function EditStaffDialog({ staff, onClose, onUpdated }: { staff: Staff; onClose:
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-sans">Edit — {staff.fullName}</DialogTitle>
+          <DialogTitle className="font-sans">Edit: {staff.fullName}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-4">
           <div>
@@ -385,7 +385,7 @@ function GrantAccessDialog({ staff, onClose, onGranted }: { staff: Staff; onClos
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-sans">Grant system access — {staff.fullName}</DialogTitle>
+          <DialogTitle className="font-sans">Grant system access: {staff.fullName}</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-subtle -mt-2">They'll sign in with this email and password at the same login page you use.</p>
         <div className="grid gap-4">

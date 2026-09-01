@@ -52,7 +52,7 @@ async function assertCreatePermission(req: Request, res: Response, itemType: unk
   }
   const resource = `${prefix}.manage` as Resource;
   if (!(await hasPermission(req.auth!.tenantId, req.auth!.role, resource))) {
-    res.status(403).json({ error: "Your role doesn't have access to this — ask an Owner to grant it." });
+    res.status(403).json({ error: "Your role doesn't have access to this. Ask an Owner to grant it." });
     return false;
   }
   return true;

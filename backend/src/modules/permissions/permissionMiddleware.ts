@@ -14,7 +14,7 @@ export function requirePermission(resource: Resource) {
     }
     const allowed = await hasPermission(req.auth.tenantId, req.auth.role, resource);
     if (!allowed) {
-      res.status(403).json({ error: "Your role doesn't have access to this — ask an Owner to grant it." });
+      res.status(403).json({ error: "Your role doesn't have access to this. Ask an Owner to grant it." });
       return;
     }
     next();
@@ -44,6 +44,6 @@ export function requireAnyPermission(...resources: Resource[]) {
         return;
       }
     }
-    res.status(403).json({ error: "Your role doesn't have access to this — ask an Owner to grant it." });
+    res.status(403).json({ error: "Your role doesn't have access to this. Ask an Owner to grant it." });
   };
 }

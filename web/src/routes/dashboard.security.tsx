@@ -23,7 +23,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { SecurityLogType } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/security")({
-  head: () => ({ meta: [{ title: "Security — Razzo Stay" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Security | Razzo Stay" }, { name: "robots", content: "noindex" }] }),
   component: () => <SecurityPage />,
 });
 
@@ -159,7 +159,7 @@ function NewLogDialog({ onCreated }: { onCreated: () => void }) {
         <DialogHeader>
           <DialogTitle className="font-sans">New security log</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-subtle -mt-2">Visitor entries, incidents, and patrol notes — all in one log.</p>
+        <p className="text-sm text-subtle -mt-2">Visitor entries, incidents, and patrol notes, all in one log.</p>
         <div className="grid gap-4">
           <div>
             <Label>Branch</Label>

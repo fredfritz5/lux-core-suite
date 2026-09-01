@@ -27,7 +27,7 @@ import type { Property } from "@/lib/api/types";
 import { useNavForRole } from "@/lib/role-nav";
 
 export const Route = createFileRoute("/dashboard/properties")({
-  head: () => ({ meta: [{ title: "Branches — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Branches | Admin" }, { name: "robots", content: "noindex" }] }),
   // PropertyProvider now wraps the whole /dashboard tree (dashboard.tsx,
   // Phase C) — no local wrap needed here anymore.
   component: () => <PropertiesPage />,
@@ -114,7 +114,7 @@ function DeletePropertyButton({ propertyId, propertyName, onDeleted }: { propert
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {propertyName}?</AlertDialogTitle>
           <AlertDialogDescription>
-            This can only succeed if the property has never had a reservation, order, or other real activity — if it
+            This can only succeed if the property has never had a reservation, order, or other real activity; if it
             has, deletion will be blocked rather than destroying that history. This can't be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -159,7 +159,7 @@ function BranchBusinessUnits({
     },
     onError: (error: unknown) => {
       if (error instanceof ApiError && error.message === "upgrade_required") {
-        toast.error("Your current plan doesn't include this Business Unit — upgrade to activate it.");
+        toast.error("Your current plan doesn't include this Business Unit. Upgrade to activate it.");
         return;
       }
       toast.error("Could not activate this Business Unit.");

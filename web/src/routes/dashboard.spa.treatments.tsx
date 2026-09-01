@@ -14,7 +14,7 @@ import { ApiError } from "@/lib/api/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/dashboard/spa/treatments")({
-  head: () => ({ meta: [{ title: "Treatments — Spa" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Treatments | Spa" }, { name: "robots", content: "noindex" }] }),
   component: TreatmentsPage,
 });
 
@@ -87,7 +87,7 @@ function TreatmentsPage() {
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Treatments</h1>
         </div>
         <div className="mt-16 flex flex-col items-center gap-3 border border-hairline bg-card p-16 text-center">
-          <p className="text-sm text-subtle">Create a treatment category first — every treatment belongs to one.</p>
+          <p className="text-sm text-subtle">Create a treatment category first. Every treatment belongs to one.</p>
           <Link to="/dashboard/spa/treatment-categories" className="btn-primary mt-2">
             Go to Treatment Categories
           </Link>
@@ -174,7 +174,7 @@ function TreatmentsPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : treatmentRows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No treatments yet — add your first one.</p>
+            <p className="p-8 text-center text-sm text-subtle">No treatments yet. Add your first one.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {treatmentRows.map((t) => (
@@ -190,7 +190,7 @@ function TreatmentsPage() {
                       <DialogTrigger className="btn-ghost text-xs">Photo</DialogTrigger>
                       <DialogContent>
                         <DialogHeader>
-                          <DialogTitle className="font-sans">Photo — {t.name}</DialogTitle>
+                          <DialogTitle className="font-sans">Photo: {t.name}</DialogTitle>
                         </DialogHeader>
                         <MediaUploader category="SPA_TREATMENT" linkedToId={t.id} label="Photo" />
                       </DialogContent>

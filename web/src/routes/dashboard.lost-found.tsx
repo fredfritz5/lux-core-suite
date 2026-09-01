@@ -29,7 +29,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { LostFoundCategory, LostFoundItem, LostFoundStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/lost-found")({
-  head: () => ({ meta: [{ title: "Lost & Found — Razzo Stay" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Lost & Found | Razzo Stay" }, { name: "robots", content: "noindex" }] }),
   component: () => <LostFoundPage />,
 });
 

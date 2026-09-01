@@ -40,7 +40,7 @@ import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/shared/PageHeader";
 
 export const Route = createFileRoute("/dashboard/bar/orders")({
-  head: () => ({ meta: [{ title: "Orders — Bar & Lounge" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Orders | Bar & Lounge" }, { name: "robots", content: "noindex" }] }),
   component: BarOrdersPage,
 });
 
@@ -158,7 +158,7 @@ const selectedDrink = drinkRows.find((d) => d.id === drinkToAdd);
     const modifiersTotal = selectedModifiers.reduce((sum, m) => sum + Number(m.priceDelta), 0);
     const unitPrice = (variant ? Number(variant.priceOverride) : Number(drink.price)) + modifiersTotal;
     const modNames = selectedModifiers.map((m) => m.name).join(", ");
-    const name = [drink.name, variant?.name, modNames].filter(Boolean).join(" — ");
+    const name = [drink.name, variant?.name, modNames].filter(Boolean).join(" · ");
     setCart((prev) => [
       ...prev,
       { key: `${drinkToAdd}-${variantToAdd}-${Date.now()}`, drinkId: drinkToAdd, variantId: variantToAdd || undefined, modifierIds: modifiersToAdd, name, quantity: 1, unitPrice },
@@ -193,7 +193,7 @@ const selectedDrink = drinkRows.find((d) => d.id === drinkToAdd);
                     const area = areaRows.find((a) => a.id === t.areaId);
                     return (
                       <option key={t.id} value={t.id}>
-                        {area ? `${area.name} — ${t.name}` : t.name}
+                        {area ? `${area.name} · ${t.name}` : t.name}
                       </option>
                     );
                   })}
@@ -207,7 +207,7 @@ const selectedDrink = drinkRows.find((d) => d.id === drinkToAdd);
                     const area = areaRows.find((a) => a.id === s.areaId);
                     return (
                       <option key={s.id} value={s.id}>
-                        {area ? `${area.name} — ${s.name}` : s.name}
+                        {area ? `${area.name} · ${s.name}` : s.name}
                       </option>
                     );
                   })}
@@ -250,7 +250,7 @@ const selectedDrink = drinkRows.find((d) => d.id === drinkToAdd);
                   <option value="">Select a drink…</option>
                   {drinkRows.map((d) => (
                     <option key={d.id} value={d.id}>
-                      {d.name} — {currency(Number(d.price))}
+                      {d.name} · {currency(Number(d.price))}
                     </option>
                   ))}
                 </select>
@@ -263,7 +263,7 @@ const selectedDrink = drinkRows.find((d) => d.id === drinkToAdd);
                   <option value="">Regular</option>
                   {variantRows.map((v) => (
                     <option key={v.id} value={v.id}>
-                      {v.name} — {currency(Number(v.priceOverride))}
+                      {v.name} · {currency(Number(v.priceOverride))}
                     </option>
                   ))}
                 </select>
@@ -322,7 +322,7 @@ const selectedDrink = drinkRows.find((d) => d.id === drinkToAdd);
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : orderRows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No orders yet — take your first one.</p>
+            <p className="p-8 text-center text-sm text-subtle">No orders yet. Take your first one.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {orderRows.map((order) => (
@@ -406,7 +406,7 @@ function BarOrderRow({
   const pay = useMutation({
     mutationFn: (method: "CASH" | "CARD") => payBarOrder(order.id, { method, amount: payAmount ? Number(payAmount) : undefined }),
     onSuccess: (data) => {
-      toast.success(data.status === "PAID" ? "Payment recorded — order settled" : "Partial payment recorded");
+      toast.success(data.status === "PAID" ? "Payment recorded. Order settled" : "Partial payment recorded");
       setPayAmount("");
       onChanged();
       refreshBalance();
@@ -417,7 +417,7 @@ function BarOrderRow({
   const payMpesa = useMutation({
     mutationFn: () => payBarOrder(order.id, { method: "MPESA", amount: payAmount ? Number(payAmount) : undefined, phoneNumber: mpesaPhone }),
     onSuccess: () => {
-      toast.success("M-Pesa prompt sent — order settles once the guest enters their PIN");
+      toast.success("M-Pesa prompt sent. Order settles once the guest enters their PIN");
       setMpesaOpen(false);
       setMpesaPhone("");
       setPayAmount("");
@@ -599,7 +599,7 @@ function BarOrderRow({
             disabled={!discountAmount || applyDiscount.isPending || Boolean(balance.data && balance.data.totalPaid > 0)}
             className="btn-primary col-span-2 text-[11px] px-2 py-1 disabled:opacity-50"
           >
-            {balance.data && balance.data.totalPaid > 0 ? "Already part-paid — can't discount now" : "Apply discount"}
+            {balance.data && balance.data.totalPaid > 0 ? "Already part-paid. Can't discount now" : "Apply discount"}
           </button>
         </div>
       )}

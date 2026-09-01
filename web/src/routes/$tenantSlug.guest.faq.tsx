@@ -10,7 +10,7 @@ import heroLobby from "@/assets/hero-lobby.jpg";
 export const Route = createFileRoute("/$tenantSlug/guest/faq")({
   head: () => ({
     meta: [
-      { title: "FAQ — Razzo Stay" },
+      { title: "FAQ | Razzo Stay" },
       { name: "description", content: "Answers to what guests ask most." },
     ],
   }),
@@ -29,7 +29,7 @@ function FaqPage() {
             <Loader2 className="h-6 w-6 animate-spin text-subtle" />
           </div>
         ) : (faqs.data ?? []).length === 0 ? (
-          <p className="text-subtle max-w-xl">No FAQ has been published yet — reach out directly with any questions.</p>
+          <p className="text-subtle max-w-xl">No FAQ has been published yet. Reach out directly with any questions.</p>
         ) : (
           <div className="max-w-2xl divide-y divide-hairline">
             {(faqs.data ?? []).map((f) => (

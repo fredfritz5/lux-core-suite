@@ -56,7 +56,7 @@ export class TableReservationMismatchError extends Error {
 
 export class OrderNotPayableError extends Error {
   constructor() {
-    super("Only a walk-in/dine-in order that has been delivered can be paid this way — a room-linked order is settled through the room folio at checkout instead.");
+    super("Only a walk-in/dine-in order that has been delivered can be paid this way. A room-linked order is settled through the room folio at checkout instead.");
   }
 }
 
@@ -287,7 +287,7 @@ async function consumeRecipeIngredientsForOrderItems(
         line.inventoryItemId,
         "CONSUMED",
         -quantityConsumed,
-        { department: "KITCHEN", note: "Recipe consumption — Kitchen Order" },
+        { department: "KITCHEN", note: "Recipe consumption: Kitchen Order" },
         propertyId,
       );
       await tx.kitchenOrderItemConsumption.create({

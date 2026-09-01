@@ -23,7 +23,7 @@ const STATUS_LABEL: Record<GuestTransferBooking["status"], string> = {
 };
 
 export const Route = createFileRoute("/account/transportation")({
-  head: () => ({ meta: [{ title: "Airport Transfers — Guest Portal" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Airport Transfers | Guest Portal" }, { name: "robots", content: "noindex" }] }),
   component: TransportationPage,
 });
 
@@ -40,7 +40,7 @@ function TransportationPage() {
   const submit = useMutation({
     mutationFn: () => createTransferBooking({ serviceId, scheduledTime: new Date(scheduledTime).toISOString(), notes: notes || undefined }),
     onSuccess: () => {
-      toast.success("Trip requested — billed to your room");
+      toast.success("Trip requested. Billed to your room");
       setServiceId("");
       setScheduledTime("");
       setNotes("");
@@ -82,7 +82,7 @@ function TransportationPage() {
                   <option value="">Select a service…</option>
                   {serviceRows.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.name} — KSh {Number(s.price).toLocaleString()}
+                      {s.name} · KSh {Number(s.price).toLocaleString()}
                     </option>
                   ))}
                 </select>

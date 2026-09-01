@@ -8,7 +8,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import { getLaundryServicesDashboard } from "@/lib/api/laundryServices";
 
 export const Route = createFileRoute("/dashboard/laundry-services/")({
-  head: () => ({ meta: [{ title: "Laundry Services Dashboard — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Laundry Services Dashboard | Admin" }, { name: "robots", content: "noindex" }] }),
   component: LaundryServicesDashboardPage,
 });
 
@@ -59,7 +59,7 @@ function LaundryServicesDashboardPage() {
                   Create service categories
                 </Link>
                 <Link to="/dashboard/laundry-services/services" className="flex items-center gap-3 border border-hairline p-4 hover:bg-stone/60 transition">
-                  Build your service catalog — prices and turnaround times
+                  Build your service catalog: prices and turnaround times
                 </Link>
               </div>
             </Panel>

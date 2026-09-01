@@ -14,7 +14,7 @@ import { ApiError } from "@/lib/api/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/dashboard/gym/trainers")({
-  head: () => ({ meta: [{ title: "Trainers — Gym" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Trainers | Gym" }, { name: "robots", content: "noindex" }] }),
   component: TrainersPage,
 });
 
@@ -131,7 +131,7 @@ function TrainersPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : rows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No trainers yet — add your first one.</p>
+            <p className="p-8 text-center text-sm text-subtle">No trainers yet. Add your first one.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {rows.map((trainer) => (
@@ -168,7 +168,7 @@ function TrainersPage() {
                       <DialogTrigger className="btn-ghost text-xs">Photo</DialogTrigger>
                       <DialogContent>
                         <DialogHeader>
-                          <DialogTitle className="font-sans">Photo — {trainer.name}</DialogTitle>
+                          <DialogTitle className="font-sans">Photo: {trainer.name}</DialogTitle>
                         </DialogHeader>
                         <MediaUploader category="GYM_TRAINER" linkedToId={trainer.id} label="Photo" />
                       </DialogContent>

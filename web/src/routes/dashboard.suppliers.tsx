@@ -32,7 +32,7 @@ import { currency } from "@/lib/format";
 import type { PurchaseOrderStatus, SupplierCategory } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/suppliers")({
-  head: () => ({ meta: [{ title: "Suppliers — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Suppliers | Admin" }, { name: "robots", content: "noindex" }] }),
   component: () => <SuppliersPage />,
 });
 

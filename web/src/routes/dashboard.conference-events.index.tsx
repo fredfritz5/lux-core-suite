@@ -8,7 +8,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import { getConferenceEventsDashboard } from "@/lib/api/conferenceEvents";
 
 export const Route = createFileRoute("/dashboard/conference-events/")({
-  head: () => ({ meta: [{ title: "Conference & Events Dashboard — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Conference & Events Dashboard | Admin" }, { name: "robots", content: "noindex" }] }),
   component: ConferenceEventsDashboardPage,
 });
 

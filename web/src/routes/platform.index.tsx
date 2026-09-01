@@ -26,7 +26,7 @@ import { currency } from "@/lib/format";
 import type { FacilityType } from "@/lib/api/types";
 
 export const Route = createFileRoute("/platform/")({
-  head: () => ({ meta: [{ title: "Platform Console — Razzo Stay" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Platform Console | Razzo Stay" }, { name: "robots", content: "noindex" }] }),
   component: SuperPage,
 });
 
@@ -181,7 +181,7 @@ function FacilityTypesDialog({ tenant }: { tenant: TenantHealth }) {
           <DialogTitle className="font-sans">Facility types for {tenant.name}</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-subtle -mt-2">
-          Which amenity types this tenant can create and offer to guests — event space, pool, gym, and so on.
+          Which amenity types this tenant can create and offer to guests: event space, pool, gym, and so on.
         </p>
         <div className="grid gap-3">
           {ALL_FACILITY_TYPES.map((t) => (

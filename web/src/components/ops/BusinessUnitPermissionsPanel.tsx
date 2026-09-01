@@ -68,7 +68,7 @@ export function BusinessUnitPermissionsPanel({ businessUnitId, businessUnitLabel
       <h2 className="font-sans text-lg font-semibold tracking-tight">{businessUnitLabel} permissions</h2>
       <p className="mt-1 text-sm text-subtle">
         What each staff role can see and do in {businessUnitLabel}. For staff accounts, finance, inventory, suppliers,
-        and reports — shared across every unit — see the full{" "}
+        and reports (shared across every unit), see the full{" "}
         <a href="/dashboard/permissions" className="underline underline-offset-2">
           Staff Permissions
         </a>{" "}

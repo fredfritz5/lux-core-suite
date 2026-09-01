@@ -24,7 +24,7 @@ import { roleLabel } from "@/lib/format";
 import type { FacilityType, TenantSettings } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/settings")({
-  head: () => ({ meta: [{ title: "Settings — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Settings | Admin" }, { name: "robots", content: "noindex" }] }),
   component: SettingsPage,
 });
 

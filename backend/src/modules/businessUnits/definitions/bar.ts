@@ -39,7 +39,7 @@ import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 export const barBusinessUnit: BusinessUnitDefinition = {
   id: "bar",
   name: "Bar & Lounge",
-  description: "Areas, tables, seats, drinks, and orders for organizations that run a bar or lounge — with or without Accommodation.",
+  description: "Areas, tables, seats, drinks, and orders for organizations that run a bar or lounge, with or without Accommodation.",
   icon: "Martini",
   navigation: [
     { label: "Dashboard", to: "/dashboard/bar", icon: "LayoutDashboard", section: "Business Units", roles: ["OWNER", "GM"], resource: "bar.dashboard.view" },

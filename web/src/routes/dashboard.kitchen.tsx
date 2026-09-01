@@ -73,7 +73,7 @@ interface KitchenSearch {
 // here with ?tableId=... so seating a walk-in actually leads somewhere —
 // the Phase 2 Restaurant audit's exact "dead end" finding otherwise.
 export const Route = createFileRoute("/dashboard/kitchen")({
-  head: () => ({ meta: [{ title: "Kitchen — Razzo Stay" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Kitchen | Razzo Stay" }, { name: "robots", content: "noindex" }] }),
   validateSearch: (search: Record<string, unknown>): KitchenSearch => ({
     tableId: typeof search.tableId === "string" ? search.tableId : undefined,
     reservationId: typeof search.reservationId === "string" ? search.reservationId : undefined,
@@ -183,7 +183,7 @@ function KitchenPage() {
         </div>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        {stationFilter ? "Filtered to one kitchen station — " : ""}Room service and restaurant orders, live.
+        {stationFilter ? "Filtered to one kitchen station. " : ""}Room service and restaurant orders, live.
       </p>
 
       {orders.isLoading ? (
@@ -243,7 +243,7 @@ function KitchenPage() {
             </div>
           ) : (menuItems.data ?? []).length === 0 ? (
             <p className="p-6 text-sm text-subtle">
-              No menu items yet — add some from{" "}
+              No menu items yet. Add some from{" "}
               <Link to="/dashboard/restaurant/menu" className="link-underline">
                 Restaurant → Menu
               </Link>
@@ -425,7 +425,7 @@ function OrderCard({
   const redeemPromo = useMutation({
     mutationFn: () => applyPromoCode(order.id, promoCode),
     onSuccess: (data) => {
-      toast.success(`Promo "${data.promotionCode}" applied — ${currency(data.discountAmount)} off`);
+      toast.success(`Promo "${data.promotionCode}" applied: ${currency(data.discountAmount)} off`);
       setPromoCode("");
       refreshBalance();
     },
@@ -435,7 +435,7 @@ function OrderCard({
   const pay = useMutation({
     mutationFn: (method: "CASH" | "CARD") => payKitchenOrder(order.id, { method, amount: payAmount ? Number(payAmount) : undefined }),
     onSuccess: (data) => {
-      toast.success(data.status === "PAID" ? "Payment recorded — order settled" : "Partial payment recorded");
+      toast.success(data.status === "PAID" ? "Payment recorded. Order settled" : "Partial payment recorded");
       setPayAmount("");
       onChanged();
       refreshBalance();
@@ -450,7 +450,7 @@ function OrderCard({
   const payMpesa = useMutation({
     mutationFn: () => payKitchenOrder(order.id, { method: "MPESA", amount: payAmount ? Number(payAmount) : undefined, phoneNumber: mpesaPhone }),
     onSuccess: () => {
-      toast.success("M-Pesa prompt sent — order settles once the guest enters their PIN");
+      toast.success("M-Pesa prompt sent. Order settles once the guest enters their PIN");
       setMpesaOpen(false);
       setMpesaPhone("");
       setPayAmount("");
@@ -571,7 +571,7 @@ function OrderCard({
       {order.restaurantTable && <div className="text-[11px] text-subtle">Table {order.restaurantTable.name}</div>}
       {order.isOnHold && (
         <div className="mt-1 inline-block px-1.5 py-0.5 text-[9px] uppercase tracking-wide font-medium bg-destructive/15 text-destructive">
-          On hold{order.holdReason ? ` — ${order.holdReason}` : ""}
+          On hold{order.holdReason ? `: ${order.holdReason}` : ""}
         </div>
       )}
       {/* EPIC 1 gap-closure — per-line void: only before the order's first
@@ -703,7 +703,7 @@ function OrderCard({
             disabled={!discountAmount || applyDiscount.isPending || Boolean(balance.data && balance.data.totalPaid > 0)}
             className="btn-primary col-span-2 text-[11px] px-2 py-1 disabled:opacity-50"
           >
-            {balance.data && balance.data.totalPaid > 0 ? "Already part-paid — can't discount now" : "Apply discount"}
+            {balance.data && balance.data.totalPaid > 0 ? "Already part-paid. Can't discount now" : "Apply discount"}
           </button>
           <Input
             placeholder="Promo code"
@@ -963,8 +963,8 @@ function OrderCard({
 // together). Maps to minSelect/maxSelect under the hood, but staff never
 // see or set those numbers directly.
 const GROUP_TYPES = {
-  VARIANT: { label: "Variant — guest picks one", minSelect: 1, maxSelect: 1 },
-  TOPPINGS: { label: "Toppings — guest can pick any number", minSelect: 0, maxSelect: 20 },
+  VARIANT: { label: "Variant: guest picks one", minSelect: 1, maxSelect: 1 },
+  TOPPINGS: { label: "Toppings: guest can pick any number", minSelect: 0, maxSelect: 20 },
 } as const;
 type GroupType = keyof typeof GROUP_TYPES;
 
@@ -1027,10 +1027,10 @@ function ManageOptionsDialog({ menuItem, onChanged }: { menuItem: MenuItem; onCh
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-sans">{menuItem.name} — customization options</DialogTitle>
+          <DialogTitle className="font-sans">{menuItem.name}: customization options</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-subtle -mt-2">
-          Add what this item comes with — a group like "Size" (guest picks one) or "Toppings" (guest can pick any
+          Add what this item comes with: a group like "Size" (guest picks one) or "Toppings" (guest can pick any
           number), then list its choices underneath it.
         </p>
         <div className="space-y-4 max-h-[50vh] overflow-y-auto">
@@ -1549,13 +1549,13 @@ function NewOrderDialog({
                 value={guestPhone}
                 onChange={(e) => setGuestPhone(e.target.value)}
                 placeholder="07..."
-                title="Recognizes a repeat customer across visits — leave blank for an anonymous walk-in"
+                title="Recognizes a repeat customer across visits. Leave blank for an anonymous walk-in"
               />
             </div>
           </div>
           {seatingReservation && (
             <p className="-mt-2 text-[11px] text-primary">
-              Seating this order's reservation ({seatingReservation.partySize} guests) — it will be marked seated once sent.
+              Seating this order's reservation ({seatingReservation.partySize} guests). It will be marked seated once sent.
             </p>
           )}
 
@@ -1589,7 +1589,7 @@ function NewOrderDialog({
                     const area = (areas.data ?? []).find((a) => a.id === t.diningAreaId);
                     return (
                       <SelectItem key={t.id} value={t.id}>
-                        {area ? `${area.name} — ${t.name}` : t.name}
+                        {area ? `${area.name} · ${t.name}` : t.name}
                       </SelectItem>
                     );
                   })}

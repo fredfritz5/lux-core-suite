@@ -72,9 +72,9 @@ function overallAccessLevel(reservations: Reservation[]): PortalAccessLevel {
 }
 
 const ACCESS_LEVEL_LABEL: Record<PortalAccessLevel, string> = {
-  FULL: "Full access — you're checked in",
-  LIMITED: "Limited access — before check-in",
-  READONLY: "Read-only — no active stay",
+  FULL: "Full access, you're checked in",
+  LIMITED: "Limited access, before check-in",
+  READONLY: "Read-only, no active stay",
 };
 
 const PORTAL_ACCESS_RANK: Record<PortalAccessLevel, number> = { READONLY: 0, LIMITED: 1, FULL: 2 };
@@ -100,9 +100,9 @@ const PORTAL_ICON_MAP: Record<string, React.ReactNode> = {
 export const Route = createFileRoute("/account/")({
   head: () => ({
     meta: [
-      { title: "Guest Portal — Razzo Stay" },
+      { title: "Guest Portal | Razzo Stay" },
       { name: "description", content: "Your stay, at a glance." },
-      { property: "og:title", content: "Guest Portal — Razzo Stay" },
+      { property: "og:title", content: "Guest Portal | Razzo Stay" },
       { property: "og:description", content: "Manage your reservation." },
       { name: "robots", content: "noindex" },
     ],
@@ -185,7 +185,7 @@ function GuestPage() {
   const checkOutNow = useMutation({
     mutationFn: (id: string) => checkOutMyReservation(id),
     onSuccess: () => {
-      toast.success("You're checked out — thank you for staying with us.");
+      toast.success("You're checked out. Thank you for staying with us.");
       queryClient.invalidateQueries({ queryKey: ["guest", "reservations"] });
     },
     onError: (error) => toast.error(error instanceof ApiError ? error.message : "Could not check you out."),
@@ -275,7 +275,7 @@ function GuestPage() {
 
         {guest!.passwordIsTemporary && (
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border border-primary/30 bg-primary/5 px-5 py-3">
-            <p className="text-sm">You're still using the temporary password we emailed you — worth changing it.</p>
+            <p className="text-sm">You're still using the temporary password we emailed you. Worth changing it.</p>
             <Link to="/account/profile" className="btn-ghost text-xs shrink-0">Change password</Link>
           </div>
         )}
@@ -476,7 +476,7 @@ function BillsDialog({ reservationId, onClose }: { reservationId: string; onClos
             </dl>
             {folio.data.unpricedLaundryCount > 0 && (
               <p className="mt-3 text-xs text-subtle">
-                {folio.data.unpricedLaundryCount} laundry item{folio.data.unpricedLaundryCount === 1 ? "" : "s"} not yet priced by the property — not included above.
+                {folio.data.unpricedLaundryCount} laundry item{folio.data.unpricedLaundryCount === 1 ? "" : "s"} not yet priced by the property, not included above.
               </p>
             )}
             <div className="mt-6 border-t border-hairline pt-4 grid gap-2">
@@ -507,7 +507,7 @@ function PayNowForm({ reservationId, outstanding }: { reservationId: string; out
   if (sent) {
     return (
       <div className="mt-6 border-t border-hairline pt-4">
-        <p className="text-sm">Check your phone — enter your M-Pesa PIN to complete the payment.</p>
+        <p className="text-sm">Check your phone. Enter your M-Pesa PIN to complete the payment.</p>
       </div>
     );
   }

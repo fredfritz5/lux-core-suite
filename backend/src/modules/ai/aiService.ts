@@ -120,7 +120,7 @@ export async function generateHousekeepingPriority(tenantId: string, propertyId?
   });
 
   if (rooms.length === 0) {
-    return "Every room is already clean or in inspection — nothing pending right now.";
+    return "Every room is already clean or in inspection, nothing pending right now.";
   }
 
   const system =

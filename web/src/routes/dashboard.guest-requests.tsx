@@ -11,7 +11,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { GuestRequestQueueItem, GuestRequestSource } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/guest-requests")({
-  head: () => ({ meta: [{ title: "Guest Requests — Razzo Stay" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Guest Requests | Razzo Stay" }, { name: "robots", content: "noindex" }] }),
   component: () => <GuestRequestsPage />,
 });
 
@@ -83,7 +83,7 @@ function GuestRequestsPage() {
         </div>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Every guest-initiated ask across departments, in one queue — housekeeping, concierge, room service and laundry.
+        Every guest-initiated ask across departments, in one queue: housekeeping, concierge, room service and laundry.
       </p>
 
       <div className="mt-6 grid gap-4 grid-cols-2 md:grid-cols-4">

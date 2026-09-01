@@ -39,7 +39,7 @@ import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 export const transportationBusinessUnit: BusinessUnitDefinition = {
   id: "transportation",
   name: "Airport Transfers & Transportation",
-  description: "Vehicles, drivers, transfer services and pricing, and pickup/drop-off/airport locations for organizations that run transfers — with or without Accommodation.",
+  description: "Vehicles, drivers, transfer services and pricing, and pickup/drop-off/airport locations for organizations that run transfers, with or without Accommodation.",
   icon: "Truck",
   navigation: [
     { label: "Dashboard", to: "/dashboard/transportation", icon: "LayoutDashboard", section: "Business Units", roles: ["OWNER", "GM"], resource: "transportation.dashboard.view" },

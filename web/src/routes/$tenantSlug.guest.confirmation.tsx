@@ -42,7 +42,7 @@ function RegistrationPanel({ reservationId, completed }: { reservationId: string
     mutationFn: () =>
       completePublicRegistration(reservationId, idNumber.trim() ? { idType, idNumber } : {}),
     onSuccess: () => {
-      toast.success("Registration complete — check-in will be quick when you arrive");
+      toast.success("Registration complete. Check-in will be quick when you arrive");
       queryClient.invalidateQueries({ queryKey: ["public", "reservation", reservationId] });
     },
     onError: () => toast.error("Could not save your registration. Please try again."),
@@ -52,7 +52,7 @@ function RegistrationPanel({ reservationId, completed }: { reservationId: string
     return (
       <div className="mx-auto mt-6 max-w-xl bg-card border border-hairline p-6 text-left">
         <div className="flex items-center gap-2 text-sm text-primary">
-          <CheckCircle2 className="h-4 w-4" /> Registration complete — check-in will be quick when you arrive.
+          <CheckCircle2 className="h-4 w-4" /> Registration complete. Check-in will be quick when you arrive.
         </div>
       </div>
     );
@@ -63,7 +63,7 @@ function RegistrationPanel({ reservationId, completed }: { reservationId: string
       <div className="mb-1 flex items-center gap-2 font-display text-lg">
         <IdCard className="h-4 w-4 text-subtle" /> Complete your registration
       </div>
-      <p className="mb-4 text-xs text-subtle">Fill this in now so check-in takes seconds when you arrive — an ID number is optional.</p>
+      <p className="mb-4 text-xs text-subtle">Fill this in now so check-in takes seconds when you arrive. An ID number is optional.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block border-b border-foreground/60 pb-2">
           <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">ID type</span>

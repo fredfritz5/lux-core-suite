@@ -19,7 +19,7 @@ import { createGuest, listGuests } from "@/lib/api/guests";
 import { useNavForRole } from "@/lib/role-nav";
 
 export const Route = createFileRoute("/dashboard/guests")({
-  head: () => ({ meta: [{ title: "Guests — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Guests | Admin" }, { name: "robots", content: "noindex" }] }),
   component: () => <GuestsPage />,
 });
 
@@ -119,8 +119,8 @@ function GuestsPage() {
                           <div className="font-medium">{g.name}</div>
                         </div>
                       </td>
-                      <td className="px-6 py-3 text-subtle">{g.phone ?? "—"}</td>
-                      <td className="px-6 py-3 text-subtle">{g.email ?? "—"}</td>
+                      <td className="px-6 py-3 text-subtle">{g.phone ?? "–"}</td>
+                      <td className="px-6 py-3 text-subtle">{g.email ?? "–"}</td>
                       <td className="px-6 py-3 text-subtle">{new Date(g.createdAt).toLocaleDateString()}</td>
                       <td className="px-6 py-3 text-right tabular-nums">{g.reservations?.length ?? 0}</td>
                     </tr>

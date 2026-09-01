@@ -98,8 +98,8 @@ async function handleEvent(type: string, tenantId: string, payload: Record<strin
       type,
       title: completed ? "Request completed" : "Request cancelled",
       body: completed
-        ? `Your request — ${requestType} — has been completed.`
-        : `Your request — ${requestType} — was cancelled. Contact the front desk if you still need this.`,
+        ? `Your request (${requestType}) has been completed.`
+        : `Your request (${requestType}) was cancelled. Contact the front desk if you still need this.`,
       guestId,
       propertyId: propertyId ?? undefined,
     });

@@ -48,7 +48,7 @@ const STATUS_VARIANT: Record<KitchenOrderStatus, "neutral" | "info" | "success" 
 };
 
 export const Route = createFileRoute("/account/room-service")({
-  head: () => ({ meta: [{ title: "Room Service — Guest Portal" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Room Service | Guest Portal" }, { name: "robots", content: "noindex" }] }),
   component: RoomServicePage,
 });
 
@@ -396,7 +396,7 @@ function CustomizeDialog({
                 <Label>
                   {g.name}
                   {g.minSelect > 0 && <span className="text-destructive"> *</span>}
-                  {!isSingle && <span className="text-subtle font-normal"> — pick any number</span>}
+                  {!isSingle && <span className="text-subtle font-normal">: pick any number</span>}
                 </Label>
                 {isSingle ? (
                   <RadioGroup

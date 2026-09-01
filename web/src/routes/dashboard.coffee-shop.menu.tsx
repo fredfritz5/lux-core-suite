@@ -29,7 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export const Route = createFileRoute("/dashboard/coffee-shop/menu")({
-  head: () => ({ meta: [{ title: "Menu — Coffee Shop" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Menu | Coffee Shop" }, { name: "robots", content: "noindex" }] }),
   component: MenuPage,
 });
 
@@ -112,7 +112,7 @@ function MenuPage() {
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Menu</h1>
         </div>
         <div className="mt-16 flex flex-col items-center gap-3 border border-hairline bg-card p-16 text-center">
-          <p className="text-sm text-subtle">Create a menu category first — every item belongs to one.</p>
+          <p className="text-sm text-subtle">Create a menu category first. Every item belongs to one.</p>
           <Link to="/dashboard/coffee-shop/menu-categories" className="btn-primary mt-2">
             Go to Categories
           </Link>
@@ -134,7 +134,7 @@ function MenuPage() {
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Menu</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        "Unavailable" keeps an item on the menu but hides it from ordering today — it's never deleted just because you're out of something.
+        "Unavailable" keeps an item on the menu but hides it from ordering. It's never deleted just because you're out of something.
       </p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
@@ -190,7 +190,7 @@ function MenuPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : itemRows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No items yet — add your first one.</p>
+            <p className="p-8 text-center text-sm text-subtle">No items yet. Add your first one.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {itemRows.map((item) => (
@@ -261,7 +261,7 @@ function MenuItemRow({
             <DialogTrigger className="btn-ghost text-xs">Photo</DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle className="font-sans">Photo — {item.name}</DialogTitle>
+                <DialogTitle className="font-sans">Photo: {item.name}</DialogTitle>
               </DialogHeader>
               <MediaUploader category="COFFEE_MENU_ITEM" linkedToId={item.id} label="Photo" />
             </DialogContent>
@@ -357,9 +357,9 @@ function ManageVariantsDialog({ item }: { item: CoffeeShopMenuItem }) {
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-sans">{item.name} — size/portion pricing</DialogTitle>
+          <DialogTitle className="font-sans">{item.name}: size/portion pricing</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-subtle -mt-2">A real variant has its own price (Small/Medium/Large) — leave empty if this item is only ever sold one way.</p>
+        <p className="text-sm text-subtle -mt-2">A real variant has its own price (Small/Medium/Large). Leave empty if this item is only ever sold one way.</p>
         <div className="space-y-2 max-h-[40vh] overflow-y-auto">
           {rows.map((v) => (
             <div key={v.id} className="flex items-center justify-between border border-hairline p-3 text-sm">
@@ -436,9 +436,9 @@ function ManageRecipeDialog({ item, propertyId }: { item: CoffeeShopMenuItem; pr
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-sans">{item.name} — recipe</DialogTitle>
+          <DialogTitle className="font-sans">{item.name}: recipe</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-subtle -mt-2">Link the ingredients one serving actually uses — every order for this item then deducts stock automatically.</p>
+        <p className="text-sm text-subtle -mt-2">Link the ingredients one serving actually uses. Every order for this item then deducts stock automatically.</p>
         <div className="space-y-2 max-h-[40vh] overflow-y-auto">
           {rows.map((r) => (
             <div key={r.id} className="flex items-center justify-between border border-hairline p-3 text-sm">

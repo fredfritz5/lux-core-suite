@@ -146,7 +146,7 @@ async function consumeRecipeIngredientsForBarOrderItems(
         line.inventoryItemId,
         "CONSUMED",
         -quantityConsumed,
-        { department: "BAR", note: "Recipe consumption — Bar Order" },
+        { department: "BAR", note: "Recipe consumption: Bar Order" },
         propertyId,
       );
       await tx.barOrderItemConsumption.create({

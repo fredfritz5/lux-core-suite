@@ -141,7 +141,7 @@ async function consumeRecipeIngredientsForCoffeeShopOrderItems(
         line.inventoryItemId,
         "CONSUMED",
         -quantityConsumed,
-        { department: "COFFEE_SHOP", note: "Recipe consumption — Coffee Shop Order" },
+        { department: "COFFEE_SHOP", note: "Recipe consumption: Coffee Shop Order" },
         propertyId,
       );
       await tx.coffeeShopOrderItemConsumption.create({

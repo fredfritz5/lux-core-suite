@@ -30,7 +30,7 @@ import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/spa/appointments")({
-  head: () => ({ meta: [{ title: "Appointments — Spa" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Appointments | Spa" }, { name: "robots", content: "noindex" }] }),
   component: SpaAppointmentsPage,
 });
 
@@ -150,7 +150,7 @@ function SpaAppointmentsPage() {
     <OpsShell brand="Hospitality" role={`Spa · ${user!.email}`} items={navItems} propertySwitcher>
       <PageHeader
         title="Appointments"
-        subtitle="Book a treatment, run it through to payment — works whether or not this property runs Accommodation."
+        subtitle="Book a treatment, run it through to payment. Works whether or not this property runs Accommodation."
       />
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
@@ -169,7 +169,7 @@ function SpaAppointmentsPage() {
                 <option value="">Select a treatment…</option>
                 {treatmentRows.map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.name} — {currency(Number(t.price))} ({t.durationMinutes}min)
+                    {t.name} · {currency(Number(t.price))} ({t.durationMinutes}min)
                   </option>
                 ))}
               </select>
@@ -201,7 +201,7 @@ function SpaAppointmentsPage() {
               <input value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Walk-in" className="border border-hairline bg-background px-3 py-2" />
             </label>
             <label className="grid gap-1.5 text-sm">
-              <span className="text-subtle">Guest phone (optional — links to guest record)</span>
+              <span className="text-subtle">Guest phone (optional, links to guest record)</span>
               <input value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} placeholder="254..." className="border border-hairline bg-background px-3 py-2" />
             </label>
             <label className="grid gap-1.5 text-sm">
@@ -236,14 +236,14 @@ function SpaAppointmentsPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : appointmentRows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No appointments yet — book your first one.</p>
+            <p className="p-8 text-center text-sm text-subtle">No appointments yet. Book your first one.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {appointmentRows.map((a) => (
                 <div key={a.id} className="p-4">
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <div className="font-medium">{a.treatment?.name} — {a.guestName ?? a.guest?.name ?? "Walk-in"}</div>
+                      <div className="font-medium">{a.treatment?.name} · {a.guestName ?? a.guest?.name ?? "Walk-in"}</div>
                       <div className="text-[11px] text-subtle">
                         {new Date(a.startTime).toLocaleString()} {a.therapist ? `· ${a.therapist.name}` : ""} {a.room ? `· ${a.room.name}` : ""} · {currency(Number(a.price))}
                       </div>

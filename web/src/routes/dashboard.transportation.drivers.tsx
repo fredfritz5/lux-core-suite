@@ -14,7 +14,7 @@ import { ApiError } from "@/lib/api/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/dashboard/transportation/drivers")({
-  head: () => ({ meta: [{ title: "Drivers — Transportation" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Drivers | Transportation" }, { name: "robots", content: "noindex" }] }),
   component: DriversPage,
 });
 
@@ -127,7 +127,7 @@ function DriversPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : rows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No drivers yet — add your first one.</p>
+            <p className="p-8 text-center text-sm text-subtle">No drivers yet. Add your first one.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {rows.map((driver) => (
@@ -159,7 +159,7 @@ function DriversPage() {
                       <DialogTrigger className="btn-ghost text-xs">Photo</DialogTrigger>
                       <DialogContent>
                         <DialogHeader>
-                          <DialogTitle className="font-sans">Photo — {driver.name}</DialogTitle>
+                          <DialogTitle className="font-sans">Photo: {driver.name}</DialogTitle>
                         </DialogHeader>
                         <MediaUploader category="DRIVER" linkedToId={driver.id} label="Photo" />
                       </DialogContent>

@@ -41,7 +41,7 @@ const STATUS_VARIANT: Record<GuestCoffeeShopOrder["status"], "neutral" | "info" 
 };
 
 export const Route = createFileRoute("/account/coffee-shop")({
-  head: () => ({ meta: [{ title: "Coffee Shop — Guest Portal" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Coffee Shop | Guest Portal" }, { name: "robots", content: "noindex" }] }),
   component: CoffeeShopPage,
 });
 

@@ -14,7 +14,7 @@ import { listKitchenOrders } from "@/lib/api/kitchen";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/restaurant/tables")({
-  head: () => ({ meta: [{ title: "Tables — Restaurant" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Tables | Restaurant" }, { name: "robots", content: "noindex" }] }),
   component: TablesPage,
 });
 
@@ -106,7 +106,7 @@ function TablesPage() {
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Tables</h1>
         </div>
         <div className="mt-16 flex flex-col items-center gap-3 border border-hairline bg-card p-16 text-center">
-          <p className="text-sm text-subtle">Create a dining area first — every table belongs to one.</p>
+          <p className="text-sm text-subtle">Create a dining area first. Every table belongs to one.</p>
           <Link to="/dashboard/restaurant/dining-areas" className="btn-primary mt-2">
             Go to Dining Areas
           </Link>
@@ -121,7 +121,7 @@ function TablesPage() {
         <Table2 className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Tables</h1>
       </div>
-      <p className="mt-2 text-sm text-subtle">Grouped by dining area — set live floor status as it changes through service.</p>
+      <p className="mt-2 text-sm text-subtle">Grouped by dining area. Set live floor status as it changes through service.</p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
         <Panel title="New table">

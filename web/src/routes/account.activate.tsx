@@ -12,7 +12,7 @@ interface ActivateSearch {
 export const Route = createFileRoute("/account/activate")({
   head: () => ({
     meta: [
-      { title: "Set up your Guest Portal — Razzo Stay" },
+      { title: "Set up your Guest Portal | Razzo Stay" },
       { name: "description", content: "Set a password to access your stay online." },
       { name: "robots", content: "noindex" },
     ],
@@ -37,7 +37,7 @@ function ActivatePage() {
     e.preventDefault();
     setError(null);
     if (!token) {
-      setError("This link is missing its activation code — ask front desk to resend it.");
+      setError("This link is missing its activation code. Ask front desk to resend it.");
       return;
     }
     if (password.length < 8) {
@@ -67,7 +67,7 @@ function ActivatePage() {
           <div className="max-w-md">
             <div className="eyebrow !text-white/70">Guest Portal</div>
             <h1 className="display-lg mt-4">One step from your stay.</h1>
-            <p className="mt-4 text-white/70 leading-relaxed">Set a password and you're in — manage your reservation, message reception, and more.</p>
+            <p className="mt-4 text-white/70 leading-relaxed">Set a password and you're in. Manage your reservation, message reception, and more.</p>
           </div>
         </div>
       </div>

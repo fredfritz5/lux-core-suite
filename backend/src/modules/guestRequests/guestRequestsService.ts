@@ -68,7 +68,7 @@ export async function listGuestRequestsQueue(
   const fromLaundryOrders: GuestRequestQueueItem[] = laundryOrders.map((l) => ({
     id: l.id,
     source: "LAUNDRY",
-    summary: `${l.items.length} item${l.items.length === 1 ? "" : "s"} — ${l.items.map((i) => i.service.name).join(", ")}`,
+    summary: `${l.items.length} item${l.items.length === 1 ? "" : "s"}: ${l.items.map((i) => i.service.name).join(", ")}`,
     guestLabel: l.guest?.name ?? l.guestName ?? "Walk-in guest",
     roomLabel: l.room?.label ?? null,
     status: l.status,

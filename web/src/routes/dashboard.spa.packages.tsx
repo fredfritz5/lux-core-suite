@@ -22,7 +22,7 @@ import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/spa/packages")({
-  head: () => ({ meta: [{ title: "Packages — Spa" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Packages | Spa" }, { name: "robots", content: "noindex" }] }),
   component: PackagesPage,
 });
 
@@ -117,7 +117,7 @@ function PackagesPage() {
         <Boxes className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Packages</h1>
       </div>
-      <p className="mt-2 text-sm text-subtle">Bundle several treatments together at a package price — "Couples Retreat," "Full Day Spa," and so on.</p>
+      <p className="mt-2 text-sm text-subtle">Bundle several treatments together at a package price: "Couples Retreat," "Full Day Spa," and so on.</p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
         <Panel title="New package">
@@ -153,7 +153,7 @@ function PackagesPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : rows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No packages yet — add your first one.</p>
+            <p className="p-8 text-center text-sm text-subtle">No packages yet. Add your first one.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {rows.map((pkg) => (
@@ -187,7 +187,7 @@ function PackagesPage() {
                 <option value="">Select a package…</option>
                 {rows.filter((p) => p.isActive).map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} — {currency(Number(p.price))}
+                    {p.name} · {currency(Number(p.price))}
                   </option>
                 ))}
               </select>
@@ -197,7 +197,7 @@ function PackagesPage() {
               <input value={sellGuestName} onChange={(e) => setSellGuestName(e.target.value)} className="border border-hairline bg-background px-3 py-2" />
             </label>
             <label className="grid gap-1.5 text-sm">
-              <span className="text-subtle">Guest phone (optional — links to guest record)</span>
+              <span className="text-subtle">Guest phone (optional, links to guest record)</span>
               <input value={sellGuestPhone} onChange={(e) => setSellGuestPhone(e.target.value)} placeholder="254..." className="border border-hairline bg-background px-3 py-2" />
             </label>
             <label className="grid gap-1.5 text-sm">
@@ -225,7 +225,7 @@ function PackagesPage() {
               {(purchases.data ?? []).map((p) => (
                 <div key={p.id} className="flex items-center justify-between gap-4 p-4">
                   <div>
-                    <div className="font-medium">{p.package?.name ?? "Package"} — {p.guestName ?? p.guest?.name ?? "Walk-in"}</div>
+                    <div className="font-medium">{p.package?.name ?? "Package"} · {p.guestName ?? p.guest?.name ?? "Walk-in"}</div>
                     <div className="text-[11px] text-subtle">
                       {new Date(p.purchasedAt).toLocaleString()} · {p.redemptionsRemaining} redemption{p.redemptionsRemaining === 1 ? "" : "s"} remaining
                     </div>

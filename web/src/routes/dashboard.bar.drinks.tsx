@@ -22,7 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import type { BarDrink } from "@/lib/api/barDrinks";
 
 export const Route = createFileRoute("/dashboard/bar/drinks")({
-  head: () => ({ meta: [{ title: "Drinks — Bar & Lounge" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Drinks | Bar & Lounge" }, { name: "robots", content: "noindex" }] }),
   component: DrinksPage,
 });
 
@@ -95,7 +95,7 @@ function DrinksPage() {
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Drinks</h1>
         </div>
         <div className="mt-16 flex flex-col items-center gap-3 border border-hairline bg-card p-16 text-center">
-          <p className="text-sm text-subtle">Create a drink category first — every drink belongs to one.</p>
+          <p className="text-sm text-subtle">Create a drink category first. Every drink belongs to one.</p>
           <Link to="/dashboard/bar/drink-categories" className="btn-primary mt-2">
             Go to Categories
           </Link>
@@ -111,7 +111,7 @@ function DrinksPage() {
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Drinks</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        "Unavailable" keeps a drink on the menu but hides it from ordering today — it's never deleted just because you're out of something.
+        "Unavailable" keeps a drink on the menu but hides it from ordering. It's never deleted just because you're out of something.
       </p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
@@ -171,7 +171,7 @@ function DrinksPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : drinkRows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No drinks yet — add your first one.</p>
+            <p className="p-8 text-center text-sm text-subtle">No drinks yet. Add your first one.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {drinkRows.map((drink) => (
@@ -190,7 +190,7 @@ function DrinksPage() {
                       <DialogTrigger className="btn-ghost text-xs">Photo</DialogTrigger>
                       <DialogContent>
                         <DialogHeader>
-                          <DialogTitle className="font-sans">Photo — {drink.name}</DialogTitle>
+                          <DialogTitle className="font-sans">Photo: {drink.name}</DialogTitle>
                         </DialogHeader>
                         <MediaUploader category="BAR_DRINK" linkedToId={drink.id} label="Photo" />
                       </DialogContent>
@@ -270,9 +270,9 @@ function ManageVariantsDialog({ drink }: { drink: BarDrink }) {
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-sans">{drink.name} — bottle/glass/shot pricing</DialogTitle>
+          <DialogTitle className="font-sans">{drink.name}: bottle/glass/shot pricing</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-subtle -mt-2">A real variant has its own price (Single/Double, Glass/Bottle) — leave empty if this drink is only ever sold one way.</p>
+        <p className="text-sm text-subtle -mt-2">A real variant has its own price (Single/Double, Glass/Bottle). Leave empty if this drink is only ever sold one way.</p>
         <div className="space-y-2 max-h-[40vh] overflow-y-auto">
           {rows.map((v) => (
             <div key={v.id} className="flex items-center justify-between border border-hairline p-3 text-sm">
@@ -348,9 +348,9 @@ function ManageRecipeDialog({ drink, propertyId }: { drink: BarDrink; propertyId
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-sans">{drink.name} — pour recipe</DialogTitle>
+          <DialogTitle className="font-sans">{drink.name}: pour recipe</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-subtle -mt-2">Link the ingredients one pour actually uses — every order for this drink then deducts stock automatically.</p>
+        <p className="text-sm text-subtle -mt-2">Link the ingredients one pour actually uses. Every order for this drink then deducts stock automatically.</p>
         <div className="space-y-2 max-h-[40vh] overflow-y-auto">
           {rows.map((r) => (
             <div key={r.id} className="flex items-center justify-between border border-hairline p-3 text-sm">

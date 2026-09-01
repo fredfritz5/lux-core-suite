@@ -23,7 +23,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/dashboard/conference-events/venues")({
-  head: () => ({ meta: [{ title: "Venues — Conference & Events" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Venues | Conference & Events" }, { name: "robots", content: "noindex" }] }),
   component: VenuesPage,
 });
 
@@ -108,7 +108,7 @@ function VenuesPage() {
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Venues</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Each venue can have several seating configurations — the same hall might seat 200 theatre-style, 100 classroom-style, or 30 boardroom-style.
+        Each venue can have several seating configurations. The same hall might seat 200 theatre-style, 100 classroom-style, or 30 boardroom-style.
       </p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
@@ -156,7 +156,7 @@ function VenuesPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : rows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No venues yet — add your first one.</p>
+            <p className="p-8 text-center text-sm text-subtle">No venues yet. Add your first one.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {rows.map((venue) => (
@@ -221,7 +221,7 @@ function VenueRow({
             <DialogTrigger className="btn-ghost text-xs">Photo</DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle className="font-sans">Photo — {venue.name}</DialogTitle>
+                <DialogTitle className="font-sans">Photo: {venue.name}</DialogTitle>
               </DialogHeader>
               <MediaUploader category="CONFERENCE_VENUE" linkedToId={venue.id} label="Photo" />
             </DialogContent>

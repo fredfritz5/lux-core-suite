@@ -12,7 +12,7 @@ import { listAttendance, checkIn, checkOut } from "@/lib/api/gymAttendance";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/gym/attendance")({
-  head: () => ({ meta: [{ title: "Attendance — Gym" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Attendance | Gym" }, { name: "robots", content: "noindex" }] }),
   component: AttendancePage,
 });
 
@@ -58,7 +58,7 @@ function AttendancePage() {
         <IdCard className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Attendance</h1>
       </div>
-      <p className="mt-2 text-sm text-subtle">Plain gym-floor check-ins — independent of any class or PT session.</p>
+      <p className="mt-2 text-sm text-subtle">Plain gym-floor check-ins, independent of any class or PT session.</p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
         <Panel title="Check in a member">

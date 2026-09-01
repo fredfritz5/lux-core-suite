@@ -8,7 +8,7 @@ import { ApiError } from "@/lib/api/client";
 import { currency } from "@/lib/format";
 
 export const Route = createFileRoute("/account/dining")({
-  head: () => ({ meta: [{ title: "Dining — Guest Portal" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Dining | Guest Portal" }, { name: "robots", content: "noindex" }] }),
   component: DiningPage,
 });
 
@@ -46,7 +46,7 @@ function DiningPage() {
         </div>
         <h1 className="display-lg mt-3">The menu, at a glance.</h1>
         <p className="mt-3 text-sm text-subtle">
-          Browsing only for now — ask your server or call the front desk to order.
+          Browsing only for now. Ask your server or call the front desk to order.
         </p>
 
         <div className="mt-12">

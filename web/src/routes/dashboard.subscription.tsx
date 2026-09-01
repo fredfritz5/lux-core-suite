@@ -13,7 +13,7 @@ import { bucketBusinessUnits } from "@/lib/business-unit-buckets";
 import { useNavForRole } from "@/lib/role-nav";
 
 export const Route = createFileRoute("/dashboard/subscription")({
-  head: () => ({ meta: [{ title: "Subscription & Business Units — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Subscription & Business Units | Admin" }, { name: "robots", content: "noindex" }] }),
   component: SubscriptionPage,
 });
 
@@ -45,7 +45,7 @@ function SubscriptionPage() {
     },
     onError: (error: unknown) => {
       if (error instanceof ApiError && error.message === "upgrade_required") {
-        toast.error("Your current plan doesn't include this Business Unit — upgrade to activate it.");
+        toast.error("Your current plan doesn't include this Business Unit. Upgrade to activate it.");
         return;
       }
       toast.error("Could not activate this Business Unit.");
@@ -71,7 +71,7 @@ function SubscriptionPage() {
   const { active, available, locked } = bucketBusinessUnits(allUnits, activeIds, entitledIds);
 
   const currentPropertyLabel =
-    filterPropertyId === undefined ? "All properties" : (properties.find((p) => p.id === filterPropertyId)?.name ?? "—");
+    filterPropertyId === undefined ? "All properties" : (properties.find((p) => p.id === filterPropertyId)?.name ?? "–");
 
   return (
     <OpsShell brand="Hospitality" role={`Subscription · ${user!.email}`} items={navItems} propertySwitcher>
@@ -80,9 +80,9 @@ function SubscriptionPage() {
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Subscription & Business Units</h1>
       </div>
       <p className="mt-2 max-w-2xl text-sm text-subtle">
-        A Business Unit is an operational service your organization runs (Accommodation, Restaurant, Spa, ...) — what
+        A Business Unit is an operational service your organization runs (Accommodation, Restaurant, Spa, ...). What
         your plan <em>allows</em> is separate from what's <em>active</em> at a given property. Facilities (pools,
-        conference rooms, event spaces) are physical assets booked by guests, not Business Units — they live under{" "}
+        conference rooms, event spaces) are physical assets booked by guests, not Business Units; they live under{" "}
         <span className="font-medium text-foreground">Facilities</span> in the sidebar, unaffected by this page.
       </p>
 

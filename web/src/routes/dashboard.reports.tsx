@@ -12,7 +12,7 @@ import { exportRevenueByDepartment } from "@/lib/api/accounting";
 import { useNavForRole } from "@/lib/role-nav";
 
 export const Route = createFileRoute("/dashboard/reports")({
-  head: () => ({ meta: [{ title: "Reports — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Reports | Admin" }, { name: "robots", content: "noindex" }] }),
   component: () => <ReportsPage />,
 });
 
@@ -112,7 +112,7 @@ function ReportsPage() {
     { title: "Guests", description: "Every guest profile on file.", count: guests.data?.length ?? 0, onExport: exportGuests, format: "CSV" as const },
     {
       title: "Revenue by Department",
-      description: "What every Business Unit has billed — room, kitchen, laundry, facilities, bar, coffee shop, spa, conference & events, pool & recreation, transportation, and gym — in one workbook.",
+      description: "What every Business Unit has billed: room, kitchen, laundry, facilities, bar, coffee shop, spa, conference & events, pool & recreation, transportation, and gym, in one workbook.",
       count: null,
       onExport: () => exportRevenue.mutate(),
       format: "XLSX" as const,

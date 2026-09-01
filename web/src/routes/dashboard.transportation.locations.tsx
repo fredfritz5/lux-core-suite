@@ -12,7 +12,7 @@ import type { TransferLocationType } from "@/lib/api/transportationLocations";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/transportation/locations")({
-  head: () => ({ meta: [{ title: "Locations — Transportation" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Locations | Transportation" }, { name: "robots", content: "noindex" }] }),
   component: LocationsPage,
 });
 
@@ -87,7 +87,7 @@ function LocationsPage() {
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Locations</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        A location like "JKIA Airport" can serve as either a pickup or a dropoff point on different services — the type here is just a label for
+        A location like "JKIA Airport" can serve as either a pickup or a dropoff point on different services. The type here is just a label for
         filtering, not a restriction.
       </p>
 
@@ -131,7 +131,7 @@ function LocationsPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : rows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No locations yet — add your first one.</p>
+            <p className="p-8 text-center text-sm text-subtle">No locations yet. Add your first one.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {rows.map((location) => {

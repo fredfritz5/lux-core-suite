@@ -7,7 +7,7 @@ import { useGuestRequestPasswordReset } from "@/hooks/use-guest-auth";
 export const Route = createFileRoute("/account/forgot-password")({
   head: () => ({
     meta: [
-      { title: "Reset your password — Razzo Stay" },
+      { title: "Reset your password | Razzo Stay" },
       { name: "description", content: "Reset your guest portal password." },
       { name: "robots", content: "noindex" },
     ],
@@ -52,7 +52,7 @@ function ForgotPasswordPage() {
           {sent ? (
             <p className="mt-6 text-subtle leading-relaxed">
               If an account exists for <span className="text-foreground font-medium">{email}</span>, we've sent a
-              password reset link — it expires in 24 hours. Check your inbox (and spam folder).
+              password reset link. It expires in 24 hours. Check your inbox (and spam folder).
             </p>
           ) : (
             <>

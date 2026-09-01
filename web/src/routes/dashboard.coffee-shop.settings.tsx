@@ -10,7 +10,7 @@ import { getBusinessUnitConfig, setBusinessUnitConfig } from "@/lib/api/business
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/coffee-shop/settings")({
-  head: () => ({ meta: [{ title: "Settings — Coffee Shop" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Settings | Coffee Shop" }, { name: "robots", content: "noindex" }] }),
   component: CoffeeShopSettingsPage,
 });
 

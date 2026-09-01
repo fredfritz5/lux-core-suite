@@ -23,7 +23,7 @@ import { ApiError } from "@/lib/api/client";
 // exactly; Bar previously had zero modifier UI at all.
 
 export const Route = createFileRoute("/dashboard/bar/modifiers")({
-  head: () => ({ meta: [{ title: "Modifiers — Bar" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Modifiers | Bar" }, { name: "robots", content: "noindex" }] }),
   component: ModifiersPage,
 });
 
@@ -92,7 +92,7 @@ function ModifiersPage() {
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Modifiers</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Reusable option groups like "Strength" or "Garnish" — attach the same group to as many drinks as you like from the Drinks page.
+        Reusable option groups like "Strength" or "Garnish". Attach the same group to as many drinks as you like from the Drinks page.
       </p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
@@ -132,7 +132,7 @@ function ModifiersPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : rows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No modifier groups yet — add your first one.</p>
+            <p className="p-8 text-center text-sm text-subtle">No modifier groups yet. Add your first one.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {rows.map((group) => (

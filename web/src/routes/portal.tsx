@@ -14,7 +14,7 @@ import { ApiError } from "@/lib/api/client";
 export const Route = createFileRoute("/portal")({
   head: () => ({
     meta: [
-      { title: "Create your account — Razzo Stay" },
+      { title: "Create your account | Razzo Stay" },
       { name: "description", content: "Set up your business on Razzo Stay." },
       { name: "robots", content: "noindex" },
     ],
@@ -106,11 +106,11 @@ function SignupPage() {
         { email, password },
         {
           onSuccess: async (data) => {
-            toast.success("Account created — welcome in");
+            toast.success("Account created. Welcome in");
             navigate({ to: await routeAfterAuth(data.user.role) });
           },
           onError: () => {
-            toast.success("Account created — please sign in");
+            toast.success("Account created. Please sign in");
             navigate({ to: "/dashboard-login" });
           },
         },
@@ -125,7 +125,7 @@ function SignupPage() {
     setError(null);
     if (step === "units") {
       if (selectedUnitIds.length === 0) {
-        setError("Choose at least one Business Unit — that's what you'll be able to operate.");
+        setError("Choose at least one Business Unit. That's what you'll be able to operate.");
         return;
       }
       setStep("plan");
@@ -212,7 +212,7 @@ function SignupPage() {
             <div className="eyebrow !text-white/70">Get started</div>
             <h1 className="display-lg mt-4">Every part of your operation, on one platform.</h1>
             <p className="mt-4 text-white/70 leading-relaxed">
-              A hotel, a standalone spa, a restaurant, a gym — choose what you actually run, across as many branches
+              A hotel, a standalone spa, a restaurant, a gym: choose what you actually run, across as many branches
               as your plan allows. Set up in minutes, ready for staff and guests alike.
             </p>
           </div>
@@ -233,7 +233,7 @@ function SignupPage() {
             <div>
               <div className="eyebrow">Step 1 of {STEPS.length}</div>
               <h2 className="display-md mt-3">What do you operate?</h2>
-              <p className="mt-3 text-subtle">Choose every Business Unit you run today — you can add more later.</p>
+              <p className="mt-3 text-subtle">Choose every Business Unit you run today. You can add more later.</p>
 
               {catalog.isLoading ? (
                 <div className="mt-8 grid h-32 place-items-center">
@@ -329,7 +329,7 @@ function SignupPage() {
               <div className="eyebrow">Step 3 of {STEPS.length}</div>
               <h2 className="display-md mt-3">Your branches.</h2>
               <p className="mt-3 text-subtle">
-                Each branch is a physical location — set its details and which of your selected Business Units it
+                Each branch is a physical location. Set its details and which of your selected Business Units it
                 actually runs there. One branch covers most businesses; add more if you operate several locations.
               </p>
 
@@ -348,7 +348,7 @@ function SignupPage() {
                       <input
                         value={branch.name}
                         onChange={(e) => updateBranch(index, { name: e.target.value })}
-                        placeholder={index === 0 ? "Baraka Suites — Nairobi" : "Branch name"}
+                        placeholder={index === 0 ? "Baraka Suites, Nairobi" : "Branch name"}
                         className="border border-hairline bg-background px-3 py-2 text-sm"
                       />
                       <div className="grid grid-cols-2 gap-3">
@@ -415,7 +415,7 @@ function SignupPage() {
             <div>
               <div className="eyebrow">Step 4 of {STEPS.length}</div>
               <h2 className="display-md mt-3">Your account.</h2>
-              <p className="mt-3 text-subtle">You'll be the owner account — add staff once you're in.</p>
+              <p className="mt-3 text-subtle">You'll be the owner account. Add staff once you're in.</p>
 
               <div className="mt-8 grid gap-6">
                 <label className="block border-b border-foreground/60 pb-2">
@@ -501,7 +501,7 @@ function SignupPage() {
                   </div>
                 </div>
                 <p className="text-xs text-subtle">
-                  This creates a {selectedPlan?.name} subscription in trial — no payment is taken today. A real
+                  This creates a {selectedPlan?.name} subscription in trial. No payment is taken today. A real
                   payment provider isn't connected yet in this environment.
                 </p>
               </div>

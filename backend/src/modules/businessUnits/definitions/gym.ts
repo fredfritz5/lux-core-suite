@@ -34,7 +34,7 @@ import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 export const gymBusinessUnit: BusinessUnitDefinition = {
   id: "gym",
   name: "Gym & Fitness",
-  description: "Membership plans, members, trainers, fitness areas, and equipment for organizations that run a gym — with or without Accommodation.",
+  description: "Membership plans, members, trainers, fitness areas, and equipment for organizations that run a gym, with or without Accommodation.",
   icon: "Dumbbell",
   navigation: [
     { label: "Dashboard", to: "/dashboard/gym", icon: "LayoutDashboard", section: "Business Units", roles: ["OWNER", "GM"], resource: "gym.dashboard.view" },

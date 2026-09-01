@@ -58,7 +58,7 @@ router.put(
       return;
     }
     if (role.bypassesPermissionChecks) {
-      res.status(400).json({ error: `"${role.name}" always has full access — its permissions can't be configured here` });
+      res.status(400).json({ error: `"${role.name}" always has full access. Its permissions can't be configured here` });
       return;
     }
     await setRoleResources(req.auth!.tenantId, parsed.data.role, parsed.data.resources);

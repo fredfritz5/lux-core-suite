@@ -52,7 +52,7 @@ export async function requireGuestAuth(req: Request, res: Response, next: NextFu
       tx.guest.findUnique({ where: { id: payload.sub }, select: { passwordHash: true } }),
     );
     if (!guest || !guest.passwordHash) {
-      res.status(401).json({ error: "Your session has expired — please log in again." });
+      res.status(401).json({ error: "Your session has expired. Please log in again." });
       return;
     }
 

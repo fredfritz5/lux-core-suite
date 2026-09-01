@@ -27,7 +27,7 @@ import type { RoomStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/")({
   head: () => ({
-    meta: [{ title: "Admin — Razzo Stay" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Admin | Razzo Stay" }, { name: "robots", content: "noindex" }],
   }),
   component: () => <AdminPage />,
 });
@@ -254,7 +254,7 @@ function DailySummaryPanel({ propertyId }: { propertyId?: string }) {
           <p className="text-sm leading-relaxed">{summary}</p>
         ) : (
           <p className="text-sm text-subtle">
-            A plain-English briefing pulled from today's real arrivals, revenue, guest requests, inventory and staffing — generated on request.
+            A plain-English briefing pulled from today's real arrivals, revenue, guest requests, inventory and staffing, generated on request.
           </p>
         )}
       </div>

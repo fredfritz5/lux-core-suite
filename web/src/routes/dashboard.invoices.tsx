@@ -11,7 +11,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
 
 export const Route = createFileRoute("/dashboard/invoices")({
-  head: () => ({ meta: [{ title: "Invoices — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Invoices | Admin" }, { name: "robots", content: "noindex" }] }),
   component: () => <InvoicesPage />,
 });
 
@@ -66,7 +66,7 @@ function InvoicesPage() {
         </div>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Each stay's folio — estimated total based on the room rate, what's been collected, and what's outstanding.
+        Each stay's folio: estimated total based on the room rate, what's been collected, and what's outstanding.
       </p>
 
       <div className="mt-8">

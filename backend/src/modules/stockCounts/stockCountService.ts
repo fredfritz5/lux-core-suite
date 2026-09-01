@@ -139,7 +139,7 @@ export async function completeStockCount(tenantId: string, stockCountId: string,
         line.itemId,
         "STOCK_COUNT",
         variance,
-        { note: `Stock count ${count.id}${line.varianceReason ? ` — ${line.varianceReason}` : ""}` },
+        { note: `Stock count ${count.id}${line.varianceReason ? `: ${line.varianceReason}` : ""}` },
         contextPropertyId,
       );
     }

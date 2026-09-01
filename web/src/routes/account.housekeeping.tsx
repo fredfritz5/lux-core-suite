@@ -18,7 +18,7 @@ const TYPES = [
 export const Route = createFileRoute("/account/housekeeping")({
   head: () => ({
     meta: [
-      { title: "Housekeeping — Guest Portal" },
+      { title: "Housekeeping | Guest Portal" },
       { name: "robots", content: "noindex" },
     ],
   }),

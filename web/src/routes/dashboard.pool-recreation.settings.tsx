@@ -10,7 +10,7 @@ import { getBusinessUnitConfig, setBusinessUnitConfig } from "@/lib/api/business
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/pool-recreation/settings")({
-  head: () => ({ meta: [{ title: "Settings — Pool & Recreation" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Settings | Pool & Recreation" }, { name: "robots", content: "noindex" }] }),
   component: PoolRecreationSettingsPage,
 });
 

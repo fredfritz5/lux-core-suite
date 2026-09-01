@@ -19,7 +19,7 @@ const STATUS_LABEL: Record<GuestPoolBooking["status"], string> = {
 };
 
 export const Route = createFileRoute("/account/pool")({
-  head: () => ({ meta: [{ title: "Pool & Recreation — Guest Portal" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Pool & Recreation | Guest Portal" }, { name: "robots", content: "noindex" }] }),
   component: PoolPage,
 });
 
@@ -105,7 +105,7 @@ function PoolPage() {
                       {data.activities.map((a) => (
                         <div key={a.id} className="flex items-center justify-between border border-hairline bg-card p-3 text-sm">
                           <span>
-                            {a.name} — {currency(Number(a.price))}
+                            {a.name} · {currency(Number(a.price))}
                           </span>
                           <button onClick={() => addActivity(a.id, a.name, a.price)} className="btn-ghost text-xs">
                             Add
@@ -122,7 +122,7 @@ function PoolPage() {
                       {data.cabanas.map((c) => (
                         <div key={c.id} className="flex items-center justify-between border border-hairline bg-card p-3 text-sm">
                           <span>
-                            {c.name} — {currency(Number(c.price))}
+                            {c.name} · {currency(Number(c.price))}
                           </span>
                           <button onClick={() => addOther("CABANA", c.id, c.name, c.price)} className="btn-ghost text-xs">
                             Add
@@ -139,7 +139,7 @@ function PoolPage() {
                       {data.equipment.map((e) => (
                         <div key={e.id} className="flex items-center justify-between border border-hairline bg-card p-3 text-sm">
                           <span>
-                            {e.name} — {currency(Number(e.rentalPrice))}
+                            {e.name} · {currency(Number(e.rentalPrice))}
                           </span>
                           <button onClick={() => addOther("EQUIPMENT", e.id, e.name, e.rentalPrice)} className="btn-ghost text-xs">
                             Add

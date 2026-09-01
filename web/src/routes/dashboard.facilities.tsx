@@ -26,7 +26,7 @@ import { FACILITY_TYPE_FIELDS, type FacilitySettings, type FacilitySettingsValue
 import type { Facility, FacilityPricingMode, FacilityType } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/facilities")({
-  head: () => ({ meta: [{ title: "Facilities — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Facilities | Admin" }, { name: "robots", content: "noindex" }] }),
   component: () => <FacilitiesPage />,
 });
 
@@ -106,7 +106,7 @@ function FacilitiesPage() {
             </div>
           ) : all.length === 0 ? (
             <p className="p-8 text-center text-sm text-subtle">
-              No facilities set up yet — add one to make it bookable on the guest site.
+              No facilities set up yet. Add one to make it bookable on the guest site.
             </p>
           ) : (
             <div className="grid gap-4 p-6 md:grid-cols-2 xl:grid-cols-3">

@@ -18,7 +18,7 @@ import { ROOM_CATEGORY_LABELS } from "@/lib/room-taxonomy";
 import type { RoomStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/rooms")({
-  head: () => ({ meta: [{ title: "Rooms — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Rooms | Admin" }, { name: "robots", content: "noindex" }] }),
   component: () => <RoomsPage />,
 });
 
@@ -109,7 +109,7 @@ function RoomsPage() {
               <Loader2 className="h-6 w-6 animate-spin text-subtle" />
             </div>
           ) : all.length === 0 ? (
-            <p className="p-6 text-sm text-subtle">No rooms set up yet — add one below.</p>
+            <p className="p-6 text-sm text-subtle">No rooms set up yet. Add one below.</p>
           ) : (
             <div className="p-6 grid grid-cols-6 md:grid-cols-10 gap-2">
               {all.map((r) => (
@@ -130,7 +130,7 @@ function RoomsPage() {
         {!filterPropertyId ? (
           <Panel title="Room types & rooms">
             <p className="p-6 text-sm text-subtle">
-              Select a specific branch (top of the sidebar) to manage its room types and rooms — "All properties" has
+              Select a specific branch (top of the sidebar) to manage its room types and rooms. "All properties" has
               no single branch to add them to.
             </p>
           </Panel>
@@ -184,7 +184,7 @@ function RoomsPage() {
                     </div>
                   </li>
                 ))}
-                {(roomTypes.data ?? []).length === 0 && <p className="text-xs text-subtle">No room types yet — add one above.</p>}
+                {(roomTypes.data ?? []).length === 0 && <p className="text-xs text-subtle">No room types yet. Add one above.</p>}
               </ul>
             </Panel>
 
@@ -241,7 +241,7 @@ function RoomsPage() {
                     </li>
                   ))}
                 </ul>
-                {all.length === 0 && <p className="mt-4 text-xs text-subtle">No rooms yet — add one above or bulk-create several at once.</p>}
+                {all.length === 0 && <p className="mt-4 text-xs text-subtle">No rooms yet. Add one above or bulk-create several at once.</p>}
               </div>
             </Panel>
           </div>

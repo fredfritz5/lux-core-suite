@@ -22,7 +22,7 @@ const STATUS_LABEL: Record<GuestConferenceBooking["status"], string> = {
 };
 
 export const Route = createFileRoute("/account/conference")({
-  head: () => ({ meta: [{ title: "Conference & Events — Guest Portal" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Conference & Events | Guest Portal" }, { name: "robots", content: "noindex" }] }),
   component: ConferencePage,
 });
 
@@ -50,7 +50,7 @@ function ConferencePage() {
         notes: notes || undefined,
       }),
     onSuccess: () => {
-      toast.success("Enquiry sent — our events team will follow up with a quote");
+      toast.success("Enquiry sent. Our events team will follow up with a quote");
       setVenueId("");
       setSeatingConfigurationId("");
       setStartTime("");
@@ -84,7 +84,7 @@ function ConferencePage() {
         </div>
         <h1 className="display-lg mt-3">Planning a meeting or event?</h1>
         <p className="mt-3 max-w-xl text-subtle">
-          Send us the details and our events team will get back to you with a quote — no obligation until you confirm.
+          Send us the details and our events team will get back to you with a quote. No obligation until you confirm.
         </p>
 
         <div className="mt-12 grid gap-10 lg:grid-cols-2">

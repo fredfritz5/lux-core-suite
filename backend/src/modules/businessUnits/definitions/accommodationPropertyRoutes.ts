@@ -370,7 +370,7 @@ router.delete(
       // transactions behind them. Mark it OUT_OF_SERVICE/OUT_OF_ORDER via
       // the PATCH route above instead.
       if (isForeignKeyError(error)) {
-        res.status(409).json({ error: "This room has reservation history and can't be deleted — mark it Out of Service instead." });
+        res.status(409).json({ error: "This room has reservation history and can't be deleted. Mark it Out of Service instead." });
         return;
       }
       throw error;

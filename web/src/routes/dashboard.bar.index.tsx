@@ -9,7 +9,7 @@ import { getBarDashboard } from "@/lib/api/bar";
 import { currency } from "@/lib/format";
 
 export const Route = createFileRoute("/dashboard/bar/")({
-  head: () => ({ meta: [{ title: "Bar Dashboard — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Bar Dashboard | Admin" }, { name: "robots", content: "noindex" }] }),
   component: BarDashboardPage,
 });
 

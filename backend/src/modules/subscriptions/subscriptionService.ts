@@ -24,7 +24,7 @@ export class PlanEntitlementError extends Error {
     public readonly maxBusinessUnits: number,
     public readonly requestedCount: number,
   ) {
-    super(`The "${planKey}" plan allows up to ${maxBusinessUnits} Business Unit(s) — ${requestedCount} were selected.`);
+    super(`The "${planKey}" plan allows up to ${maxBusinessUnits} Business Unit(s); ${requestedCount} were selected.`);
   }
 }
 
@@ -68,7 +68,7 @@ export class BranchLimitExceededError extends Error {
     public readonly requestedCount: number,
   ) {
     super(
-      `The "${planKey}" plan allows up to ${maxProperties} branch(es) — this tenant already has ${currentCount} and requested ${requestedCount} more.`,
+      `The "${planKey}" plan allows up to ${maxProperties} branch(es); this tenant already has ${currentCount} and requested ${requestedCount} more.`,
     );
   }
 }

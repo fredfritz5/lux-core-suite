@@ -8,7 +8,7 @@ import { getMyBusinessUnits } from "@/lib/api/businessUnits";
 import type { Property } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/branches")({
-  head: () => ({ meta: [{ title: "My Branches — Razzo Stay" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "My Branches | Razzo Stay" }, { name: "robots", content: "noindex" }] }),
   component: BranchesPage,
 });
 

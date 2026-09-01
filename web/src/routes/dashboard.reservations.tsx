@@ -42,7 +42,7 @@ import { currency } from "@/lib/format";
 import type { Reservation, ReservationStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/reservations")({
-  head: () => ({ meta: [{ title: "Reservations — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Reservations | Admin" }, { name: "robots", content: "noindex" }] }),
   component: () => <ReservationsPage />,
 });
 

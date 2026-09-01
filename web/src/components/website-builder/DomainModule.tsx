@@ -54,7 +54,7 @@ export function DomainModule({ tenant, canEditDomain }: { tenant: TenantSettings
         <p className="mt-1 text-sm text-subtle">
           {liveLink
             ? "Guests reach your site at your connected domain. The preview link below still works too."
-            : "Works right now, with no setup — share it with guests until you connect your own domain."}
+            : "Works right now, with no setup. Share it with guests until you connect your own domain."}
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <code className="flex-1 min-w-0 truncate border border-hairline bg-stone/40 px-3 py-2 text-sm">

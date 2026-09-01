@@ -11,7 +11,7 @@ import { listAreas, listTables, createTable, deleteTable, listSeats, createSeat,
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/bar/seating")({
-  head: () => ({ meta: [{ title: "Seating — Bar & Lounge" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Seating | Bar & Lounge" }, { name: "robots", content: "noindex" }] }),
   component: SeatingPage,
 });
 
@@ -98,7 +98,7 @@ function SeatingPage() {
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Seating</h1>
         </div>
         <div className="mt-16 flex flex-col items-center gap-3 border border-hairline bg-card p-16 text-center">
-          <p className="text-sm text-subtle">Create an area first — every table and seat belongs to one.</p>
+          <p className="text-sm text-subtle">Create an area first. Every table and seat belongs to one.</p>
           <Link to="/dashboard/bar/areas" className="btn-primary mt-2">
             Go to Areas
           </Link>
@@ -117,7 +117,7 @@ function SeatingPage() {
         <Armchair className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Seating</h1>
       </div>
-      <p className="mt-2 text-sm text-subtle">Tables (regular seating) and bar seats (counter stools) — two genuinely different guest experiences.</p>
+      <p className="mt-2 text-sm text-subtle">Tables (regular seating) and bar seats (counter stools), two genuinely different guest experiences.</p>
 
       <div className="mt-6">
         <label className="grid max-w-xs gap-1.5 text-sm">

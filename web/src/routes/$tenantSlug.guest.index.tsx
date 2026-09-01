@@ -31,9 +31,9 @@ import type { Facility, FacilityType } from "@/lib/api/types";
 export const Route = createFileRoute("/$tenantSlug/guest/")({
   head: () => ({
     meta: [
-      { title: "Razzo Stay — Book Direct" },
+      { title: "Razzo Stay | Book Direct" },
       { name: "description", content: "Real-time availability, direct booking, and considered service." },
-      { property: "og:title", content: "Razzo Stay — Book Direct" },
+      { property: "og:title", content: "Razzo Stay | Book Direct" },
       { property: "og:description", content: "One platform for reservations, dining, spa, and experiences." },
     ],
   }),
@@ -90,7 +90,7 @@ function Hero() {
           </h1>
           <p className="mt-8 max-w-xl text-white/85 text-lg leading-relaxed">
             {hero.data?.subheadline ??
-              "Reserve directly with the property — real-time availability, instant confirmation, and settlement via M-Pesa, with no third-party booking fees."}
+              "Reserve directly with the property: real-time availability, instant confirmation, and settlement via M-Pesa, with no third-party booking fees."}
           </p>
           <div className="mt-10 flex flex-wrap gap-4">
             <Link to={bookHref} className="btn-primary">Reserve a stay</Link>
@@ -131,7 +131,7 @@ function Intro() {
         </div>
         <div className="text-subtle text-lg leading-relaxed">
           <p>
-            Razzo Stay is a direct-booking platform — real-time availability, no third-party
+            Razzo Stay is a direct-booking platform: real-time availability, no third-party
             commission, and a team that actually runs the property, not a marketplace listing.
           </p>
           <Link to={experiencesHref} className="mt-8 inline-flex items-center gap-3 text-primary text-sm tracking-[0.14em] uppercase link-underline">
@@ -295,7 +295,7 @@ function Newsletter() {
           <p className="mt-5 text-subtle text-lg max-w-lg">Occasional dispatches on new seasons and offers, sent directly by the property.</p>
         </div>
         {sent ? (
-          <p className="text-primary font-display text-xl">Thank you — you're subscribed.</p>
+          <p className="text-primary font-display text-xl">Thank you. You're subscribed.</p>
         ) : (
           <form
             onSubmit={(e) => {

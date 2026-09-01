@@ -30,7 +30,7 @@ const STATUS_LABEL: Record<GuestLaundryOrder["status"], string> = {
 };
 
 export const Route = createFileRoute("/account/laundry-services")({
-  head: () => ({ meta: [{ title: "Laundry — Guest Portal" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Laundry | Guest Portal" }, { name: "robots", content: "noindex" }] }),
   component: LaundryServicesPage,
 });
 
@@ -47,7 +47,7 @@ function LaundryServicesPage() {
   const submit = useMutation({
     mutationFn: () => createLaundryServicesOrder({ notes: notes || undefined, items: cart.map((c) => ({ serviceId: c.serviceId, quantity: c.quantity })) }),
     onSuccess: () => {
-      toast.success("Pickup requested — billed to your room");
+      toast.success("Pickup requested. Billed to your room");
       setCart([]);
       setNotes("");
       queryClient.invalidateQueries({ queryKey: ["guest", "laundry-services", "orders"] });
@@ -98,7 +98,7 @@ function LaundryServicesPage() {
                     <option value="">Select a service…</option>
                     {serviceRows.map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.name} — {currency(Number(s.price))}
+                        {s.name} · {currency(Number(s.price))}
                       </option>
                     ))}
                   </select>

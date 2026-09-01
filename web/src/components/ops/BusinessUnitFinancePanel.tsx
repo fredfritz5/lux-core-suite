@@ -219,7 +219,7 @@ function NewExpenseDialog({
         <DialogHeader>
           <DialogTitle className="font-sans">Record expense</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-subtle -mt-2">Money going out for this unit — supplies, utilities, payroll, maintenance.</p>
+        <p className="text-sm text-subtle -mt-2">Money going out for this unit: supplies, utilities, payroll, maintenance.</p>
         <div className="grid gap-4">
           <div>
             <Label>Category</Label>

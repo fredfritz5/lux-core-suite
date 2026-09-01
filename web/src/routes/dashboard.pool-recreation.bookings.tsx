@@ -27,7 +27,7 @@ import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/pool-recreation/bookings")({
-  head: () => ({ meta: [{ title: "Bookings — Pool & Recreation" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Bookings | Pool & Recreation" }, { name: "robots", content: "noindex" }] }),
   component: PoolBookingsPage,
 });
 
@@ -111,7 +111,7 @@ function PoolBookingsPage() {
   const payMpesa = useMutation({
     mutationFn: ({ id, phoneNumber }: { id: string; phoneNumber: string }) => payBookingWithMpesa(id, phoneNumber),
     onSuccess: () => {
-      toast.success("M-Pesa prompt sent — booking settles once the guest enters their PIN");
+      toast.success("M-Pesa prompt sent. Booking settles once the guest enters their PIN");
       invalidate();
     },
     onError,
@@ -151,7 +151,7 @@ function PoolBookingsPage() {
     <OpsShell brand="Hospitality" role={`Pool & Recreation · ${user!.email}`} items={navItems} propertySwitcher>
       <PageHeader
         title="Bookings"
-        subtitle="Sell activity access and cabana rentals, settle with cash or card — works whether or not this property runs Accommodation."
+        subtitle="Sell activity access and cabana rentals, settle with cash or card. Works whether or not this property runs Accommodation."
       />
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
@@ -199,7 +199,7 @@ function PoolBookingsPage() {
                   <option value="">Select…</option>
                   {optionsForKind.map((i) => (
                     <option key={i.id} value={i.id}>
-                      {i.name} — {currency(Number("rentalPrice" in i ? i.rentalPrice : i.price))}
+                      {i.name} · {currency(Number("rentalPrice" in i ? i.rentalPrice : i.price))}
                     </option>
                   ))}
                 </select>
@@ -209,7 +209,7 @@ function PoolBookingsPage() {
               </div>
               {kindToAdd === "ACTIVITY" && (
                 <label className="mt-2 grid gap-1 text-xs">
-                  <span className="text-subtle">Session time (optional — enables capacity check)</span>
+                  <span className="text-subtle">Session time (optional, enables capacity check)</span>
                   <input
                     type="datetime-local"
                     value={scheduledTimeToAdd}

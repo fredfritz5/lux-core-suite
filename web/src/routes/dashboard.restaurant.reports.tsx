@@ -24,7 +24,7 @@ function daysAgoIso(days: number): string {
 }
 
 export const Route = createFileRoute("/dashboard/restaurant/reports")({
-  head: () => ({ meta: [{ title: "Reports — Restaurant" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Reports | Restaurant" }, { name: "robots", content: "noindex" }] }),
   component: ReportsPage,
 });
 

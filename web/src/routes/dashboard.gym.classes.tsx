@@ -20,7 +20,7 @@ import {
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/gym/classes")({
-  head: () => ({ meta: [{ title: "Classes — Gym" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Classes | Gym" }, { name: "robots", content: "noindex" }] }),
   component: ClassesPage,
 });
 
@@ -100,7 +100,7 @@ function ClassesPage() {
         <CalendarRange className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Classes</h1>
       </div>
-      <p className="mt-2 text-sm text-subtle">Scheduled classes with a fixed capacity — bookings stop once a class is full.</p>
+      <p className="mt-2 text-sm text-subtle">Scheduled classes with a fixed capacity. Bookings stop once a class is full.</p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
         <Panel title="New class">
@@ -163,7 +163,7 @@ function ClassesPage() {
                   <div key={c.id} className="p-4">
                     <div className="flex items-center justify-between gap-4">
                       <div>
-                        <div className="font-medium">{c.name} {c.trainer && `— ${c.trainer.name}`}</div>
+                        <div className="font-medium">{c.name} {c.trainer && `· ${c.trainer.name}`}</div>
                         <div className="text-[11px] text-subtle">
                           {new Date(c.startTime).toLocaleString()} · {activeBookings.length}/{c.capacity} booked
                         </div>
@@ -177,7 +177,7 @@ function ClassesPage() {
                         {activeBookings.map((b) => (
                           <li key={b.id} className="flex items-center justify-between text-xs text-subtle">
                             <span>
-                              {b.guestName ?? b.guest?.name ?? b.member?.fullName ?? "Guest"} — {b.status}
+                              {b.guestName ?? b.guest?.name ?? b.member?.fullName ?? "Guest"} · {b.status}
                             </span>
                             {b.status === "BOOKED" && (
                               <span className="flex gap-2">

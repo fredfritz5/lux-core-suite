@@ -30,7 +30,7 @@ const SOURCE_LABEL: Record<string, string> = {
 };
 
 export const Route = createFileRoute("/dashboard/accommodation/reports")({
-  head: () => ({ meta: [{ title: "Reports — Accommodation" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Reports | Accommodation" }, { name: "robots", content: "noindex" }] }),
   component: ReportsPage,
 });
 

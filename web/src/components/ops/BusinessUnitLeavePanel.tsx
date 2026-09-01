@@ -66,7 +66,7 @@ export function BusinessUnitLeavePanel({ businessUnitId, businessUnitLabel }: { 
 
   return (
     <div className="mt-8 grid gap-6 lg:grid-cols-2">
-      <Panel title={`${businessUnitLabel} leave — pending · ${pending.length}`} action={<NewLeaveRequestDialog businessUnitId={businessUnitId} onCreated={invalidate} />}>
+      <Panel title={`${businessUnitLabel} leave (pending · ${pending.length})`} action={<NewLeaveRequestDialog businessUnitId={businessUnitId} onCreated={invalidate} />}>
         {requests.isLoading ? (
           <div className="grid h-32 place-items-center">
             <Loader2 className="h-5 w-5 animate-spin text-subtle" />
@@ -186,7 +186,7 @@ function NewLeaveRequestDialog({ businessUnitId, onCreated }: { businessUnitId: 
                 ))}
               </SelectContent>
             </Select>
-            {staff.data?.length === 0 && <p className="mt-1.5 text-[11px] text-subtle">No staff assigned here yet — add one from the roster above first.</p>}
+            {staff.data?.length === 0 && <p className="mt-1.5 text-[11px] text-subtle">No staff assigned here yet. Add one from the roster above first.</p>}
           </div>
           <div>
             <Label>Type</Label>

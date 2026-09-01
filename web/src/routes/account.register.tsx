@@ -12,7 +12,7 @@ interface RegisterSearch {
 
 export const Route = createFileRoute("/account/register")({
   head: () => ({
-    meta: [{ title: "Activate Your Account — Razzo Stay" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Activate Your Account | Razzo Stay" }, { name: "robots", content: "noindex" }],
   }),
   validateSearch: (search: Record<string, unknown>): RegisterSearch => ({
     phone: typeof search.phone === "string" ? search.phone : "",

@@ -39,7 +39,7 @@ const STATUS_VARIANT: Record<GuestBarOrder["status"], "neutral" | "info" | "succ
 };
 
 export const Route = createFileRoute("/account/bar")({
-  head: () => ({ meta: [{ title: "Bar & Lounge — Guest Portal" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Bar & Lounge | Guest Portal" }, { name: "robots", content: "noindex" }] }),
   component: BarPage,
 });
 

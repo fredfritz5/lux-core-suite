@@ -19,7 +19,7 @@ import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 export const restaurantBusinessUnit: BusinessUnitDefinition = {
   id: "restaurant",
   name: "Restaurant",
-  description: "Dining areas, tables, and menu management for organizations that run a restaurant — with or without Accommodation.",
+  description: "Dining areas, tables, and menu management for organizations that run a restaurant, with or without Accommodation.",
   icon: "UtensilsCrossed",
   navigation: [
     { label: "Dashboard", to: "/dashboard/restaurant", icon: "LayoutDashboard", section: "Business Units", roles: ["OWNER", "GM"], resource: "restaurant.dashboard.view" },

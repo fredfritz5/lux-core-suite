@@ -40,7 +40,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { Guest, IdType, Reservation, Room, RoomStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/frontdesk")({
-  head: () => ({ meta: [{ title: "Front Desk — Razzo Stay" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Front Desk | Razzo Stay" }, { name: "robots", content: "noindex" }] }),
   component: () => <FrontDeskPage />,
 });
 
@@ -113,7 +113,7 @@ function FrontDeskPage() {
     <OpsShell brand="Hospitality" role={`Front Desk · ${user!.email}`} items={navItems} propertySwitcher>
       <PageHeader
         title="Front desk"
-        subtitle="Check guests in, check them out, and take walk-ins — everything the desk needs for today."
+        subtitle="Check guests in, check them out, and take walk-ins. Everything the desk needs for today."
         actions={<NewReservationDialog onCreated={invalidate} />}
       />
 
@@ -344,7 +344,7 @@ function CheckInDialog({ reservation, onDone }: { reservation: Reservation; onDo
           <DialogTitle className="font-sans">Check in {reservation.guest?.name}</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-subtle -mt-2">
-          {isRegistered ? "Already registered online — just hand over a key." : "Not registered yet — quick ID details, then hand over a key."}
+          {isRegistered ? "Already registered online. Just hand over a key." : "Not registered yet. Quick ID details, then hand over a key."}
         </p>
         <div className="grid gap-4">
           {isRegistered ? (
@@ -420,7 +420,7 @@ function CheckoutDialog({ reservation, onDone }: { reservation: Reservation; onD
         <DialogHeader>
           <DialogTitle className="font-sans">Check out {reservation.guest?.name}</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-subtle -mt-2">Room {reservation.room?.label} — full bill for this stay.</p>
+        <p className="text-sm text-subtle -mt-2">Room {reservation.room?.label}: full bill for this stay.</p>
         {folio.isLoading ? (
           <div className="grid h-24 place-items-center">
             <Loader2 className="h-5 w-5 animate-spin text-subtle" />
@@ -453,7 +453,7 @@ function CheckoutDialog({ reservation, onDone }: { reservation: Reservation; onD
             </div>
             {folio.data.unpricedLaundryCount > 0 && (
               <p className="text-[11px] text-primary">
-                {folio.data.unpricedLaundryCount} laundry request(s) not yet priced — not included above.
+                {folio.data.unpricedLaundryCount} laundry request(s) not yet priced, not included above.
               </p>
             )}
           </div>
@@ -690,7 +690,7 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
               autoComplete="off"
             />
             {pickedGuestId ? (
-              <p className="mt-1.5 text-[11px] text-primary">Returning guest — details filled in from their record.</p>
+              <p className="mt-1.5 text-[11px] text-primary">Returning guest: details filled in from their record.</p>
             ) : (
               nameFieldFocused && guestMatches.data && guestMatches.data.length > 0 && (
                 <div className="absolute z-10 mt-1 w-full border border-hairline bg-card shadow-[var(--shadow-md)]">

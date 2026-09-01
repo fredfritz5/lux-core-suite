@@ -323,7 +323,7 @@ router.post(
     await notifyStaff(req.publicTenantId!, {
       type: "guest.enquiry",
       title: `New enquiry from ${name}`,
-      body: `${message}\n\n— ${name} (${contactLine})`,
+      body: `${message}\n\nFrom: ${name} (${contactLine})`,
     });
     res.status(201).json({ ok: true });
   }),

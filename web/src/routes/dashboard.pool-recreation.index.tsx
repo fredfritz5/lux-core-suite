@@ -8,7 +8,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import { getPoolRecreationDashboard } from "@/lib/api/poolAreas";
 
 export const Route = createFileRoute("/dashboard/pool-recreation/")({
-  head: () => ({ meta: [{ title: "Pool & Recreation Dashboard — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Pool & Recreation Dashboard | Admin" }, { name: "robots", content: "noindex" }] }),
   component: PoolRecreationDashboardPage,
 });
 
@@ -68,7 +68,7 @@ function PoolRecreationDashboardPage() {
                   Create activity categories
                 </Link>
                 <Link to="/dashboard/pool-recreation/activities" className="flex items-center gap-3 border border-hairline p-4 hover:bg-stone/60 transition">
-                  Build your activities — sessions, day passes, lessons
+                  Build your activities: sessions, day passes, lessons
                 </Link>
                 <Link to="/dashboard/pool-recreation/instructors" className="flex items-center gap-3 border border-hairline p-4 hover:bg-stone/60 transition">
                   Add instructors

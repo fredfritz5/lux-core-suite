@@ -40,7 +40,7 @@ import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/shared/PageHeader";
 
 export const Route = createFileRoute("/dashboard/coffee-shop/orders")({
-  head: () => ({ meta: [{ title: "Orders — Coffee Shop" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Orders | Coffee Shop" }, { name: "robots", content: "noindex" }] }),
   component: CoffeeShopOrdersPage,
 });
 
@@ -186,7 +186,7 @@ function CoffeeShopOrdersPage() {
     <OpsShell brand="Hospitality" role={`Coffee Shop · ${user!.email}`} items={navItems} propertySwitcher>
       <PageHeader
         title="Orders"
-        subtitle="Take a counter order, add rounds as they order, split checks, settle with cash, card, or M-Pesa — works whether or not this property runs Accommodation."
+        subtitle="Take a counter order, add rounds as they order, split checks, settle with cash, card, or M-Pesa. Works whether or not this property runs Accommodation."
       />
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
@@ -247,7 +247,7 @@ function CoffeeShopOrdersPage() {
                   <option value="">Select an item…</option>
                   {itemRows.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.name} — {currency(Number(m.price))}
+                      {m.name} · {currency(Number(m.price))}
                     </option>
                   ))}
                 </select>
@@ -261,7 +261,7 @@ function CoffeeShopOrdersPage() {
                   <option value="">Regular</option>
                   {variantRows.map((v) => (
                     <option key={v.id} value={v.id}>
-                      {v.name} — {currency(Number(v.priceOverride))}
+                      {v.name} · {currency(Number(v.priceOverride))}
                     </option>
                   ))}
                 </select>
@@ -347,7 +347,7 @@ function CoffeeShopOrdersPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : orderRows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No orders yet — take your first one.</p>
+            <p className="p-8 text-center text-sm text-subtle">No orders yet. Take your first one.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {orderRows.map((order) => (
@@ -431,7 +431,7 @@ function CoffeeShopOrderRow({
   const pay = useMutation({
     mutationFn: (method: "CASH" | "CARD") => payCoffeeShopOrder(order.id, { method, amount: payAmount ? Number(payAmount) : undefined }),
     onSuccess: (data) => {
-      toast.success(data.status === "PAID" ? "Payment recorded — order settled" : "Partial payment recorded");
+      toast.success(data.status === "PAID" ? "Payment recorded. Order settled" : "Partial payment recorded");
       setPayAmount("");
       onChanged();
       refreshBalance();
@@ -442,7 +442,7 @@ function CoffeeShopOrderRow({
   const payMpesa = useMutation({
     mutationFn: () => payCoffeeShopOrder(order.id, { method: "MPESA", amount: payAmount ? Number(payAmount) : undefined, phoneNumber: mpesaPhone }),
     onSuccess: () => {
-      toast.success("M-Pesa prompt sent — order settles once the guest enters their PIN");
+      toast.success("M-Pesa prompt sent. Order settles once the guest enters their PIN");
       setMpesaOpen(false);
       setMpesaPhone("");
       setPayAmount("");
@@ -625,7 +625,7 @@ function CoffeeShopOrderRow({
             disabled={!discountAmount || applyDiscount.isPending || Boolean(balance.data && balance.data.totalPaid > 0)}
             className="btn-primary col-span-2 text-[11px] px-2 py-1 disabled:opacity-50"
           >
-            {balance.data && balance.data.totalPaid > 0 ? "Already part-paid — can't discount now" : "Apply discount"}
+            {balance.data && balance.data.totalPaid > 0 ? "Already part-paid. Can't discount now" : "Apply discount"}
           </button>
         </div>
       )}

@@ -22,7 +22,7 @@ const GYM_AREA_AMENITY_LABELS: Record<GymAreaAmenity, string> = {
 };
 
 export const Route = createFileRoute("/dashboard/gym/fitness-areas")({
-  head: () => ({ meta: [{ title: "Fitness Areas — Gym" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Fitness Areas | Gym" }, { name: "robots", content: "noindex" }] }),
   component: FitnessAreasPage,
 });
 
@@ -87,7 +87,7 @@ function FitnessAreasPage() {
         <DoorOpen className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Fitness Areas</h1>
       </div>
-      <p className="mt-2 text-sm text-subtle">Weights Room, Cardio Floor, Studio — however your gym is laid out.</p>
+      <p className="mt-2 text-sm text-subtle">Weights Room, Cardio Floor, Studio: however your gym is laid out.</p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
         <Panel title="New fitness area">
@@ -130,7 +130,7 @@ function FitnessAreasPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : rows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No fitness areas yet — add your first one.</p>
+            <p className="p-8 text-center text-sm text-subtle">No fitness areas yet. Add your first one.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {rows.map((area) => (

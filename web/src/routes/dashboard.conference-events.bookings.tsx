@@ -27,7 +27,7 @@ import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
 
 export const Route = createFileRoute("/dashboard/conference-events/bookings")({
-  head: () => ({ meta: [{ title: "Bookings — Conference & Events" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Bookings | Conference & Events" }, { name: "robots", content: "noindex" }] }),
   component: ConferenceBookingsPage,
 });
 
@@ -144,7 +144,7 @@ function ConferenceBookingsPage() {
     <OpsShell brand="Hospitality" role={`Conference & Events · ${user!.email}`} items={navItems} propertySwitcher>
       <PageHeader
         title="Bookings"
-        subtitle="Track an event from inquiry to payment — works whether or not this property runs Accommodation."
+        subtitle="Track an event from inquiry to payment. Works whether or not this property runs Accommodation."
       />
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
@@ -238,7 +238,7 @@ function ConferenceBookingsPage() {
                   <div className="flex items-center justify-between gap-4">
                     <div>
                       <div className="font-medium">
-                        {b.clientName} — {b.venue?.name}
+                        {b.clientName} · {b.venue?.name}
                         {b.guestId && <span className="ml-1.5 text-[10px] font-normal text-primary" title="Submitted via Guest Portal">· guest enquiry</span>}
                       </div>
                       <div className="text-[11px] text-subtle">

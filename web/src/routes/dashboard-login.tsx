@@ -9,9 +9,9 @@ import { ApiError } from "@/lib/api/client";
 export const Route = createFileRoute("/dashboard-login")({
   head: () => ({
     meta: [
-      { title: "Staff Sign In — Razzo Stay" },
+      { title: "Staff Sign In | Razzo Stay" },
       { name: "description", content: "Staff access to the Razzo Stay operations platform." },
-      { property: "og:title", content: "Staff Sign In — Razzo Stay" },
+      { property: "og:title", content: "Staff Sign In | Razzo Stay" },
       { property: "og:description", content: "Operations. Housekeeping. Front desk." },
     ],
   }),

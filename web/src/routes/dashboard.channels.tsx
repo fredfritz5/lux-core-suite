@@ -23,7 +23,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import type { ChannelPlatform, OtaChannelReportRow } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/channels")({
-  head: () => ({ meta: [{ title: "OTA Channels — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "OTA Channels | Admin" }, { name: "robots", content: "noindex" }] }),
   component: ChannelsPage,
 });
 
@@ -84,7 +84,7 @@ function ChannelsPage() {
         />
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Two-way calendar sync with Booking.com, Airbnb, and any other iCal-based channel — no double-booking, no
+        Two-way calendar sync with Booking.com, Airbnb, and any other iCal-based channel: no double-booking, no
         manual blocking.
       </p>
 
@@ -240,13 +240,13 @@ function OtaRevenueRow({ row }: { row: OtaChannelReportRow }) {
               if (next !== row.commissionRatePercent) save.mutate(next);
             }}
             className="w-20 h-8 text-sm"
-            placeholder="—"
+            placeholder="–"
           />
           <span className="text-subtle text-xs">%</span>
         </div>
       </td>
-      <td className="px-6 py-3">{row.commission !== null ? currency(row.commission) : "—"}</td>
-      <td className="px-6 py-3">{row.netRevenue !== null ? currency(row.netRevenue) : "—"}</td>
+      <td className="px-6 py-3">{row.commission !== null ? currency(row.commission) : "–"}</td>
+      <td className="px-6 py-3">{row.netRevenue !== null ? currency(row.netRevenue) : "–"}</td>
     </tr>
   );
 }
@@ -266,7 +266,7 @@ function ConnectChannelDialog({
   const connect = useMutation({
     mutationFn: () => createChannel({ roomId, platform, importUrl }),
     onSuccess: () => {
-      toast.success("Channel connected — it will start syncing on the next poll");
+      toast.success("Channel connected. It will start syncing on the next poll");
       onConnected();
       setOpen(false);
       setRoomId("");

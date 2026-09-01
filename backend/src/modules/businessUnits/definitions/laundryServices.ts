@@ -28,7 +28,7 @@ import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 export const laundryServicesBusinessUnit: BusinessUnitDefinition = {
   id: "laundry_services",
   name: "Laundry Services",
-  description: "A real production pipeline — catalog, orders, pricing, and turnaround times — for organizations that offer laundry as a paid service, with or without Accommodation.",
+  description: "A real production pipeline (catalog, orders, pricing, and turnaround times) for organizations that offer laundry as a paid service, with or without Accommodation.",
   icon: "Shirt",
   navigation: [
     { label: "Dashboard", to: "/dashboard/laundry-services", icon: "LayoutDashboard", section: "Business Units", roles: ["OWNER", "GM"], resource: "laundryServices.dashboard.view" },

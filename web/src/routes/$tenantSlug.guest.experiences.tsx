@@ -16,9 +16,9 @@ import type { FacilityType } from "@/lib/api/types";
 export const Route = createFileRoute("/$tenantSlug/guest/experiences")({
   head: () => ({
     meta: [
-      { title: "Experiences — Razzo Stay" },
+      { title: "Experiences | Razzo Stay" },
       { name: "description", content: "Everything currently on offer at the property." },
-      { property: "og:title", content: "Experiences — Razzo Stay" },
+      { property: "og:title", content: "Experiences | Razzo Stay" },
     ],
   }),
   component: ExperiencesPage,
@@ -71,7 +71,7 @@ function ExperiencesPage() {
             <Loader2 className="h-6 w-6 animate-spin text-subtle" />
           </div>
         ) : items.length === 0 ? (
-          <p className="text-subtle">Nothing published here yet — check back soon.</p>
+          <p className="text-subtle">Nothing published here yet. Check back soon.</p>
         ) : (
           <div className="grid gap-12 md:grid-cols-2">
             {items.map((f) => (

@@ -11,7 +11,7 @@ import { currency } from "@/lib/format";
 import type { DashboardReport } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/analytics")({
-  head: () => ({ meta: [{ title: "Analytics — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Analytics | Admin" }, { name: "robots", content: "noindex" }] }),
   component: () => <AnalyticsPage />,
 });
 
@@ -55,7 +55,7 @@ function AnalyticsPage() {
         </div>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Occupancy, rate and channel mix — computed live from your reservations and payments.
+        Occupancy, rate and channel mix, computed live from your reservations and payments.
       </p>
 
       {report.isLoading || !report.data ? (

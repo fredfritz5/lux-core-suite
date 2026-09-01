@@ -6,7 +6,7 @@ import { useRequireAuth } from "@/hooks/use-auth";
 import { useNavForRole } from "@/lib/role-nav";
 
 export const Route = createFileRoute("/dashboard/concierge")({
-  head: () => ({ meta: [{ title: "Concierge — Razzo Stay" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Concierge | Razzo Stay" }, { name: "robots", content: "noindex" }] }),
   component: ConciergePage,
 });
 
@@ -40,7 +40,7 @@ function ConciergePage() {
         <IdCard className="h-5 w-5 text-primary" />
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Concierge</h1>
       </div>
-      <p className="mt-2 text-sm text-subtle">Taxis, tours, wake-up calls, recommendations — every guest ask that isn't a room or a plate.</p>
+      <p className="mt-2 text-sm text-subtle">Taxis, tours, wake-up calls, recommendations: every guest ask that isn't a room or a plate.</p>
 
       <div className="mt-6">
         <GuestServiceRequestsPanel category="CONCIERGE" typeLabels={CONCIERGE_TYPE_LABELS} />

@@ -33,7 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export const Route = createFileRoute("/dashboard/restaurant/menu")({
-  head: () => ({ meta: [{ title: "Menu — Restaurant" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Menu | Restaurant" }, { name: "robots", content: "noindex" }] }),
   component: MenuPage,
 });
 
@@ -111,7 +111,7 @@ function MenuPage() {
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Menu</h1>
         </div>
         <div className="mt-16 flex flex-col items-center gap-3 border border-hairline bg-card p-16 text-center">
-          <p className="text-sm text-subtle">Create a menu category first — every item belongs to one.</p>
+          <p className="text-sm text-subtle">Create a menu category first. Every item belongs to one.</p>
           <Link to="/dashboard/restaurant/menu-categories" className="btn-primary mt-2">
             Go to Categories
           </Link>
@@ -130,7 +130,7 @@ function MenuPage() {
         <ManageStationsDialog stations={stations.data ?? []} />
       </div>
       <p className="mt-2 text-sm text-subtle">
-        "Unavailable" keeps an item on the menu but hides it from ordering today — it's never deleted just because you're out of something.
+        "Unavailable" keeps an item on the menu but hides it from ordering. It's never deleted just because you're out of something.
       </p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
@@ -165,7 +165,7 @@ function MenuPage() {
             <label className="grid gap-1.5 text-sm">
               <span className="text-subtle">Kitchen station (optional)</span>
               <select value={stationId} onChange={(e) => setStationId(e.target.value)} className="border border-hairline bg-background px-3 py-2">
-                <option value="">No station — not routed</option>
+                <option value="">No station, not routed</option>
                 {(stations.data ?? []).map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
@@ -197,7 +197,7 @@ function MenuPage() {
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />
             </div>
           ) : itemRows.length === 0 ? (
-            <p className="p-8 text-center text-sm text-subtle">No items yet — add your first one.</p>
+            <p className="p-8 text-center text-sm text-subtle">No items yet. Add your first one.</p>
           ) : (
             <div className="divide-y divide-hairline">
               {itemRows.map((item) => (
@@ -230,7 +230,7 @@ function MenuPage() {
                       <DialogTrigger className="btn-ghost text-xs">Photo</DialogTrigger>
                       <DialogContent>
                         <DialogHeader>
-                          <DialogTitle className="font-sans">Photo — {item.name}</DialogTitle>
+                          <DialogTitle className="font-sans">Photo: {item.name}</DialogTitle>
                         </DialogHeader>
                         <MediaUploader category="RESTAURANT_MENU_ITEM" linkedToId={item.id} label="Photo" />
                       </DialogContent>
@@ -313,10 +313,10 @@ function ManageVariantsDialog({ item }: { item: RestaurantMenuItem }) {
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-sans">{item.name} — variants</DialogTitle>
+          <DialogTitle className="font-sans">{item.name}: variants</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-subtle -mt-2">
-          A real variant has its own price (Small/Medium/Large, not "+KSh 200") — different from a customization
+          A real variant has its own price (Small/Medium/Large, not "+KSh 200"). It's different from a customization
           option. Leave empty if this item is only ever sold as-is.
         </p>
         <div className="space-y-2 max-h-[40vh] overflow-y-auto">

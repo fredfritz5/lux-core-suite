@@ -8,7 +8,7 @@ import { useNavForRole } from "@/lib/role-nav";
 import { getSpaDashboard } from "@/lib/api/spa";
 
 export const Route = createFileRoute("/dashboard/spa/")({
-  head: () => ({ meta: [{ title: "Spa Dashboard — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Spa Dashboard | Admin" }, { name: "robots", content: "noindex" }] }),
   component: SpaDashboardPage,
 });
 
@@ -35,7 +35,7 @@ function SpaDashboardPage() {
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Spa Dashboard</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        What's happening in your spa right now — treatments, treatment rooms, therapists, and packages, at a glance.
+        What's happening in your spa right now: treatments, treatment rooms, therapists, and packages, at a glance.
       </p>
 
       {stats.isLoading || !data ? (

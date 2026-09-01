@@ -12,8 +12,8 @@ export function BusinessUnitPlaceholder({ icon, name, description }: { icon: Rea
       <div className="text-subtle">{icon}</div>
       <h2 className="font-sans text-lg font-semibold">{name} isn't built yet</h2>
       <p className="max-w-md text-sm text-subtle">
-        {description} This Business Unit is registered on the platform — installable, visible in navigation, and
-        access-controlled the same as any other — but no operational features exist for it yet.
+        {description} This Business Unit is registered on the platform (installable, visible in navigation, and
+        access-controlled the same as any other), but no operational features exist for it yet.
       </p>
     </div>
   );

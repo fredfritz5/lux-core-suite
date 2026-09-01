@@ -127,7 +127,7 @@ export function BulkCreateRoomsDialog({
 
           {labels.length > 0 && (
             <div>
-              <Label>{labels.length} rooms — edit any label before creating</Label>
+              <Label>{labels.length} rooms: edit any label before creating</Label>
               <div className="mt-2 flex flex-wrap gap-2 max-h-48 overflow-y-auto">
                 {labels.map((label, i) => (
                   <div key={i} className="flex items-center gap-1 border border-hairline px-2 py-1">

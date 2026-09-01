@@ -8,7 +8,7 @@ import { ApiError } from "@/lib/api/client";
 export const Route = createFileRoute("/account/login")({
   head: () => ({
     meta: [
-      { title: "Guest Sign In — Razzo Stay" },
+      { title: "Guest Sign In | Razzo Stay" },
       { name: "description", content: "Sign in to manage your stay." },
     ],
   }),
@@ -53,7 +53,7 @@ function GuestLoginPage() {
           <div className="max-w-md">
             <div className="eyebrow !text-white/70">Guest Portal</div>
             <h1 className="display-lg mt-4">Your stay, at a glance.</h1>
-            <p className="mt-4 text-white/70 leading-relaxed">Upcoming reservations, invoices, and facility bookings — all in one place.</p>
+            <p className="mt-4 text-white/70 leading-relaxed">Upcoming reservations, invoices, and facility bookings, all in one place.</p>
           </div>
         </div>
       </div>

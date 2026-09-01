@@ -31,13 +31,13 @@ import { SectionHeading } from "@/components/site/SectionHeading";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Razzo Stay — One Platform for Every Part of Your Hospitality Business" },
+      { title: "Razzo Stay | One Platform for Every Part of Your Hospitality Business" },
       {
         name: "description",
         content:
-          "Razzo Stay brings accommodation, dining, wellness, events, recreation, transport and day-to-day operations into one connected system — whether you run one Business Unit or an entire hospitality operation.",
+          "Razzo Stay brings accommodation, dining, wellness, events, recreation, transport and day-to-day operations into one connected system, whether you run one Business Unit or an entire hospitality operation.",
       },
-      { property: "og:title", content: "Razzo Stay — Hospitality Operations, Connected" },
+      { property: "og:title", content: "Razzo Stay | Hospitality Operations, Connected" },
       {
         property: "og:description",
         content: "Start with what you need. Add more as your business grows.",
@@ -163,7 +163,7 @@ function Hero() {
           </h1>
           <p className="mt-8 max-w-xl text-[17px] leading-relaxed text-subtle">
             Razzo Stay brings your accommodation, dining, wellness, events, recreation,
-            transport and day-to-day operations into one connected system — whether you run one
+            transport and day-to-day operations into one connected system, whether you run one
             Business Unit or an entire hospitality operation.
           </p>
           <div className="mt-10 flex flex-wrap gap-4">
@@ -339,7 +339,7 @@ function ConnectedEcosystem() {
         <SectionHeading
           eyebrow="One connected system"
           title="Everything works better when it works together."
-          intro="A guest may book a room, order from the restaurant, visit the bar, use the spa, book an activity and request airport transportation — all during the same stay. Razzo Stay connects these operations while allowing each Business Unit to operate independently."
+          intro="A guest may book a room, order from the restaurant, visit the bar, use the spa, book an activity and request airport transportation, all during the same stay. Razzo Stay connects these operations while allowing each Business Unit to operate independently."
           align="center"
         />
 
@@ -395,7 +395,7 @@ function MasterPOS() {
         <SectionHeading
           eyebrow="Master POS"
           title="Every Business Unit can sell."
-          intro="Razzo Stay gives each operational Business Unit the tools to sell its own products, services, bookings or activities, while bringing transactions together through one connected payment and reporting layer. Each POS is adapted to the operation — a spa's checkout isn't a restaurant's checkout — but they all run on the same underlying platform."
+          intro="Razzo Stay gives each operational Business Unit the tools to sell its own products, services, bookings or activities, while bringing transactions together through one connected payment and reporting layer. Each POS is adapted to the operation (a spa's checkout isn't a restaurant's checkout), but they all run on the same underlying platform."
           align="center"
         />
 
@@ -497,7 +497,7 @@ function GuestExperience() {
         <SectionHeading
           eyebrow="Guest Portal · when Accommodation is active"
           title="Connect the guest experience to the operation."
-          intro="When Accommodation is part of your operation, guests can discover and request the services your hospitality business actually offers — without your teams having to manage disconnected systems."
+          intro="When Accommodation is part of your operation, guests can discover and request the services your hospitality business actually offers, without your teams having to manage disconnected systems."
         />
         <div className="mt-10 flex flex-wrap gap-2.5">
           {items.map((it) => (
@@ -508,7 +508,7 @@ function GuestExperience() {
         </div>
         <p className="mt-8 max-w-2xl text-sm text-subtle">
           A guest sees only the Business Units your organization actually operates and has
-          activated — a Spa-only business never shows a hotel Guest Portal.
+          activated. A Spa-only business never shows a hotel Guest Portal.
         </p>
       </div>
     </section>
@@ -532,7 +532,7 @@ function Operations() {
         <SectionHeading
           eyebrow="Operations"
           title="From the front desk to the back office."
-          intro="Razzo Stay brings operational work into one place — not just dashboards and reports."
+          intro="Razzo Stay brings operational work into one place, not just dashboards and reports."
           align="center"
         />
         <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -603,8 +603,8 @@ function InventoryFinance() {
           <h3 className="mt-3 display-md text-foreground">Know what you have. Know what you use.</h3>
           <p className="mt-4 text-[15px] leading-relaxed text-subtle">
             Track the products, ingredients, supplies and operational items your Business Units
-            depend on — restaurant ingredients, bar stock, spa products, coffee shop supplies,
-            laundry and pool supplies — with stock movements, suppliers and purchasing all in one
+            depend on: restaurant ingredients, bar stock, spa products, coffee shop supplies,
+            laundry and pool supplies, with stock movements, suppliers and purchasing all in one
             place.
           </p>
         </div>
@@ -616,7 +616,7 @@ function InventoryFinance() {
           <h3 className="mt-3 display-md text-foreground">Bring the numbers together.</h3>
           <p className="mt-4 text-[15px] leading-relaxed text-subtle">
             Sales can happen across different Business Units. Razzo Stay brings those
-            transactions into one connected view — payments, revenue, invoices, suppliers,
+            transactions into one connected view: payments, revenue, invoices, suppliers,
             accounting and reports.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-2 border border-hairline bg-card p-4">

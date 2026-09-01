@@ -20,7 +20,7 @@ import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 export const conferenceEventsBusinessUnit: BusinessUnitDefinition = {
   id: "conference_events",
   name: "Conference & Events",
-  description: "Venues and seating configurations for organizations that run conferences or events — with or without Accommodation.",
+  description: "Venues and seating configurations for organizations that run conferences or events, with or without Accommodation.",
   icon: "CalendarRange",
   navigation: [
     { label: "Dashboard", to: "/dashboard/conference-events", icon: "LayoutDashboard", section: "Business Units", roles: ["OWNER", "GM"], resource: "conferenceEvents.dashboard.view" },
