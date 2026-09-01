@@ -16,6 +16,12 @@ dist-ssr
 .nitro
 *.local
 
+# Actual configured Nitro output dir (see vite.config.ts's
+# nitro.output.dir) — not covered by the generic dist/.output patterns
+# above, and large enough (hundreds of files) that missing this is a
+# real accidental-commit risk, not just tidiness.
+build/
+
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars

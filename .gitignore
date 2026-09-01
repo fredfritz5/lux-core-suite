@@ -1,0 +1,7 @@
+# Root-level stray artifacts. backend/ and web/ each carry their own
+# more specific .gitignore for what happens inside them — this one only
+# covers things that can land at the repo root itself (dev logs run from
+# here, a stray Vercel output folder from an abandoned build attempt).
+*.log
+.vercel/
+.DS_Store

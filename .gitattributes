@@ -1,0 +1,4 @@
+# Shell scripts run on the Linux server — must never be checked out with
+# CRLF line endings (breaks the shebang / bash parsing) regardless of
+# this being a Windows dev machine.
+*.sh text eol=lf
