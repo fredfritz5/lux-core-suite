@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Plus } from "lucide-react";
+import { Loader2, Plus, Star, Trash2, X } from "lucide-react";
 import { Panel } from "@/components/ops/OpsShell";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -18,15 +18,21 @@ import { usePropertyContext } from "@/hooks/use-property-context";
 import {
   createPurchaseOrder,
   createSupplier,
+  deleteSupplierItem,
   listPurchaseOrders,
+  listSupplierItems,
   listSuppliers,
   markOrdered,
   markPaid,
   markReceived,
+  receivePurchaseOrderLine,
+  returnPurchaseOrderLine,
+  upsertSupplierItem,
 } from "@/lib/api/suppliers";
+import { listInventoryItems } from "@/lib/api/inventory";
 import { ApiError } from "@/lib/api/client";
 import { currency } from "@/lib/format";
-import type { PurchaseOrderStatus, SupplierCategory } from "@/lib/api/types";
+import type { PurchaseOrderStatus, Supplier, SupplierCategory } from "@/lib/api/types";
 
 // EPIC1 gap-closure (user feedback, 2026-08-30) — "suppliers also need
 // to be in each business unit." Suppliers themselves stay tenant-wide
@@ -36,6 +42,11 @@ import type { PurchaseOrderStatus, SupplierCategory } from "@/lib/api/types";
 // alongside the tenant-wide rollup at /dashboard/suppliers (kept,
 // unchanged). Purchase orders reuse the same businessUnitId-scoped
 // listPurchaseOrders already wired up for BusinessUnitFinancePanel.
+//
+// Phase D-inventory — extended with SupplierItem management (which
+// suppliers carry which items, at what price) and real multi-line POs
+// with partial receiving, on top of the original single-item/quick-PO
+// flow (kept as the default — most restocks really are one line).
 const PO_VARIANT: Record<PurchaseOrderStatus, "neutral" | "info" | "warning" | "success"> = {
   REQUESTED: "neutral",
   ORDERED: "info",
@@ -46,6 +57,7 @@ const PO_VARIANT: Record<PurchaseOrderStatus, "neutral" | "info" | "warning" | "
 export function BusinessUnitSuppliersPanel({ businessUnitId, businessUnitLabel }: { businessUnitId: string; businessUnitLabel: string }) {
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
+  const [managingSupplier, setManagingSupplier] = useState<Supplier | null>(null);
 
   const suppliers = useQuery({
     queryKey: ["suppliers", businessUnitId],
@@ -57,11 +69,21 @@ export function BusinessUnitSuppliersPanel({ businessUnitId, businessUnitLabel }
   });
 
   const invalidatePOs = () => queryClient.invalidateQueries({ queryKey: ["purchase-orders", businessUnitId] });
-  const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");
+  const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed. Please try again.");
 
   const doMarkOrdered = useMutation({ mutationFn: markOrdered, onSuccess: invalidatePOs, onError });
   const doMarkReceived = useMutation({ mutationFn: markReceived, onSuccess: invalidatePOs, onError });
   const doMarkPaid = useMutation({ mutationFn: markPaid, onSuccess: invalidatePOs, onError });
+  const doReceiveLine = useMutation({
+    mutationFn: (input: { lineId: string; quantity: number }) => receivePurchaseOrderLine(input.lineId, input.quantity),
+    onSuccess: invalidatePOs,
+    onError,
+  });
+  const doReturnLine = useMutation({
+    mutationFn: (input: { lineId: string; quantity: number }) => returnPurchaseOrderLine(input.lineId, input.quantity),
+    onSuccess: invalidatePOs,
+    onError,
+  });
 
   return (
     <div className="mt-8">
@@ -75,8 +97,8 @@ export function BusinessUnitSuppliersPanel({ businessUnitId, businessUnitLabel }
           {filterPropertyId && (
             <NewPurchaseOrderDialog
               businessUnitId={businessUnitId}
-              supplierIds={(suppliers.data ?? []).map((s) => s.id)}
               propertyId={filterPropertyId}
+              suppliers={suppliers.data ?? []}
               onCreated={invalidatePOs}
             />
           )}
@@ -95,12 +117,15 @@ export function BusinessUnitSuppliersPanel({ businessUnitId, businessUnitLabel }
             ) : (
               <div className="divide-y divide-hairline">
                 {(suppliers.data ?? []).map((s) => (
-                  <div key={s.id} className="p-4">
-                    <div className="text-sm font-medium">{s.name}</div>
-                    <div className="text-[11px] text-subtle">
-                      {s.category} {s.phone ? `· ${s.phone}` : ""}
+                  <button key={s.id} onClick={() => setManagingSupplier(s)} className="flex w-full items-center justify-between gap-3 p-4 text-left hover:bg-hairline/20">
+                    <div>
+                      <div className="text-sm font-medium">{s.name}</div>
+                      <div className="text-[11px] text-subtle">
+                        {s.category} {s.phone ? `· ${s.phone}` : ""}
+                      </div>
                     </div>
-                  </div>
+                    <span className="text-[11px] text-subtle underline">Items</span>
+                  </button>
                 ))}
               </div>
             )}
@@ -118,32 +143,49 @@ export function BusinessUnitSuppliersPanel({ businessUnitId, businessUnitLabel }
             ) : (
               <div className="divide-y divide-hairline">
                 {(purchaseOrders.data ?? []).map((po) => (
-                  <div key={po.id} className="flex items-center justify-between gap-3 p-4">
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium">{po.description}</div>
-                      <div className="mt-0.5 text-[11px] text-subtle">
-                        {po.supplier?.name} · {new Date(po.createdAt).toLocaleDateString()}
+                  <div key={po.id} className="p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium">{po.description}</div>
+                        <div className="mt-0.5 text-[11px] text-subtle">
+                          {po.supplier?.name} · {new Date(po.createdAt).toLocaleDateString()}
+                          {po.requestedBy?.fullName ? ` · requested by ${po.requestedBy.fullName}` : ""}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-3">
+                        <span className="font-semibold tabular-nums">{currency(Number(po.amount))}</span>
+                        <Badge variant={PO_VARIANT[po.status]}>{po.status}</Badge>
+                        {po.status === "REQUESTED" && (
+                          <button onClick={() => doMarkOrdered.mutate(po.id)} className="btn-ghost text-xs">
+                            Mark ordered
+                          </button>
+                        )}
+                        {po.status === "ORDERED" && (!po.lines || po.lines.length === 0) && (
+                          <button onClick={() => doMarkReceived.mutate(po.id)} className="btn-ghost text-xs">
+                            Mark received
+                          </button>
+                        )}
+                        {po.status === "RECEIVED" && (
+                          <button onClick={() => doMarkPaid.mutate(po.id)} className="btn-primary text-xs">
+                            Mark paid
+                          </button>
+                        )}
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-3">
-                      <span className="font-semibold tabular-nums">{currency(Number(po.amount))}</span>
-                      <Badge variant={PO_VARIANT[po.status]}>{po.status}</Badge>
-                      {po.status === "REQUESTED" && (
-                        <button onClick={() => doMarkOrdered.mutate(po.id)} className="btn-ghost text-xs">
-                          Mark ordered
-                        </button>
-                      )}
-                      {po.status === "ORDERED" && (
-                        <button onClick={() => doMarkReceived.mutate(po.id)} className="btn-ghost text-xs">
-                          Mark received
-                        </button>
-                      )}
-                      {po.status === "RECEIVED" && (
-                        <button onClick={() => doMarkPaid.mutate(po.id)} className="btn-primary text-xs">
-                          Mark paid
-                        </button>
-                      )}
-                    </div>
+
+                    {po.lines && po.lines.length > 0 && (
+                      <div className="mt-3 ml-0 space-y-2 border-l-2 border-hairline pl-3">
+                        {po.lines.map((line) => (
+                          <PurchaseOrderLineRow
+                            key={line.id}
+                            line={line}
+                            editable={po.status === "ORDERED"}
+                            onReceive={(quantity) => doReceiveLine.mutate({ lineId: line.id, quantity })}
+                            onReturn={(quantity) => doReturnLine.mutate({ lineId: line.id, quantity })}
+                          />
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -151,6 +193,58 @@ export function BusinessUnitSuppliersPanel({ businessUnitId, businessUnitLabel }
           </Panel>
         </div>
       </div>
+
+      {managingSupplier && (
+        <SupplierItemsDialog businessUnitId={businessUnitId} supplier={managingSupplier} onClose={() => setManagingSupplier(null)} />
+      )}
+    </div>
+  );
+}
+
+function PurchaseOrderLineRow({
+  line,
+  editable,
+  onReceive,
+  onReturn,
+}: {
+  line: NonNullable<import("@/lib/api/types").PurchaseOrder["lines"]>[number];
+  editable: boolean;
+  onReceive: (quantity: number) => void;
+  onReturn: (quantity: number) => void;
+}) {
+  const ordered = Number(line.quantityOrdered);
+  const received = Number(line.quantityReceived);
+  const remaining = ordered - received;
+  const [receiveQty, setReceiveQty] = useState(String(remaining));
+
+  return (
+    <div className="flex items-center justify-between gap-3 text-xs">
+      <div className="min-w-0 text-subtle">
+        {line.inventoryItem?.name ?? line.inventoryItemId} · {received}/{ordered} {line.inventoryItem?.unit} received · {currency(Number(line.unitCost))} each
+      </div>
+      {editable && remaining > 0 && (
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Input
+            type="number"
+            step="0.01"
+            className="h-7 w-16 text-xs"
+            value={receiveQty}
+            onChange={(e) => setReceiveQty(e.target.value)}
+            max={remaining}
+          />
+          <button
+            onClick={() => Number(receiveQty) > 0 && Number(receiveQty) <= remaining && onReceive(Number(receiveQty))}
+            className="btn-ghost h-7 text-xs"
+          >
+            Receive
+          </button>
+        </div>
+      )}
+      {!editable && received > 0 && (
+        <button onClick={() => onReturn(received)} className="btn-ghost h-7 shrink-0 text-xs">
+          Return all
+        </button>
+      )}
     </div>
   );
 }
@@ -232,27 +326,172 @@ function NewSupplierDialog({ businessUnitId, onCreated }: { businessUnitId: stri
   );
 }
 
+// Phase D-inventory — which InventoryItems this supplier carries, at
+// what SKU/cost/lead time, and whether they're the preferred supplier
+// for that item. Opened by clicking a supplier in the roster.
+function SupplierItemsDialog({ businessUnitId, supplier, onClose }: { businessUnitId: string; supplier: Supplier; onClose: () => void }) {
+  const { filterPropertyId } = usePropertyContext();
+  const queryClient = useQueryClient();
+  const [itemId, setItemId] = useState("");
+  const [supplierSku, setSupplierSku] = useState("");
+  const [unitCost, setUnitCost] = useState("");
+  const [leadTimeDays, setLeadTimeDays] = useState("");
+
+  const items = useQuery({
+    queryKey: ["inventory-items", filterPropertyId, businessUnitId],
+    queryFn: () => listInventoryItems({ propertyId: filterPropertyId, businessUnitId }),
+  });
+  const supplierItems = useQuery({
+    queryKey: ["supplier-items", supplier.id],
+    queryFn: () => listSupplierItems({ supplierId: supplier.id }),
+  });
+
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["supplier-items", supplier.id] });
+  const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed. Please try again.");
+
+  const add = useMutation({
+    mutationFn: () =>
+      upsertSupplierItem({
+        supplierId: supplier.id,
+        inventoryItemId: itemId,
+        supplierSku: supplierSku || undefined,
+        unitCost: unitCost ? Number(unitCost) : undefined,
+        leadTimeDays: leadTimeDays ? Number(leadTimeDays) : undefined,
+      }),
+    onSuccess: () => {
+      invalidate();
+      setItemId("");
+      setSupplierSku("");
+      setUnitCost("");
+      setLeadTimeDays("");
+    },
+    onError,
+  });
+
+  const setPreferred = useMutation({
+    mutationFn: (si: { inventoryItemId: string }) => upsertSupplierItem({ supplierId: supplier.id, inventoryItemId: si.inventoryItemId, isPreferred: true }),
+    onSuccess: invalidate,
+    onError,
+  });
+
+  const remove = useMutation({ mutationFn: deleteSupplierItem, onSuccess: invalidate, onError });
+
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="font-sans">{supplier.name} — items carried</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-4">
+          <div className="max-h-64 overflow-y-auto divide-y divide-hairline">
+            {supplierItems.isLoading ? (
+              <div className="grid h-16 place-items-center">
+                <Loader2 className="h-4 w-4 animate-spin text-subtle" />
+              </div>
+            ) : (supplierItems.data ?? []).length === 0 ? (
+              <p className="py-4 text-sm text-subtle">No items linked to this supplier yet.</p>
+            ) : (
+              (supplierItems.data ?? []).map((si) => (
+                <div key={si.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 truncate">
+                      {si.isPreferred && <Star className="h-3 w-3 shrink-0 fill-current text-gold-dark" />}
+                      {si.inventoryItem?.name}
+                    </div>
+                    <div className="text-[11px] text-subtle">
+                      {si.unitCost ? currency(Number(si.unitCost)) : "No price"}
+                      {si.leadTimeDays ? ` · ${si.leadTimeDays}d lead time` : ""}
+                      {si.supplierSku ? ` · SKU ${si.supplierSku}` : ""}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {!si.isPreferred && (
+                      <button onClick={() => setPreferred.mutate({ inventoryItemId: si.inventoryItemId })} className="btn-ghost h-7 text-[11px]">
+                        Make preferred
+                      </button>
+                    )}
+                    <button onClick={() => remove.mutate(si.id)} className="btn-ghost h-7 w-7 p-0 text-error">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="border-t border-hairline pt-4">
+            <Label className="text-[11px]">Add an item</Label>
+            <div className="mt-1.5 grid grid-cols-2 gap-2">
+              <Select value={itemId} onValueChange={setItemId}>
+                <SelectTrigger className="col-span-2 h-8 text-xs">
+                  <SelectValue placeholder="Select item" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(items.data ?? []).map((i) => (
+                    <SelectItem key={i.id} value={i.id}>
+                      {i.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Input className="h-8 text-xs" placeholder="Unit cost" type="number" step="0.01" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} />
+              <Input className="h-8 text-xs" placeholder="Lead time (days)" type="number" value={leadTimeDays} onChange={(e) => setLeadTimeDays(e.target.value)} />
+              <Input className="col-span-2 h-8 text-xs" placeholder="Supplier SKU (optional)" value={supplierSku} onChange={(e) => setSupplierSku(e.target.value)} />
+            </div>
+            <button onClick={() => itemId && add.mutate()} disabled={!itemId || add.isPending} className="btn-primary mt-2 h-8 w-full justify-center text-xs">
+              {add.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Add"}
+            </button>
+          </div>
+
+          <button onClick={onClose} className="btn-ghost justify-center text-xs">
+            <X className="h-3.5 w-3.5" /> Close
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function NewPurchaseOrderDialog({
   businessUnitId,
-  supplierIds,
   propertyId,
+  suppliers,
   onCreated,
 }: {
   businessUnitId: string;
-  supplierIds: string[];
   propertyId: string;
+  suppliers: Supplier[];
   onCreated: () => void;
 }) {
+  const { filterPropertyId } = usePropertyContext();
   const [open, setOpen] = useState(false);
   const [supplierId, setSupplierId] = useState("");
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
+  const [itemized, setItemized] = useState(false);
+  const [lines, setLines] = useState<{ inventoryItemId: string; quantity: string; unitCost: string }[]>([]);
 
-  const suppliers = useQuery({ queryKey: ["suppliers", businessUnitId], queryFn: () => listSuppliers(businessUnitId), enabled: open });
-  const options = (suppliers.data ?? []).filter((s) => supplierIds.includes(s.id));
+  const items = useQuery({
+    queryKey: ["inventory-items", filterPropertyId, businessUnitId],
+    queryFn: () => listInventoryItems({ propertyId: filterPropertyId, businessUnitId }),
+    enabled: open && itemized,
+  });
+
+  const computedAmount = lines.reduce((sum, l) => sum + (Number(l.quantity) || 0) * (Number(l.unitCost) || 0), 0);
 
   const create = useMutation({
-    mutationFn: () => createPurchaseOrder({ propertyId, supplierId, description, amount: Number(amount), businessUnitId }),
+    mutationFn: () =>
+      createPurchaseOrder(
+        itemized
+          ? {
+              propertyId,
+              supplierId,
+              description,
+              businessUnitId,
+              lines: lines.map((l) => ({ inventoryItemId: l.inventoryItemId, quantity: Number(l.quantity), unitCost: Number(l.unitCost) })),
+            }
+          : { propertyId, supplierId, description, amount: Number(amount), businessUnitId },
+      ),
     onSuccess: () => {
       toast.success("Purchase order created");
       onCreated();
@@ -260,13 +499,23 @@ function NewPurchaseOrderDialog({
       setSupplierId("");
       setDescription("");
       setAmount("");
+      setLines([]);
     },
     onError: (error: unknown) => toast.error(error instanceof ApiError ? error.message : "Could not create the purchase order."),
   });
 
   const submit = () => {
-    if (!supplierId || !description.trim() || !amount || Number(amount) <= 0) {
-      toast.error("Fill in supplier, description, and a valid amount.");
+    if (!supplierId || !description.trim()) {
+      toast.error("Pick a supplier and add a description.");
+      return;
+    }
+    if (itemized) {
+      if (lines.length === 0 || lines.some((l) => !l.inventoryItemId || !l.quantity || !l.unitCost)) {
+        toast.error("Every line needs an item, quantity, and unit cost.");
+        return;
+      }
+    } else if (!amount || Number(amount) <= 0) {
+      toast.error("Enter a valid amount.");
       return;
     }
     create.mutate();
@@ -277,20 +526,19 @@ function NewPurchaseOrderDialog({
       <DialogTrigger className="btn-primary text-sm">
         <Plus className="h-4 w-4" /> Purchase order
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="font-sans">New purchase order</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-subtle -mt-2">Tracks a restock or order from request through payment.</p>
         <div className="grid gap-4">
           <div>
             <Label>Supplier</Label>
             <Select value={supplierId} onValueChange={setSupplierId}>
               <SelectTrigger className="mt-1.5">
-                <SelectValue placeholder={options.length ? "Select supplier" : "Add a supplier first"} />
+                <SelectValue placeholder={suppliers.length ? "Select supplier" : "Add a supplier first"} />
               </SelectTrigger>
               <SelectContent>
-                {options.map((s) => (
+                {suppliers.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
                     {s.name}
                   </SelectItem>
@@ -302,10 +550,62 @@ function NewPurchaseOrderDialog({
             <Label>Description</Label>
             <Input className="mt-1.5" placeholder="Weekly vegetable restock" value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
-          <div>
-            <Label>Amount (KSh)</Label>
-            <Input type="number" step="0.01" className="mt-1.5" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          </div>
+
+          <button type="button" onClick={() => setItemized((v) => !v)} className="text-left text-xs text-subtle underline">
+            {itemized ? "Switch to a single amount" : "Itemize this order (multiple lines, tracked into stock)"}
+          </button>
+
+          {itemized ? (
+            <div className="grid gap-2">
+              {lines.map((line, idx) => (
+                <div key={idx} className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-1.5">
+                  <Select value={line.inventoryItemId} onValueChange={(v) => setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, inventoryItemId: v } : l)))}>
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue placeholder="Item" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(items.data ?? []).map((i) => (
+                        <SelectItem key={i.id} value={i.id}>
+                          {i.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    className="h-8 w-16 text-xs"
+                    placeholder="Qty"
+                    type="number"
+                    value={line.quantity}
+                    onChange={(e) => setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, quantity: e.target.value } : l)))}
+                  />
+                  <Input
+                    className="h-8 w-20 text-xs"
+                    placeholder="Cost"
+                    type="number"
+                    value={line.unitCost}
+                    onChange={(e) => setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, unitCost: e.target.value } : l)))}
+                  />
+                  <button onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))} className="btn-ghost h-8 w-8 p-0">
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() => setLines((prev) => [...prev, { inventoryItemId: "", quantity: "", unitCost: "" }])}
+                className="btn-ghost h-8 justify-center text-xs"
+              >
+                <Plus className="h-3.5 w-3.5" /> Add line
+              </button>
+              <div className="text-right text-sm font-semibold">{currency(computedAmount)}</div>
+            </div>
+          ) : (
+            <div>
+              <Label>Amount (KSh)</Label>
+              <Input type="number" step="0.01" className="mt-1.5" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            </div>
+          )}
+
           <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create order"}
           </button>
