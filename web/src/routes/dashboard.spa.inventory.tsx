@@ -2,6 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Boxes, Loader2 } from "lucide-react";
 import { OpsShell } from "@/components/ops/OpsShell";
 import { BusinessUnitInventoryPanel } from "@/components/ops/BusinessUnitInventoryPanel";
+import { BusinessUnitStockCountPanel } from "@/components/ops/BusinessUnitStockCountPanel";
+import { BusinessUnitInventoryTransferPanel } from "@/components/ops/BusinessUnitInventoryTransferPanel";
+import { BusinessUnitEquipmentPanel } from "@/components/ops/BusinessUnitEquipmentPanel";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { useNavForRole } from "@/lib/role-nav";
 
@@ -31,6 +34,9 @@ function SpaInventoryPage() {
       <p className="mt-2 text-sm text-subtle">Treatment products and retail stock: stock on hand, logged usage, and what needs reordering.</p>
 
       <BusinessUnitInventoryPanel businessUnitId="spa" businessUnitLabel="Spa" />
+      <BusinessUnitStockCountPanel businessUnitId="spa" businessUnitLabel="Spa" />
+      <BusinessUnitInventoryTransferPanel businessUnitId="spa" businessUnitLabel="Spa" />
+      <BusinessUnitEquipmentPanel businessUnitId="spa" businessUnitLabel="Spa" />
     </OpsShell>
   );
 }
