@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { KeyRound, Loader2 } from "lucide-react";
-import heroLobby from "@/assets/hero-lobby.jpg";
+import heroLobby from "@/assets/brand-hero-lobby.jpg";
 import { useLogin } from "@/hooks/use-auth";
 import { routeAfterAuth } from "@/lib/post-auth-routing";
 import { ApiError } from "@/lib/api/client";
