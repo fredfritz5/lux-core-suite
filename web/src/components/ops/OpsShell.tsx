@@ -359,22 +359,26 @@ export function StatCard({ label, value, sub, tone = "default" }: { label: strin
   // through a thin accent border and colored value, not a solid block of
   // fill color. A whole card painted primary/ink reads far "bigger" than
   // the same footprint with a quiet border, even at identical padding.
-  const accentBorder = tone === "primary" ? "border-l-2 border-l-primary" : tone === "dark" ? "border-l-2 border-l-ink" : "";
+  const rule = tone === "primary" ? "bg-[var(--gradient-brass)]" : tone === "dark" ? "bg-primary" : "bg-hairline";
   const valueColor = tone === "primary" ? "text-primary" : tone === "dark" ? "text-ink" : "text-foreground";
   return (
-    <div className={`min-h-28 rounded-lg border border-hairline bg-card p-4 shadow-[var(--shadow-sm)] ${accentBorder}`}>
-      <div className="text-[10px] font-semibold uppercase tracking-[0.1em] text-subtle">{label}</div>
-      <div className={`mt-2 font-display text-2xl font-semibold tabular-nums ${valueColor}`}>{value}</div>
-      {sub && <div className="mt-1 text-xs text-text-muted">{sub}</div>}
+    <div className="group relative min-h-28 overflow-hidden rounded-xl border border-hairline bg-card p-5 shadow-[var(--shadow-sm)] transition-all duration-200 hover:-translate-y-[1px] hover:border-border-strong hover:shadow-[var(--shadow-md)]">
+      <span aria-hidden className={`absolute inset-x-0 top-0 h-[3px] ${rule}`} />
+      <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-text-muted">{label}</div>
+      <div className={`mt-2.5 font-display text-[34px] leading-none tracking-[0.01em] tabular-nums ${valueColor}`}>{value}</div>
+      {sub && <div className="mt-2 text-xs text-text-muted">{sub}</div>}
     </div>
   );
 }
 
 export function Panel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-lg border border-hairline bg-card shadow-[var(--shadow-sm)]">
-      <header className="flex min-h-14 items-center justify-between border-b border-hairline px-5 py-3">
-        <h2 className="font-display text-base font-semibold">{title}</h2>
+    <section className="overflow-hidden rounded-xl border border-hairline bg-card shadow-[var(--shadow-sm)] transition-shadow duration-200 hover:shadow-[var(--shadow-md)]">
+      <header className="flex min-h-14 items-center justify-between gap-3 border-b border-hairline bg-surface-secondary px-5 py-3">
+        <h2 className="flex items-center gap-2.5 font-display text-lg leading-none tracking-[0.02em] text-ink">
+          <span aria-hidden className="h-4 w-[3px] rounded-full bg-gold" />
+          {title}
+        </h2>
         {action}
       </header>
       <div>{children}</div>
