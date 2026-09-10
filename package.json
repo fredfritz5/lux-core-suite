@@ -6,10 +6,10 @@
     "web"
   ],
   "scripts": {
-    "dev": "bun --cwd web run dev",
-    "build": "bun --cwd web run build",
-    "build:dev": "bun --cwd web run build:dev",
-    "lint": "bun --cwd web run lint",
-    "format": "bun --cwd web run format"
+    "dev": "cd web && bun run dev",
+    "build": "cd web && bun run build",
+    "build:dev": "cd web && bun run build:dev",
+    "lint": "cd web && bun run lint",
+    "format": "cd web && bun run format"
   }
 }
