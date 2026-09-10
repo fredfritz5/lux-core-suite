@@ -12,3 +12,11 @@ export function createGuest(input: { name: string; phone?: string; email?: strin
 export function searchGuests(q: string) {
   return api.get<Guest[]>(`/guests/search?q=${encodeURIComponent(q)}`);
 }
+
+export function getGuest(id: string) {
+  return api.get<Guest>(`/guests/${id}`);
+}
+
+export function updateGuest(id: string, input: { name?: string; phone?: string; email?: string }) {
+  return api.patch<Guest>(`/guests/${id}`, input);
+}

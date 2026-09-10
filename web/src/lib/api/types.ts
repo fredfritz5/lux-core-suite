@@ -233,6 +233,10 @@ export interface Guest {
   // route through before it reaches the client.
   portalActivatedAt: string | null;
   portalActive: boolean;
+  // GET /guests (the list): a real total count, not a capped array —
+  // what actually lets "returning guest" mean something. GET /guests/:id
+  // (one guest's detail view) instead populates the full array below.
+  reservationCount?: number;
   reservations?: Reservation[];
 }
 

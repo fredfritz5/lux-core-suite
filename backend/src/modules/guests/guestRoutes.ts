@@ -52,22 +52,87 @@ router.get(
     // not to a single property — so "guests at property X" means "guests
     // with at least one reservation there," filtered via the relation
     // rather than a column on Guest itself.
+    //
+    // A real reservation *count* (not a capped, most-recent-only array)
+    // is what actually lets the frontend tell a first-time guest from a
+    // returning one — this loads on every visit to the Guests page, so
+    // it stays a cheap aggregate here; the full stay history for one
+    // specific guest is its own separate, only-fetched-on-demand route
+    // below (GET /guests/:id).
     const guests = await withTenant(tenantId, (tx) =>
       tx.guest.findMany({
         where: propertyId ? { reservations: { some: { propertyId } } } : undefined,
-        include: {
-          reservations: {
-            orderBy: { checkIn: "desc" },
-            take: 1,
-          },
-        },
+        include: { _count: { select: { reservations: true } } },
         orderBy: { createdAt: "desc" },
       }),
     );
     // This is the tenant's full guest list, loaded on every visit to the
     // Guests page — the single most-fetched place a passwordHash/reset
     // token could otherwise have leaked from.
-    res.json(guests.map(({ reservations, ...guest }) => ({ ...toSafeGuest(guest), reservations })));
+    res.json(guests.map(({ _count, ...guest }) => ({ ...toSafeGuest(guest), reservationCount: _count.reservations })));
+  }),
+);
+
+// The full picture for one specific guest — their real stay history, not
+// just a count — fetched only when someone actually opens that guest's
+// detail view, not on every list load.
+router.get(
+  "/guests/:id",
+  requireAuth,
+  attachPropertyContext,
+  asyncHandler(async (req, res) => {
+    const tenantId = req.auth!.tenantId;
+    const propertyId = req.propertyContext?.propertyId;
+    const guest = await withTenant(tenantId, (tx) =>
+      tx.guest.findFirst({
+        where: { id: req.params.id, ...(propertyId ? { reservations: { some: { propertyId } } } : {}) },
+        include: {
+          reservations: {
+            orderBy: { checkIn: "desc" },
+            include: { room: { include: { roomType: true } }, property: true },
+          },
+        },
+      }),
+    );
+    if (!guest) {
+      res.status(404).json({ error: "Guest not found" });
+      return;
+    }
+    const { reservations, ...safe } = guest;
+    res.json({ ...toSafeGuest(safe), reservations });
+  }),
+);
+
+const updateGuestSchema = z.object({
+  name: z.string().min(1).optional(),
+  phone: z.string().min(1).optional(),
+  email: z.string().email().optional(),
+});
+
+router.patch(
+  "/guests/:id",
+  requireAuth,
+  attachPropertyContext,
+  asyncHandler(async (req, res) => {
+    const parsed = updateGuestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    const tenantId = req.auth!.tenantId;
+    const propertyId = req.propertyContext?.propertyId;
+    const guest = await withTenant(tenantId, async (tx) => {
+      if (propertyId) {
+        const owns = await tx.guest.findFirst({ where: { id: req.params.id, reservations: { some: { propertyId } } }, select: { id: true } });
+        if (!owns) return null;
+      }
+      return tx.guest.update({ where: { id: req.params.id }, data: parsed.data }).catch(() => null);
+    });
+    if (!guest) {
+      res.status(404).json({ error: "Guest not found" });
+      return;
+    }
+    res.json(toSafeGuest(guest));
   }),
 );
 

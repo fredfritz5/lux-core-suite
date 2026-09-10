@@ -15,8 +15,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createGuest, listGuests } from "@/lib/api/guests";
+import { createGuest, getGuest, listGuests, updateGuest } from "@/lib/api/guests";
 import { useNavForRole } from "@/lib/role-nav";
+import type { Guest } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/guests")({
   head: () => ({ meta: [{ title: "Guests | Admin" }, { name: "robots", content: "noindex" }] }),
@@ -28,6 +29,9 @@ function GuestsPage() {
   const navItems = useNavForRole(user?.role ?? "OWNER");
   const { filterPropertyId } = usePropertyContext();
   const [query, setQuery] = useState("");
+  const [returningOnly, setReturningOnly] = useState(false);
+  const [sortByStays, setSortByStays] = useState(false);
+  const [openGuestId, setOpenGuestId] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
   const guests = useQuery({
@@ -46,16 +50,19 @@ function GuestsPage() {
 
   const all = guests.data ?? [];
   const withEmail = all.filter((g) => g.email).length;
-  const withReservations = all.filter((g) => (g.reservations?.length ?? 0) > 0).length;
-  const filtered = all.filter((g) => {
-    const q = query.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      g.name.toLowerCase().includes(q) ||
-      (g.phone ?? "").toLowerCase().includes(q) ||
-      (g.email ?? "").toLowerCase().includes(q)
-    );
-  });
+  const returning = all.filter((g) => (g.reservationCount ?? 0) > 1).length;
+  const filtered = all
+    .filter((g) => {
+      const q = query.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        g.name.toLowerCase().includes(q) ||
+        (g.phone ?? "").toLowerCase().includes(q) ||
+        (g.email ?? "").toLowerCase().includes(q)
+      );
+    })
+    .filter((g) => !returningOnly || (g.reservationCount ?? 0) > 1)
+    .sort((a, b) => (sortByStays ? (b.reservationCount ?? 0) - (a.reservationCount ?? 0) : 0));
 
   return (
     <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={navItems} propertySwitcher>
@@ -72,21 +79,34 @@ function GuestsPage() {
       <div className="mt-8 grid gap-4 md:grid-cols-3">
         <StatCard label="Total guests" value={String(all.length)} tone="primary" />
         <StatCard label="With email on file" value={String(withEmail)} />
-        <StatCard label="With reservation history" value={String(withReservations)} />
+        <StatCard label="Returning guests" value={String(returning)} />
       </div>
 
       <div className="mt-8">
         <Panel
           title={`Directory · ${filtered.length}`}
           action={
-            <div className="flex items-center gap-2 border border-hairline px-3 h-9 w-64">
-              <Search className="h-3.5 w-3.5 text-subtle" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search name, phone, email…"
-                className="bg-transparent outline-none text-sm flex-1"
-              />
+            <div className="flex items-center gap-3">
+              <label className="flex items-center gap-1.5 text-xs text-subtle">
+                <input type="checkbox" checked={returningOnly} onChange={(e) => setReturningOnly(e.target.checked)} />
+                Returning only
+              </label>
+              <button
+                type="button"
+                onClick={() => setSortByStays((s) => !s)}
+                className={`text-xs px-2 py-1 border border-hairline ${sortByStays ? "bg-stone text-foreground" : "text-subtle"}`}
+              >
+                Sort by stays
+              </button>
+              <div className="flex items-center gap-2 border border-hairline px-3 h-9 w-64">
+                <Search className="h-3.5 w-3.5 text-subtle" />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search name, phone, email…"
+                  className="bg-transparent outline-none text-sm flex-1"
+                />
+              </div>
             </div>
           }
         >
@@ -110,19 +130,22 @@ function GuestsPage() {
                 </thead>
                 <tbody className="divide-y divide-hairline">
                   {filtered.map((g) => (
-                    <tr key={g.id} className="hover:bg-stone/60 transition">
+                    <tr key={g.id} onClick={() => setOpenGuestId(g.id)} className="hover:bg-stone/60 transition cursor-pointer">
                       <td className="px-6 py-3">
                         <div className="flex items-center gap-3">
                           <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-stone text-[10px] font-medium">
                             {g.name.split(" ").map((s) => s[0]).slice(0, 2).join("")}
                           </div>
                           <div className="font-medium">{g.name}</div>
+                          {(g.reservationCount ?? 0) > 1 && (
+                            <span className="px-1.5 py-0.5 text-[10px] uppercase tracking-wide bg-primary/15 text-primary">Returning</span>
+                          )}
                         </div>
                       </td>
                       <td className="px-6 py-3 text-subtle">{g.phone ?? "–"}</td>
                       <td className="px-6 py-3 text-subtle">{g.email ?? "–"}</td>
                       <td className="px-6 py-3 text-subtle">{new Date(g.createdAt).toLocaleDateString()}</td>
-                      <td className="px-6 py-3 text-right tabular-nums">{g.reservations?.length ?? 0}</td>
+                      <td className="px-6 py-3 text-right tabular-nums">{g.reservationCount ?? 0}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -131,7 +154,116 @@ function GuestsPage() {
           )}
         </Panel>
       </div>
+
+      {openGuestId && <GuestDetailDialog guestId={openGuestId} onClose={() => setOpenGuestId(null)} />}
     </OpsShell>
+  );
+}
+
+function GuestDetailDialog({ guestId, onClose }: { guestId: string; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const guest = useQuery({ queryKey: ["guests", "detail", guestId], queryFn: () => getGuest(guestId) });
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+
+  const startEditing = (g: Guest) => {
+    setName(g.name);
+    setPhone(g.phone ?? "");
+    setEmail(g.email ?? "");
+    setEditing(true);
+  };
+
+  const save = useMutation({
+    mutationFn: () => updateGuest(guestId, { name, phone: phone || undefined, email: email || undefined }),
+    onSuccess: () => {
+      toast.success("Guest profile updated");
+      queryClient.invalidateQueries({ queryKey: ["guests"] });
+      setEditing(false);
+    },
+    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not update this guest."),
+  });
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-xl">
+        {guest.isLoading || !guest.data ? (
+          <div className="grid h-40 place-items-center">
+            <Loader2 className="h-5 w-5 animate-spin text-subtle" />
+          </div>
+        ) : editing ? (
+          <>
+            <DialogHeader>
+              <DialogTitle className="font-sans">Edit: {guest.data.name}</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-4">
+              <div>
+                <Label>Name</Label>
+                <Input className="mt-1.5" value={name} onChange={(e) => setName(e.target.value)} />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>Phone</Label>
+                  <Input className="mt-1.5" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                </div>
+                <div>
+                  <Label>Email</Label>
+                  <Input type="email" className="mt-1.5" value={email} onChange={(e) => setEmail(e.target.value)} />
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <button onClick={() => setEditing(false)} className="btn-ghost">
+                  Cancel
+                </button>
+                <button onClick={() => save.mutate()} disabled={save.isPending} className="btn-primary justify-center flex-1">
+                  {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save changes"}
+                </button>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle className="font-sans">{guest.data.name}</DialogTitle>
+            </DialogHeader>
+            <div className="flex items-center justify-between">
+              <div className="text-sm text-subtle">
+                {guest.data.phone ?? "No phone on file"} · {guest.data.email ?? "No email on file"}
+              </div>
+              <button onClick={() => startEditing(guest.data!)} className="btn-ghost text-xs">
+                Edit
+              </button>
+            </div>
+
+            <div className="mt-4">
+              <div className="text-[11px] uppercase tracking-wide text-subtle">
+                Stay history · {guest.data.reservations?.length ?? 0}
+              </div>
+              {(guest.data.reservations?.length ?? 0) === 0 ? (
+                <p className="mt-3 text-sm text-subtle">No stays on record yet.</p>
+              ) : (
+                <ul className="mt-3 max-h-72 overflow-y-auto divide-y divide-hairline">
+                  {guest.data.reservations!.map((r) => (
+                    <li key={r.id} className="py-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="text-sm font-medium">
+                          {r.room?.roomType?.name ?? "Room"} {r.room?.label ? `· Room ${r.room.label}` : ""}
+                        </div>
+                        <span className="text-[10px] uppercase tracking-wide text-subtle">{r.status}</span>
+                      </div>
+                      <div className="mt-0.5 text-xs text-subtle">
+                        {new Date(r.checkIn).toLocaleDateString()} → {new Date(r.checkOut).toLocaleDateString()}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
