@@ -57,8 +57,41 @@ registerTransitionRoute("/rooms/:id/submit-for-inspection", submitForInspection)
 registerTransitionRoute("/rooms/:id/pass-inspection", passInspection);
 registerTransitionRoute("/rooms/:id/fail-inspection", failInspection);
 registerTransitionRoute("/rooms/:id/flag-out-of-service", flagOutOfService);
-registerTransitionRoute("/rooms/:id/flag-out-of-order", flagOutOfOrder);
 registerTransitionRoute("/rooms/:id/mark-back-in-service", markBackInService);
+
+const flagOutOfOrderSchema = z.object({ reason: z.string().min(1) });
+
+// Its own route, not the generic registerTransitionRoute — flagging a
+// room OUT_OF_ORDER always requires a reason and always opens a real
+// maintenance task from it (see roomStatusService.ts), unlike every
+// other plain status transition above.
+router.patch(
+  "/rooms/:id/flag-out-of-order",
+  requireAuth,
+  requirePermission("housekeeping"),
+  asyncHandler(async (req, res) => {
+    const parsed = flagOutOfOrderSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const reportedByStaffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
+      const room = await flagOutOfOrder(req.auth!.tenantId, req.params.id, parsed.data.reason, reportedByStaffId, req.propertyContext?.propertyId);
+      res.json(room);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Room not found" });
+        return;
+      }
+      if (error instanceof InvalidRoomStatusTransitionError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
 
 // Phase 2 (staff-linking pattern extension, 2026-08-31) — staffId, not
 // userId, so a housekeeper with no login account can be assigned.

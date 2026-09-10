@@ -114,7 +114,15 @@ function HousekeepingPage() {
   const doPassInspection = useMutation({ mutationFn: passInspection, onSuccess: invalidate, onError });
   const doFailInspection = useMutation({ mutationFn: failInspection, onSuccess: invalidate, onError });
   const doFlagOutOfService = useMutation({ mutationFn: flagOutOfService, onSuccess: invalidate, onError });
-  const doFlagOutOfOrder = useMutation({ mutationFn: flagOutOfOrder, onSuccess: invalidate, onError });
+  const doFlagOutOfOrder = useMutation({
+    mutationFn: ({ roomId, reason }: { roomId: string; reason: string }) => flagOutOfOrder(roomId, reason),
+    onSuccess: () => {
+      toast.success("Room flagged out of order — a maintenance task was opened for it");
+      invalidate();
+    },
+    onError,
+  });
+  const [flaggingRoom, setFlaggingRoom] = useState<Room | null>(null);
   const doMarkBackInService = useMutation({ mutationFn: markBackInService, onSuccess: invalidate, onError });
   const doAssign = useMutation({
     mutationFn: ({ roomId, staffId }: { roomId: string; staffId: string | null }) => assignRoom(roomId, staffId),
@@ -244,7 +252,7 @@ function HousekeepingPage() {
                               <button onClick={() => doFlagOutOfService.mutate(r.id)} className="btn-ghost text-[11px] px-2 py-1">
                                 Flag OOS
                               </button>
-                              <button onClick={() => doFlagOutOfOrder.mutate(r.id)} className="btn-ghost text-[11px] px-2 py-1">
+                              <button onClick={() => setFlaggingRoom(r)} className="btn-ghost text-[11px] px-2 py-1">
                                 Flag OOO
                               </button>
                             </>
@@ -300,7 +308,58 @@ function HousekeepingPage() {
           </Panel>
         </div>
       )}
+      {flaggingRoom && (
+        <FlagOutOfOrderDialog
+          room={flaggingRoom}
+          onClose={() => setFlaggingRoom(null)}
+          onConfirm={(reason) => {
+            doFlagOutOfOrder.mutate({ roomId: flaggingRoom.id, reason });
+            setFlaggingRoom(null);
+          }}
+        />
+      )}
     </OpsShell>
+  );
+}
+
+function FlagOutOfOrderDialog({
+  room,
+  onClose,
+  onConfirm,
+}: {
+  room: Room;
+  onClose: () => void;
+  onConfirm: (reason: string) => void;
+}) {
+  const [reason, setReason] = useState("");
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="font-sans">Flag Room {room.label} out of order</DialogTitle>
+        </DialogHeader>
+        <p className="text-sm text-subtle -mt-2">
+          Unplanned and actually broken — a repair task is opened for this room automatically. What's wrong?
+        </p>
+        <div className="grid gap-4">
+          <textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="e.g. AC not working, water leak in bathroom"
+            rows={3}
+            className="border border-hairline bg-background px-3 py-2 text-sm"
+          />
+          <button
+            onClick={() => reason.trim() && onConfirm(reason.trim())}
+            disabled={!reason.trim()}
+            className="btn-primary justify-center disabled:opacity-50"
+          >
+            Flag out of order
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

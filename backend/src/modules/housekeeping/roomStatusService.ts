@@ -5,6 +5,7 @@ import { publishEvent } from "../../shared/events/outbox.js";
 import { logStaffActivity } from "../../shared/staffActivity/staffActivityLog.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { syncWorkAssignmentForEntity, closeWorkAssignmentsForEntity } from "../workAssignments/workAssignmentService.js";
+import { createMaintenanceTask } from "../maintenance/maintenanceService.js";
 
 async function runTransition(
   tx: Prisma.TransactionClient,
@@ -98,8 +99,20 @@ export const flagOutOfService = (tenantId: string, roomId: string, contextProper
 // Unplanned — a broken AC, a flood — as opposed to flagOutOfService's
 // planned unavailability (renovation). Both return to DIRTY, not READY,
 // once resolved: the room still needs a real cleaning pass first.
-export const flagOutOfOrder = (tenantId: string, roomId: string, contextPropertyId?: string) =>
-  transitionRoomStatus(tenantId, roomId, "OUT_OF_ORDER", undefined, contextPropertyId);
+//
+// The one real behavioral difference between the two flags: OUT_OF_ORDER
+// requires a reason and automatically opens a real MaintenanceTask for
+// the room, in the same transaction as the status change — something's
+// actually broken, so there's always a genuine repair to track. OOS has
+// no such requirement since it's a deliberate, already-understood
+// unavailability (a renovation, a seasonal closure), not a fault to fix.
+export async function flagOutOfOrder(tenantId: string, roomId: string, reason: string, reportedByStaffId?: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const updated = await runTransition(tx, tenantId, roomId, "OUT_OF_ORDER", contextPropertyId);
+    await createMaintenanceTask(tenantId, { propertyId: updated.propertyId, roomId, description: reason, reportedByStaffId }, tx);
+    return updated;
+  });
+}
 
 export const markBackInService = (tenantId: string, roomId: string, contextPropertyId?: string) =>
   transitionRoomStatus(tenantId, roomId, "DIRTY", undefined, contextPropertyId);

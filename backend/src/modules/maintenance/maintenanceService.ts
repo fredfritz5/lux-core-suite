@@ -44,7 +44,9 @@ export async function createMaintenanceTask(
     isRecurring?: boolean;
     recurAfterDays?: number;
   },
+  existingTx?: Prisma.TransactionClient,
 ) {
+  if (existingTx) return existingTx.maintenanceTask.create({ data: { tenantId, ...input } });
   return withTenant(tenantId, (tx) => tx.maintenanceTask.create({ data: { tenantId, ...input } }));
 }
 

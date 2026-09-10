@@ -9,7 +9,12 @@ export const submitForInspection = (roomId: string) => transition(roomId, "submi
 export const passInspection = (roomId: string) => transition(roomId, "pass-inspection");
 export const failInspection = (roomId: string) => transition(roomId, "fail-inspection");
 export const flagOutOfService = (roomId: string) => transition(roomId, "flag-out-of-service");
-export const flagOutOfOrder = (roomId: string) => transition(roomId, "flag-out-of-order");
+
+// Unlike every other plain transition above, this one always requires a
+// reason — see roomStatusService.ts for why (it opens a real maintenance
+// task from it).
+export const flagOutOfOrder = (roomId: string, reason: string) =>
+  api.patch<Room>(`/rooms/${roomId}/flag-out-of-order`, { reason });
 export const markBackInService = (roomId: string) => transition(roomId, "mark-back-in-service");
 
 // Phase 2 (staff-linking pattern extension, 2026-08-31) — staffId, not
