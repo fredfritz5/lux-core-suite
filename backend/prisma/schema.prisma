@@ -156,6 +156,9 @@ model Tenant {
   subscription                     Subscription?
   subscriptionEntitlements         SubscriptionEntitlement[]
   subscriptionEvents               SubscriptionEvent[]
+  supplierItems                    SupplierItem[]
+  purchaseOrderLines               PurchaseOrderLine[]
+  spaTreatmentConsumptions         SpaTreatmentConsumption[]
 
   @@map("tenants")
 }
@@ -493,6 +496,7 @@ model Staff {
   stockCountsCounted           StockCount[]
   inventoryTransfersRequested  InventoryTransfer[]    @relation("InventoryTransferRequestedBy")
   inventoryTransfersResponded  InventoryTransfer[]    @relation("InventoryTransferRespondedBy")
+  purchaseOrdersRequested      PurchaseOrder[]
 
   skills           StaffSkill[]
   certifications   StaffCertification[]
@@ -2046,15 +2050,21 @@ model MaintenanceTask {
   // Phase D3.1 â€” retargeted from User to Staff (see Staff model's comment).
   reportedByStaffId String?
   assignedToStaffId String?
+  // Phase D-inventory â€” nullable link to a piece of Equipment, so an AC
+  // unit or a treadmill's service history lives on the same task list
+  // rooms already use, instead of a separate untracked log.
+  equipmentId       String?
   createdAt         DateTime            @default(now())
 
-  tenant     Tenant   @relation(fields: [tenantId], references: [id])
-  property   Property @relation(fields: [propertyId], references: [id])
-  room       Room?    @relation(fields: [roomId], references: [id])
-  reportedBy Staff?   @relation("MaintenanceReporter", fields: [reportedByStaffId], references: [id])
-  assignedTo Staff?   @relation("MaintenanceAssignee", fields: [assignedToStaffId], references: [id])
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  property   Property   @relation(fields: [propertyId], references: [id])
+  room       Room?      @relation(fields: [roomId], references: [id])
+  reportedBy Staff?     @relation("MaintenanceReporter", fields: [reportedByStaffId], references: [id])
+  assignedTo Staff?     @relation("MaintenanceAssignee", fields: [assignedToStaffId], references: [id])
+  equipment  Equipment? @relation(fields: [equipmentId], references: [id])
 
   @@index([tenantId])
+  @@index([equipmentId])
   @@map("maintenance_tasks")
 }
 
@@ -2183,10 +2193,43 @@ model Supplier {
   purchaseOrders   PurchaseOrder[]
   inventoryItems   InventoryItem[]
   inventoryBatches InventoryBatch[]
+  supplierItems    SupplierItem[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
   @@map("suppliers")
+}
+
+// Phase D-inventory (business-unit inventory/supplier architecture,
+// 2026-09) — the real "multiple suppliers per item" relationship: which
+// suppliers carry a given InventoryItem, at what price/SKU/lead time,
+// and which one is preferred. InventoryItem.supplierId is kept as-is
+// (not dropped) and reinterpreted as a denormalized "preferred
+// supplier" pointer — every existing item with a supplierId gets a
+// matching isPreferred SupplierItem row via a one-time backfill (see
+// the migration), and createInventoryItem/updateInventoryItem keep the
+// two in sync going forward. This is what actually answers "who
+// supplies this," "what's the cheapest," "when did we last buy this."
+model SupplierItem {
+  id                String    @id @default(cuid())
+  tenantId          String
+  supplierId        String
+  inventoryItemId   String
+  supplierSku       String?
+  unitCost          Decimal?  @db.Decimal(10, 2)
+  leadTimeDays      Int?
+  isPreferred       Boolean   @default(false)
+  lastPurchasedAt   DateTime?
+  lastPurchasePrice Decimal?  @db.Decimal(10, 2)
+  createdAt         DateTime  @default(now())
+
+  tenant        Tenant        @relation(fields: [tenantId], references: [id])
+  supplier      Supplier      @relation(fields: [supplierId], references: [id])
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+
+  @@unique([supplierId, inventoryItemId])
+  @@index([tenantId, inventoryItemId])
+  @@map("supplier_items")
 }
 
 enum PurchaseOrderStatus {
@@ -2224,15 +2267,51 @@ model PurchaseOrder {
   // is visible only on the tenant-wide Finance/Suppliers rollup, not on
   // any one Business Unit's own page.
   businessUnitId  String?
+  // Phase D-inventory â€” who actually raised this PO. Nullable: every
+  // pre-existing PO predates staff attribution and stays null rather
+  // than being backfilled to a guess.
+  requestedByStaffId String?
+  // Phase D-inventory â€” set the moment markPaid creates the matching
+  // Expense row, so a PO's payment status and the finance ledger are
+  // never two disconnected claims about the same money.
+  expenseId          String?  @unique
   createdAt       DateTime            @default(now())
 
   tenant        Tenant         @relation(fields: [tenantId], references: [id])
   property      Property       @relation(fields: [propertyId], references: [id])
   supplier      Supplier       @relation(fields: [supplierId], references: [id])
   inventoryItem InventoryItem? @relation(fields: [inventoryItemId], references: [id])
+  requestedBy   Staff?         @relation(fields: [requestedByStaffId], references: [id])
+  expense       Expense?       @relation(fields: [expenseId], references: [id])
+  lines         PurchaseOrderLine[]
 
   @@index([tenantId])
   @@map("purchase_orders")
+}
+
+// Phase D-inventory â€” real multi-line POs. PurchaseOrder's own
+// inventoryItemId/quantity fields are kept as-is for backward
+// compatibility (every existing single-line PO keeps working
+// unchanged); a PO raised going forward can carry one or many lines
+// here instead. quantityReceived tracks partial receiving â€” a line
+// isn't all-or-nothing the way the legacy single-item shape was.
+model PurchaseOrderLine {
+  id                String   @id @default(cuid())
+  tenantId          String
+  purchaseOrderId   String
+  inventoryItemId   String
+  quantityOrdered   Decimal  @db.Decimal(10, 2)
+  quantityReceived  Decimal  @default(0) @db.Decimal(10, 2)
+  unitCost          Decimal  @db.Decimal(10, 2)
+  createdAt         DateTime @default(now())
+
+  tenant        Tenant        @relation(fields: [tenantId], references: [id])
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id])
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+
+  @@index([tenantId])
+  @@index([purchaseOrderId])
+  @@map("purchase_order_lines")
 }
 
 // --- Inventory ---
@@ -2351,6 +2430,11 @@ model InventoryItem {
   // expired, first out) instead of only touching the denormalized
   // currentQuantity total.
   trackBatches     Boolean           @default(false)
+  // Phase D-inventory â€” per-unit cost at the base `unit` above, the
+  // input real COGS/wastage-cost reporting needs. Nullable: every
+  // pre-existing item predates cost tracking and stays null (treated as
+  // "unknown cost," not zero) until receiveStock/manual edit sets it.
+  unitCost         Decimal?          @db.Decimal(10, 2)
   createdAt        DateTime          @default(now())
 
   tenant                 Tenant                           @relation(fields: [tenantId], references: [id])
@@ -2364,7 +2448,10 @@ model InventoryItem {
   coffeeShopConsumptions CoffeeShopOrderItemConsumption[]
   spaRetailSales         SpaRetailSale[]
   gymRetailSales         GymRetailSale[]
+  spaTreatmentConsumptions SpaTreatmentConsumption[]
   purchaseOrders         PurchaseOrder[]
+  purchaseOrderLines     PurchaseOrderLine[]
+  supplierItems          SupplierItem[]
   stockCountLines        StockCountLine[]
   transfersAsSource      InventoryTransfer[]              @relation("InventoryTransferSourceItem")
   transfersAsDestination InventoryTransfer[]              @relation("InventoryTransferDestItem")
@@ -2444,6 +2531,12 @@ model InventoryMovement {
   // same migration this session already applied to Room/LostFoundItem;
   // recordedByUserId is left in place, deprecated, not dropped.
   recordedByStaffId String?
+  // Phase D-inventory â€” a copy of InventoryItem.unitCost at the moment
+  // this movement happened, so later cost edits never rewrite the
+  // historical value a past movement's COGS/wastage-cost figure was
+  // actually computed from. Null wherever unitCost itself was unknown
+  // at that time.
+  unitCostAtMovement Decimal?             @db.Decimal(10, 2)
   createdAt         DateTime              @default(now())
 
   tenant          Tenant          @relation(fields: [tenantId], references: [id])
@@ -2595,10 +2688,23 @@ model Equipment {
   purchaseCost   Decimal?        @db.Decimal(10, 2)
   status         EquipmentStatus @default(OPERATIONAL)
   notes          String?
+  // Phase D-inventory â€” warranty/preventive-maintenance scheduling, the
+  // same "nullable, unbackfilled" discipline as everywhere else in this
+  // migration: every pre-existing Equipment row simply has no schedule
+  // until someone sets one. nextMaintenanceDueAt is deliberately a
+  // plain settable field here (not auto-derived the way
+  // MaintenanceTask.nextDueAt is for recurring tasks), since Equipment
+  // itself has no "complete" action of its own to recompute it from.
+  warrantyExpiresAt      DateTime?
+  maintenanceIntervalDays Int?
+  nextMaintenanceDueAt    DateTime?
+  lastMaintenanceAt       DateTime?
   createdAt      DateTime        @default(now())
 
-  tenant   Tenant   @relation(fields: [tenantId], references: [id])
-  property Property @relation(fields: [propertyId], references: [id])
+  tenant           Tenant             @relation(fields: [tenantId], references: [id])
+  property         Property           @relation(fields: [propertyId], references: [id])
+  maintenanceTasks MaintenanceTask[]
+  gymEquipmentLinks GymEquipment[]
 
   @@index([tenantId, propertyId, businessUnitId])
   @@map("equipment")
@@ -2769,8 +2875,9 @@ model Expense {
   businessUnitId String?
   createdAt      DateTime        @default(now())
 
-  tenant   Tenant   @relation(fields: [tenantId], references: [id])
-  property Property @relation(fields: [propertyId], references: [id])
+  tenant        Tenant         @relation(fields: [tenantId], references: [id])
+  property      Property       @relation(fields: [propertyId], references: [id])
+  purchaseOrder PurchaseOrder?
 
   @@index([tenantId])
   @@map("expenses")
@@ -3539,11 +3646,42 @@ model SpaAppointment {
   voidedByStaff     Staff?            @relation("SpaAppointmentVoidedBy", fields: [voidedByStaffId], references: [id])
   accommodationRoom Room?             @relation(fields: [accommodationRoomId], references: [id])
   reservation       Reservation?      @relation(fields: [reservationId], references: [id])
+  consumptions      SpaTreatmentConsumption[]
 
   @@index([tenantId, propertyId])
   @@index([therapistId, startTime])
   @@index([roomId, startTime])
   @@map("spa_appointments")
+}
+
+// Phase D-inventory â€” Spa's own version of the
+// KitchenOrderItemConsumption/BarOrderItemConsumption pattern: real
+// per-appointment consumable draw-down (oils, wraps, disposables),
+// wired into spaAppointmentService.ts's completion transition. Spa
+// previously had zero recipe-style consumption at all â€” its only
+// existing inventory touchpoint was the unrelated SpaRetailSale
+// (retail product sold to a guest, not consumed during a treatment).
+// Recipe definitions reuse RecipeIngredient's existing itemType
+// convention (itemType = "SPA_TREATMENT", itemId = treatmentId) rather
+// than inventing a second polymorphic recipe shape.
+model SpaTreatmentConsumption {
+  id                String    @id @default(cuid())
+  tenantId          String
+  spaAppointmentId  String
+  inventoryItemId   String
+  inventoryItemName String
+  unit              String
+  quantity          Decimal   @db.Decimal(10, 3)
+  reversedAt        DateTime?
+  createdAt         DateTime  @default(now())
+
+  tenant         Tenant         @relation(fields: [tenantId], references: [id])
+  spaAppointment SpaAppointment @relation(fields: [spaAppointmentId], references: [id])
+  inventoryItem  InventoryItem  @relation(fields: [inventoryItemId], references: [id])
+
+  @@index([tenantId])
+  @@index([spaAppointmentId])
+  @@map("spa_treatment_consumptions")
 }
 
 // EPIC 1 gap-closure — a guest/customer buys a package once (e.g. "5x
@@ -3899,11 +4037,19 @@ model GymEquipment {
   quantity      Int      @default(1)
   isActive      Boolean  @default(true)
   displayOrder  Int      @default(0)
+  // Phase D-inventory â€” optional link into the tenant-wide Equipment
+  // asset register, so a treadmill can carry warranty/maintenance
+  // scheduling without touching this model's own floor-plan role
+  // (fitnessAreaId, displayOrder, isActive) at all. Nullable/
+  // unbackfilled: existing GymEquipment rows stay exactly as they are
+  // until someone explicitly links one to a real Equipment asset.
+  equipmentId   String?
   createdAt     DateTime @default(now())
 
   tenant      Tenant          @relation(fields: [tenantId], references: [id])
   property    Property        @relation(fields: [propertyId], references: [id])
   fitnessArea GymFitnessArea? @relation(fields: [fitnessAreaId], references: [id])
+  equipment   Equipment?      @relation(fields: [equipmentId], references: [id])
 
   @@index([tenantId, propertyId])
   @@map("gym_equipment")
