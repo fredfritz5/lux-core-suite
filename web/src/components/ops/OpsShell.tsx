@@ -316,16 +316,16 @@ function NavGroupBlock({ group, groupItems, path, isDark }: { group: NavGroup; g
           isDark
             ? "text-white/70 hover:bg-white/5"
             : isActiveInGroup
-              ? "text-foreground font-medium hover:bg-stone/60"
-              : "text-subtle hover:bg-stone/60 hover:text-foreground"
+              ? "text-sidebar-foreground font-medium hover:bg-white/5"
+              : "text-sidebar-foreground/70 hover:bg-white/5 hover:text-sidebar-foreground"
         }`}
       >
-        <span className={isActiveInGroup ? "text-primary" : ""}>{group.icon}</span>
+        <span className={isActiveInGroup && !isDark ? "text-sidebar-primary" : ""}>{group.icon}</span>
         <span className="flex-1 text-left">{group.label}</span>
         <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${expanded ? "" : "-rotate-90"}`} />
       </button>
       {expanded && (
-        <div className="ml-4 mt-1 space-y-1 border-l border-hairline pl-3">
+        <div className={`ml-4 mt-1 space-y-1 border-l pl-3 ${isDark ? "border-white/10" : "border-sidebar-border"}`}>
           {groupItems.map((it) => {
             const active = path === it.to;
             return (
@@ -336,13 +336,14 @@ function NavGroupBlock({ group, groupItems, path, isDark }: { group: NavGroup; g
                   active
                     ? isDark
                       ? "border-l-white bg-white/10 text-white"
-                      : "border-l-primary bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+                      : "border-l-sidebar-primary bg-sidebar-accent text-sidebar-accent-foreground font-medium"
                     : isDark
                       ? "border-l-transparent text-white/70 hover:bg-white/5"
-                      : "border-l-transparent text-subtle hover:bg-stone/60 hover:text-foreground"
+                      : "border-l-transparent text-sidebar-foreground/70 hover:bg-white/5 hover:text-sidebar-foreground"
                 }`}
               >
-                <span className={active ? "text-primary" : ""}>{it.icon}</span>
+                <span className={active && !isDark ? "text-sidebar-primary" : ""}>{it.icon}</span>
+
                 <span>{it.label}</span>
               </Link>
             );
