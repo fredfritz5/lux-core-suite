@@ -47,12 +47,12 @@ function GuestLoginPage() {
     <div className="min-h-screen grid lg:grid-cols-2">
       <div className="relative hidden lg:block">
         <img src={roomSuite} alt="" className="absolute inset-0 h-full w-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-br from-black/60 to-black/30" />
+        <div className="absolute inset-0 bg-gradient-to-br from-[#0E2A22]/85 via-[#0E2A22]/55 to-[#14503F]/45" />
         <div className="absolute inset-0 p-16 flex flex-col justify-between text-white">
-          <Link to="/" className="font-display text-2xl">Razzo <span className="text-primary">Stay</span></Link>
+          <Link to="/" className="font-display text-2xl tracking-wide">Razzo <span className="text-[#E2C182]">Stay</span></Link>
           <div className="max-w-md">
-            <div className="eyebrow !text-white/70">Guest Portal</div>
-            <h1 className="display-lg mt-4">Your stay, at a glance.</h1>
+            <div className="eyebrow !text-[#E2C182]">Guest Portal</div>
+            <h1 className="display-lg mt-4"><span className="block rule-brass w-20 mb-6" />Your stay, at a glance.</h1>
             <p className="mt-4 text-white/70 leading-relaxed">Upcoming reservations, invoices, and facility bookings, all in one place.</p>
           </div>
         </div>
@@ -78,25 +78,25 @@ function GuestLoginPage() {
               <p className="mt-3 text-subtle">Sign in to manage your reservations.</p>
 
               <form onSubmit={submit} className="mt-10 grid gap-6">
-                <label className="block border-b border-foreground/60 pb-2">
+                <label className="block border-b border-foreground/25 focus-within:border-primary transition-colors pb-2">
                   <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">Email</span>
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="mt-2 w-full bg-transparent outline-none font-display text-xl"
+                    className="mt-2 w-full bg-transparent outline-none text-lg tracking-normal"
                     placeholder="you@example.com"
                   />
                 </label>
-                <label className="block border-b border-foreground/60 pb-2">
+                <label className="block border-b border-foreground/25 focus-within:border-primary transition-colors pb-2">
                   <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">Password</span>
                   <input
                     type="password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="mt-2 w-full bg-transparent outline-none font-display text-xl"
+                    className="mt-2 w-full bg-transparent outline-none text-lg tracking-normal"
                     placeholder="••••••••"
                   />
                 </label>
