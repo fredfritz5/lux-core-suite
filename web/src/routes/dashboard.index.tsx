@@ -15,6 +15,9 @@ import { ChevronRight, ExternalLink, Loader2, RefreshCw, Sparkles, DoorOpen, Use
 import { OpsShell, StatCard, Panel } from "@/components/ops/OpsShell";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { DashboardSkeleton } from "@/components/shared/LoadingState";
+import { ErrorState } from "@/components/shared/ErrorState";
+import { Button } from "@/components/ui/button";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { getDashboardReport } from "@/lib/api/reports";
@@ -27,7 +30,15 @@ import type { RoomStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/")({
   head: () => ({
-    meta: [{ title: "Admin | Razzo Stay" }, { name: "robots", content: "noindex" }],
+    meta: [
+      { title: "Operations Dashboard | RAZZO RISTI" },
+      { name: "description", content: "Live hotel occupancy, arrivals, revenue, and room operations." },
+      { property: "og:title", content: "Operations Dashboard | RAZZO RISTI" },
+      { property: "og:description", content: "Live hotel occupancy, arrivals, revenue, and room operations." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
+    ],
   }),
   component: () => <AdminPage />,
 });
@@ -91,36 +102,40 @@ function AdminPage() {
     queryClient.invalidateQueries({ queryKey: ["rooms"] });
   };
 
+  if (!user) return null;
+
   return (
-    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={navItems} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Branch Admin · ${user.email}`} items={navItems} propertySwitcher>
       <PageHeader
         title={timeBasedGreeting()}
         subtitle={tenant.data ? `Here's what's happening across ${tenant.data.name}.` : undefined}
         actions={
-          <button onClick={handleRefresh} className="btn-ghost text-xs">
+          <Button onClick={handleRefresh} variant="outline" size="sm">
             <RefreshCw className="h-3.5 w-3.5" /> Refresh
-          </button>
+          </Button>
         }
       />
 
       {report.isLoading || reservations.isLoading || rooms.isLoading ? (
-        <div className="mt-16 grid h-64 place-items-center">
-          <Loader2 className="h-6 w-6 animate-spin text-subtle" />
+        <div className="mt-6"><DashboardSkeleton /></div>
+      ) : report.isError || reservations.isError || rooms.isError ? (
+        <div className="mt-6 rounded-lg border border-hairline bg-card">
+          <ErrorState title="Unable to load today’s operations" onRetry={handleRefresh} />
         </div>
       ) : (
         <>
-          <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Occupancy" value={`${report.data?.occupancy ?? 0}%`} tone="primary" />
             <StatCard label="ADR" value={currency(report.data?.adr ?? 0)} />
             <StatCard label="RevPAR" value={currency(report.data?.revpar ?? 0)} />
             <StatCard label="Today's revenue" value={currency(report.data?.revenueToday ?? 0, { compact: true })} tone="dark" />
           </div>
 
-          <div className="mt-8">
+          <div className="mt-5">
             <DailySummaryPanel propertyId={filterPropertyId} />
           </div>
 
-          <div className="mt-8 grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+          <div className="mt-5 grid gap-5 xl:grid-cols-[1.45fr_1fr]">
             <Panel title="Revenue · last 7 days">
               <div className="h-72 p-6">
                 {report.data && report.data.revenueByDay.length > 0 ? (
@@ -180,17 +195,17 @@ function AdminPage() {
             </Panel>
           </div>
 
-          <div className="mt-8">
+          <div className="mt-5">
             <Panel title="Room board">
               {(rooms.data ?? []).length === 0 ? (
                 <EmptyState icon={DoorOpen} title="No rooms set up yet" description="Add rooms under Branch → Facilities to see live room status here." />
               ) : (
-                <div className="p-6 grid grid-cols-6 md:grid-cols-8 gap-2">
-                  {(rooms.data ?? []).map((r) => (
+                <div className="grid grid-cols-4 gap-2 p-5 sm:grid-cols-6 md:grid-cols-8 xl:grid-cols-10">
+                  {[...(rooms.data ?? [])].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" })).map((r) => (
                     <div
                       key={r.id}
                       title={`${r.label} · ${r.status}`}
-                      className={`aspect-square grid place-items-center rounded-sm text-xs font-medium ${ROOM_TILE[r.status]}`}
+                      className={`aspect-square grid min-h-11 place-items-center rounded-md text-xs font-semibold ring-1 ring-inset ring-current/10 ${ROOM_TILE[r.status]}`}
                     >
                       {r.label}
                     </div>
@@ -200,7 +215,7 @@ function AdminPage() {
             </Panel>
           </div>
 
-          <div className="mt-8 flex flex-wrap gap-3 text-sm">
+           <div className="mt-5 flex flex-wrap gap-3 text-sm">
             <a
               href={
                 tenant.data
@@ -239,10 +254,10 @@ function DailySummaryPanel({ propertyId }: { propertyId?: string }) {
     <Panel
       title="Today, in brief"
       action={
-        <button onClick={() => generate.mutate()} disabled={generate.isPending} className="btn-ghost text-xs">
+        <Button onClick={() => generate.mutate()} disabled={generate.isPending} variant="ghost" size="sm">
           {generate.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
           {summary ? "Regenerate" : "Generate summary"}
-        </button>
+        </Button>
       }
     >
       <div className="p-6">

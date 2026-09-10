@@ -1,11 +1,12 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Fragment, useEffect, useRef, useState, type ReactNode, type UIEvent } from "react";
-import { ChevronDown, LogOut, Menu } from "lucide-react";
+import { Building2, ChevronDown, LogOut, Menu } from "lucide-react";
 import { NotificationBell } from "./NotificationBell";
 import { HeaderSearch } from "./HeaderSearch";
 import { PropertySwitcher } from "./PropertySwitcher";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
 
 export type BreadcrumbEntry = { label: string; to?: string };
 
@@ -48,7 +49,7 @@ function useRestoredNavScroll() {
 function useNavGroupExpanded(groupId: string, defaultExpanded: boolean) {
   const storageKey = NAV_GROUP_KEY_PREFIX + groupId;
   const [expanded, setExpanded] = useState(() => {
-    const saved = sessionStorage.getItem(storageKey);
+    const saved = typeof window === "undefined" ? null : sessionStorage.getItem(storageKey);
     return saved === null ? defaultExpanded : saved === "1";
   });
   const toggle = () => {
@@ -100,19 +101,25 @@ export function OpsShell({
   const navScroll = useRestoredNavScroll();
 
   const brandMark = (
-    <Link to="/" className="font-sans text-lg font-semibold tracking-tight">
+    <Link to="/" className="flex items-center gap-3" aria-label="RAZZO RISTI Hospitality home">
       {brand === "Hospitality" ? (
-        <>Razzo <span className="text-primary">Stay</span></>
+        <>
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground"><Building2 className="h-4 w-4" /></span>
+          <span className="min-w-0 leading-tight">
+            <span className="block font-display text-[15px] font-semibold text-foreground">RAZZO RISTI</span>
+            <span className="block text-[9px] font-semibold uppercase tracking-[0.14em] text-harbor">Hospitality · Lux Core</span>
+          </span>
+        </>
       ) : (
-        <>{brand}<span className="text-primary">.</span>Core</>
+        <span className="font-display text-lg font-semibold">{brand}<span className="text-primary">.</span>Core</span>
       )}
     </Link>
   );
 
   const signOutLink = onSignOut ? (
-    <button onClick={onSignOut} className="flex items-center gap-2 text-sm text-subtle hover:text-foreground">
+    <Button onClick={onSignOut} variant="ghost" className="w-full justify-start text-subtle">
       <LogOut className="h-4 w-4" /> Sign out
-    </button>
+    </Button>
   ) : (
     <Link to="/dashboard-login" className="flex items-center gap-2 text-sm text-subtle hover:text-foreground">
       <LogOut className="h-4 w-4" /> Sign out
@@ -121,7 +128,7 @@ export function OpsShell({
 
   return (
     <div className={`min-h-screen ${isDark ? "bg-ink text-white" : "bg-background text-foreground"}`}>
-      <div className="grid lg:grid-cols-[260px_1fr] min-h-screen">
+      <div className="grid min-h-screen lg:grid-cols-[268px_minmax(0,1fr)]">
         {/* lg:sticky + lg:h-screen keep the sidebar pinned to the viewport
             independent of how far the main content scrolls — every
             dashboard page renders its own OpsShell instance (see
@@ -133,11 +140,11 @@ export function OpsShell({
             isDark ? "border-white/10 bg-ink" : "border-sidebar-border bg-sidebar"
           }`}
         >
-          <div className="p-8">
+          <div className="border-b border-sidebar-border px-6 py-5">
             {brandMark}
-            <div className={`mt-1 text-[11px] tracking-[0.1em] uppercase ${isDark ? "text-white/50" : "text-subtle"}`}>{role}</div>
+            <div className={`mt-4 truncate rounded-md px-3 py-2 text-[11px] font-medium ${isDark ? "bg-white/5 text-white/60" : "bg-surface-secondary text-subtle"}`}>{role}</div>
           </div>
-          <nav ref={navScroll.ref} onScroll={navScroll.onScroll} className="px-4 flex-1 space-y-1 overflow-y-auto">
+          <nav ref={navScroll.ref} onScroll={navScroll.onScroll} className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
             <NavList items={items} path={path} isDark={isDark} />
           </nav>
           <div className={`p-6 border-t ${isDark ? "border-white/10" : "border-hairline"}`}>{signOutLink}</div>
@@ -145,7 +152,7 @@ export function OpsShell({
 
         <div className="flex flex-col min-w-0">
           <header
-            className={`h-16 flex items-center gap-4 px-6 lg:px-10 border-b ${
+            className={`sticky top-0 z-30 flex h-16 items-center gap-3 border-b px-4 sm:px-6 lg:px-8 ${
               isDark ? "border-white/10" : "border-hairline bg-card shadow-[var(--shadow-sm)]"
             }`}
           >
@@ -180,19 +187,19 @@ export function OpsShell({
                 <div className={`border-t p-6 ${isDark ? "border-white/10" : "border-hairline"}`}>{signOutLink}</div>
               </SheetContent>
             </Sheet>
-            {search && <HeaderSearch dark={isDark} />}
+            {search && <div className="min-w-0 flex-1"><HeaderSearch dark={isDark} /></div>}
             {!search && !propertySwitcher && <div className="flex-1" />}
             {propertySwitcher && (
-              <div className="flex-1 flex justify-end">
+              <div className="hidden flex-1 justify-end sm:flex">
                 <PropertySwitcher />
               </div>
             )}
             {notifications && <NotificationBell dark={isDark} />}
-            <div className={`h-9 w-9 grid place-items-center rounded-full text-sm ${isDark ? "bg-white/10" : "bg-primary-soft text-primary"} font-sans font-semibold`}>
+            <div className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm ring-1 ring-inset ${isDark ? "bg-white/10 text-white ring-white/10" : "bg-primary-soft text-primary ring-primary/10"} font-sans font-semibold`} title={role}>
               {role.trim().charAt(0).toUpperCase() || "A"}
             </div>
           </header>
-          <main className="p-6 lg:p-10 flex-1">
+          <main className="container-page flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             {breadcrumbs && breadcrumbs.length > 0 && (
               <Breadcrumb className="mb-4">
                 <BreadcrumbList>
@@ -234,7 +241,7 @@ function NavList({ items, path, isDark }: { items: Item[]; path: string; isDark:
       rendered.push(
         <div
           key={`section-${it.section}-${i}`}
-          className={`px-4 pb-1 text-[11px] tracking-[0.1em] uppercase ${i === 0 ? "" : "mt-4"} ${
+          className={`px-3 pb-1 text-[10px] font-semibold tracking-[0.12em] uppercase ${i === 0 ? "" : "mt-5"} ${
             isDark ? "text-white/40" : "text-text-muted"
           }`}
         >
@@ -265,7 +272,7 @@ function NavList({ items, path, isDark }: { items: Item[]; path: string; isDark:
       <Link
         key={it.label}
         to={it.to}
-        className={`flex items-center gap-3 pl-[14px] pr-4 py-2.5 border-l-2 rounded-sm text-sm transition-colors duration-150 ${
+        className={`flex min-h-10 items-center gap-3 rounded-md border-l-2 py-2 pl-3 pr-3 text-sm transition-colors duration-150 ${
           active
             ? isDark
               ? "border-l-white bg-white/10 text-white"
@@ -300,7 +307,7 @@ function NavGroupBlock({ group, groupItems, path, isDark }: { group: NavGroup; g
     <div>
       <button
         onClick={toggle}
-        className={`flex w-full items-center gap-3 px-4 py-2.5 rounded-sm text-sm transition-colors duration-150 ${
+        className={`flex min-h-10 w-full items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors duration-150 ${
           isDark
             ? "text-white/70 hover:bg-white/5"
             : isActiveInGroup
@@ -313,14 +320,14 @@ function NavGroupBlock({ group, groupItems, path, isDark }: { group: NavGroup; g
         <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${expanded ? "" : "-rotate-90"}`} />
       </button>
       {expanded && (
-        <div className="mt-1 space-y-1 border-l border-dashed border-current/10 pl-3 ml-4">
+        <div className="ml-4 mt-1 space-y-1 border-l border-hairline pl-3">
           {groupItems.map((it) => {
             const active = path === it.to;
             return (
               <Link
                 key={it.label}
                 to={it.to}
-                className={`flex items-center gap-3 pl-[10px] pr-3 py-2 border-l-2 rounded-sm text-sm transition-colors duration-150 ${
+                 className={`flex min-h-9 items-center gap-3 rounded-md border-l-2 py-2 pl-2.5 pr-3 text-sm transition-colors duration-150 ${
                   active
                     ? isDark
                       ? "border-l-white bg-white/10 text-white"
@@ -349,9 +356,9 @@ export function StatCard({ label, value, sub, tone = "default" }: { label: strin
   const accentBorder = tone === "primary" ? "border-l-2 border-l-primary" : tone === "dark" ? "border-l-2 border-l-ink" : "";
   const valueColor = tone === "primary" ? "text-primary" : tone === "dark" ? "text-ink" : "text-foreground";
   return (
-    <div className={`bg-card border border-hairline rounded-lg shadow-[var(--shadow-sm)] p-4 ${accentBorder}`}>
-      <div className="text-[11px] tracking-[0.1em] uppercase text-subtle">{label}</div>
-      <div className={`mt-1.5 font-sans text-2xl font-semibold tabular-nums ${valueColor}`}>{value}</div>
+    <div className={`min-h-28 rounded-lg border border-hairline bg-card p-4 shadow-[var(--shadow-sm)] ${accentBorder}`}>
+      <div className="text-[10px] font-semibold uppercase tracking-[0.1em] text-subtle">{label}</div>
+      <div className={`mt-2 font-display text-2xl font-semibold tabular-nums ${valueColor}`}>{value}</div>
       {sub && <div className="mt-1 text-xs text-text-muted">{sub}</div>}
     </div>
   );
@@ -359,9 +366,9 @@ export function StatCard({ label, value, sub, tone = "default" }: { label: strin
 
 export function Panel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="bg-card border border-hairline rounded-lg shadow-[var(--shadow-sm)] overflow-hidden">
-      <header className="flex items-center justify-between p-6 border-b border-hairline">
-        <h2 className="font-sans text-base font-semibold tracking-tight">{title}</h2>
+    <section className="overflow-hidden rounded-lg border border-hairline bg-card shadow-[var(--shadow-sm)]">
+      <header className="flex min-h-14 items-center justify-between border-b border-hairline px-5 py-3">
+        <h2 className="font-display text-base font-semibold">{title}</h2>
         {action}
       </header>
       <div>{children}</div>
