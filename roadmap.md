@@ -8,3 +8,4 @@
 - [ ] Phase 6: Forms, dialogs, tables, and system states migration
 - [ ] Phase 7: Guest portal polish
 - [ ] Phase 8: Responsive, accessibility, performance, and full route audit
+- [ ] Fix preview startup configuration and clear all build errors
