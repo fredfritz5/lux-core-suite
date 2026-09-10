@@ -144,13 +144,14 @@ export function OpsShell({
         >
           <div className="border-b border-sidebar-border px-6 py-5">
             {brandMark}
-            <div className={`mt-4 truncate rounded-md px-3 py-2 text-[11px] font-medium ${isDark ? "bg-white/5 text-white/60" : "bg-surface-secondary text-subtle"}`}>{role}</div>
+            <div className={`mt-4 truncate rounded-md px-3 py-2 text-[11px] font-medium uppercase tracking-[0.1em] ${isDark ? "bg-white/5 text-white/60" : "bg-white/5 text-sidebar-foreground/60"}`}>{role}</div>
           </div>
           <nav ref={navScroll.ref} onScroll={navScroll.onScroll} className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
             <NavList items={items} path={path} isDark={isDark} />
           </nav>
-          <div className={`p-6 border-t ${isDark ? "border-white/10" : "border-hairline"}`}>{signOutLink}</div>
+          <div className={`p-6 border-t ${isDark ? "border-white/10" : "border-sidebar-border"}`}>{signOutLink}</div>
         </aside>
+
 
         <div className="flex flex-col min-w-0">
           <header
