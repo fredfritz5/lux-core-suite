@@ -1,0 +1,15 @@
+{
+  "name": "razzo-risti-hospitality",
+  "private": true,
+  "packageManager": "bun@1.3.3",
+  "workspaces": [
+    "web"
+  ],
+  "scripts": {
+    "dev": "bun --cwd web run dev",
+    "build": "bun --cwd web run build",
+    "build:dev": "bun --cwd web run build:dev",
+    "lint": "bun --cwd web run lint",
+    "format": "bun --cwd web run format"
+  }
+}
