@@ -22,11 +22,23 @@ import {
   listInventoryMovementsForBusinessUnit,
   receiveStock,
   recordConsumption,
+  recordReturnToSupplier,
   recordWastage,
+  sweepExpiredBatches,
 } from "@/lib/api/inventory";
 import { listSuppliers, createPurchaseOrder } from "@/lib/api/suppliers";
 import { getMyPermissions } from "@/lib/api/permissions";
-import type { InventoryCategory, InventoryDepartment, InventoryItem, InventoryMovement } from "@/lib/api/types";
+import type { InventoryCategory, InventoryDepartment, InventoryItem, InventoryMovement, WastageType } from "@/lib/api/types";
+
+const WASTAGE_TYPE_LABELS: Record<WastageType, string> = {
+  WASTAGE: "General wastage",
+  DAMAGE: "Damage",
+  BREAKAGE: "Breakage",
+  SPOILAGE: "Spoilage",
+  COMPLIMENTARY_USE: "Complimentary use",
+  LOSS: "Loss",
+  THEFT: "Theft",
+};
 
 // EPIC1 gap-closure (user feedback, 2026-08-30) — "each business unit
 // needs its own inventory page, not just a feature filtered from a
@@ -118,8 +130,17 @@ export function BusinessUnitInventoryPanel({ businessUnitId, businessUnitLabel }
 
   const doReceive = useMutation({ mutationFn: ({ id, ...rest }: { id: string; quantity: number; note?: string }) => receiveStock(id, rest), onSuccess: invalidate, onError });
   const doConsume = useMutation({ mutationFn: ({ id, ...rest }: { id: string; quantity: number; department?: InventoryDepartment; note?: string }) => recordConsumption(id, rest), onSuccess: invalidate, onError });
-  const doWaste = useMutation({ mutationFn: ({ id, ...rest }: { id: string; quantity: number; note?: string }) => recordWastage(id, rest), onSuccess: invalidate, onError });
+  const doWaste = useMutation({ mutationFn: ({ id, ...rest }: { id: string; quantity: number; type?: WastageType; note?: string }) => recordWastage(id, rest), onSuccess: invalidate, onError });
+  const doReturnToSupplier = useMutation({ mutationFn: ({ id, ...rest }: { id: string; quantity: number; note?: string }) => recordReturnToSupplier(id, rest), onSuccess: invalidate, onError });
   const doAdjust = useMutation({ mutationFn: ({ id, ...rest }: { id: string; delta: number; note?: string }) => adjustStock(id, rest), onSuccess: invalidate, onError });
+  const doSweepExpired = useMutation({
+    mutationFn: () => sweepExpiredBatches(businessUnitId),
+    onSuccess: (swept) => {
+      invalidate();
+      toast.success(swept.length === 0 ? "No expired stock found." : `Swept ${swept.length} item${swept.length === 1 ? "" : "s"} of expired stock.`);
+    },
+    onError,
+  });
 
   const all = items.data ?? [];
   const lowStock = all.filter(isLowStock);
@@ -134,7 +155,16 @@ export function BusinessUnitInventoryPanel({ businessUnitId, businessUnitLabel }
       <div className="mt-8">
         <Panel
           title={`Stock · ${all.length}`}
-          action={canManage ? <NewItemDialog businessUnitId={businessUnitId} onCreated={invalidate} /> : undefined}
+          action={
+            canManage ? (
+              <div className="flex items-center gap-2">
+                <button onClick={() => doSweepExpired.mutate()} disabled={doSweepExpired.isPending} className="btn-ghost text-sm">
+                  {doSweepExpired.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Sweep expired"}
+                </button>
+                <NewItemDialog businessUnitId={businessUnitId} onCreated={invalidate} />
+              </div>
+            ) : undefined
+          }
         >
           {items.isLoading ? (
             <div className="grid h-48 place-items-center">
@@ -152,6 +182,7 @@ export function BusinessUnitInventoryPanel({ businessUnitId, businessUnitLabel }
                   onReceive={(input) => doReceive.mutate({ id: item.id, ...input })}
                   onConsume={(input) => doConsume.mutate({ id: item.id, ...input })}
                   onWaste={(input) => doWaste.mutate({ id: item.id, ...input })}
+                  onReturnToSupplier={(input) => doReturnToSupplier.mutate({ id: item.id, ...input })}
                   onAdjust={(input) => doAdjust.mutate({ id: item.id, ...input })}
                 />
               ))}
@@ -212,13 +243,15 @@ function ItemRow({
   onReceive,
   onConsume,
   onWaste,
+  onReturnToSupplier,
   onAdjust,
 }: {
   item: InventoryItem;
   canManage: boolean;
   onReceive: (input: { quantity: number; note?: string }) => void;
   onConsume: (input: { quantity: number; department?: InventoryDepartment; note?: string }) => void;
-  onWaste: (input: { quantity: number; note?: string }) => void;
+  onWaste: (input: { quantity: number; type?: WastageType; note?: string }) => void;
+  onReturnToSupplier: (input: { quantity: number; note?: string }) => void;
   onAdjust: (input: { delta: number; note?: string }) => void;
 }) {
   const low = isLowStock(item);
@@ -232,6 +265,7 @@ function ItemRow({
         </div>
         <div className="mt-0.5 text-[11px] text-subtle">
           {CATEGORY_LABELS[item.category]} · {item.supplier?.name ?? "No supplier set"}
+          {item.unitCost ? ` · ${Number(item.unitCost).toLocaleString()}/${item.unit}` : ""}
         </div>
       </div>
 
@@ -245,10 +279,11 @@ function ItemRow({
 
         <div className="flex flex-wrap items-center gap-1.5">
           <ConsumeDialog onConsume={onConsume} />
-          <QuantityDialog label="Log wastage" triggerClass="btn-ghost" onSubmit={onWaste} />
+          <WastageDialog onWaste={onWaste} />
           {canManage && (
             <>
               <QuantityDialog label="Receive stock" triggerClass="btn-primary" onSubmit={onReceive} />
+              {item.supplierId && <QuantityDialog label="Return to supplier" triggerClass="btn-ghost" onSubmit={onReturnToSupplier} />}
               <AdjustDialog onAdjust={onAdjust} />
               {low && <CreatePurchaseOrderDialog item={item} />}
             </>
@@ -256,6 +291,65 @@ function ItemRow({
         </div>
       </div>
     </div>
+  );
+}
+
+function WastageDialog({ onWaste }: { onWaste: (input: { quantity: number; type?: WastageType; note?: string }) => void }) {
+  const [open, setOpen] = useState(false);
+  const [quantity, setQuantity] = useState("");
+  const [type, setType] = useState<WastageType>("WASTAGE");
+  const [note, setNote] = useState("");
+
+  const submit = () => {
+    const n = Number(quantity);
+    if (!n || n <= 0) {
+      toast.error("Enter a quantity.");
+      return;
+    }
+    onWaste({ quantity: n, type, note: note.trim() || undefined });
+    setOpen(false);
+    setQuantity("");
+    setType("WASTAGE");
+    setNote("");
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger className="btn-ghost text-[11px] px-2 py-1">Log wastage</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="font-sans">Log wastage</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-4">
+          <div>
+            <Label>Quantity</Label>
+            <Input className="mt-1.5" type="number" min={0} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+          </div>
+          <div>
+            <Label>Cause</Label>
+            <Select value={type} onValueChange={(v) => setType(v as WastageType)}>
+              <SelectTrigger className="mt-1.5">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(WASTAGE_TYPE_LABELS) as WastageType[]).map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {WASTAGE_TYPE_LABELS[t]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Note (optional)</Label>
+            <Textarea className="mt-1.5" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+          </div>
+          <button onClick={submit} className="btn-primary mt-2 justify-center">
+            Log wastage
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
