@@ -280,13 +280,14 @@ function NavList({ items, path, isDark }: { items: Item[]; path: string; isDark:
           active
             ? isDark
               ? "border-l-white bg-white/10 text-white"
-              : "border-l-primary bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+              : "border-l-sidebar-primary bg-sidebar-accent text-sidebar-accent-foreground font-medium"
             : isDark
               ? "border-l-transparent text-white/70 hover:bg-white/5"
-              : "border-l-transparent text-subtle hover:bg-stone/60 hover:text-foreground"
+              : "border-l-transparent text-sidebar-foreground/70 hover:bg-white/5 hover:text-sidebar-foreground"
         }`}
       >
-        <span className={active ? "text-primary" : ""}>{it.icon}</span>
+        <span className={active && !isDark ? "text-sidebar-primary" : ""}>{it.icon}</span>
+
         <span>{it.label}</span>
       </Link>,
     );
