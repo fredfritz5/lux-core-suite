@@ -38,7 +38,7 @@ export function SiteHeader({ transparent = false }: { transparent?: boolean }) {
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-colors duration-500 ${
         solid
-          ? "bg-background/85 backdrop-blur-md border-b border-hairline"
+          ? "bg-background/90 backdrop-blur-md border-b border-hairline shadow-[0_1px_0_rgba(199,154,75,0.35)]"
           : "bg-transparent"
       }`}
     >
@@ -59,9 +59,9 @@ export function SiteHeader({ transparent = false }: { transparent?: boolean }) {
               key={n.href}
               to={n.href}
               className={`link-underline text-[13px] tracking-[0.12em] uppercase font-medium ${
-                solid ? "text-foreground/80 hover:text-foreground" : "text-white/90 hover:text-white"
+                solid ? "text-foreground/75 hover:text-primary" : "text-white/85 hover:text-[#E2C182]"
               }`}
-              activeProps={{ className: "text-primary" }}
+              activeProps={{ className: "!text-[#C79A4B]" }}
             >
               {n.label}
             </Link>

@@ -79,10 +79,11 @@ function Hero() {
       ) : (
         <img src={heroImage} alt="" className="absolute inset-0 h-full w-full object-cover ken-burns" fetchPriority="high" />
       )}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/25 to-black/70" />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#0E2A22]/55 via-[#0E2A22]/30 to-[#0E2A22]/85" />
       <div className="relative z-10 h-full container-page flex flex-col justify-end pb-40">
         <div className="max-w-3xl reveal">
-          <div className="eyebrow !text-white/80">{propertyName}</div>
+          <div className="eyebrow !text-[#E2C182]">{propertyName}</div>
+          <div className="mt-4 rule-brass w-20" />
           <h1 className="mt-6 display-xl text-white">
             {hero.data?.headline ?? (
               <>Where every stay <em className="italic font-light">unfolds</em> like a private ritual.</>

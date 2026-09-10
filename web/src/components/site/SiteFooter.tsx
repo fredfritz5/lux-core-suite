@@ -11,10 +11,11 @@ export function SiteFooter() {
 
   return (
     <footer className="bg-ink text-white">
+      <div className="h-px w-full" style={{ background: "var(--gradient-brass)" }} />
       <div className="container-page py-24">
         <div className="grid gap-16 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
-            <div className="font-display text-3xl">{propertyName}</div>
+            <div className="font-display text-3xl tracking-wide">{propertyName}</div>
             <p className="mt-6 max-w-sm text-white/60 leading-relaxed">
               {footer.data?.tagline ||
                 "Book directly with the property: real-time availability, instant confirmation, and settlement via M-Pesa, with no third-party booking fees."}
@@ -56,11 +57,11 @@ export function SiteFooter() {
 function FooterCol({ title, links }: { title: string; links: [string, string][] }) {
   return (
     <div>
-      <div className="eyebrow text-white/60 !text-white/60">{title}</div>
+      <div className="eyebrow !text-[#E2C182]">{title}</div>
       <ul className="mt-6 space-y-3">
         {links.map(([label, to]) => (
           <li key={label}>
-            <Link to={to} className="text-white/80 hover:text-white transition text-[15px]">
+            <Link to={to} className="text-white/75 hover:text-[#E2C182] transition text-[15px]">
               {label}
             </Link>
           </li>

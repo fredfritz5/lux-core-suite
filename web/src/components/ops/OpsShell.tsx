@@ -279,7 +279,7 @@ function NavList({ items, path, isDark }: { items: Item[]; path: string; isDark:
         className={`flex min-h-10 items-center gap-3 rounded-md border-l-2 py-2 pl-3 pr-3 text-sm transition-colors duration-150 ${
           active
             ? isDark
-              ? "border-l-white bg-white/10 text-white"
+              ? "border-l-[#C79A4B] bg-[#C79A4B]/15 text-[#F4E9D3]"
               : "border-l-sidebar-primary bg-sidebar-accent text-sidebar-accent-foreground font-medium"
             : isDark
               ? "border-l-transparent text-white/70 hover:bg-white/5"
@@ -335,7 +335,7 @@ function NavGroupBlock({ group, groupItems, path, isDark }: { group: NavGroup; g
                  className={`flex min-h-9 items-center gap-3 rounded-md border-l-2 py-2 pl-2.5 pr-3 text-sm transition-colors duration-150 ${
                   active
                     ? isDark
-                      ? "border-l-white bg-white/10 text-white"
+                      ? "border-l-[#C79A4B] bg-[#C79A4B]/15 text-[#F4E9D3]"
                       : "border-l-sidebar-primary bg-sidebar-accent text-sidebar-accent-foreground font-medium"
                     : isDark
                       ? "border-l-transparent text-white/70 hover:bg-white/5"
