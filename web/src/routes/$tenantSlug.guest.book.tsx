@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Circle, Loader2 } from "lucide-react";
@@ -33,12 +33,10 @@ const steps = ["Dates", "Room", "Guest details", "Payment", "Confirmation"];
 function BookPage() {
   const { tenantSlug } = Route.useParams();
   const checkoutHref: string = `/${tenantSlug}/guest/checkout`;
-  const roomsHref: string = `/${tenantSlug}/guest/rooms`;
   const search = Route.useSearch();
   const [checkIn] = useState(search.checkIn);
   const [checkOut] = useState(search.checkOut);
   const roomTypes = useQuery({ queryKey: ["public", "room-types"], queryFn: () => listPublicRoomTypes() });
-  const dateSearch = useMemo(() => ({ checkIn, checkOut }), [checkIn, checkOut]);
 
   return (
     <SiteShell>
@@ -94,12 +92,6 @@ function BookPage() {
             ))}
           </div>
         )}
-
-        <div className="mt-16 text-center">
-          <Link to={roomsHref} search={dateSearch} className="text-primary text-sm tracking-[0.14em] uppercase link-underline">
-            View all rooms
-          </Link>
-        </div>
       </div>
     </SiteShell>
   );

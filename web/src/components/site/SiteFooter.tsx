@@ -13,7 +13,7 @@ export function SiteFooter() {
     <footer className="bg-ink text-white">
       <div className="h-px w-full" style={{ background: "var(--gradient-brass)" }} />
       <div className="container-page py-24">
-        <div className="grid gap-16 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+        <div className="grid gap-16 lg:grid-cols-[1.4fr_1fr_1fr]">
           <div>
             <div className="font-display text-3xl tracking-wide">{propertyName}</div>
             <p className="mt-6 max-w-sm text-white/60 leading-relaxed">
@@ -29,20 +29,14 @@ export function SiteFooter() {
           </div>
 
           <FooterCol title="Stay" links={[
-            ["Rooms & Suites", guest("/rooms")],
             ["Book Now", guest("/book")],
-            ["Experiences", guest("/experiences")],
             ["Group Bookings", guest("/contact")],
-          ]}/>
-          <FooterCol title="Experience" links={[
-            ["Dining", guest("/dining")],
-            ["Spa", guest("/spa")],
-            ["Facilities", guest("/facilities")],
+            ["Guest Portal", "/account"],
           ]}/>
           <FooterCol title="Info" links={[
             ["Policies", guest("/policies")],
             ["FAQ", guest("/faq")],
-            ["Guest Portal", "/account"],
+            ["Contact", guest("/contact")],
           ]}/>
         </div>
 

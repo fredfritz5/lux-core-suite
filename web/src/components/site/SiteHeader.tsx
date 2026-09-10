@@ -6,13 +6,15 @@ import { usePropertyName } from "@/hooks/use-property-name";
 // Relative to the current tenant's /{tenantSlug}/guest zone — prefixed with
 // the real slug at render time, since every guest page shares this one
 // header regardless of which tenant's site it's rendering.
+//
+// 2026-09 — pared down to just booking and support. The browse/marketing
+// pages this nav used to link to (Rooms, Dining, Spa, Facilities,
+// Experiences, Gallery) were removed: the guest site's job is booking a
+// stay and, once checked in, the real self-service portal — not a
+// property brochure. See account.* for the actual post-booking portal.
 const nav = [
-  { label: "Rooms", to: "/rooms" },
-  { label: "Dining", to: "/dining" },
-  { label: "Spa", to: "/spa" },
-  { label: "Facilities", to: "/facilities" },
-  { label: "Experiences", to: "/experiences" },
-  { label: "Gallery", to: "/gallery" },
+  { label: "Reserve", to: "/book" },
+  { label: "FAQ", to: "/faq" },
   { label: "Contact", to: "/contact" },
 ] as const;
 

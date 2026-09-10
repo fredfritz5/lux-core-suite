@@ -8,17 +8,12 @@ import heroLobby from "@/assets/hero-lobby.jpg";
 import roomSuite from "@/assets/room-suite.jpg";
 import roomDeluxe from "@/assets/room-deluxe.jpg";
 import roomPresidential from "@/assets/room-presidential.jpg";
-import dining from "@/assets/dining.jpg";
-import spa from "@/assets/spa.jpg";
-import pool from "@/assets/facility-pool.jpg";
-import wedding from "@/assets/experience-wedding.jpg";
 
 import { SiteShell } from "@/components/site/SiteShell";
 import { BookingWidget } from "@/components/site/BookingWidget";
 import { SectionHeading } from "@/components/site/SectionHeading";
 import {
   getPublicHero,
-  listPublicFacilities,
   listPublicMedia,
   listPublicProperties,
   listPublicRoomTypes,
@@ -26,7 +21,7 @@ import {
   sendContactMessage,
 } from "@/lib/api/public";
 import { currency } from "@/lib/format";
-import type { Facility, FacilityType, RoomType } from "@/lib/api/types";
+import type { RoomType } from "@/lib/api/types";
 
 export const Route = createFileRoute("/$tenantSlug/guest/")({
   head: () => ({
@@ -34,7 +29,7 @@ export const Route = createFileRoute("/$tenantSlug/guest/")({
       { title: "Razzo Stay | Book Direct" },
       { name: "description", content: "Real-time availability, direct booking, and considered service." },
       { property: "og:title", content: "Razzo Stay | Book Direct" },
-      { property: "og:description", content: "One platform for reservations, dining, spa, and experiences." },
+      { property: "og:description", content: "Book directly, with real-time availability and instant confirmation." },
     ],
   }),
   component: HomePage,
@@ -47,7 +42,6 @@ function HomePage() {
       <BookingBar />
       <Intro />
       <FeaturedRooms />
-      <Facilities />
       <Newsletter />
     </SiteShell>
   );
@@ -58,7 +52,6 @@ function HomePage() {
 function Hero() {
   const { tenantSlug } = Route.useParams();
   const bookHref: string = `/${tenantSlug}/guest/book`;
-  const roomsHref: string = `/${tenantSlug}/guest/rooms`;
   const properties = useQuery({ queryKey: ["public", "properties"], queryFn: listPublicProperties });
   const propertyName = properties.data?.[0]?.name ?? "Razzo Stay";
   const hero = useQuery({ queryKey: ["public-cms", "hero"], queryFn: getPublicHero });
@@ -95,7 +88,6 @@ function Hero() {
           </p>
           <div className="mt-10 flex flex-wrap gap-4">
             <Link to={bookHref} className="btn-primary">Reserve a stay</Link>
-            <Link to={roomsHref} className="btn-inverse">Explore rooms <ArrowRight className="h-4 w-4" /></Link>
           </div>
         </div>
       </div>
@@ -119,8 +111,6 @@ function BookingBar() {
 /* --------------------------------- INTRO ---------------------------------- */
 
 function Intro() {
-  const { tenantSlug } = Route.useParams();
-  const experiencesHref: string = `/${tenantSlug}/guest/experiences`;
   return (
     <section className="container-page py-32">
       <div className="grid gap-16 lg:grid-cols-[1fr_1.4fr] items-end">
@@ -135,16 +125,10 @@ function Intro() {
             Razzo Stay is a direct-booking platform: real-time availability, no third-party
             commission, and a team that actually runs the property, not a marketplace listing.
           </p>
-          <Link to={experiencesHref} className="mt-8 inline-flex items-center gap-3 text-primary text-sm tracking-[0.14em] uppercase link-underline">
-            What's on the property <ArrowUpRight />
-          </Link>
         </div>
       </div>
     </section>
   );
-}
-function ArrowUpRight() {
-  return <ArrowRight className="h-4 w-4" />;
 }
 
 /* ----------------------------- FEATURED ROOMS ----------------------------- */
@@ -157,7 +141,7 @@ const ROOM_IMAGES = [roomDeluxe, roomSuite, roomPresidential];
 
 function FeaturedRooms() {
   const { tenantSlug } = Route.useParams();
-  const roomsHref: string = `/${tenantSlug}/guest/rooms`;
+  const bookHref: string = `/${tenantSlug}/guest/book`;
   const roomTypes = useQuery({ queryKey: ["public", "room-types"], queryFn: () => listPublicRoomTypes() });
   const rooms = (roomTypes.data ?? []).slice(0, 3);
 
@@ -166,8 +150,8 @@ function FeaturedRooms() {
       <div className="container-page py-32">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <SectionHeading eyebrow="Rooms & Suites" title="Rest, unhurried." />
-          <Link to={roomsHref} className="text-primary text-sm tracking-[0.14em] uppercase link-underline inline-flex items-center gap-2">
-            All accommodations <ArrowRight className="h-4 w-4" />
+          <Link to={bookHref} className="text-primary text-sm tracking-[0.14em] uppercase link-underline inline-flex items-center gap-2">
+            Check availability <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 
@@ -183,7 +167,7 @@ function FeaturedRooms() {
               <FeaturedRoomCard
                 key={r.id}
                 room={r}
-                roomsHref={roomsHref}
+                bookHref={bookHref}
                 eager={i === 0}
                 fallbackImage={ROOM_IMAGES[i % ROOM_IMAGES.length]}
               />
@@ -195,18 +179,17 @@ function FeaturedRooms() {
   );
 }
 
-// Real per-room-type photo when one's been uploaded (same source
-// guest.rooms.tsx reads from — a room type's own photos, managed from
-// the dashboard's Rooms page), falling back to the rotating placeholder
-// only when nothing's actually been uploaded yet for this room type.
+// Real per-room-type photo when one's been uploaded (managed from the
+// dashboard's Rooms page), falling back to the rotating placeholder only
+// when nothing's actually been uploaded yet for this room type.
 function FeaturedRoomCard({
   room,
-  roomsHref,
+  bookHref,
   eager,
   fallbackImage,
 }: {
   room: RoomType;
-  roomsHref: string;
+  bookHref: string;
   eager: boolean;
   fallbackImage: string;
 }) {
@@ -235,72 +218,10 @@ function FeaturedRoomCard({
           <span className="text-foreground font-medium">{currency(room.basePrice)}</span>
         </div>
       </div>
-      <Link to={roomsHref} className="mt-5 inline-flex items-center gap-2 text-sm tracking-[0.14em] uppercase text-foreground link-underline">
-        View room <ArrowRight className="h-4 w-4" />
+      <Link to={bookHref} className="mt-5 inline-flex items-center gap-2 text-sm tracking-[0.14em] uppercase text-foreground link-underline">
+        Reserve <ArrowRight className="h-4 w-4" />
       </Link>
     </article>
-  );
-}
-
-/* -------------------------------- FACILITIES ------------------------------ */
-
-const FACILITY_IMAGES: Record<FacilityType, string> = {
-  POOL: pool,
-  SPA: spa,
-  RESTAURANT_TABLE: dining,
-  EVENT_SPACE: wedding,
-  CONFERENCE_ROOM: heroLobby,
-  GYM: heroLobby,
-  OTHER: heroLobby,
-};
-
-const FACILITY_LABELS: Record<FacilityType, string> = {
-  EVENT_SPACE: "Event space",
-  CONFERENCE_ROOM: "Conference room",
-  POOL: "Pool",
-  GYM: "Gym",
-  SPA: "Spa",
-  RESTAURANT_TABLE: "Dining",
-  OTHER: "Facility",
-};
-
-function Facilities() {
-  const { tenantSlug } = Route.useParams();
-  const facilitiesHref: string = `/${tenantSlug}/guest/facilities`;
-  const facilities = useQuery({ queryKey: ["public", "facilities"], queryFn: () => listPublicFacilities() });
-  const items = facilities.data ?? [];
-
-  if (!facilities.isLoading && items.length === 0) return null;
-
-  return (
-    <section className="container-page py-32">
-      <div className="flex flex-wrap items-end justify-between gap-6">
-        <SectionHeading eyebrow="Facilities" title="Every amenity, quietly considered." />
-        <Link to={facilitiesHref} className="text-primary text-sm tracking-[0.14em] uppercase link-underline inline-flex items-center gap-2">
-          All facilities <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
-      {facilities.isLoading ? (
-        <div className="mt-16 grid h-40 place-items-center">
-          <Loader2 className="h-6 w-6 animate-spin text-subtle" />
-        </div>
-      ) : (
-        <div className="mt-16 grid gap-8 md:grid-cols-3">
-          {items.slice(0, 3).map((f: Facility) => (
-            <div key={f.id} className="bg-card border border-hairline hover:shadow-[var(--shadow-lift)] transition-shadow duration-500">
-              <div className="relative aspect-[4/3] overflow-hidden">
-                <img src={FACILITY_IMAGES[f.type]} alt={f.name} loading="lazy" className="h-full w-full object-cover" />
-              </div>
-              <div className="p-8">
-                <div className="eyebrow">{FACILITY_LABELS[f.type]}</div>
-                <h3 className="font-display text-2xl mt-2">{f.name}</h3>
-                {f.description && <p className="mt-3 text-subtle">{f.description}</p>}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
   );
 }
 

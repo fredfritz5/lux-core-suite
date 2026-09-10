@@ -18,7 +18,10 @@ export function BookingWidget({ floating = false }: { floating?: boolean }) {
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        navigate({ to: `/${tenantSlug}/guest/rooms`, search: { checkIn, checkOut } });
+        // book.tsx has its own real room-type picker for these dates
+        // (availability grid, prices, "Select") — no separate rooms-
+        // browse page needed as a detour before it.
+        navigate({ to: `/${tenantSlug}/guest/book`, search: { checkIn, checkOut } });
       }}
       className={`bg-card border border-hairline shadow-[var(--shadow-lift)] rounded-sm ${
         floating ? "backdrop-blur-md bg-white/95" : ""
