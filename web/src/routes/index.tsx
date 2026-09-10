@@ -27,6 +27,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { SectionHeading } from "@/components/site/SectionHeading";
+import heroLobby from "@/assets/brand-hero-lobby.jpg";
+import brandDining from "@/assets/brand-dining.jpg";
+import brandSuite from "@/assets/brand-suite.jpg";
+import brandSpa from "@/assets/brand-spa.jpg";
+
 
 export const Route = createFileRoute("/")({
   head: () => ({
