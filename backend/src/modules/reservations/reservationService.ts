@@ -210,7 +210,27 @@ async function transitionReservation(
       data.keyReturnedAt = new Date();
     }
 
-    const updated = await tx.reservation.update({ where: { id: reservationId }, data });
+    let updated;
+    try {
+      updated = await tx.reservation.update({ where: { id: reservationId }, data });
+    } catch (error) {
+      // Only CANCELLED → CONFIRMED (a restore) can actually hit this —
+      // every other transition either doesn't touch status in a way the
+      // exclusion constraint watches, or moves further along a path that
+      // was already validated when the reservation was first created.
+      // Restoring re-enters the room/date range the constraint guards,
+      // and another guest may have legitimately booked it since this one
+      // was cancelled — same room-not-available error createReservation
+      // throws for a brand-new conflicting booking.
+      if (
+        to === "CONFIRMED" &&
+        error instanceof Prisma.PrismaClientUnknownRequestError &&
+        error.message.includes(EXCLUSION_VIOLATION_SQLSTATE)
+      ) {
+        throw new RoomNotAvailableError(reservation.room.label);
+      }
+      throw error;
+    }
 
     if (to === "CHECKED_IN") {
       // Synchronous, in the same transaction as the reservation itself —
@@ -297,6 +317,12 @@ export const cancelReservation = (tenantId: string, reservationId: string, conte
 
 export const markNoShow = (tenantId: string, reservationId: string, contextPropertyId?: string) =>
   transitionReservation(tenantId, reservationId, "NO_SHOW", { contextPropertyId });
+
+// A cancellation made by mistake, restored back to CONFIRMED. Not
+// exposed for NO_SHOW — that's a distinct real-world outcome (the guest
+// genuinely didn't show), not a mistake to undo the same way.
+export const restoreReservation = (tenantId: string, reservationId: string, contextPropertyId?: string) =>
+  transitionReservation(tenantId, reservationId, "CONFIRMED", { contextPropertyId });
 
 interface RegistrationInput {
   // Both optional — not every guest carries an ID, and check-in must

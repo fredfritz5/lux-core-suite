@@ -2,6 +2,7 @@ import { LostFoundCategory, LostFoundStatus, Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertValidLostFoundTransition } from "./lostFoundStateMachine.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
+import { publishEvent } from "../../shared/events/outbox.js";
 
 export async function listLostFoundItems(
   tenantId: string,
@@ -37,7 +38,31 @@ export async function createLostFoundItem(
     reportedByStaffId?: string;
   },
 ) {
-  return withTenant(tenantId, (tx) => tx.lostFoundItem.create({ data: { tenantId, ...input } }));
+  return withTenant(tenantId, async (tx) => {
+    const item = await tx.lostFoundItem.create({ data: { tenantId, ...input } });
+
+    // A found item is only relevant to guests actually staying at this
+    // branch right now — not every guest who's ever stayed. Their contact
+    // info travels in the event payload itself rather than the subscriber
+    // re-querying, since the subscriber has no tenant/transaction context
+    // of its own (see notificationEventSubscriber.ts).
+    const inHouseGuests = await tx.reservation.findMany({
+      where: { propertyId: input.propertyId, status: "CHECKED_IN" },
+      select: { guest: { select: { id: true, name: true, email: true, phone: true } } },
+      distinct: ["guestId"],
+    });
+
+    await publishEvent(tx, tenantId, "lostfound.item_found", {
+      itemId: item.id,
+      propertyId: input.propertyId,
+      description: input.description,
+      category: input.category ?? null,
+      foundLocation: input.foundLocation ?? null,
+      guests: inHouseGuests.map((r) => r.guest),
+    });
+
+    return item;
+  });
 }
 
 async function runTransition(

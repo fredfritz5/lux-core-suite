@@ -34,6 +34,7 @@ import {
   deactivateGuestPortal,
   listReservations,
   markNoShow,
+  restoreReservation,
   type ActivateGuestPortalResult,
 } from "@/lib/api/reservations";
 import { listProperties, listRooms } from "@/lib/api/tenants";
@@ -112,6 +113,14 @@ function ReservationsPage() {
   const checkOut = useMutation({ mutationFn: checkOutReservation, onSuccess: invalidate, onError });
   const cancel = useMutation({ mutationFn: cancelReservation, onSuccess: invalidate, onError });
   const noShow = useMutation({ mutationFn: markNoShow, onSuccess: invalidate, onError });
+  const restore = useMutation({
+    mutationFn: restoreReservation,
+    onSuccess: () => {
+      toast.success("Reservation restored");
+      invalidate();
+    },
+    onError,
+  });
   const activatePortal = useMutation({
     mutationFn: activateGuestPortal,
     onSuccess: (result) => {
@@ -267,6 +276,11 @@ function ReservationsPage() {
                                   )}
                                   <DropdownMenuItem onClick={() => checkOut.mutate(r.id)}>Check out</DropdownMenuItem>
                                 </>
+                              )}
+                              {r.status === "CANCELLED" && (
+                                <DropdownMenuItem onClick={() => restore.mutate(r.id)}>
+                                  Restore (cancelled by mistake)
+                                </DropdownMenuItem>
                               )}
                             </DropdownMenuContent>
                           </DropdownMenu>

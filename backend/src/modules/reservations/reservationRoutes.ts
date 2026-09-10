@@ -10,6 +10,7 @@ import {
   checkOutReservation,
   cancelReservation,
   markNoShow,
+  restoreReservation,
   completeRegistration,
 } from "./reservationService.js";
 import { getReservationFolio } from "./folioService.js";
@@ -432,6 +433,37 @@ router.patch(
         return;
       }
       if (error instanceof InvalidStatusTransitionError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+// A cancellation made by mistake, restored back to CONFIRMED. Can fail
+// with the same 409 a brand-new booking would if another guest has since
+// taken the room for overlapping dates — restoring re-enters the same
+// room/date range the exclusion constraint guards.
+router.patch(
+  "/reservations/:id/restore",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("reservations"),
+  asyncHandler(async (req, res) => {
+    try {
+      const reservation = await restoreReservation(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
+      res.json(reservation);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Reservation not found" });
+        return;
+      }
+      if (error instanceof InvalidStatusTransitionError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      if (error instanceof RoomNotAvailableError || error instanceof RoomLockError) {
         res.status(409).json({ error: error.message });
         return;
       }

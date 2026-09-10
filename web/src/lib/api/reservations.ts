@@ -82,3 +82,7 @@ export function cancelReservation(id: string) {
 export function markNoShow(id: string) {
   return api.patch<Reservation>(`/reservations/${id}/no-show`);
 }
+
+export function restoreReservation(id: string) {
+  return api.patch<Reservation>(`/reservations/${id}/restore`);
+}

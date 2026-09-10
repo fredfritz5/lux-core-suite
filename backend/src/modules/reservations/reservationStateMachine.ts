@@ -11,7 +11,13 @@ const VALID_TRANSITIONS: Record<ReservationStatus, ReservationStatus[]> = {
   CHECKING_IN: ["CHECKED_IN", "CANCELLED"],
   CHECKED_IN: ["CHECKED_OUT"],
   CHECKED_OUT: [],
-  CANCELLED: [],
+  // A cancellation made by mistake can be restored — back to CONFIRMED,
+  // not straight to CHECKED_IN/CHECKED_OUT, since a restored reservation
+  // re-enters the ordinary flow from the top. This re-triggers the same
+  // room/date exclusion-constraint check createReservation relies on
+  // (see restoreReservation in reservationService.ts) — another guest
+  // may have legitimately taken the room in the meantime.
+  CANCELLED: ["CONFIRMED"],
   NO_SHOW: [],
 };
 

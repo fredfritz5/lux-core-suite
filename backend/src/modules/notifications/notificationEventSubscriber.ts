@@ -83,6 +83,29 @@ async function handleEvent(type: string, tenantId: string, payload: Record<strin
         type === "reservation.cancelled" ? "was cancelled" : "was marked as a no-show"
       }`,
     });
+  } else if (type === "lostfound.item_found") {
+    const description = payload.description as string;
+    const foundLocation = payload.foundLocation as string | null;
+    const propertyId = payload.propertyId as string;
+    const guests = (payload.guests ?? []) as { id: string; name: string; email: string | null; phone: string | null }[];
+
+    await notifyStaff(tenantId, {
+      type,
+      title: "Item found",
+      body: foundLocation ? `${description} — found at ${foundLocation}` : description,
+    });
+
+    for (const guest of guests) {
+      await notifyGuest(tenantId, {
+        type,
+        title: "An item was found at the property",
+        body: `Our team found: ${description}. If this might be yours, contact the front desk to claim it.`,
+        guestId: guest.id,
+        propertyId,
+        email: guest.email,
+        phone: guest.phone,
+      });
+    }
   } else if (type === "guest_service_request.status_changed") {
     const guestId = payload.guestId as string;
     const propertyId = payload.propertyId as string | null;
