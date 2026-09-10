@@ -19,6 +19,7 @@ import {
   FacilityNotAvailableError,
 } from "../facilities/facilityService.js";
 import { notifyStaff } from "../notifications/notificationService.js";
+import { sendEmail } from "../../shared/email/email.js";
 import { listMediaAssets } from "../media/mediaService.js";
 import { MediaCategory, type Guest } from "@prisma/client";
 import { getFooter, getHero, listFaqs, listPolicies } from "../cms/cmsService.js";
@@ -304,11 +305,13 @@ const contactSchema = z.object({
   message: z.string().min(1).max(2000),
 });
 
-// A guest enquiry from the "Contact" page — deliberately routed straight
-// into the same staff notification feed every other real event uses
-// (reservation created, payment completed, etc.), not a fake form that
-// goes nowhere. No new model needed: this is exactly what
-// notifyStaff already exists for.
+// A guest enquiry from the "Contact" page — routed into the same staff
+// notification feed every other real event uses (reservation created,
+// payment completed, etc.), surfaced in the Front Desk/GM guest-requests
+// queue alongside every other guest-initiated ask (see
+// guestRequestsService.ts's "ENQUIRY" source), and emailed to the
+// organization's own contact address so it doesn't rely on someone
+// happening to check the in-app notification feed.
 router.post(
   "/public/contact",
   writeLimiter,
@@ -320,11 +323,27 @@ router.post(
     }
     const { name, email, phone, message } = parsed.data;
     const contactLine = [email, phone].filter(Boolean).join(" · ") || "no contact details given";
-    await notifyStaff(req.publicTenantId!, {
+    const tenantId = req.publicTenantId!;
+
+    await notifyStaff(tenantId, {
       type: "guest.enquiry",
       title: `New enquiry from ${name}`,
       body: `${message}\n\nFrom: ${name} (${contactLine})`,
     });
+
+    const tenant = await withTenant(tenantId, (tx) => tx.tenant.findUnique({ where: { id: tenantId }, select: { email: true, name: true } }));
+    if (tenant?.email) {
+      const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      await sendEmail({
+        to: tenant.email,
+        subject: `New enquiry from ${esc(name)}`,
+        html: `<p>A new enquiry came in through ${esc(tenant.name)}'s website.</p>
+          <p><strong>From:</strong> ${esc(name)} (${esc(contactLine)})</p>
+          <p><strong>Message:</strong></p>
+          <p>${esc(message).replace(/\n/g, "<br>")}</p>`,
+      });
+    }
+
     res.status(201).json({ ok: true });
   }),
 );

@@ -20,6 +20,7 @@ const SOURCE_LABELS: Record<GuestRequestSource, string> = {
   CONCIERGE: "Concierge",
   KITCHEN: "Room service",
   LAUNDRY: "Laundry",
+  ENQUIRY: "Website enquiry",
 };
 
 const SOURCE_TONE: Record<GuestRequestSource, string> = {
@@ -27,9 +28,10 @@ const SOURCE_TONE: Record<GuestRequestSource, string> = {
   CONCIERGE: "bg-stone text-foreground",
   KITCHEN: "bg-ink text-white",
   LAUNDRY: "bg-hairline text-subtle",
+  ENQUIRY: "bg-destructive/15 text-destructive",
 };
 
-const SOURCES: GuestRequestSource[] = ["HOUSEKEEPING", "CONCIERGE", "KITCHEN", "LAUNDRY"];
+const SOURCES: GuestRequestSource[] = ["HOUSEKEEPING", "CONCIERGE", "KITCHEN", "LAUNDRY", "ENQUIRY"];
 
 // GuestRequestQueueItem.status is a free-text string aggregated from several
 // modules' own status enums (kitchen, laundry, guest service) — no single

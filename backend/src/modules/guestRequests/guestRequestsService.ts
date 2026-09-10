@@ -1,8 +1,9 @@
 import { listGuestServiceRequests } from "../guestServices/guestServiceRequestService.js";
 import { listKitchenOrders } from "../kitchen/kitchenService.js";
 import { listOrders as listLaundryOrders } from "../laundryServices/laundryOrderService.js";
+import { withTenant } from "../../shared/db/tenantContext.js";
 
-export type GuestRequestSource = "HOUSEKEEPING" | "CONCIERGE" | "KITCHEN" | "LAUNDRY";
+export type GuestRequestSource = "HOUSEKEEPING" | "CONCIERGE" | "KITCHEN" | "LAUNDRY" | "ENQUIRY";
 
 export interface GuestRequestQueueItem {
   id: string;
@@ -37,10 +38,18 @@ export async function listGuestRequestsQueue(
   tenantId: string,
   filters: { propertyId?: string },
 ): Promise<GuestRequestQueueItem[]> {
-  const [guestServiceRequests, kitchenOrders, laundryOrders] = await Promise.all([
+  const [guestServiceRequests, kitchenOrders, laundryOrders, enquiries] = await Promise.all([
     listGuestServiceRequests(tenantId, { propertyId: filters.propertyId }),
     listKitchenOrders(tenantId, filters.propertyId),
     listLaundryOrders(tenantId, filters.propertyId),
+    // Contact-form enquiries (see publicRoutes.ts's POST /public/contact)
+    // have no propertyId at all — the public contact page doesn't ask
+    // which branch — so they only ever appear in the unscoped, all-branches
+    // view, never a specific branch's filtered queue, where showing an
+    // enquiry with no real branch attribution would be misleading.
+    filters.propertyId
+      ? Promise.resolve([])
+      : withTenant(tenantId, (tx) => tx.notification.findMany({ where: { type: "guest.enquiry" }, orderBy: { createdAt: "desc" }, take: 50 })),
   ]);
 
   const fromGuestServiceRequests: GuestRequestQueueItem[] = guestServiceRequests.map((r) => ({
@@ -76,7 +85,18 @@ export async function listGuestRequestsQueue(
     createdAt: l.createdAt,
   }));
 
-  return [...fromGuestServiceRequests, ...fromKitchenOrders, ...fromLaundryOrders].sort(
+  const fromEnquiries: GuestRequestQueueItem[] = enquiries.map((n) => ({
+    id: n.id,
+    source: "ENQUIRY",
+    summary: n.title.replace(/^New enquiry from /, ""),
+    guestLabel: n.title.replace(/^New enquiry from /, ""),
+    roomLabel: null,
+    status: n.readAt ? "READ" : "NEW",
+    isOpen: !n.readAt,
+    createdAt: n.createdAt,
+  }));
+
+  return [...fromGuestServiceRequests, ...fromKitchenOrders, ...fromLaundryOrders, ...fromEnquiries].sort(
     (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
   );
 }

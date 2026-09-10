@@ -783,7 +783,7 @@ export interface MaintenanceTask {
   assignedTo?: { id: string; fullName: string } | null;
 }
 
-export type GuestRequestSource = "HOUSEKEEPING" | "CONCIERGE" | "KITCHEN" | "LAUNDRY";
+export type GuestRequestSource = "HOUSEKEEPING" | "CONCIERGE" | "KITCHEN" | "LAUNDRY" | "ENQUIRY";
 
 export interface GuestRequestQueueItem {
   id: string;

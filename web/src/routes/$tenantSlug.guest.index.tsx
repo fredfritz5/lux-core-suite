@@ -26,7 +26,7 @@ import {
   sendContactMessage,
 } from "@/lib/api/public";
 import { currency } from "@/lib/format";
-import type { Facility, FacilityType } from "@/lib/api/types";
+import type { Facility, FacilityType, RoomType } from "@/lib/api/types";
 
 export const Route = createFileRoute("/$tenantSlug/guest/")({
   head: () => ({
@@ -180,33 +180,65 @@ function FeaturedRooms() {
         ) : (
           <div className="mt-16 grid gap-10 md:grid-cols-3">
             {rooms.map((r, i) => (
-              <article key={r.id} className="group">
-                <div className="relative overflow-hidden aspect-[4/5] bg-card">
-                  <img
-                    src={ROOM_IMAGES[i % ROOM_IMAGES.length]}
-                    alt={r.name}
-                    loading={i === 0 ? "eager" : "lazy"}
-                    width={1400}
-                    height={1000}
-                    className="h-full w-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-105"
-                  />
-                </div>
-                <div className="mt-6 flex items-baseline justify-between gap-4">
-                  <h3 className="font-display text-2xl">{r.name}</h3>
-                  <div className="text-subtle text-sm">
-                    <span className="text-[11px] tracking-[0.2em] uppercase mr-1">From</span>
-                    <span className="text-foreground font-medium">{currency(r.basePrice)}</span>
-                  </div>
-                </div>
-                <Link to={roomsHref} className="mt-5 inline-flex items-center gap-2 text-sm tracking-[0.14em] uppercase text-foreground link-underline">
-                  View room <ArrowRight className="h-4 w-4" />
-                </Link>
-              </article>
+              <FeaturedRoomCard
+                key={r.id}
+                room={r}
+                roomsHref={roomsHref}
+                eager={i === 0}
+                fallbackImage={ROOM_IMAGES[i % ROOM_IMAGES.length]}
+              />
             ))}
           </div>
         )}
       </div>
     </section>
+  );
+}
+
+// Real per-room-type photo when one's been uploaded (same source
+// guest.rooms.tsx reads from — a room type's own photos, managed from
+// the dashboard's Rooms page), falling back to the rotating placeholder
+// only when nothing's actually been uploaded yet for this room type.
+function FeaturedRoomCard({
+  room,
+  roomsHref,
+  eager,
+  fallbackImage,
+}: {
+  room: RoomType;
+  roomsHref: string;
+  eager: boolean;
+  fallbackImage: string;
+}) {
+  const photos = useQuery({
+    queryKey: ["public-media", "ROOM", room.id],
+    queryFn: () => listPublicMedia({ category: "ROOM", linkedToId: room.id }),
+  });
+  const image = photos.data?.[0] ? mediaUrl(photos.data[0]) : fallbackImage;
+
+  return (
+    <article className="group">
+      <div className="relative overflow-hidden aspect-[4/5] bg-card">
+        <img
+          src={image}
+          alt={room.name}
+          loading={eager ? "eager" : "lazy"}
+          width={1400}
+          height={1000}
+          className="h-full w-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-105"
+        />
+      </div>
+      <div className="mt-6 flex items-baseline justify-between gap-4">
+        <h3 className="font-display text-2xl">{room.name}</h3>
+        <div className="text-subtle text-sm">
+          <span className="text-[11px] tracking-[0.2em] uppercase mr-1">From</span>
+          <span className="text-foreground font-medium">{currency(room.basePrice)}</span>
+        </div>
+      </div>
+      <Link to={roomsHref} className="mt-5 inline-flex items-center gap-2 text-sm tracking-[0.14em] uppercase text-foreground link-underline">
+        View room <ArrowRight className="h-4 w-4" />
+      </Link>
+    </article>
   );
 }
 

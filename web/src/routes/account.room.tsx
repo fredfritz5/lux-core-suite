@@ -4,6 +4,7 @@ import { BedDouble, DoorOpen, KeyRound, Loader2, Maximize2, Users } from "lucide
 import { SiteShell } from "@/components/site/SiteShell";
 import { useRequireGuestAuth } from "@/hooks/use-guest-auth";
 import { listMyReservations } from "@/lib/api/guest-portal";
+import { listPublicMedia, mediaUrl } from "@/lib/api/public";
 import { formatDate } from "@/lib/format";
 import { BED_TYPE_LABELS, ROOM_AMENITY_GROUPS } from "@/lib/room-taxonomy";
 
@@ -21,6 +22,19 @@ function RoomInfoPage() {
     enabled: isReady,
   });
 
+  const current = (reservations.data ?? []).find((r) => r.status === "CHECKED_IN");
+  const roomType = current?.room?.roomType;
+
+  // Hooks must run unconditionally on every render, so this (and every
+  // other hook) stays above the loading early-return below rather than
+  // after it — `enabled` is what actually gates the request itself.
+  const photos = useQuery({
+    queryKey: ["public-media", "ROOM", roomType?.id],
+    queryFn: () => listPublicMedia({ category: "ROOM", linkedToId: roomType!.id }),
+    enabled: !!roomType,
+  });
+  const roomImage = photos.data?.[0] ? mediaUrl(photos.data[0]) : null;
+
   if (isLoading || !isReady) {
     return (
       <SiteShell>
@@ -30,9 +44,6 @@ function RoomInfoPage() {
       </SiteShell>
     );
   }
-
-  const current = (reservations.data ?? []).find((r) => r.status === "CHECKED_IN");
-  const roomType = current?.room?.roomType;
 
   return (
     <SiteShell>
@@ -58,7 +69,12 @@ function RoomInfoPage() {
           </div>
         ) : (
           <>
-            <h1 className="display-lg mt-3">{roomType.name}</h1>
+            {roomImage && (
+              <div className="mt-8 aspect-[16/9] max-w-3xl overflow-hidden bg-card">
+                <img src={roomImage} alt={roomType.name} className="h-full w-full object-cover" />
+              </div>
+            )}
+            <h1 className="display-lg mt-8">{roomType.name}</h1>
             <p className="mt-2 text-subtle">Room {current.room?.label}{current.keyLabel ? ` · ${current.keyLabel}` : ""}</p>
             {roomType.description && <p className="mt-6 max-w-2xl leading-relaxed">{roomType.description}</p>}
 

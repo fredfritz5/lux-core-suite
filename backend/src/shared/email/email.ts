@@ -40,6 +40,29 @@ function getBrevoTransporter() {
   return brevoTransporter;
 }
 
+// A rough but genuinely useful plain-text fallback — strips tags, decodes
+// the handful of entities this codebase's own templates actually use,
+// and collapses whitespace. Every email sent here is our own simple
+// transactional HTML (never third-party/untrusted markup), so this
+// doesn't need to be a real HTML parser — just enough that an inbox
+// that prefers/requires a text part (and a spam filter scoring HTML-only
+// mail down) both see real, readable content instead of nothing.
+function htmlToPlainText(html: string): string {
+  return html
+    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|h[1-6]|li|tr)>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 // The one place any real transactional email (guest portal activation,
 // password resets, future booking confirmations) actually goes out —
 // everything else builds an HTML string and calls this. Distinct from
@@ -50,10 +73,20 @@ function getBrevoTransporter() {
 // through a real Gmail account's own SMTP (a stopgap until a real domain
 // is verified with Resend/Brevo), "resend" is the original path, kept
 // working so switching back later is a one-line env change.
+//
+// Every send includes a plain-text alternative and a List-Unsubscribe
+// header — both are things spam filters (Gmail/Yahoo's bulk-sender rules
+// especially) actively check for on any automated mail, transactional or
+// not, and this codebase sent neither before. This alone doesn't fix
+// deliverability — the bigger factor is that no sending domain has SPF/
+// DKIM/DMARC configured, which is a DNS/domain task outside this
+// codebase, not something a code change can complete on its own.
 export async function sendEmail(input: { to: string; subject: string; html: string }): Promise<{
   delivered: boolean;
   error?: string;
 }> {
+  const text = htmlToPlainText(input.html);
+
   try {
     if (env.email.provider === "gmail") {
       const fromAddress = env.email.gmail.fromAddress ?? env.email.gmail.user!;
@@ -62,6 +95,8 @@ export async function sendEmail(input: { to: string; subject: string; html: stri
         to: input.to,
         subject: input.subject,
         html: input.html,
+        text,
+        headers: { "List-Unsubscribe": `<mailto:${fromAddress}?subject=unsubscribe>` },
       });
       return { delivered: true };
     }
@@ -75,6 +110,8 @@ export async function sendEmail(input: { to: string; subject: string; html: stri
         to: input.to,
         subject: input.subject,
         html: input.html,
+        text,
+        headers: { "List-Unsubscribe": `<mailto:${env.email.brevo.fromAddress}?subject=unsubscribe>` },
       });
       return { delivered: true };
     }
@@ -87,6 +124,8 @@ export async function sendEmail(input: { to: string; subject: string; html: stri
       to: input.to,
       subject: input.subject,
       html: input.html,
+      text,
+      headers: { "List-Unsubscribe": `<mailto:${env.email.resend.fromAddress}?subject=unsubscribe>` },
     });
     if (result.error) {
       console.error("[email] Resend rejected the send:", result.error);
