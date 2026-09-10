@@ -5,15 +5,18 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * RAZZO RISTI HOSPITALITY — Olive & Harbor Design System
- * Warm stone canvas, mature olive actions, muted harbor information accents.
- * Calm, premium, human, operational, consistent. See progress_razzo.html for
- * the full rationale behind this palette/type system.
+ * RAZZO RISTI HOSPITALITY — Emerald & Brass Design System
+ * Deep emerald, warm brass, ivory canvas. Bebas Neue display headlines with
+ * Barlow interface text. Premium hotel-lobby character, operational clarity.
  */
 
 @theme inline {
-  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bebas Neue", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
+
+  --color-emerald-deep: var(--emerald-deep);
+  --color-emerald-mid: var(--emerald-mid);
+
 
   --radius-sm: 4px;
   --radius-md: 8px;
