@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { InventoryCategory, InventoryDepartment, InventoryItem, InventoryMovement } from "./types";
+import type { InventoryCategory, InventoryDepartment, InventoryItem, InventoryMovement, WastageType } from "./types";
 
 export function listInventoryItems(filters: { propertyId?: string; category?: InventoryCategory; businessUnitId?: string } = {}) {
   const params = new URLSearchParams();
@@ -42,8 +42,18 @@ export function recordConsumption(itemId: string, input: { quantity: number; dep
   return api.post<InventoryItem>(`/inventory-items/${itemId}/consume`, input);
 }
 
-export function recordWastage(itemId: string, input: { quantity: number; note?: string }) {
+export function recordWastage(itemId: string, input: { quantity: number; type?: WastageType; note?: string }) {
   return api.post<InventoryItem>(`/inventory-items/${itemId}/waste`, input);
+}
+
+export function recordReturnToSupplier(itemId: string, input: { quantity: number; note?: string }) {
+  return api.post<InventoryItem>(`/inventory-items/${itemId}/return-to-supplier`, input);
+}
+
+export function sweepExpiredBatches(businessUnitId?: string) {
+  return api.post<{ itemId: string; quantity: number }[]>(
+    `/inventory-items/sweep-expired${businessUnitId ? `?businessUnitId=${encodeURIComponent(businessUnitId)}` : ""}`,
+  );
 }
 
 export function adjustStock(itemId: string, input: { delta: number; note?: string }) {

@@ -62,11 +62,28 @@ export const DEPARTMENT_LABELS: Record<InventoryDepartment, string> = {
   OTHER: "Other",
 };
 
-const MOVEMENT_TYPE_LABELS: Record<InventoryMovement["type"], string> = {
+// Phase D-inventory — the full taxonomy now that recordWastage/
+// recordReturnToSupplier/sweepExpiredBatches actually write the rest
+// of these (previously only RECEIVED/CONSUMED/ADJUSTED/WASTAGE ever
+// appeared, so this map only ever needed those four).
+export const MOVEMENT_TYPE_LABELS: Record<InventoryMovement["type"], string> = {
   RECEIVED: "Received",
   CONSUMED: "Consumed",
   ADJUSTED: "Adjusted",
   WASTAGE: "Wastage",
+  PURCHASE_RETURN: "Purchase return",
+  SPOILAGE: "Spoilage",
+  EXPIRY: "Expired",
+  DAMAGE: "Damage",
+  BREAKAGE: "Breakage",
+  COMPLIMENTARY_USE: "Complimentary use",
+  TRANSFER_IN: "Transfer in",
+  TRANSFER_OUT: "Transfer out",
+  RETURN_TO_SUPPLIER: "Returned to supplier",
+  LOSS: "Loss",
+  THEFT: "Theft",
+  RECLASSIFICATION: "Reclassified",
+  STOCK_COUNT: "Stock count adjustment",
 };
 
 function isLowStock(item: InventoryItem) {

@@ -576,6 +576,36 @@ export interface Supplier {
   createdAt: string;
 }
 
+// Phase D-inventory — which suppliers carry a given InventoryItem, at
+// what price/SKU/lead time, and which is preferred. One row per
+// (supplier, item) pair.
+export interface SupplierItem {
+  id: string;
+  tenantId: string;
+  supplierId: string;
+  inventoryItemId: string;
+  supplierSku: string | null;
+  unitCost: string | null;
+  leadTimeDays: number | null;
+  isPreferred: boolean;
+  lastPurchasedAt: string | null;
+  lastPurchasePrice: string | null;
+  createdAt: string;
+  supplier?: { id: string; name: string };
+  inventoryItem?: { id: string; name: string; unit: string };
+}
+
+export interface PurchaseOrderLine {
+  id: string;
+  tenantId: string;
+  purchaseOrderId: string;
+  inventoryItemId: string;
+  quantityOrdered: string;
+  quantityReceived: string;
+  unitCost: string;
+  inventoryItem?: { id: string; name: string; unit: string };
+}
+
 export type PurchaseOrderStatus = "REQUESTED" | "ORDERED" | "RECEIVED" | "PAID";
 
 export interface PurchaseOrder {
@@ -591,9 +621,90 @@ export interface PurchaseOrder {
   inventoryItemId: string | null;
   quantity: string | null;
   businessUnitId: string | null;
+  requestedByStaffId: string | null;
+  expenseId: string | null;
   createdAt: string;
   supplier?: Supplier;
   inventoryItem?: { id: string; name: string; unit: string } | null;
+  requestedBy?: { id: string; fullName: string } | null;
+  lines?: PurchaseOrderLine[];
+}
+
+// --- Stock counts ---
+
+export type StockCountStatus = "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+
+export interface StockCountLine {
+  id: string;
+  stockCountId: string;
+  itemId: string;
+  expectedQuantity: string;
+  actualQuantity: string | null;
+  variance: string | null;
+  varianceReason: string | null;
+  item?: { id: string; name: string; unit: string };
+}
+
+export interface StockCount {
+  id: string;
+  tenantId: string;
+  propertyId: string;
+  businessUnitId: string | null;
+  status: StockCountStatus;
+  notes: string | null;
+  countedByStaffId: string | null;
+  startedAt: string;
+  completedAt: string | null;
+  countedBy?: { id: string; fullName: string } | null;
+  lines?: StockCountLine[];
+  _count?: { lines: number };
+}
+
+// --- Inventory transfers ---
+
+export type InventoryTransferStatus = "REQUESTED" | "ACCEPTED" | "REJECTED" | "ISSUED" | "RECEIVED" | "CANCELLED";
+
+export interface InventoryTransfer {
+  id: string;
+  tenantId: string;
+  propertyId: string;
+  fromBusinessUnitId: string;
+  toBusinessUnitId: string;
+  itemId: string;
+  toItemId: string | null;
+  quantity: string;
+  status: InventoryTransferStatus;
+  notes: string | null;
+  requestedByStaffId: string | null;
+  respondedByStaffId: string | null;
+  createdAt: string;
+  item?: { id: string; name: string; unit: string; businessUnitId: string | null };
+  toItem?: { id: string; name: string; unit: string; businessUnitId: string | null } | null;
+  requestedBy?: { id: string; fullName: string } | null;
+  respondedBy?: { id: string; fullName: string } | null;
+}
+
+// --- Equipment ---
+
+export type EquipmentStatus = "OPERATIONAL" | "UNDER_MAINTENANCE" | "OUT_OF_SERVICE" | "RETIRED";
+
+export interface Equipment {
+  id: string;
+  tenantId: string;
+  propertyId: string;
+  businessUnitId: string | null;
+  name: string;
+  category: string | null;
+  serialNumber: string | null;
+  purchaseDate: string | null;
+  purchaseCost: string | null;
+  status: EquipmentStatus;
+  notes: string | null;
+  warrantyExpiresAt: string | null;
+  maintenanceIntervalDays: number | null;
+  nextMaintenanceDueAt: string | null;
+  lastMaintenanceAt: string | null;
+  createdAt: string;
 }
 
 // --- Accounting ---
@@ -825,7 +936,32 @@ export interface LostFoundItem {
 }
 
 export type InventoryCategory = "LINENS" | "TOILETRIES" | "CLEANING_SUPPLIES" | "FOOD_BEVERAGE" | "OFFICE_SUPPLIES" | "OTHER";
-export type InventoryMovementType = "RECEIVED" | "CONSUMED" | "ADJUSTED" | "WASTAGE";
+// Phase D-inventory — the full taxonomy (Phase 4 added most of these
+// enum values; only RECEIVED/CONSUMED/ADJUSTED/WASTAGE were ever
+// actually written by anything until this pass wired the rest).
+export type InventoryMovementType =
+  | "RECEIVED"
+  | "CONSUMED"
+  | "ADJUSTED"
+  | "WASTAGE"
+  | "PURCHASE_RETURN"
+  | "SPOILAGE"
+  | "EXPIRY"
+  | "DAMAGE"
+  | "BREAKAGE"
+  | "COMPLIMENTARY_USE"
+  | "TRANSFER_IN"
+  | "TRANSFER_OUT"
+  | "RETURN_TO_SUPPLIER"
+  | "LOSS"
+  | "THEFT"
+  | "RECLASSIFICATION"
+  | "STOCK_COUNT";
+
+// The subset recordWastage's `type` accepts — one "Log wastage" action
+// with a cause dropdown, rather than several near-identical actions.
+export type WastageType = "WASTAGE" | "DAMAGE" | "BREAKAGE" | "SPOILAGE" | "COMPLIMENTARY_USE" | "LOSS" | "THEFT";
+
 export type InventoryDepartment = "HOUSEKEEPING" | "KITCHEN" | "LAUNDRY" | "FRONT_DESK" | "BAR" | "COFFEE_SHOP" | "SPA" | "GYM" | "OTHER";
 
 export interface InventoryItem {
@@ -843,6 +979,10 @@ export interface InventoryItem {
   // ("restaurant"/"bar"/"coffee_shop"/etc.), null for pre-existing/
   // ungrouped stock (Housekeeping/Laundry/Front Desk).
   businessUnitId: string | null;
+  // Phase D-inventory — current per-unit cost; the input real COGS/
+  // wastage-cost reporting needs. Null until a receipt/PO line sets it.
+  unitCost: string | null;
+  trackBatches: boolean;
   createdAt: string;
   supplier?: Supplier | null;
 }
@@ -856,8 +996,13 @@ export interface InventoryMovement {
   department: InventoryDepartment | null;
   note: string | null;
   recordedByUserId: string | null;
+  // Phase D-inventory — the item's unitCost snapshotted at this exact
+  // movement, so a later cost edit never rewrites this movement's own
+  // cost figure.
+  unitCostAtMovement: string | null;
   createdAt: string;
   recordedBy?: { id: string; email: string } | null;
+  recordedByStaff?: { id: string; fullName: string } | null;
   item?: { id: string; name: string; unit: string };
 }
 
