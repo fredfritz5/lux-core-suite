@@ -104,27 +104,29 @@ export function OpsShell({
     <Link to="/" className="flex items-center gap-3" aria-label="RAZZO RISTI Hospitality home">
       {brand === "Hospitality" ? (
         <>
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground"><Building2 className="h-4 w-4" /></span>
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground"><Building2 className="h-4 w-4" /></span>
           <span className="min-w-0 leading-tight">
-            <span className="block font-display text-[15px] font-semibold text-foreground">RAZZO RISTI</span>
-            <span className="block text-[9px] font-semibold uppercase tracking-[0.14em] text-harbor">Hospitality · Lux Core</span>
+            <span className="block font-display text-[17px] tracking-wide text-sidebar-foreground">RAZZO RISTI</span>
+            <span className="block text-[9px] font-semibold uppercase tracking-[0.14em] text-sidebar-primary">Hospitality · Lux Core</span>
           </span>
         </>
       ) : (
-        <span className="font-display text-lg font-semibold">{brand}<span className="text-primary">.</span>Core</span>
+        <span className="font-display text-xl tracking-wide text-sidebar-foreground">{brand}<span className="text-sidebar-primary">.</span>Core</span>
       )}
     </Link>
   );
 
   const signOutLink = onSignOut ? (
-    <Button onClick={onSignOut} variant="ghost" className="w-full justify-start text-subtle">
+    <Button onClick={onSignOut} variant="ghost" className="w-full justify-start text-sidebar-foreground/70 hover:bg-white/10 hover:text-sidebar-foreground">
       <LogOut className="h-4 w-4" /> Sign out
     </Button>
   ) : (
-    <Link to="/dashboard-login" className="flex items-center gap-2 text-sm text-subtle hover:text-foreground">
+    <Link to="/dashboard-login" className="flex items-center gap-2 text-sm text-sidebar-foreground/70 hover:text-sidebar-foreground">
       <LogOut className="h-4 w-4" /> Sign out
     </Link>
   );
+
+
 
   return (
     <div className={`min-h-screen ${isDark ? "bg-ink text-white" : "bg-background text-foreground"}`}>
@@ -142,13 +144,14 @@ export function OpsShell({
         >
           <div className="border-b border-sidebar-border px-6 py-5">
             {brandMark}
-            <div className={`mt-4 truncate rounded-md px-3 py-2 text-[11px] font-medium ${isDark ? "bg-white/5 text-white/60" : "bg-surface-secondary text-subtle"}`}>{role}</div>
+            <div className={`mt-4 truncate rounded-md px-3 py-2 text-[11px] font-medium uppercase tracking-[0.1em] ${isDark ? "bg-white/5 text-white/60" : "bg-white/5 text-sidebar-foreground/60"}`}>{role}</div>
           </div>
           <nav ref={navScroll.ref} onScroll={navScroll.onScroll} className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
             <NavList items={items} path={path} isDark={isDark} />
           </nav>
-          <div className={`p-6 border-t ${isDark ? "border-white/10" : "border-hairline"}`}>{signOutLink}</div>
+          <div className={`p-6 border-t ${isDark ? "border-white/10" : "border-sidebar-border"}`}>{signOutLink}</div>
         </aside>
+
 
         <div className="flex flex-col min-w-0">
           <header
@@ -174,17 +177,18 @@ export function OpsShell({
               </SheetTrigger>
               <SheetContent
                 side="left"
-                className={`flex w-72 flex-col gap-0 p-0 ${isDark ? "bg-ink text-white" : "bg-sidebar text-foreground"}`}
+                className={`flex w-72 flex-col gap-0 p-0 ${isDark ? "bg-ink text-white" : "bg-sidebar text-sidebar-foreground"}`}
               >
                 <SheetTitle className="sr-only">Navigation</SheetTitle>
                 <div className="p-8">
                   {brandMark}
-                  <div className={`mt-1 text-[11px] tracking-[0.1em] uppercase ${isDark ? "text-white/50" : "text-subtle"}`}>{role}</div>
+                  <div className={`mt-1 text-[11px] tracking-[0.1em] uppercase ${isDark ? "text-white/50" : "text-sidebar-foreground/60"}`}>{role}</div>
                 </div>
                 <nav className="flex-1 space-y-1 overflow-y-auto px-4">
                   <NavList items={items} path={path} isDark={isDark} />
                 </nav>
-                <div className={`border-t p-6 ${isDark ? "border-white/10" : "border-hairline"}`}>{signOutLink}</div>
+                <div className={`border-t p-6 ${isDark ? "border-white/10" : "border-sidebar-border"}`}>{signOutLink}</div>
+
               </SheetContent>
             </Sheet>
             {search && <div className="min-w-0 flex-1"><HeaderSearch dark={isDark} /></div>}
@@ -276,13 +280,14 @@ function NavList({ items, path, isDark }: { items: Item[]; path: string; isDark:
           active
             ? isDark
               ? "border-l-white bg-white/10 text-white"
-              : "border-l-primary bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+              : "border-l-sidebar-primary bg-sidebar-accent text-sidebar-accent-foreground font-medium"
             : isDark
               ? "border-l-transparent text-white/70 hover:bg-white/5"
-              : "border-l-transparent text-subtle hover:bg-stone/60 hover:text-foreground"
+              : "border-l-transparent text-sidebar-foreground/70 hover:bg-white/5 hover:text-sidebar-foreground"
         }`}
       >
-        <span className={active ? "text-primary" : ""}>{it.icon}</span>
+        <span className={active && !isDark ? "text-sidebar-primary" : ""}>{it.icon}</span>
+
         <span>{it.label}</span>
       </Link>,
     );
@@ -311,16 +316,16 @@ function NavGroupBlock({ group, groupItems, path, isDark }: { group: NavGroup; g
           isDark
             ? "text-white/70 hover:bg-white/5"
             : isActiveInGroup
-              ? "text-foreground font-medium hover:bg-stone/60"
-              : "text-subtle hover:bg-stone/60 hover:text-foreground"
+              ? "text-sidebar-foreground font-medium hover:bg-white/5"
+              : "text-sidebar-foreground/70 hover:bg-white/5 hover:text-sidebar-foreground"
         }`}
       >
-        <span className={isActiveInGroup ? "text-primary" : ""}>{group.icon}</span>
+        <span className={isActiveInGroup && !isDark ? "text-sidebar-primary" : ""}>{group.icon}</span>
         <span className="flex-1 text-left">{group.label}</span>
         <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${expanded ? "" : "-rotate-90"}`} />
       </button>
       {expanded && (
-        <div className="ml-4 mt-1 space-y-1 border-l border-hairline pl-3">
+        <div className={`ml-4 mt-1 space-y-1 border-l pl-3 ${isDark ? "border-white/10" : "border-sidebar-border"}`}>
           {groupItems.map((it) => {
             const active = path === it.to;
             return (
@@ -331,13 +336,14 @@ function NavGroupBlock({ group, groupItems, path, isDark }: { group: NavGroup; g
                   active
                     ? isDark
                       ? "border-l-white bg-white/10 text-white"
-                      : "border-l-primary bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+                      : "border-l-sidebar-primary bg-sidebar-accent text-sidebar-accent-foreground font-medium"
                     : isDark
                       ? "border-l-transparent text-white/70 hover:bg-white/5"
-                      : "border-l-transparent text-subtle hover:bg-stone/60 hover:text-foreground"
+                      : "border-l-transparent text-sidebar-foreground/70 hover:bg-white/5 hover:text-sidebar-foreground"
                 }`}
               >
-                <span className={active ? "text-primary" : ""}>{it.icon}</span>
+                <span className={active && !isDark ? "text-sidebar-primary" : ""}>{it.icon}</span>
+
                 <span>{it.label}</span>
               </Link>
             );
