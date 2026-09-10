@@ -73,7 +73,9 @@ function LandingPage() {
       <MarketingHeader />
       <main>
         <Hero />
+        <Showcase />
         <BusinessUnitStrip />
+
         <StandaloneOrConnected />
         <ConnectedEcosystem />
         <MasterPOS />
