@@ -25,7 +25,7 @@ const branchSchema = z.object({
   name: z.string().min(1),
   address: z.string().optional(),
   phone: z.string().optional(),
-  email: z.string().email().optional(),
+  email: z.string().email(),
   // Per-branch Business Unit selection — omitted means "everything the
   // signup selected overall" (falls back to the top-level businessUnitIds
   // below), so a caller that never mentions per-branch selection gets
@@ -35,6 +35,11 @@ const branchSchema = z.object({
 
 const registerTenantSchema = z.object({
   name: z.string().min(1),
+  // The organization's own contact email — distinct from ownerEmail
+  // (the owner's login credential). Used as the destination for
+  // org-level notifications, e.g. a guest contact-form enquiry with no
+  // more specific branch to route to.
+  email: z.string().email(),
   ownerEmail: z.string().email(),
   ownerPassword: z.string().min(8),
   // Which Business Units to install at signup — defaults to just
@@ -60,7 +65,7 @@ const registerTenantSchema = z.object({
       name: z.string().min(1),
       address: z.string().optional(),
       phone: z.string().optional(),
-      email: z.string().email().optional(),
+      email: z.string().email(),
     })
     .optional(),
   properties: z.array(branchSchema).optional(),
@@ -114,7 +119,7 @@ router.post(
       // possible without nesting a nested $transaction inside this one.
       const tenant = await prisma.$transaction(async (tx) => {
         const created = await tx.tenant.create({
-          data: { name: parsed.data.name, slug },
+          data: { name: parsed.data.name, slug, email: parsed.data.email },
         });
         const ownerUser = await tx.user.create({
           data: { tenantId: created.id, email: parsed.data.ownerEmail, passwordHash, role: "OWNER" },

@@ -39,8 +39,7 @@ function NewPropertyForm({ onCreated }: { onCreated: () => void }) {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const create = useMutation({
-    mutationFn: () =>
-      createProperty({ name, address: address || undefined, phone: phone || undefined, email: email || undefined }),
+    mutationFn: () => createProperty({ name, address: address || undefined, phone: phone || undefined, email }),
     onSuccess: () => {
       toast.success("Branch created");
       setName("");
@@ -56,7 +55,7 @@ function NewPropertyForm({ onCreated }: { onCreated: () => void }) {
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (name.trim()) create.mutate();
+        if (name.trim() && email.trim()) create.mutate();
       }}
       className="grid gap-3"
     >
@@ -80,13 +79,15 @@ function NewPropertyForm({ onCreated }: { onCreated: () => void }) {
           className="border border-hairline bg-background px-3 py-2 text-sm"
         />
         <input
+          type="email"
+          required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="Email (optional)"
+          placeholder="Email"
           className="border border-hairline bg-background px-3 py-2 text-sm"
         />
       </div>
-      <button type="submit" disabled={!name.trim() || create.isPending} className="btn-primary justify-self-start disabled:opacity-50">
+      <button type="submit" disabled={!name.trim() || !email.trim() || create.isPending} className="btn-primary justify-self-start disabled:opacity-50">
         {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
         Add property
       </button>

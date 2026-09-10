@@ -70,7 +70,12 @@ function matchesTab(r: Reservation, tab: Tab, today: string) {
     case "In-house":
       return r.status === "CHECKED_IN";
     case "Departures":
-      return r.status === "CHECKED_IN" && new Date(r.checkOut).toDateString() === today;
+      // Due today OR still checked in past their checkout time — an
+      // overdue departure belongs here, not just in a separate stat.
+      return (
+        r.status === "CHECKED_IN" &&
+        (new Date(r.checkOut).toDateString() === today || new Date(r.checkOut) < new Date())
+      );
     case "Cancelled":
       return r.status === "CANCELLED" || r.status === "NO_SHOW";
     default:

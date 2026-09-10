@@ -5,7 +5,7 @@ export interface RegisterBranchInput {
   name: string;
   address?: string;
   phone?: string;
-  email?: string;
+  email: string;
   // Omitted = this branch gets every Business Unit the signup selected
   // overall — set explicitly only when a branch operates a narrower subset.
   businessUnitIds?: string[];
@@ -13,6 +13,7 @@ export interface RegisterBranchInput {
 
 export function registerTenant(input: {
   name: string;
+  email: string;
   ownerEmail: string;
   ownerPassword: string;
   businessUnitIds?: string[];
@@ -38,7 +39,7 @@ export function listProperties() {
   return api.get<Property[]>("/properties");
 }
 
-export function createProperty(input: { name: string; address?: string; phone?: string; email?: string }) {
+export function createProperty(input: { name: string; address?: string; phone?: string; email: string }) {
   return api.post<Property>("/properties", input);
 }
 

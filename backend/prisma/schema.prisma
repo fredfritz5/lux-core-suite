@@ -11,6 +11,12 @@ datasource db {
 model Tenant {
   id                   String         @id @default(cuid())
   name                 String
+  // The organization's own contact email — required going forward at
+  // signup (registerTenantSchema), nullable here only because existing
+  // tenants from before this field existed have none on record yet.
+  // Used as the destination for org-level notifications (e.g. a guest
+  // contact-form enquiry) when no more specific branch email applies.
+  email                String?
   // Kept as an internal identifier only (was briefly used to build a free
   // {slug}.platform-domain guest site â€” that model was abandoned 2026-07-17
   // in favor of every tenant requiring a real connected domain). Still
@@ -195,7 +201,16 @@ model BusinessUnitInstallation {
   installedAt    DateTime                       @default(now())
 
   tenant   Tenant    @relation(fields: [tenantId], references: [id])
-  property Property? @relation(fields: [propertyId], references: [id])
+  // Explicit RESTRICT — matches the real migration history (see
+  // 20260818090000_property_and_installation_scoping) and is the actual
+  // desired behavior: deleteProperty() clears these rows itself before
+  // deleting the property (see propertyService.ts), rather than letting
+  // a delete silently null out an installation's branch scope. Stated
+  // explicitly here because Prisma's own inferred default for a nullable
+  // relation (SetNull) silently disagreed with this — an undeclared
+  // drift `prisma migrate dev` would otherwise "correct" back to SetNull
+  // on the next unrelated schema change.
+  property Property? @relation(fields: [propertyId], references: [id], onDelete: Restrict)
 
   @@unique([tenantId, businessUnitId, propertyId])
   @@index([tenantId])

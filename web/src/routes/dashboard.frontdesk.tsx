@@ -112,7 +112,12 @@ function FrontDeskPage() {
   const all = reservations.data ?? [];
   const allRooms = rooms.data ?? [];
   const arrivals = all.filter((r) => (r.status === "CONFIRMED" || r.status === "CHECKING_IN") && new Date(r.checkIn).toDateString() === today);
-  const departures = all.filter((r) => r.status === "CHECKED_IN" && new Date(r.checkOut).toDateString() === today);
+  // Due today OR still checked in past their checkout time — an overdue
+  // departure is exactly the kind of thing front desk needs to see here,
+  // not just as a separate stat-card count they could miss.
+  const departures = all.filter(
+    (r) => r.status === "CHECKED_IN" && (new Date(r.checkOut).toDateString() === today || new Date(r.checkOut) < now),
+  );
   const inHouse = all.filter((r) => r.status === "CHECKED_IN");
   const lateCheckouts = all.filter((r) => r.status === "CHECKED_IN" && new Date(r.checkOut) < now);
   const roomsReady = allRooms.filter((r) => r.status === "READY").length;
@@ -196,7 +201,14 @@ function FrontDeskPage() {
                   {departures.map((r) => (
                     <li key={r.id} className="flex items-center justify-between gap-3 p-4">
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-medium">{r.guest?.name}</div>
+                        <div className="flex items-center gap-2">
+                          <div className="truncate text-sm font-medium">{r.guest?.name}</div>
+                          {new Date(r.checkOut) < now && (
+                            <span className="shrink-0 rounded bg-destructive/15 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-destructive">
+                              Overdue
+                            </span>
+                          )}
+                        </div>
                         <div className="mt-0.5 text-[11px] text-subtle">
                           {r.room?.roomType?.name} · Room {r.room?.label}
                           {r.keyLabel ? ` · ${r.keyLabel}` : ""}

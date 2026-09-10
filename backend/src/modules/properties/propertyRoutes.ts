@@ -34,7 +34,7 @@ router.post(
         name: z.string().min(1),
         address: z.string().optional(),
         phone: z.string().optional(),
-        email: z.string().email().optional(),
+        email: z.string().email(),
       })
       .safeParse(req.body);
     if (!parsed.success) {

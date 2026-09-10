@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ClipboardList, KeyRound, Loader2, Pencil, Plus, Users } from "lucide-react";
+import { ClipboardList, KeyRound, Loader2, Pencil, Users } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api/client";
-import { createStaff, listStaff, updateStaff, updateStaffStatus, grantStaffSystemAccess } from "@/lib/api/staff";
+import { listStaff, updateStaff, updateStaffStatus, grantStaffSystemAccess } from "@/lib/api/staff";
 import { listWorkAssignments } from "@/lib/api/workAssignments";
 import { listProperties } from "@/lib/api/tenants";
 import { useNavForRole } from "@/lib/role-nav";
@@ -96,10 +96,11 @@ function OwnerStaffPage() {
           <Users className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Staff</h1>
         </div>
-        <NewStaffDialog onCreated={invalidate} />
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Every person who works here. Most don't need to log in. Grant system access only to those who do.
+        Every person who works here, across every branch and Business Unit. Most don't need to log in — grant system
+        access only to those who do. To add someone, go to the Business Unit they work in and add them from that
+        unit's own Staff page, so they're correctly scoped to their branch from the start.
       </p>
 
       {!workAssignments.isLoading && openAssignments.length > 0 && (
@@ -211,84 +212,6 @@ function OwnerStaffPage() {
         <GrantAccessDialog staff={grantingAccess} onClose={() => setGrantingAccess(null)} onGranted={invalidate} />
       )}
     </OpsShell>
-  );
-}
-
-// Phase D3.1 — deliberately no email/password here. A staff member is a
-// complete workforce record without a login; access is a separate,
-// explicit step per person (GrantAccessDialog below) for the few who
-// actually need to sign in.
-function NewStaffDialog({ onCreated }: { onCreated: () => void }) {
-  const [open, setOpen] = useState(false);
-  const [fullName, setFullName] = useState("");
-  const [jobTitle, setJobTitle] = useState("");
-  const [employeeNumber, setEmployeeNumber] = useState("");
-  const [phone, setPhone] = useState("");
-
-  const create = useMutation({
-    mutationFn: createStaff,
-    onSuccess: () => {
-      toast.success("Staff member added");
-      onCreated();
-      setOpen(false);
-      setFullName("");
-      setJobTitle("");
-      setEmployeeNumber("");
-      setPhone("");
-    },
-    onError: () => toast.error("Could not add this staff member."),
-  });
-
-  const submit = () => {
-    if (!fullName.trim()) {
-      toast.error("Enter their full name.");
-      return;
-    }
-    create.mutate({
-      fullName,
-      jobTitle: jobTitle || undefined,
-      employeeNumber: employeeNumber || undefined,
-      phone: phone || undefined,
-    });
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger className="btn-primary text-sm">
-        <Plus className="h-4 w-4" /> Add staff member
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle className="font-sans">Add a staff member</DialogTitle>
-        </DialogHeader>
-        <p className="text-sm text-subtle -mt-2">
-          Just their profile. Most staff never need a login. Grant system access separately, only for the few who do.
-        </p>
-        <div className="grid gap-4">
-          <div>
-            <Label>Full name</Label>
-            <Input className="mt-1.5" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Maria Njeri" />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label>Job title (optional)</Label>
-              <Input className="mt-1.5" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder="Waiter" />
-            </div>
-            <div>
-              <Label>Employee # (optional)</Label>
-              <Input className="mt-1.5" value={employeeNumber} onChange={(e) => setEmployeeNumber(e.target.value)} />
-            </div>
-          </div>
-          <div>
-            <Label>Phone (optional)</Label>
-            <Input className="mt-1.5" value={phone} onChange={(e) => setPhone(e.target.value)} />
-          </div>
-          <button onClick={submit} disabled={create.isPending || !fullName.trim()} className="btn-primary mt-2 justify-center disabled:opacity-50">
-            {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add staff member"}
-          </button>
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }
 

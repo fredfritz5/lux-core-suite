@@ -12,8 +12,8 @@ import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js
 const EXCLUSION_VIOLATION_SQLSTATE = "23P01";
 
 export class RoomNotAvailableError extends Error {
-  constructor(roomId: string) {
-    super(`Room ${roomId} is not available for the requested dates`);
+  constructor(roomLabel: string) {
+    super(`Room ${roomLabel} is already booked for the requested dates`);
   }
 }
 
@@ -59,7 +59,7 @@ interface CreateReservationInput {
 export async function createReservation(input: CreateReservationInput) {
   return withRoomLock(input.roomId, () =>
     withTenant(input.tenantId, async (tx) => {
-      const room = await tx.room.findUniqueOrThrow({ where: { id: input.roomId }, select: { propertyId: true } });
+      const room = await tx.room.findUniqueOrThrow({ where: { id: input.roomId }, select: { propertyId: true, label: true } });
       if (room.propertyId !== input.propertyId) {
         throw new RoomPropertyMismatchError(input.roomId, input.propertyId);
       }
@@ -100,7 +100,7 @@ export async function createReservation(input: CreateReservationInput) {
           error instanceof Prisma.PrismaClientUnknownRequestError &&
           error.message.includes(EXCLUSION_VIOLATION_SQLSTATE)
         ) {
-          throw new RoomNotAvailableError(input.roomId);
+          throw new RoomNotAvailableError(room.label);
         }
         throw error;
       }

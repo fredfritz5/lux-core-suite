@@ -82,6 +82,11 @@ function SignupPage() {
     mutationFn: () =>
       registerTenant({
         name: orgName,
+        // The org's own contact email defaults to the owner's — they're
+        // the same person/inbox for the overwhelming majority of
+        // signups, and asking for it twice on this already-long wizard
+        // isn't worth the friction it'd add.
+        email,
         ownerEmail: email,
         ownerPassword: password,
         businessUnitIds: selectedUnitIds,
@@ -91,7 +96,7 @@ function SignupPage() {
             name: b.name,
             address: b.address || undefined,
             phone: b.phone || undefined,
-            email: b.email || undefined,
+            email: b.email,
             // Only sent when narrower than the full org-wide selection —
             // "every unit checked" is indistinguishable from "not specified"
             // on the backend, and both mean the same thing.
@@ -151,6 +156,11 @@ function SignupPage() {
       const unnamed = branches.findIndex((b) => !b.name.trim());
       if (unnamed !== -1) {
         setError(`Branch ${unnamed + 1} needs a name.`);
+        return;
+      }
+      const noEmail = branches.findIndex((b) => !/.+@.+\..+/.test(b.email));
+      if (noEmail !== -1) {
+        setError(`Branch ${noEmail + 1} needs a valid email.`);
         return;
       }
       const empty = branches.findIndex((b) => b.unitIds.length === 0);
@@ -365,6 +375,13 @@ function SignupPage() {
                           className="border border-hairline bg-background px-3 py-2 text-sm"
                         />
                       </div>
+                      <input
+                        type="email"
+                        value={branch.email}
+                        onChange={(e) => updateBranch(index, { email: e.target.value })}
+                        placeholder="Branch email"
+                        className="border border-hairline bg-background px-3 py-2 text-sm"
+                      />
                       {selectedUnitIds.length > 1 && (
                         <div>
                           <span className="text-[11px] text-subtle">Business Units at this branch</span>
