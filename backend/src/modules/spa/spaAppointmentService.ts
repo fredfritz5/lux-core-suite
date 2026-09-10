@@ -170,12 +170,57 @@ export async function createSpaAppointment(tenantId: string, propertyId: string,
   });
 }
 
+// Phase D-inventory — Spa's own version of
+// consumeRecipeIngredientsForBarOrderItems (barOrderService.ts), fired
+// on COMPLETED rather than at booking time: a treatment's oils/wraps/
+// disposables are genuinely used only once the session happens, not
+// the moment it's booked (unlike a bar drink, made the instant the
+// order is placed). Recipe rows reuse RecipeIngredient's existing
+// itemType convention (itemType = "SPA_TREATMENT", itemId =
+// treatmentId) — one appointment = one instance of the treatment, so
+// quantityConsumed is just each ingredient's own quantityPerUnit.
+async function consumeRecipeIngredientsForSpaAppointment(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  propertyId: string,
+  appointmentId: string,
+  treatmentId: string,
+) {
+  const recipe = await tx.recipeIngredient.findMany({ where: { tenantId, itemType: "SPA_TREATMENT", itemId: treatmentId } });
+  for (const line of recipe) {
+    const quantityConsumed = Number(line.quantityPerUnit);
+    const updated = await recordMovement(
+      tx,
+      tenantId,
+      line.inventoryItemId,
+      "CONSUMED",
+      -quantityConsumed,
+      { department: "SPA", note: "Recipe consumption: Spa Appointment" },
+      propertyId,
+    );
+    await tx.spaTreatmentConsumption.create({
+      data: {
+        tenantId,
+        spaAppointmentId: appointmentId,
+        inventoryItemId: line.inventoryItemId,
+        inventoryItemName: updated.name,
+        unit: updated.unit,
+        quantity: quantityConsumed,
+      },
+    });
+  }
+}
+
 async function transitionAppointment(tenantId: string, appointmentId: string, to: SpaAppointmentStatus, contextPropertyId?: string) {
   return withTenant(tenantId, async (tx) => {
     const appointment = await tx.spaAppointment.findUniqueOrThrow({ where: { id: appointmentId } });
     assertPropertyContextMatch(appointment.propertyId, contextPropertyId);
     assertValidSpaAppointmentTransition(appointment.status, to);
-    return tx.spaAppointment.update({ where: { id: appointmentId }, data: { status: to } });
+    const updated = await tx.spaAppointment.update({ where: { id: appointmentId }, data: { status: to } });
+    if (to === "COMPLETED") {
+      await consumeRecipeIngredientsForSpaAppointment(tx, tenantId, appointment.propertyId, appointmentId, appointment.treatmentId);
+    }
+    return updated;
   });
 }
 

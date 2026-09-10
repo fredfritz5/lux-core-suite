@@ -208,6 +208,11 @@ export async function recordMovement(
       recordedByUserId: extra.recordedByUserId,
       recordedByStaffId: extra.recordedByStaffId,
       batchId,
+      // Phase D-inventory — a snapshot of the item's unitCost at this
+      // exact moment, so a later cost edit never rewrites what this
+      // movement's own COGS/wastage-cost figure was actually computed
+      // from. Null wherever unitCost itself is still unknown.
+      unitCostAtMovement: before.unitCost,
     },
   });
 
@@ -281,7 +286,43 @@ export async function recordConsumption(
   );
 }
 
+// Phase D-inventory — the brief's fuller wastage taxonomy, wired as one
+// "Log wastage" action with a type dropdown rather than several
+// near-identical actions: DAMAGE/BREAKAGE/SPOILAGE/COMPLIMENTARY_USE/
+// LOSS/THEFT were all already in the InventoryMovementType enum
+// (Phase 4) but nothing ever wrote them — every wastage-shaped movement
+// fell back to the generic WASTAGE type regardless of actual cause.
+const WASTAGE_TYPES = ["WASTAGE", "DAMAGE", "BREAKAGE", "SPOILAGE", "COMPLIMENTARY_USE", "LOSS", "THEFT"] as const;
+export type WastageType = (typeof WASTAGE_TYPES)[number];
+export function isWastageType(value: string): value is WastageType {
+  return (WASTAGE_TYPES as readonly string[]).includes(value);
+}
+
 export async function recordWastage(
+  tenantId: string,
+  itemId: string,
+  input: { quantity: number; type?: WastageType; note?: string; recordedByUserId?: string; recordedByStaffId?: string },
+  contextPropertyId?: string,
+) {
+  return withTenant(tenantId, (tx) =>
+    recordMovement(
+      tx,
+      tenantId,
+      itemId,
+      input.type ?? "WASTAGE",
+      -Math.abs(input.quantity),
+      { note: input.note, recordedByUserId: input.recordedByUserId, recordedByStaffId: input.recordedByStaffId },
+      contextPropertyId,
+    ),
+  );
+}
+
+// Phase D-inventory — a manual "sent this back to the supplier" action
+// (damaged/wrong delivery, discovered after the fact, not part of a
+// tracked PurchaseOrderLine receipt) — distinct from PURCHASE_RETURN,
+// which purchaseOrderService.ts writes when a specific received PO line
+// is returned and is therefore always attributable to one order.
+export async function recordReturnToSupplier(
   tenantId: string,
   itemId: string,
   input: { quantity: number; note?: string; recordedByUserId?: string; recordedByStaffId?: string },
@@ -292,12 +333,51 @@ export async function recordWastage(
       tx,
       tenantId,
       itemId,
-      "WASTAGE",
+      "RETURN_TO_SUPPLIER",
       -Math.abs(input.quantity),
       { note: input.note, recordedByUserId: input.recordedByUserId, recordedByStaffId: input.recordedByStaffId },
       contextPropertyId,
     ),
   );
+}
+
+// Phase D-inventory — the EXPIRY side of FEFO batch tracking (Phase 4
+// added the batches and the draw-down order; nothing ever wrote EXPIRY
+// itself). An on-demand sweep (called from a manual "Sweep expired
+// stock" action, not a background cron this codebase has no
+// infrastructure for yet) that zeroes out every batch whose expiryDate
+// has passed and still carries remaining stock, crediting one EXPIRY
+// movement per affected item for the total quantity lost.
+export async function sweepExpiredBatches(tenantId: string, propertyId?: string, businessUnitId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const expiredBatches = await tx.inventoryBatch.findMany({
+      where: {
+        expiryDate: { lt: new Date() },
+        quantityRemaining: { gt: 0 },
+        item: { propertyId, businessUnitId },
+      },
+      include: { item: { select: { id: true, propertyId: true } } },
+    });
+
+    const totalsByItem = new Map<string, { propertyId: string; quantity: number }>();
+    for (const batch of expiredBatches) {
+      await tx.inventoryBatch.update({ where: { id: batch.id }, data: { quantityRemaining: 0 } });
+      const existing = totalsByItem.get(batch.itemId);
+      totalsByItem.set(batch.itemId, {
+        propertyId: batch.item.propertyId,
+        quantity: (existing?.quantity ?? 0) + Number(batch.quantityRemaining),
+      });
+    }
+
+    const swept: Array<{ itemId: string; quantity: number }> = [];
+    for (const [itemId, { propertyId: itemPropertyId, quantity }] of totalsByItem) {
+      if (quantity <= 0) continue;
+      await recordMovement(tx, tenantId, itemId, "EXPIRY", -quantity, { note: "Expired stock swept" }, itemPropertyId);
+      swept.push({ itemId, quantity });
+    }
+
+    return swept;
+  });
 }
 
 // The one movement type where the caller's number is already signed — an

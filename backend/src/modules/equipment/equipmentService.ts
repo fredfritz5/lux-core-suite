@@ -25,6 +25,8 @@ export function createEquipment(
     purchaseDate?: Date;
     purchaseCost?: number;
     notes?: string;
+    warrantyExpiresAt?: Date;
+    maintenanceIntervalDays?: number;
   },
 ) {
   return withTenant(tenantId, (tx) => tx.equipment.create({ data: { tenantId, ...input } }));
@@ -41,6 +43,9 @@ export async function updateEquipment(
     purchaseCost?: number;
     status?: "OPERATIONAL" | "UNDER_MAINTENANCE" | "OUT_OF_SERVICE" | "RETIRED";
     notes?: string;
+    warrantyExpiresAt?: Date;
+    maintenanceIntervalDays?: number;
+    nextMaintenanceDueAt?: Date;
   },
   contextPropertyId?: string,
 ) {
@@ -48,6 +53,50 @@ export async function updateEquipment(
     const existing = await tx.equipment.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
     assertPropertyContextMatch(existing.propertyId, contextPropertyId);
     return tx.equipment.update({ where: { id }, data: input });
+  });
+}
+
+// Phase D-inventory — the "I just serviced this" action: closes a real
+// MaintenanceTask (COMPLETED, the same model every other reported/
+// assigned maintenance job already uses, not a second parallel log),
+// stamps lastMaintenanceAt, and rolls nextMaintenanceDueAt forward by
+// the equipment's own maintenanceIntervalDays when one is set. Creates
+// its own MaintenanceTask row (already REPORTED and COMPLETED in one
+// step) rather than requiring a fault report to exist first, since a
+// routine service visit often isn't preceded by one.
+export async function logMaintenance(
+  tenantId: string,
+  id: string,
+  input: { notes?: string; performedByStaffId?: string },
+  contextPropertyId?: string,
+) {
+  return withTenant(tenantId, async (tx) => {
+    const equipment = await tx.equipment.findUniqueOrThrow({ where: { id } });
+    assertPropertyContextMatch(equipment.propertyId, contextPropertyId);
+
+    const now = new Date();
+    await tx.maintenanceTask.create({
+      data: {
+        tenantId,
+        propertyId: equipment.propertyId,
+        equipmentId: equipment.id,
+        description: `Maintenance: ${equipment.name}${input.notes ? ` — ${input.notes}` : ""}`,
+        status: "COMPLETED",
+        reportedByStaffId: input.performedByStaffId,
+        assignedToStaffId: input.performedByStaffId,
+        resolutionNotes: input.notes,
+        resolvedAt: now,
+      },
+    });
+
+    const nextMaintenanceDueAt = equipment.maintenanceIntervalDays
+      ? new Date(now.getTime() + equipment.maintenanceIntervalDays * 24 * 60 * 60 * 1000)
+      : undefined;
+
+    return tx.equipment.update({
+      where: { id },
+      data: { lastMaintenanceAt: now, status: "OPERATIONAL", ...(nextMaintenanceDueAt ? { nextMaintenanceDueAt } : {}) },
+    });
   });
 }
 

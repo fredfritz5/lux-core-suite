@@ -6,6 +6,13 @@ import {
   createSupplier,
   listPurchaseOrders,
   listSuppliers,
+  listSupplierItems,
+  upsertSupplierItem,
+  deleteSupplierItem,
+  receivePurchaseOrderLine,
+  returnPurchaseOrderLine,
+  PurchaseOrderLineOverReceiveError,
+  PurchaseOrderLineOverReturnError,
   markOrdered,
   markReceived,
   markPaid,
@@ -15,6 +22,7 @@ import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
+import { resolveStaffIdForUser } from "../staff/staffService.js";
 
 const router = Router();
 
@@ -70,6 +78,60 @@ router.post(
   }),
 );
 
+// --- SupplierItem: which suppliers carry a given InventoryItem ---
+
+router.get(
+  "/supplier-items",
+  requireAuth,
+  requirePermission("suppliers"),
+  asyncHandler(async (req, res) => {
+    const supplierId = typeof req.query.supplierId === "string" ? req.query.supplierId : undefined;
+    const inventoryItemId = typeof req.query.inventoryItemId === "string" ? req.query.inventoryItemId : undefined;
+    res.json(await listSupplierItems(req.auth!.tenantId, { supplierId, inventoryItemId }));
+  }),
+);
+
+const supplierItemSchema = z.object({
+  supplierId: z.string().min(1),
+  inventoryItemId: z.string().min(1),
+  supplierSku: z.string().optional(),
+  unitCost: z.coerce.number().nonnegative().optional(),
+  leadTimeDays: z.coerce.number().int().nonnegative().optional(),
+  isPreferred: z.boolean().optional(),
+});
+
+router.post(
+  "/supplier-items",
+  requireAuth,
+  requirePermission("suppliers"),
+  asyncHandler(async (req, res) => {
+    const parsed = supplierItemSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    res.status(201).json(await upsertSupplierItem(req.auth!.tenantId, parsed.data));
+  }),
+);
+
+router.delete(
+  "/supplier-items/:id",
+  requireAuth,
+  requirePermission("suppliers"),
+  asyncHandler(async (req, res) => {
+    try {
+      await deleteSupplierItem(req.auth!.tenantId, req.params.id);
+      res.status(204).end();
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        res.status(404).json({ error: "Supplier item not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
 router.get(
   "/purchase-orders",
   requireAuth,
@@ -81,17 +143,31 @@ router.get(
   }),
 );
 
-const createPurchaseOrderSchema = z.object({
-  propertyId: z.string(),
-  supplierId: z.string(),
-  description: z.string().min(1),
-  amount: z.coerce.number().positive(),
-  // Restaurant Business Unit Program, Phase 11 — both optional; when both
-  // are set, mark-received auto-credits this stock (see supplierService.ts).
-  inventoryItemId: z.string().min(1).optional(),
-  quantity: z.coerce.number().positive().optional(),
-  businessUnitId: z.string().optional(),
+const purchaseOrderLineSchema = z.object({
+  inventoryItemId: z.string().min(1),
+  quantity: z.coerce.number().positive(),
+  unitCost: z.coerce.number().nonnegative(),
 });
+
+// Phase D-inventory — `amount` is now optional: a multi-line PO
+// computes it from `lines` (see supplierService.ts); the legacy
+// single-item shape (amount required, lines omitted) is unchanged.
+const createPurchaseOrderSchema = z
+  .object({
+    propertyId: z.string(),
+    supplierId: z.string(),
+    description: z.string().min(1),
+    amount: z.coerce.number().positive().optional(),
+    // Restaurant Business Unit Program, Phase 11 — both optional; when both
+    // are set, mark-received auto-credits this stock (see supplierService.ts).
+    inventoryItemId: z.string().min(1).optional(),
+    quantity: z.coerce.number().positive().optional(),
+    businessUnitId: z.string().optional(),
+    lines: z.array(purchaseOrderLineSchema).optional(),
+  })
+  .refine((v) => (v.lines && v.lines.length > 0) || v.amount !== undefined, {
+    message: "Either an amount or at least one line is required.",
+  });
 
 router.post(
   "/purchase-orders",
@@ -104,8 +180,75 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const order = await createPurchaseOrder(req.auth!.tenantId, parsed.data);
+    const requestedByStaffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
+    const order = await createPurchaseOrder(req.auth!.tenantId, { ...parsed.data, requestedByStaffId });
     res.status(201).json(order);
+  }),
+);
+
+const receiveLineSchema = z.object({ quantity: z.coerce.number().positive() });
+
+router.post(
+  "/purchase-order-lines/:id/receive",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("suppliers"),
+  asyncHandler(async (req, res) => {
+    const parsed = receiveLineSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const order = await receivePurchaseOrderLine(req.auth!.tenantId, req.params.id, parsed.data.quantity, req.propertyContext?.propertyId);
+      res.json(order);
+    } catch (error) {
+      if (error instanceof PurchaseOrderLineOverReceiveError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Purchase order line not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const returnLineSchema = z.object({ quantity: z.coerce.number().positive(), note: z.string().optional() });
+
+router.post(
+  "/purchase-order-lines/:id/return",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("suppliers"),
+  asyncHandler(async (req, res) => {
+    const parsed = returnLineSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const line = await returnPurchaseOrderLine(
+        req.auth!.tenantId,
+        req.params.id,
+        parsed.data.quantity,
+        parsed.data.note,
+        req.propertyContext?.propertyId,
+      );
+      res.json(line);
+    } catch (error) {
+      if (error instanceof PurchaseOrderLineOverReturnError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Purchase order line not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 

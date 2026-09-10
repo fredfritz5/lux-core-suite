@@ -11,6 +11,9 @@ import {
   receiveStock,
   recordConsumption,
   recordWastage,
+  recordReturnToSupplier,
+  sweepExpiredBatches,
+  isWastageType,
   adjustStock,
 } from "./inventoryService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
@@ -216,13 +219,21 @@ router.post(
   }),
 );
 
+// Phase D-inventory — `type` optionally names the real cause (DAMAGE/
+// BREAKAGE/SPOILAGE/COMPLIMENTARY_USE/LOSS/THEFT); omitted, this stays
+// exactly the generic WASTAGE behavior every existing caller already
+// relies on.
+const wasteSchema = quantitySchema.extend({
+  type: z.string().refine(isWastageType, { message: "Not a valid wastage type" }).optional(),
+});
+
 router.post(
   "/inventory-items/:id/waste",
   requireAuth,
   attachPropertyContext,
   requirePermission("inventory_report"),
   asyncHandler(async (req, res) => {
-    const parsed = quantitySchema.safeParse(req.body);
+    const parsed = wasteSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.flatten() });
       return;
@@ -243,6 +254,52 @@ router.post(
       }
       throw error;
     }
+  }),
+);
+
+router.post(
+  "/inventory-items/:id/return-to-supplier",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("inventory_manage"),
+  asyncHandler(async (req, res) => {
+    const parsed = quantitySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const recordedByStaffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
+      const item = await recordReturnToSupplier(
+        req.auth!.tenantId,
+        req.params.id,
+        { ...parsed.data, recordedByUserId: req.auth!.userId, recordedByStaffId },
+        req.propertyContext?.propertyId,
+      );
+      res.json(item);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Inventory item not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+// Phase D-inventory — an on-demand sweep (no cron infrastructure exists
+// in this codebase yet) that zeroes out every expired batch for a
+// Business Unit and credits the loss as real EXPIRY movements, instead
+// of expired stock silently sitting in currentQuantity forever.
+router.post(
+  "/inventory-items/sweep-expired",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("inventory_manage"),
+  asyncHandler(async (req, res) => {
+    const businessUnitId = typeof req.query.businessUnitId === "string" ? req.query.businessUnitId : undefined;
+    const swept = await sweepExpiredBatches(req.auth!.tenantId, req.propertyContext?.propertyId, businessUnitId);
+    res.json(swept);
   }),
 );
 

@@ -5,7 +5,8 @@ import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, resolvePropertyOrRespond, PropertyMismatchError } from "../../shared/http/propertyContext.js";
-import { listEquipment, createEquipment, updateEquipment, deleteEquipment } from "./equipmentService.js";
+import { resolveStaffIdForUser } from "../staff/staffService.js";
+import { listEquipment, createEquipment, updateEquipment, deleteEquipment, logMaintenance } from "./equipmentService.js";
 
 const router = Router();
 
@@ -32,6 +33,8 @@ const createSchema = z.object({
   purchaseDate: z.coerce.date().optional(),
   purchaseCost: z.coerce.number().nonnegative().optional(),
   notes: z.string().optional(),
+  warrantyExpiresAt: z.coerce.date().optional(),
+  maintenanceIntervalDays: z.coerce.number().int().positive().optional(),
 });
 
 router.post(
@@ -60,6 +63,9 @@ const updateSchema = z.object({
   purchaseCost: z.coerce.number().nonnegative().optional(),
   status: z.enum(["OPERATIONAL", "UNDER_MAINTENANCE", "OUT_OF_SERVICE", "RETIRED"]).optional(),
   notes: z.string().optional(),
+  warrantyExpiresAt: z.coerce.date().optional(),
+  maintenanceIntervalDays: z.coerce.number().int().positive().optional(),
+  nextMaintenanceDueAt: z.coerce.date().optional(),
 });
 
 router.patch(
@@ -75,6 +81,33 @@ router.patch(
     }
     try {
       res.json(await updateEquipment(req.auth!.tenantId, req.params.id, parsed.data, req.propertyContext?.propertyId));
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Equipment not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+const logMaintenanceSchema = z.object({ notes: z.string().optional() });
+
+router.post(
+  "/equipment/:id/log-maintenance",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("inventory_manage"),
+  asyncHandler(async (req, res) => {
+    const parsed = logMaintenanceSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const performedByStaffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
+      const equipment = await logMaintenance(req.auth!.tenantId, req.params.id, { ...parsed.data, performedByStaffId }, req.propertyContext?.propertyId);
+      res.json(equipment);
     } catch (error) {
       if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Equipment not found" });
