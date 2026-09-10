@@ -23,7 +23,7 @@ export const Route = createFileRoute("/platform/billing")({
 });
 
 const STATUS_STYLE: Record<SubscriptionStatus, string> = {
-  TRIAL: "bg-blue-500/15 text-blue-400",
+  TRIAL: "bg-[#C79A4B]/15 text-[#E2C182]",
   PENDING: "bg-amber-500/15 text-amber-400",
   ACTIVE: "bg-primary text-primary-foreground",
   PAST_DUE: "bg-amber-500/15 text-amber-400",
