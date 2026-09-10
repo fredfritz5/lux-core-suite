@@ -2,13 +2,10 @@
   "name": "razzo-risti-hospitality",
   "private": true,
   "packageManager": "bun@1.3.3",
-  "workspaces": [
-    "web"
-  ],
   "scripts": {
     "dev": "cd web && bun run dev",
-    "build": "cd web && bun run build",
-    "build:dev": "cd web && bun run build:dev",
+    "build": "cd web && bun run build && cd .. && rm -rf dist && cp -r web/dist dist",
+    "build:dev": "cd web && bun run build:dev && cd .. && rm -rf dist && cp -r web/dist dist",
     "lint": "cd web && bun run lint",
     "format": "cd web && bun run format"
   }
