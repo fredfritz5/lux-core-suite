@@ -177,17 +177,18 @@ export function OpsShell({
               </SheetTrigger>
               <SheetContent
                 side="left"
-                className={`flex w-72 flex-col gap-0 p-0 ${isDark ? "bg-ink text-white" : "bg-sidebar text-foreground"}`}
+                className={`flex w-72 flex-col gap-0 p-0 ${isDark ? "bg-ink text-white" : "bg-sidebar text-sidebar-foreground"}`}
               >
                 <SheetTitle className="sr-only">Navigation</SheetTitle>
                 <div className="p-8">
                   {brandMark}
-                  <div className={`mt-1 text-[11px] tracking-[0.1em] uppercase ${isDark ? "text-white/50" : "text-subtle"}`}>{role}</div>
+                  <div className={`mt-1 text-[11px] tracking-[0.1em] uppercase ${isDark ? "text-white/50" : "text-sidebar-foreground/60"}`}>{role}</div>
                 </div>
                 <nav className="flex-1 space-y-1 overflow-y-auto px-4">
                   <NavList items={items} path={path} isDark={isDark} />
                 </nav>
-                <div className={`border-t p-6 ${isDark ? "border-white/10" : "border-hairline"}`}>{signOutLink}</div>
+                <div className={`border-t p-6 ${isDark ? "border-white/10" : "border-sidebar-border"}`}>{signOutLink}</div>
+
               </SheetContent>
             </Sheet>
             {search && <div className="min-w-0 flex-1"><HeaderSearch dark={isDark} /></div>}
