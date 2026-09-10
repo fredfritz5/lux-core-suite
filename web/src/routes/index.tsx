@@ -27,6 +27,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { SectionHeading } from "@/components/site/SectionHeading";
+import heroLobby from "@/assets/brand-hero-lobby.jpg";
+import brandDining from "@/assets/brand-dining.jpg";
+import brandSuite from "@/assets/brand-suite.jpg";
+import brandSpa from "@/assets/brand-spa.jpg";
+
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -68,7 +73,9 @@ function LandingPage() {
       <MarketingHeader />
       <main>
         <Hero />
+        <Showcase />
         <BusinessUnitStrip />
+
         <StandaloneOrConnected />
         <ConnectedEcosystem />
         <MasterPOS />
@@ -151,103 +158,135 @@ function MarketingHeader() {
 /* ---------------------------------- HERO ---------------------------------- */
 
 function Hero() {
+  const stats = [
+    { value: "10", label: "Business Units" },
+    { value: "1", label: "Connected platform" },
+    { value: "24/7", label: "Live operations" },
+  ];
+
   return (
-    <section className="relative overflow-hidden py-20 md:py-28 lg:py-32">
-      <div className="container-page grid gap-16 lg:grid-cols-[1.05fr_1fr] lg:items-center">
-        <div className="reveal">
-          <div className="eyebrow">Hospitality Operations, Connected</div>
-          <h1 className="mt-6 display-xl text-foreground">
+    <section className="relative isolate overflow-hidden surface-emerald">
+      <img
+        src={heroLobby}
+        alt="Luxury hotel lobby at dusk with emerald marble and brass detailing"
+        width={1600}
+        height={1100}
+        className="absolute inset-0 -z-10 h-full w-full object-cover opacity-35"
+      />
+      <div
+        className="absolute inset-0 -z-10"
+        style={{ background: "linear-gradient(120deg, rgba(14,42,34,0.94) 0%, rgba(14,42,34,0.78) 45%, rgba(20,80,63,0.55) 100%)" }}
+      />
+
+      <div className="container-page relative py-24 md:py-32 lg:py-40">
+        <div className="max-w-3xl reveal">
+          <div className="flex items-center gap-3">
+            <span className="rule-brass" />
+            <span className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#E2C182]">
+              Hospitality Operations, Connected
+            </span>
+          </div>
+          <h1 className="mt-7 display-xl uppercase text-[#F6F1E7]">
             One platform.
             <br />
-            Every part of your hospitality business.
+            Every part of your
+            <br />
+            <span className="text-[#E2C182]">hospitality business.</span>
           </h1>
-          <p className="mt-8 max-w-xl text-[17px] leading-relaxed text-subtle">
+          <p className="mt-8 max-w-xl text-[17px] leading-relaxed text-[#DCE7E0]">
             Razzo Stay brings your accommodation, dining, wellness, events, recreation,
             transport and day-to-day operations into one connected system, whether you run one
             Business Unit or an entire hospitality operation.
           </p>
           <div className="mt-10 flex flex-wrap gap-4">
-            <Link to="/portal" className="btn-primary">
+            <Link
+              to="/portal"
+              className="inline-flex h-12 items-center gap-2 rounded-md bg-[#C79A4B] px-7 text-sm font-semibold uppercase tracking-[0.12em] text-[#0E2A22] transition-colors hover:bg-[#E2C182]"
+            >
               Get started <ArrowRight className="h-4 w-4" />
             </Link>
-            <a href="#platform" className="btn-ghost">
+            <a
+              href="#platform"
+              className="inline-flex h-12 items-center rounded-md border border-white/25 px-7 text-sm font-semibold uppercase tracking-[0.12em] text-[#F6F1E7] transition-colors hover:bg-white/10"
+            >
               Explore the platform
             </a>
           </div>
-          <p className="mt-6 text-sm text-subtle">Start with what you need. Add more as your business grows.</p>
         </div>
 
-        <HeroVisual />
+        <dl className="mt-16 grid max-w-2xl grid-cols-3 gap-6 border-t border-white/15 pt-8">
+          {stats.map((s) => (
+            <div key={s.label}>
+              <dt className="font-display text-4xl text-[#E2C182]">{s.value}</dt>
+              <dd className="mt-1 text-xs uppercase tracking-[0.14em] text-[#B9CCC2]">{s.label}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </section>
   );
 }
 
-// A refined product visualization instead of a hotel photograph — a
-// dashboard panel with real metric/chart shapes, surrounded by smaller
-// connected panels for a few Business Units, communicating "everything
-// connects into one system" without claiming any specific numbers.
-function HeroVisual() {
-  const metrics = [
-    { label: "Revenue", value: "KSh 248,500" },
-    { label: "Occupancy", value: "74%" },
-    { label: "Orders", value: "128" },
-    { label: "Guests", value: "84" },
-  ];
-  const bars = [38, 52, 44, 61, 49, 70, 58];
-  const chips: { icon: LucideIcon; label: string }[] = [
-    { icon: UtensilsCrossed, label: "Restaurant" },
-    { icon: Sparkles, label: "Spa" },
-    { icon: CalendarRange, label: "Events" },
+/* ---------------------------------- SHOWCASE BENTO ---------------------------------- */
+
+function Showcase() {
+  const tiles = [
+    {
+      img: brandSuite,
+      title: "Accommodation",
+      copy: "Reservations, rooms, guests and housekeeping across the whole stay.",
+      className: "lg:col-span-2 lg:row-span-2",
+      tall: true,
+    },
+    {
+      img: brandDining,
+      title: "Dining & Bar",
+      copy: "Menus, tables, orders, kitchen flow and point of sale.",
+      className: "lg:col-span-2",
+      tall: false,
+    },
+    {
+      img: brandSpa,
+      title: "Spa & Wellness",
+      copy: "Appointments, therapists, treatments and packages.",
+      className: "lg:col-span-2",
+      tall: false,
+    },
   ];
 
   return (
-    <div className="reveal relative" style={{ animationDelay: "120ms" }}>
-      <div className="relative rounded-lg border border-hairline bg-card p-6 shadow-[var(--shadow-md)] sm:p-8">
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-[11px] uppercase tracking-[0.1em] text-subtle">Today</div>
-            <div className="mt-1 font-display text-lg font-semibold text-foreground">Operations dashboard</div>
-          </div>
-          <div className="hidden h-9 w-9 items-center justify-center rounded-full bg-primary-soft text-primary sm:flex">
-            <Building2 className="h-4 w-4" />
-          </div>
-        </div>
-
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {metrics.map((m) => (
-            <div key={m.label} className="rounded-md border border-hairline bg-background p-3">
-              <div className="text-[10px] uppercase tracking-[0.1em] text-subtle">{m.label}</div>
-              <div className="mt-1 text-base font-semibold tabular-nums text-foreground">{m.value}</div>
-            </div>
+    <section className="border-t border-hairline py-24 md:py-32">
+      <div className="container-page">
+        <SectionHeading
+          eyebrow="The experience"
+          title="Operations that feel as considered as the stay."
+          intro="Every Business Unit gets a purpose-built workspace, tuned to the way that part of your property actually runs."
+          align="center"
+        />
+        <div className="mt-14 grid gap-5 lg:grid-cols-4">
+          {tiles.map((t) => (
+            <article key={t.title} className={`bento group ${t.className}`}>
+              <img
+                src={t.img}
+                alt={t.title}
+                loading="lazy"
+                width={1200}
+                height={900}
+                className={`w-full object-cover transition-transform duration-500 group-hover:scale-[1.03] ${t.tall ? "h-72 lg:h-[26rem]" : "h-56"}`}
+              />
+              <div className="p-6">
+                <span className="rule-brass block" />
+                <h3 className="mt-4 font-display text-2xl uppercase tracking-wide text-foreground">{t.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-subtle">{t.copy}</p>
+              </div>
+            </article>
           ))}
         </div>
-
-        <div className="mt-6 flex h-24 items-end gap-2 rounded-md border border-hairline bg-background p-4">
-          {bars.map((h, i) => (
-            <div key={i} className="flex-1 rounded-sm bg-primary/25" style={{ height: `${h}%` }}>
-              <div className="h-full w-full rounded-sm bg-gradient-to-t from-primary to-primary/40" style={{ height: "60%", marginTop: "40%" }} />
-            </div>
-          ))}
-        </div>
       </div>
-
-      {/* Connected Business Unit chips — hidden on small screens to keep the
-          hero uncluttered on mobile, per the mobile-first spec. */}
-      <div className="pointer-events-none absolute -bottom-6 -left-8 hidden flex-col gap-3 lg:flex">
-        {chips.map((c) => (
-          <div key={c.label} className="pointer-events-auto flex items-center gap-2 rounded-md border border-hairline bg-card px-3 py-2 shadow-[var(--shadow-sm)]">
-            <c.icon className="h-3.5 w-3.5 text-primary" />
-            <span className="text-xs font-medium text-foreground">{c.label}</span>
-          </div>
-        ))}
-      </div>
-      <div className="pointer-events-none absolute -right-4 -top-4 hidden rounded-md border border-gold bg-gold-soft px-3 py-1.5 shadow-[var(--shadow-sm)] lg:block">
-        <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-gold-dark">Live &amp; connected</span>
-      </div>
-    </div>
+    </section>
   );
 }
+
 
 /* ---------------------------------- BUSINESS UNIT STRIP ---------------------------------- */
 

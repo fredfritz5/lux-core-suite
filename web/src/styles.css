@@ -5,15 +5,18 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * RAZZO RISTI HOSPITALITY — Olive & Harbor Design System
- * Warm stone canvas, mature olive actions, muted harbor information accents.
- * Calm, premium, human, operational, consistent. See progress_razzo.html for
- * the full rationale behind this palette/type system.
+ * RAZZO RISTI HOSPITALITY — Emerald & Brass Design System
+ * Deep emerald, warm brass, ivory canvas. Bebas Neue display headlines with
+ * Barlow interface text. Premium hotel-lobby character, operational clarity.
  */
 
 @theme inline {
-  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bebas Neue", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
+
+  --color-emerald-deep: var(--emerald-deep);
+  --color-emerald-mid: var(--emerald-mid);
+
 
   --radius-sm: 4px;
   --radius-md: 8px;
@@ -99,109 +102,107 @@
 :root {
   --radius: 8px;
 
-  /* Surfaces — warm neutral, never pure white as the page canvas */
-  --background: #F4F3EF;       /* warm operational canvas */
+  /* Surfaces — warm ivory canvas, never pure white as the page background */
+  --background: #F6F1E7;       /* warm ivory canvas */
   --card: #FFFFFF;              /* primary surface */
   --popover: #FFFFFF;
-  --surface-secondary: #FAFAF7;
-  --surface-subtle: #F1F1EC;
-  --surface-muted: #E9EBE6;
-  --stone: #F1F1EC;
-  --ink: #252E2B;
+  --surface-secondary: #FCFAF5;
+  --surface-subtle: #F1EBDF;
+  --surface-muted: #E8E1D2;
+  --stone: #F1EBDF;
+  --ink: #0E2A22;
 
   /* Borders */
-  --hairline: #DFE2DC;
-  --border: #DFE2DC;
-  --border-strong: #CDD2CA;
-  --input: #D4D8D1;
+  --hairline: #E4DCCC;
+  --border: #E4DCCC;
+  --border-strong: #D2C8B4;
+  --input: #D8CFBC;
 
-  /* Text — near-black green-gray scale, never pure black */
-  --foreground: #252E2B;
-  --subtle: #5F6964;
-  --text-muted: #7D8581;
-  --text-faint: #999F9C;
-  --text-disabled: #B3B8B5;
+  /* Text — deep emerald-black scale, never pure black */
+  --foreground: #142520;
+  --subtle: #55665F;
+  --text-muted: #74837C;
+  --text-faint: #94A099;
+  --text-disabled: #B2BAB5;
 
-  /* Primary brand — deep forest/evergreen */
-  --primary: #3D563F;
-  --primary-hover: #324935;
-  --primary-active: #293D2C;
-  --primary-foreground: #FFFFFF;
-  --primary-soft: #E8EDE7;
-  --primary-wash: #F2F5F1;
+  /* Primary brand — deep emerald */
+  --primary: #14503F;
+  --primary-hover: #0F4234;
+  --primary-active: #0E2A22;
+  --primary-foreground: #F7F3E9;
+  --primary-soft: #DFEBE4;
+  --primary-wash: #EFF6F1;
+  --emerald-deep: #0E2A22;
+  --emerald-mid: #14503F;
 
-  --harbor: #356A78;
-  --harbor-soft: #E7F0F2;
+  --harbor: #2F6570;
+  --harbor-soft: #E5EFF1;
 
-  /* Secondary accent — restrained warm brass/gold. Sparing use only:
-     subscription/VIP/premium indicators — never the dominant color. */
-  --gold: #B18A4A;
-  --gold-soft: #F3EBDD;
-  --gold-dark: #8D6D37;
+  /* Secondary accent — brass. Premium highlights, never dominant. */
+  --gold: #C79A4B;
+  --gold-soft: #F7EEDA;
+  --gold-dark: #9C7532;
 
-  --secondary: #EAECE7;
-  --secondary-foreground: #252E2B;
+  --secondary: #EDE6D8;
+  --secondary-foreground: #142520;
 
-  --muted: #F0F1ED;
-  --muted-foreground: #7A827D;
+  --muted: #F1ECE1;
+  --muted-foreground: #74837C;
 
-  /* Accent = soft primary wash, used for subtle hover/selected backgrounds
-     (not a full-color fill) so ghost/outline controls stay calm. */
-  --accent: #E8F0EC;
-  --accent-foreground: #3D563F;
+  /* Accent = soft emerald wash for subtle hover/selected backgrounds. */
+  --accent: #E4EFE8;
+  --accent-foreground: #14503F;
 
-  --card-foreground: #252E2B;
-  --popover-foreground: #252E2B;
+  --card-foreground: #142520;
+  --popover-foreground: #142520;
 
-  --destructive: #B54444;
+  --destructive: #A63F38;
   --destructive-foreground: #FFFFFF;
 
-  --ring: #356A78;
+  --ring: #C79A4B;
 
-  /* Semantic status colors — used consistently for reservations, orders,
-     payments, inventory, attendance, leave, maintenance, housekeeping,
-     every Business Unit's transaction/booking states, and subscription
-     status. */
-  --success: #3D6F4A;
-  --success-bg: #E9F2EA;
-  --warning: #A9741C;
-  --warning-bg: #F8F0DE;
-  --error: #A4473C;
-  --error-bg: #F8EAE7;
-  --info: #356A78;
-  --info-bg: #E7F0F2;
-  --neutral: #68736D;
-  --neutral-bg: #EFF1EF;
+  /* Semantic status colors */
+  --success: #2F6B4C;
+  --success-bg: #E4F0E8;
+  --warning: #9C7532;
+  --warning-bg: #F7EEDA;
+  --error: #A63F38;
+  --error-bg: #F8E9E6;
+  --info: #2F6570;
+  --info-bg: #E5EFF1;
+  --neutral: #66736D;
+  --neutral-bg: #EFEEE8;
 
-  /* Charts — primary green dominant, gold/blue/gray secondary. Never
-     rainbow. */
-  --chart-1: #3D563F;
-  --chart-2: #B18A4A;
-  --chart-3: #356A78;
-  --chart-4: #68736D;
-  --chart-5: #9AA19C;
+  /* Charts — emerald dominant, brass secondary. */
+  --chart-1: #14503F;
+  --chart-2: #C79A4B;
+  --chart-3: #2F6570;
+  --chart-4: #66736D;
+  --chart-5: #9FAC9F;
 
-  --sidebar: #FFFFFF;
-  --sidebar-foreground: #252E2B;
-  --sidebar-primary: #3D563F;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #E8EDE7;
-  --sidebar-accent-foreground: #3D563F;
-  --sidebar-border: #DFE2DC;
-  --sidebar-ring: #356A78;
+  --sidebar: #0E2A22;
+  --sidebar-foreground: #DCE7E0;
+  --sidebar-primary: #C79A4B;
+  --sidebar-primary-foreground: #0E2A22;
+  --sidebar-accent: rgba(199, 154, 75, 0.14);
+  --sidebar-accent-foreground: #F4E9D3;
+  --sidebar-border: rgba(255, 255, 255, 0.09);
+  --sidebar-ring: #C79A4B;
 
-  /* Shadows — architectural, not decorative. Keep both the legacy names
-     (still referenced via inline style={{boxShadow:'var(--shadow-soft)'}}
-     in a few places) and the design-system's canonical sm/md pair. */
-  --shadow-sm: 0 1px 2px rgba(37, 46, 43, 0.04);
-  --shadow-md: 0 8px 24px rgba(37, 46, 43, 0.07);
+  /* Gradients & shadows — depth with restraint. */
+  --gradient-emerald: linear-gradient(155deg, #0E2A22 0%, #14503F 58%, #0E2A22 100%);
+  --gradient-brass: linear-gradient(90deg, #C79A4B 0%, #E2C182 100%);
+  --shadow-sm: 0 1px 2px rgba(14, 42, 34, 0.05);
+  --shadow-md: 0 10px 28px rgba(14, 42, 34, 0.09);
+  --shadow-lg: 0 24px 60px -20px rgba(14, 42, 34, 0.28);
   --shadow-soft: var(--shadow-sm);
   --shadow-lift: var(--shadow-md);
 
-  /* Motion — subtle, calm. 150–200ms for hover/menus, ~200ms for cards. */
+  /* Motion — subtle, calm. */
   --transition-fast: 160ms ease-out;
   --transition-normal: 200ms ease-out;
 }
+
 
 .dark {
   --background: #0E1418;
@@ -247,12 +248,79 @@
     line-height: 1.5;
   }
 
-  h1, h2, h3, .font-display {
-    font-family: var(--font-display);
+  h1, h2, h3 {
+    font-family: var(--font-sans);
     font-weight: 600;
-    letter-spacing: 0;
+    letter-spacing: -0.01em;
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: 0.01em;
+    line-height: 0.95;
   }
 }
+
+/* Big editorial headline — Bebas Neue, tight and confident. */
+@utility display-xl {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 0.92;
+  letter-spacing: 0.005em;
+  font-size: clamp(2.75rem, 6vw, 5.25rem);
+}
+
+@utility display-lg {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 0.96;
+  letter-spacing: 0.01em;
+  font-size: clamp(2rem, 3.6vw, 3.25rem);
+}
+
+/* Dark emerald band used for hero and feature sections. */
+@utility surface-emerald {
+  background: var(--gradient-emerald);
+  color: #EFEADD;
+}
+
+/* Thin brass rule used to separate editorial blocks. */
+@utility rule-brass {
+  height: 2px;
+  width: 3rem;
+  background: var(--gradient-brass);
+  border-radius: 2px;
+}
+
+/* Bento panel — the showcase-grid building block. */
+@utility bento {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--color-border);
+  background: var(--color-card);
+  box-shadow: var(--shadow-sm);
+  transition:
+    box-shadow var(--transition-normal),
+    transform var(--transition-normal),
+    border-color var(--transition-normal);
+  &:hover {
+    box-shadow: var(--shadow-md);
+    border-color: var(--color-border-strong);
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 
 @utility container-page {
   width: 100%;
