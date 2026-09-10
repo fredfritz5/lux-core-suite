@@ -5,15 +5,15 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Razzo Stay — Design System
- * Warm neutral canvas, deep evergreen primary, restrained brass/gold accent.
+ * RAZZO RISTI HOSPITALITY — Olive & Harbor Design System
+ * Warm stone canvas, mature olive actions, muted harbor information accents.
  * Calm, premium, human, operational, consistent. See progress_razzo.html for
  * the full rationale behind this palette/type system.
  */
 
 @theme inline {
-  --font-display: "Manrope", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
 
   --radius-sm: 4px;
   --radius-md: 8px;
@@ -40,6 +40,8 @@
   --color-gold: var(--gold);
   --color-gold-soft: var(--gold-soft);
   --color-gold-dark: var(--gold-dark);
+  --color-harbor: var(--harbor);
+  --color-harbor-soft: var(--harbor-soft);
 
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -98,35 +100,38 @@
   --radius: 8px;
 
   /* Surfaces — warm neutral, never pure white as the page canvas */
-  --background: #F5F5F2;       /* page canvas */
+  --background: #F4F3EF;       /* warm operational canvas */
   --card: #FFFFFF;              /* primary surface */
   --popover: #FFFFFF;
-  --surface-secondary: #FAFAF8;
-  --surface-subtle: #F0F1ED;
-  --surface-muted: #EAECE7;
-  --stone: #F0F1ED;             /* soft neutral backdrop — hover states, icon tiles */
-  --ink: #17201C;                /* dark surface (near-black green-gray, not pure black) */
+  --surface-secondary: #FAFAF7;
+  --surface-subtle: #F1F1EC;
+  --surface-muted: #E9EBE6;
+  --stone: #F1F1EC;
+  --ink: #252E2B;
 
   /* Borders */
-  --hairline: #E2E4DE;
-  --border: #E2E4DE;
-  --border-strong: #D5D8D1;
-  --input: #DADDD7;
+  --hairline: #DFE2DC;
+  --border: #DFE2DC;
+  --border-strong: #CDD2CA;
+  --input: #D4D8D1;
 
   /* Text — near-black green-gray scale, never pure black */
-  --foreground: #17201C;         /* primary text */
-  --subtle: #58635D;             /* secondary text */
-  --text-muted: #7A827D;         /* muted text */
-  --text-faint: #9AA19C;         /* very muted text */
-  --text-disabled: #B3B8B4;      /* disabled text */
+  --foreground: #252E2B;
+  --subtle: #5F6964;
+  --text-muted: #7D8581;
+  --text-faint: #999F9C;
+  --text-disabled: #B3B8B5;
 
   /* Primary brand — deep forest/evergreen */
-  --primary: #174C3C;
-  --primary-hover: #123D31;
-  --primary-active: #0E3328;
+  --primary: #3D563F;
+  --primary-hover: #324935;
+  --primary-active: #293D2C;
   --primary-foreground: #FFFFFF;
-  --primary-soft: #E8F0EC;
-  --primary-wash: #F1F6F3;
+  --primary-soft: #E8EDE7;
+  --primary-wash: #F2F5F1;
+
+  --harbor: #356A78;
+  --harbor-soft: #E7F0F2;
 
   /* Secondary accent — restrained warm brass/gold. Sparing use only:
      subscription/VIP/premium indicators — never the dominant color. */
@@ -135,7 +140,7 @@
   --gold-dark: #8D6D37;
 
   --secondary: #EAECE7;
-  --secondary-foreground: #17201C;
+  --secondary-foreground: #252E2B;
 
   --muted: #F0F1ED;
   --muted-foreground: #7A827D;
@@ -143,53 +148,53 @@
   /* Accent = soft primary wash, used for subtle hover/selected backgrounds
      (not a full-color fill) so ghost/outline controls stay calm. */
   --accent: #E8F0EC;
-  --accent-foreground: #174C3C;
+  --accent-foreground: #3D563F;
 
-  --card-foreground: #17201C;
-  --popover-foreground: #17201C;
+  --card-foreground: #252E2B;
+  --popover-foreground: #252E2B;
 
   --destructive: #B54444;
   --destructive-foreground: #FFFFFF;
 
-  --ring: #174C3C;
+  --ring: #356A78;
 
   /* Semantic status colors — used consistently for reservations, orders,
      payments, inventory, attendance, leave, maintenance, housekeeping,
      every Business Unit's transaction/booking states, and subscription
      status. */
-  --success: #237A55;
-  --success-bg: #E8F4ED;
-  --warning: #A66A18;
-  --warning-bg: #FBF0DB;
-  --error: #B54444;
-  --error-bg: #FBEAEA;
-  --info: #356A91;
-  --info-bg: #EAF2F8;
+  --success: #3D6F4A;
+  --success-bg: #E9F2EA;
+  --warning: #A9741C;
+  --warning-bg: #F8F0DE;
+  --error: #A4473C;
+  --error-bg: #F8EAE7;
+  --info: #356A78;
+  --info-bg: #E7F0F2;
   --neutral: #68736D;
   --neutral-bg: #EFF1EF;
 
   /* Charts — primary green dominant, gold/blue/gray secondary. Never
      rainbow. */
-  --chart-1: #174C3C;
+  --chart-1: #3D563F;
   --chart-2: #B18A4A;
-  --chart-3: #356A91;
+  --chart-3: #356A78;
   --chart-4: #68736D;
   --chart-5: #9AA19C;
 
-  --sidebar: #FBFBF9;
-  --sidebar-foreground: #17201C;
-  --sidebar-primary: #174C3C;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #252E2B;
+  --sidebar-primary: #3D563F;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #E7F0EB;
-  --sidebar-accent-foreground: #174C3C;
-  --sidebar-border: #E3E5E0;
-  --sidebar-ring: #174C3C;
+  --sidebar-accent: #E8EDE7;
+  --sidebar-accent-foreground: #3D563F;
+  --sidebar-border: #DFE2DC;
+  --sidebar-ring: #356A78;
 
   /* Shadows — architectural, not decorative. Keep both the legacy names
      (still referenced via inline style={{boxShadow:'var(--shadow-soft)'}}
      in a few places) and the design-system's canonical sm/md pair. */
-  --shadow-sm: 0 1px 2px rgba(23, 32, 28, 0.04);
-  --shadow-md: 0 4px 16px rgba(23, 32, 28, 0.06);
+  --shadow-sm: 0 1px 2px rgba(37, 46, 43, 0.04);
+  --shadow-md: 0 8px 24px rgba(37, 46, 43, 0.07);
   --shadow-soft: var(--shadow-sm);
   --shadow-lift: var(--shadow-md);
 
@@ -239,12 +244,13 @@
     color: var(--color-foreground);
     font-family: var(--font-sans);
     font-feature-settings: "ss01", "cv11";
+    line-height: 1.5;
   }
 
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
     font-weight: 600;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
   }
 }
 
@@ -345,6 +351,15 @@
   opacity: 0;
   transform: translateY(24px);
   animation: reveal-up 900ms cubic-bezier(0.2, 0.65, 0.2, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 @keyframes reveal-up {

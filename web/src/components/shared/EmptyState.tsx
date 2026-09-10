@@ -16,9 +16,9 @@ interface EmptyStateProps {
 // forward when one exists.
 export function EmptyState({ icon: Icon, title, description, action, className = "" }: EmptyStateProps) {
   return (
-    <div className={`flex flex-col items-center justify-center gap-2 px-6 py-12 text-center ${className}`}>
+    <div className={`flex flex-col items-center justify-center gap-2 px-6 py-10 text-center ${className}`}>
       {Icon && (
-        <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-full bg-surface-subtle text-subtle">
+        <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-md bg-primary-wash text-primary ring-1 ring-primary/10">
           <Icon className="h-5 w-5" />
         </div>
       )}

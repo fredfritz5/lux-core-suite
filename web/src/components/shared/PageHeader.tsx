@@ -13,10 +13,11 @@ interface PageHeaderProps {
 // not here, so there's one place that owns that trail.
 export function PageHeader({ title, subtitle, actions, className = "" }: PageHeaderProps) {
   return (
-    <div className={`flex items-start justify-between gap-4 flex-wrap ${className}`}>
-      <div>
-        <h1 className="font-display text-[28px] font-semibold tracking-tight text-foreground">{title}</h1>
-        {subtitle && <p className="mt-1.5 text-sm text-subtle max-w-2xl">{subtitle}</p>}
+    <div className={`flex flex-wrap items-end justify-between gap-4 ${className}`}>
+      <div className="min-w-0">
+        <div className="mb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-harbor">Operations workspace</div>
+        <h1 className="font-display text-2xl font-semibold text-foreground sm:text-[28px]">{title}</h1>
+        {subtitle && <p className="mt-1 max-w-2xl text-sm text-subtle">{subtitle}</p>}
       </div>
       {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
     </div>
