@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { listNotifications, markNotificationRead } from "@/lib/api/notifications";
 import type { Notification } from "@/lib/api/types";
+import { Button } from "@/components/ui/button";
 
 const ICONS: Record<string, typeof Bell> = {
   "reservation.created": CalendarPlus,
@@ -38,10 +39,11 @@ export function NotificationBell({ dark }: { dark?: boolean }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          className={`relative h-10 w-10 grid place-items-center border ${
-            dark ? "border-white/10 text-white/80 hover:bg-white/5" : "border-hairline text-subtle hover:bg-stone/60"
-          }`}
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}
+          className={`relative ${dark ? "border-white/10 bg-transparent text-white/80 hover:bg-white/5" : "text-subtle"}`}
         >
           <Bell className="h-4 w-4" />
           {unreadCount > 0 && (
@@ -49,9 +51,9 @@ export function NotificationBell({ dark }: { dark?: boolean }) {
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}
-        </button>
+        </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80">
+      <DropdownMenuContent align="end" className="w-[min(22rem,calc(100vw-2rem))] rounded-lg border-hairline p-1 shadow-[var(--shadow-md)]">
         {all.length === 0 ? (
           <div className="p-4 text-center text-xs text-subtle">No notifications yet.</div>
         ) : (
@@ -62,9 +64,9 @@ export function NotificationBell({ dark }: { dark?: boolean }) {
                 <DropdownMenuItem
                   key={n.id}
                   onClick={() => !n.readAt && markRead.mutate(n.id)}
-                  className={`flex items-start gap-2.5 whitespace-normal py-2.5 ${!n.readAt ? "bg-stone/60" : ""}`}
+                  className={`flex items-start gap-3 whitespace-normal rounded-md px-3 py-3 ${!n.readAt ? "bg-primary-wash" : ""}`}
                 >
-                  <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-subtle" />
+                  <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md bg-harbor-soft text-harbor"><Icon className="h-3.5 w-3.5" /></span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 text-xs font-medium">
                       {n.title}
