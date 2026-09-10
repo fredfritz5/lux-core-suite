@@ -1,10 +1,15 @@
 {
   "extends": "./web/tsconfig.json",
-  "include": ["web/src/**/*.ts", "web/src/**/*.tsx", "web/vite.config.ts"],
+  "include": [
+    "web/src/**/*.ts",
+    "web/src/**/*.tsx",
+    "web/vite.config.ts"
+  ],
   "compilerOptions": {
-    "baseUrl": ".",
     "paths": {
-      "@/*": ["./web/src/*"]
+      "@/*": [
+        "./web/src/*"
+      ]
     }
   }
 }
