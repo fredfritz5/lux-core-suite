@@ -104,27 +104,29 @@ export function OpsShell({
     <Link to="/" className="flex items-center gap-3" aria-label="RAZZO RISTI Hospitality home">
       {brand === "Hospitality" ? (
         <>
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground"><Building2 className="h-4 w-4" /></span>
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground"><Building2 className="h-4 w-4" /></span>
           <span className="min-w-0 leading-tight">
-            <span className="block font-display text-[15px] font-semibold text-foreground">RAZZO RISTI</span>
-            <span className="block text-[9px] font-semibold uppercase tracking-[0.14em] text-harbor">Hospitality · Lux Core</span>
+            <span className="block font-display text-[17px] tracking-wide text-sidebar-foreground">RAZZO RISTI</span>
+            <span className="block text-[9px] font-semibold uppercase tracking-[0.14em] text-sidebar-primary">Hospitality · Lux Core</span>
           </span>
         </>
       ) : (
-        <span className="font-display text-lg font-semibold">{brand}<span className="text-primary">.</span>Core</span>
+        <span className="font-display text-xl tracking-wide text-sidebar-foreground">{brand}<span className="text-sidebar-primary">.</span>Core</span>
       )}
     </Link>
   );
 
   const signOutLink = onSignOut ? (
-    <Button onClick={onSignOut} variant="ghost" className="w-full justify-start text-subtle">
+    <Button onClick={onSignOut} variant="ghost" className="w-full justify-start text-sidebar-foreground/70 hover:bg-white/10 hover:text-sidebar-foreground">
       <LogOut className="h-4 w-4" /> Sign out
     </Button>
   ) : (
-    <Link to="/dashboard-login" className="flex items-center gap-2 text-sm text-subtle hover:text-foreground">
+    <Link to="/dashboard-login" className="flex items-center gap-2 text-sm text-sidebar-foreground/70 hover:text-sidebar-foreground">
       <LogOut className="h-4 w-4" /> Sign out
     </Link>
   );
+
+
 
   return (
     <div className={`min-h-screen ${isDark ? "bg-ink text-white" : "bg-background text-foreground"}`}>
