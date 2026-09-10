@@ -16,9 +16,21 @@ import { useNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
 import { ROOM_CATEGORY_LABELS } from "@/lib/room-taxonomy";
 import type { RoomStatus } from "@/lib/api/types";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { ErrorState } from "@/components/shared/ErrorState";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/dashboard/rooms")({
-  head: () => ({ meta: [{ title: "Rooms | Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [
+    { title: "Rooms | RAZZO RISTI Hospitality" },
+    { name: "description", content: "Manage room inventory, types, readiness, and service status." },
+    { property: "og:title", content: "Rooms | RAZZO RISTI Hospitality" },
+    { property: "og:description", content: "Manage room inventory, types, readiness, and service status." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+    { name: "robots", content: "noindex" },
+  ] }),
   component: () => <RoomsPage />,
 });
 
@@ -27,7 +39,7 @@ const TILE: Record<RoomStatus, string> = {
   READY: "bg-hairline text-foreground",
   DIRTY: "bg-destructive/15 text-destructive",
   CLEANING: "bg-destructive/15 text-destructive",
-  INSPECTION: "bg-ink text-white",
+  INSPECTION: "bg-info-bg text-info",
   OUT_OF_SERVICE: "bg-stone text-subtle",
   OUT_OF_ORDER: "bg-stone text-subtle",
 };
@@ -80,43 +92,42 @@ function RoomsPage() {
     );
   }
 
-  const all = rooms.data ?? [];
+  const all = [...(rooms.data ?? [])].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" }));
   const occupied = all.filter((r) => r.status === "OCCUPIED").length;
   const ready = all.filter((r) => r.status === "READY").length;
   const dirty = all.filter((r) => ["DIRTY", "CLEANING", "INSPECTION"].includes(r.status)).length;
   const oos = all.filter((r) => ["OUT_OF_SERVICE", "OUT_OF_ORDER"].includes(r.status)).length;
 
-  return (
-    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={navItems} propertySwitcher>
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div className="flex items-center gap-3">
-          <BedDouble className="h-5 w-5 text-primary" />
-          <h1 className="font-sans text-2xl font-semibold tracking-tight">Rooms</h1>
-        </div>
-      </div>
+  if (!user) return null;
 
-      <div className="mt-8 grid gap-4 md:grid-cols-4">
+  return (
+    <OpsShell brand="Hospitality" role={`Branch Admin · ${user.email}`} items={navItems} propertySwitcher breadcrumbs={[{ label: "Accommodation" }, { label: "Rooms" }]}>
+      <PageHeader title="Rooms" subtitle="Manage room inventory, readiness, room types, and nightly rates." />
+
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Occupied" value={String(occupied)} tone="primary" />
         <StatCard label="Ready" value={String(ready)} />
         <StatCard label="Needs cleaning" value={String(dirty)} />
         <StatCard label="Out of service" value={String(oos)} tone="dark" />
       </div>
 
-      <div className="mt-8">
+      <div className="mt-5">
         <Panel title={`All rooms · ${all.length}`}>
           {rooms.isLoading ? (
             <div className="grid h-40 place-items-center">
               <Loader2 className="h-6 w-6 animate-spin text-subtle" />
             </div>
+          ) : rooms.isError ? (
+            <ErrorState title="Unable to load rooms" onRetry={() => rooms.refetch()} />
           ) : all.length === 0 ? (
-            <p className="p-6 text-sm text-subtle">No rooms set up yet. Add one below.</p>
+            <EmptyState icon={BedDouble} title="No rooms have been added" description="Select a branch and add the first room below." />
           ) : (
-            <div className="p-6 grid grid-cols-6 md:grid-cols-10 gap-2">
+            <div className="grid grid-cols-4 gap-2 p-5 sm:grid-cols-6 md:grid-cols-8 xl:grid-cols-10">
               {all.map((r) => (
                 <div
                   key={r.id}
                   title={`${r.label} · ${r.roomType?.name} · ${r.status}`}
-                  className={`aspect-square grid place-items-center text-xs font-medium ${TILE[r.status]}`}
+                  className={`aspect-square grid min-h-12 place-items-center rounded-md text-xs font-semibold ring-1 ring-inset ring-current/10 ${TILE[r.status]}`}
                 >
                   {r.label}
                 </div>
@@ -126,7 +137,7 @@ function RoomsPage() {
         </Panel>
       </div>
 
-      <div className="mt-8">
+      <div className="mt-5">
         {!filterPropertyId ? (
           <Panel title="Room types & rooms">
             <p className="p-6 text-sm text-subtle">
@@ -139,16 +150,16 @@ function RoomsPage() {
             <p className="p-6 text-sm text-subtle">Enable Accommodation for this branch (from Branches) to manage its room types and rooms.</p>
           </Panel>
         ) : (
-          <div className="grid gap-8 md:grid-cols-2">
+          <div className="grid gap-5 xl:grid-cols-2">
             <Panel
               title="Room types"
               action={
                 <RoomTypeFormDialog
                   propertyId={filterPropertyId}
                   trigger={
-                    <button type="button" className="btn-ghost text-xs">
+                    <Button type="button" variant="outline" size="sm">
                       <Plus className="h-3.5 w-3.5" /> New room type
-                    </button>
+                    </Button>
                   }
                 />
               }
@@ -196,18 +207,18 @@ function RoomsPage() {
                     propertyId={filterPropertyId}
                     roomTypes={roomTypes.data ?? []}
                     trigger={
-                      <button type="button" className="btn-ghost text-xs" disabled={(roomTypes.data ?? []).length === 0}>
+                      <Button type="button" variant="outline" size="sm" disabled={(roomTypes.data ?? []).length === 0}>
                         <Plus className="h-3.5 w-3.5" /> New room
-                      </button>
+                      </Button>
                     }
                   />
                   <BulkCreateRoomsDialog
                     propertyId={filterPropertyId}
                     roomTypes={roomTypes.data ?? []}
                     trigger={
-                      <button type="button" className="btn-ghost text-xs">
+                      <Button type="button" variant="outline" size="sm">
                         <Plus className="h-3.5 w-3.5" /> Bulk create
-                      </button>
+                      </Button>
                     }
                   />
                 </div>

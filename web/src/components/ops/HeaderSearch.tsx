@@ -16,8 +16,8 @@ export function HeaderSearch({ dark }: { dark?: boolean }) {
   });
 
   return (
-    <div className="relative flex-1 max-w-md">
-      <div className={`flex items-center gap-3 px-4 h-10 border ${dark ? "border-white/10" : "border-hairline"}`}>
+    <div className="relative max-w-md flex-1">
+      <div className={`flex h-10 items-center gap-3 rounded-md border px-3 transition-colors focus-within:border-harbor focus-within:ring-2 focus-within:ring-harbor/15 ${dark ? "border-white/10 bg-white/5" : "border-hairline bg-surface-secondary"}`}>
         <Search className="h-4 w-4 text-subtle shrink-0" />
         <input
           value={query}
@@ -27,13 +27,14 @@ export function HeaderSearch({ dark }: { dark?: boolean }) {
           }}
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
-          className="bg-transparent outline-none text-sm flex-1 min-w-0"
+          className="min-w-0 flex-1 bg-transparent text-sm outline-none"
           placeholder="Search reservations, guests, rooms…"
+          aria-label="Search reservations, guests, and rooms"
         />
       </div>
 
       {open && trimmed.length > 1 && (
-        <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-card border border-hairline shadow-lg max-h-80 overflow-y-auto">
+        <div className="absolute left-0 right-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-md border border-hairline bg-card shadow-[var(--shadow-md)]">
           {results.isLoading ? (
             <div className="grid h-16 place-items-center">
               <Loader2 className="h-4 w-4 animate-spin text-subtle" />

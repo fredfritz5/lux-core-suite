@@ -38,9 +38,19 @@ import { searchGuests } from "@/lib/api/guests";
 import { currency } from "@/lib/format";
 import { useNavForRole } from "@/lib/role-nav";
 import type { Guest, IdType, Reservation, Room, RoomStatus } from "@/lib/api/types";
+import { DashboardSkeleton } from "@/components/shared/LoadingState";
+import { ErrorState } from "@/components/shared/ErrorState";
 
 export const Route = createFileRoute("/dashboard/frontdesk")({
-  head: () => ({ meta: [{ title: "Front Desk | Razzo Stay" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [
+    { title: "Front Desk | RAZZO RISTI Hospitality" },
+    { name: "description", content: "Manage arrivals, departures, check-ins, guests, and room readiness." },
+    { property: "og:title", content: "Front Desk | RAZZO RISTI Hospitality" },
+    { property: "og:description", content: "Manage arrivals, departures, check-ins, guests, and room readiness." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+    { name: "robots", content: "noindex" },
+  ] }),
   component: () => <FrontDeskPage />,
 });
 
@@ -109,8 +119,10 @@ function FrontDeskPage() {
   const roomsCleaning = allRooms.filter((r) => r.status === "CLEANING" || r.status === "INSPECTION").length;
   const busy = reservations.isLoading || rooms.isLoading;
 
+  if (!user) return null;
+
   return (
-    <OpsShell brand="Hospitality" role={`Front Desk · ${user!.email}`} items={navItems} propertySwitcher>
+    <OpsShell brand="Hospitality" role={`Front Desk · ${user.email}`} items={navItems} propertySwitcher breadcrumbs={[{ label: "Accommodation" }, { label: "Front desk" }]}>
       <PageHeader
         title="Front desk"
         subtitle="Check guests in, check them out, and take walk-ins. Everything the desk needs for today."
@@ -122,12 +134,12 @@ function FrontDeskPage() {
       </div>
 
       {busy ? (
-        <div className="mt-16 grid h-64 place-items-center">
-          <Loader2 className="h-6 w-6 animate-spin text-subtle" />
-        </div>
+        <div className="mt-6"><DashboardSkeleton /></div>
+      ) : reservations.isError || rooms.isError ? (
+        <div className="mt-6 rounded-lg border border-hairline bg-card"><ErrorState title="Unable to load front desk operations" onRetry={invalidate} /></div>
       ) : (
         <>
-          <div className="mt-6 grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <StatCard label="Arrivals" value={String(arrivals.length)} tone="primary" />
             <StatCard label="Departures" value={String(departures.length)} />
             <StatCard label="In-house" value={String(inHouse.length)} />
@@ -136,7 +148,7 @@ function FrontDeskPage() {
             <StatCard label="Late check-outs" value={String(lateCheckouts.length)} tone={lateCheckouts.length > 0 ? "dark" : "default"} />
           </div>
 
-          <div className="mt-6 grid gap-6 xl:grid-cols-3">
+          <div className="mt-5 grid gap-5 xl:grid-cols-3">
             <Panel title={`Arrivals · ${arrivals.length}`}>
               {arrivals.length === 0 ? (
                 <EmptyState icon={IdCard} title="No arrivals expected today" />
@@ -229,14 +241,14 @@ function FrontDeskPage() {
               {allRooms.length === 0 ? (
                 <EmptyState icon={DoorOpenIcon} title="No rooms set up yet" description="Add rooms under Branch → Facilities to see the room board here." />
               ) : (
-                <div className="grid grid-cols-6 gap-2 p-6 md:grid-cols-10">
-                  {allRooms.map((r: Room) => {
+                <div className="grid grid-cols-4 gap-2 p-5 sm:grid-cols-6 md:grid-cols-8 xl:grid-cols-10">
+                  {[...allRooms].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" })).map((r: Room) => {
                     const occupant = inHouse.find((res) => res.roomId === r.id);
                     return (
                       <div
                         key={r.id}
                         title={`${r.label} · ${r.status}${occupant ? ` · ${occupant.guest?.name}` : ""}`}
-                        className={`aspect-square grid place-items-center overflow-hidden rounded-sm px-1 text-xs font-medium ${ROOM_TILE[r.status]}`}
+                        className={`aspect-square grid min-h-12 place-items-center overflow-hidden rounded-md px-1 text-xs font-semibold ring-1 ring-inset ring-current/10 ${ROOM_TILE[r.status]}`}
                       >
                         <span className="truncate">{r.label}</span>
                       </div>

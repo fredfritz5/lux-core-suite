@@ -6,6 +6,7 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
@@ -34,7 +35,7 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
@@ -77,11 +78,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Razzo Stay | The Operating System for Modern Hotels" },
-      { name: "description", content: "One platform for reservations, front desk, housekeeping, dining, spa, and ownership. Built for hotels that care about every detail." },
-      { name: "author", content: "Razzo Stay" },
-      { property: "og:title", content: "Razzo Stay | The Operating System for Modern Hotels" },
-      { property: "og:description", content: "Bookings, operations, and guest experience unified in one quiet, powerful platform." },
+      { title: "RAZZO RISTI Hospitality | Hotel Operations" },
+      { name: "description", content: "Premium hotel operations for reservations, front desk, housekeeping, dining, wellness, finance, and guest service." },
+      { name: "author", content: "RAZZO RISTI HOSPITALITY" },
+      { property: "og:title", content: "RAZZO RISTI Hospitality | Hotel Operations" },
+      { property: "og:description", content: "A complete hospitality operations platform powered by LUX CORE SUITE." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -95,7 +96,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap",
       },
     ],
   }),
