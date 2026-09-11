@@ -23,9 +23,9 @@ import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/dashboard/rooms")({
   head: () => ({ meta: [
-    { title: "Rooms | RAZZO RISTI Hospitality" },
+    { title: "Rooms | Razzo Stay" },
     { name: "description", content: "Manage room inventory, types, readiness, and service status." },
-    { property: "og:title", content: "Rooms | RAZZO RISTI Hospitality" },
+    { property: "og:title", content: "Rooms | Razzo Stay" },
     { property: "og:description", content: "Manage room inventory, types, readiness, and service status." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },

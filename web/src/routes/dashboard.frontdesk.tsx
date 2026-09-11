@@ -43,9 +43,9 @@ import { ErrorState } from "@/components/shared/ErrorState";
 
 export const Route = createFileRoute("/dashboard/frontdesk")({
   head: () => ({ meta: [
-    { title: "Front Desk | RAZZO RISTI Hospitality" },
+    { title: "Front Desk | Razzo Stay" },
     { name: "description", content: "Manage arrivals, departures, check-ins, guests, and room readiness." },
-    { property: "og:title", content: "Front Desk | RAZZO RISTI Hospitality" },
+    { property: "og:title", content: "Front Desk | Razzo Stay" },
     { property: "og:description", content: "Manage arrivals, departures, check-ins, guests, and room readiness." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },

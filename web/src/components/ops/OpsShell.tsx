@@ -101,13 +101,13 @@ export function OpsShell({
   const navScroll = useRestoredNavScroll();
 
   const brandMark = (
-    <Link to="/" className="flex items-center gap-3" aria-label="RAZZO RISTI Hospitality home">
+    <Link to="/" className="flex items-center gap-3" aria-label="Razzo Stay home">
       {brand === "Hospitality" ? (
         <>
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground"><Building2 className="h-4 w-4" /></span>
           <span className="min-w-0 leading-tight">
-            <span className="block font-display text-[17px] tracking-wide text-sidebar-foreground">RAZZO RISTI</span>
-            <span className="block text-[9px] font-semibold uppercase tracking-[0.14em] text-sidebar-primary">Hospitality · Lux Core</span>
+            <span className="block font-display text-[17px] tracking-wide text-sidebar-foreground">RAZZO STAY</span>
+            <span className="block text-[9px] font-semibold uppercase tracking-[0.14em] text-sidebar-primary">Hospitality Platform</span>
           </span>
         </>
       ) : (

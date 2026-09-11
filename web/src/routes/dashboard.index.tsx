@@ -31,9 +31,9 @@ import type { RoomStatus } from "@/lib/api/types";
 export const Route = createFileRoute("/dashboard/")({
   head: () => ({
     meta: [
-      { title: "Operations Dashboard | RAZZO RISTI" },
+      { title: "Operations Dashboard | Razzo Stay" },
       { name: "description", content: "Live hotel occupancy, arrivals, revenue, and room operations." },
-      { property: "og:title", content: "Operations Dashboard | RAZZO RISTI" },
+      { property: "og:title", content: "Operations Dashboard | Razzo Stay" },
       { property: "og:description", content: "Live hotel occupancy, arrivals, revenue, and room operations." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
