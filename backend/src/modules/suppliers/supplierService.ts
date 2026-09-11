@@ -78,6 +78,44 @@ export async function deleteSupplierItem(tenantId: string, id: string) {
   return withTenant(tenantId, (tx) => tx.supplierItem.delete({ where: { id } }));
 }
 
+// Phase D-inventory — the backfill the Phase 0 migration itself
+// couldn't do (SupplierItem didn't exist before it): for every
+// InventoryItem that already has a single InventoryItem.supplierId set
+// (the old, pre-SupplierItem way of naming a supplier) but has no
+// SupplierItem row for that pair yet, create one — marked preferred,
+// since it's exactly the supplier that was already "the" supplier for
+// that item. Idempotent (safe to call repeatedly — a real UI button,
+// not a one-shot migration script, since new items keep needing this
+// as they're created with just a supplierId and no roster entry).
+export async function backfillSupplierItems(tenantId: string, businessUnitId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const items = await tx.inventoryItem.findMany({
+      where: { businessUnitId, supplierId: { not: null } },
+      select: { id: true, supplierId: true, unitCost: true },
+    });
+
+    const created: { supplierId: string; inventoryItemId: string }[] = [];
+    for (const item of items) {
+      if (!item.supplierId) continue;
+      const existing = await tx.supplierItem.findUnique({
+        where: { supplierId_inventoryItemId: { supplierId: item.supplierId, inventoryItemId: item.id } },
+      });
+      if (existing) continue;
+      await tx.supplierItem.create({
+        data: {
+          tenantId,
+          supplierId: item.supplierId,
+          inventoryItemId: item.id,
+          unitCost: item.unitCost ?? undefined,
+          isPreferred: true,
+        },
+      });
+      created.push({ supplierId: item.supplierId, inventoryItemId: item.id });
+    }
+    return created;
+  });
+}
+
 // --- Purchase orders ---
 
 const purchaseOrderInclude = {

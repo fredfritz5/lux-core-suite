@@ -40,6 +40,12 @@ export function deleteSupplierItem(id: string) {
   return api.delete(`/supplier-items/${id}`);
 }
 
+export function backfillSupplierItems(businessUnitId?: string) {
+  return api.post<{ supplierId: string; inventoryItemId: string }[]>(
+    `/supplier-items/backfill${businessUnitId ? `?businessUnitId=${encodeURIComponent(businessUnitId)}` : ""}`,
+  );
+}
+
 export function listPurchaseOrders(propertyId?: string, businessUnitId?: string) {
   const params = new URLSearchParams();
   if (propertyId) params.set("propertyId", propertyId);

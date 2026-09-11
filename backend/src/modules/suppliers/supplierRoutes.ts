@@ -9,6 +9,7 @@ import {
   listSupplierItems,
   upsertSupplierItem,
   deleteSupplierItem,
+  backfillSupplierItems,
   receivePurchaseOrderLine,
   returnPurchaseOrderLine,
   PurchaseOrderLineOverReceiveError,
@@ -129,6 +130,16 @@ router.delete(
       }
       throw error;
     }
+  }),
+);
+
+router.post(
+  "/supplier-items/backfill",
+  requireAuth,
+  requirePermission("suppliers"),
+  asyncHandler(async (req, res) => {
+    const businessUnitId = typeof req.query.businessUnitId === "string" ? req.query.businessUnitId : undefined;
+    res.json(await backfillSupplierItems(req.auth!.tenantId, businessUnitId));
   }),
 );
 

@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import {
+  backfillSupplierItems,
   createPurchaseOrder,
   createSupplier,
   deleteSupplierItem,
@@ -54,7 +55,7 @@ const PO_VARIANT: Record<PurchaseOrderStatus, "neutral" | "info" | "warning" | "
   PAID: "success",
 };
 
-export function BusinessUnitSuppliersPanel({ businessUnitId, businessUnitLabel }: { businessUnitId: string; businessUnitLabel: string }) {
+export function BusinessUnitSuppliersPanel({ businessUnitId, businessUnitLabel }: { businessUnitId?: string; businessUnitLabel: string }) {
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
   const [managingSupplier, setManagingSupplier] = useState<Supplier | null>(null);
@@ -84,12 +85,28 @@ export function BusinessUnitSuppliersPanel({ businessUnitId, businessUnitLabel }
     onSuccess: invalidatePOs,
     onError,
   });
+  const doBackfill = useMutation({
+    mutationFn: () => backfillSupplierItems(businessUnitId),
+    onSuccess: (created) => {
+      queryClient.invalidateQueries({ queryKey: ["supplier-items"] });
+      toast.success(created.length === 0 ? "Nothing to backfill — already up to date." : `Linked ${created.length} item${created.length === 1 ? "" : "s"} to their existing supplier.`);
+    },
+    onError,
+  });
 
   return (
     <div className="mt-8">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <h2 className="font-sans text-lg font-semibold tracking-tight">{businessUnitLabel} suppliers</h2>
         <div className="flex items-center gap-3">
+          <button
+            onClick={() => doBackfill.mutate()}
+            disabled={doBackfill.isPending}
+            title="Create SupplierItem links for any item that already has a single supplier set but no roster entry yet"
+            className="btn-ghost text-sm"
+          >
+            {doBackfill.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Backfill supplier items"}
+          </button>
           <NewSupplierDialog
             businessUnitId={businessUnitId}
             onCreated={() => queryClient.invalidateQueries({ queryKey: ["suppliers", businessUnitId] })}
@@ -249,7 +266,7 @@ function PurchaseOrderLineRow({
   );
 }
 
-function NewSupplierDialog({ businessUnitId, onCreated }: { businessUnitId: string; onCreated: () => void }) {
+function NewSupplierDialog({ businessUnitId, onCreated }: { businessUnitId?: string; onCreated: () => void }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -329,7 +346,7 @@ function NewSupplierDialog({ businessUnitId, onCreated }: { businessUnitId: stri
 // Phase D-inventory — which InventoryItems this supplier carries, at
 // what SKU/cost/lead time, and whether they're the preferred supplier
 // for that item. Opened by clicking a supplier in the roster.
-function SupplierItemsDialog({ businessUnitId, supplier, onClose }: { businessUnitId: string; supplier: Supplier; onClose: () => void }) {
+function SupplierItemsDialog({ businessUnitId, supplier, onClose }: { businessUnitId?: string; supplier: Supplier; onClose: () => void }) {
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
   const [itemId, setItemId] = useState("");
@@ -458,7 +475,7 @@ function NewPurchaseOrderDialog({
   suppliers,
   onCreated,
 }: {
-  businessUnitId: string;
+  businessUnitId?: string;
   propertyId: string;
   suppliers: Supplier[];
   onCreated: () => void;

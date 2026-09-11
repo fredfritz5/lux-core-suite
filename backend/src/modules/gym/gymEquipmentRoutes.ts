@@ -5,7 +5,15 @@ import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, resolvePropertyOrRespond, PropertyMismatchError } from "../../shared/http/propertyContext.js";
-import { listEquipment, createEquipment, updateEquipment, deleteEquipment, ParentPropertyMismatchError } from "./gymEquipmentService.js";
+import {
+  listEquipment,
+  createEquipment,
+  updateEquipment,
+  deleteEquipment,
+  linkToEquipmentRegister,
+  backfillGymEquipmentLinks,
+  ParentPropertyMismatchError,
+} from "./gymEquipmentService.js";
 
 const router = Router();
 
@@ -108,6 +116,36 @@ router.delete(
       }
       throw error;
     }
+  }),
+);
+
+router.post(
+  "/gym/equipment/:id/link-to-register",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("gym.equipment.manage"),
+  asyncHandler(async (req, res) => {
+    try {
+      const equipment = await linkToEquipmentRegister(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
+      res.json(equipment);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Equipment not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.post(
+  "/gym/equipment/backfill-links",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("gym.equipment.manage"),
+  asyncHandler(async (req, res) => {
+    const linked = await backfillGymEquipmentLinks(req.auth!.tenantId, req.propertyContext?.propertyId);
+    res.json(linked);
   }),
 );
 
