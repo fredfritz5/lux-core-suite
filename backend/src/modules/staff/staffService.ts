@@ -116,24 +116,36 @@ export async function updateStaffStatus(
   });
 }
 
-// Grants system access to an existing Staff record — creates the User,
-// links Staff.userId to it. The reverse of how staff creation used to
-// work (User first, profile fields bolted on after). Users has no RLS
-// policy (login must look up an email before any tenant context exists
-// — see schema.prisma), so the User row is created via the raw prisma
-// client with an explicit tenantId, same as the original code.
+// WP-4 (2026-09-27) — closes R8's atomicity gap. The pre-WP-4 version of
+// this function ran three separate persistence steps — a withTenant read,
+// then a raw prisma.user.create with no transaction at all, then a second
+// withTenant update — meaning a failure between User creation and the
+// Staff.userId link (a crashed process, a dropped connection, a second
+// concurrent grant racing the same Staff row) left a fully valid,
+// login-capable User with no linked Staff record behind: an orphaned
+// login identity, exactly the shape R8 described. Everything from the
+// Staff existence/eligibility check through the User↔Staff link now runs
+// inside one prisma.$transaction, so a failure at any point rolls back
+// every write made so far, including the User insert — there is no
+// window in which a User can exist without its Staff link, or vice
+// versa. Role validation stays outside the transaction (as it always
+// was): it's a pure read with no side effect, so there's no atomicity
+// reason to hold a transaction open for it, and rejecting an invalid
+// role before ever opening one avoids an unnecessary DB round trip on
+// the most common input-error case.
+//
+// Users has no RLS policy (login must look up an email before any tenant
+// context exists — see schema.prisma), so tx.user.create is called
+// directly against the transaction client, the same pattern
+// tenantRoutes.ts's registerTenant already establishes for the Owner's
+// own User row — RLS or not, it's still part of the one atomic
+// transaction, so it still rolls back with everything else.
 export async function grantSystemAccess(
   tenantId: string,
   staffId: string,
   input: { email: string; password: string; role: string },
   contextPropertyId?: string,
 ) {
-  const staff = await withTenant(tenantId, (tx) =>
-    tx.staff.findUniqueOrThrow({ where: { id: staffId }, select: { id: true, userId: true, fullName: true, primaryPropertyId: true } }),
-  );
-  assertPropertyContextMatch(staff.primaryPropertyId, contextPropertyId);
-  if (staff.userId) throw new StaffAlreadyHasAccountError();
-
   const role = await getRole(tenantId, input.role);
   if (!role) throw new RoleNotFoundError(input.role);
   // Can't provision a new Owner or the AI_SERVICE machine account via
@@ -143,22 +155,51 @@ export async function grantSystemAccess(
 
   const passwordHash = await bcrypt.hash(input.password, 10);
 
-  let user;
-  try {
-    user = await prisma.user.create({
-      data: { tenantId, email: input.email, passwordHash, role: input.role, fullName: staff.fullName },
-      select: { id: true, email: true, role: true },
-    });
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      throw new EmailAlreadyInUseError();
+  return prisma.$transaction(async (tx) => {
+    const staff = await withTenant(
+      tenantId,
+      (scoped) =>
+        scoped.staff.findUniqueOrThrow({
+          where: { id: staffId },
+          select: { id: true, userId: true, fullName: true, primaryPropertyId: true },
+        }),
+      tx,
+    );
+    assertPropertyContextMatch(staff.primaryPropertyId, contextPropertyId);
+    if (staff.userId) throw new StaffAlreadyHasAccountError();
+
+    let user;
+    try {
+      user = await tx.user.create({
+        data: { tenantId, email: input.email, passwordHash, role: input.role, fullName: staff.fullName },
+        select: { id: true, email: true, role: true },
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new EmailAlreadyInUseError();
+      }
+      throw error;
     }
-    throw error;
-  }
 
-  await withTenant(tenantId, (tx) => tx.staff.update({ where: { id: staffId }, data: { userId: user.id } }));
+    // Conditional update (userId: null in the WHERE, not just the id) —
+    // this is what makes concurrent grants against the same Staff row
+    // safe without a separate SELECT ... FOR UPDATE. Postgres re-reads
+    // the row's current, committed state at UPDATE time after acquiring
+    // its row lock, so if another transaction committed a link to this
+    // Staff row first, this WHERE clause no longer matches and count is
+    // 0 here — deterministically, not via a race. Throwing in that case
+    // rolls back this entire transaction, including the User row just
+    // created above, so a losing concurrent grant can never leave an
+    // orphan User behind either.
+    const linked = await withTenant(
+      tenantId,
+      (scoped) => scoped.staff.updateMany({ where: { id: staffId, tenantId, userId: null }, data: { userId: user.id } }),
+      tx,
+    );
+    if (linked.count === 0) throw new StaffAlreadyHasAccountError();
 
-  return user;
+    return user;
+  });
 }
 
 // The bridge every "who's doing this" call site needs: a logged-in
