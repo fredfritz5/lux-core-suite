@@ -4,6 +4,7 @@ import { prisma } from "../../shared/db/prisma.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { getRole } from "../roles/roleService.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
+import { revokeAllSessionsForUser } from "../auth/authService.js";
 
 // Phase D3.1 (Business Unit Operational Completeness Program) — Staff is
 // the real workforce entity; User is login access, now optional and
@@ -105,9 +106,13 @@ export async function updateStaffStatus(
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, async (tx) => {
-    const existing = await tx.staff.findUniqueOrThrow({ where: { id }, select: { primaryPropertyId: true } });
+    const existing = await tx.staff.findUniqueOrThrow({ where: { id }, select: { primaryPropertyId: true, userId: true } });
     assertPropertyContextMatch(existing.primaryPropertyId, contextPropertyId);
-    return tx.staff.update({ where: { id }, data: { employmentStatus }, include: staffInclude });
+    const updated = await tx.staff.update({ where: { id }, data: { employmentStatus }, include: staffInclude });
+    if (employmentStatus === "TERMINATED" && existing.userId) {
+      await revokeAllSessionsForUser(tx, existing.userId, "employment_status_terminated");
+    }
+    return updated;
   });
 }
 

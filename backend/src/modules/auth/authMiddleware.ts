@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import type { Request, Response, NextFunction } from "express";
 import { env } from "../../config/env.js";
+import { validateSession } from "./authService.js";
 
 export const SESSION_COOKIE_NAME = "hc_session";
 
@@ -14,6 +15,18 @@ export interface AuthContext {
   // (role changes take effect on next login, a pre-existing property of
   // this system, not new risk from this change).
   role: string;
+}
+
+// WP-1 (session/token revocation) — the JWT's own payload shape. `sid`
+// identifies the Session row this token belongs to (see
+// schema.prisma's Session model and authService.ts). Optional because a
+// token issued before WP-1 shipped has none — see the legacy-token
+// branch below for what that means.
+interface StaffTokenPayload {
+  sub: string;
+  tenantId: string;
+  role: string;
+  sid?: string;
 }
 
 declare global {
@@ -38,6 +51,16 @@ function extractToken(req: Request): string | undefined {
   return undefined;
 }
 
+// WP-1 (session/token revocation, 2026-09-24) — before this change,
+// requireAuth was pure JWT-signature verification: cryptographically
+// valid until its 8h expiry, full stop, no matter what happened to the
+// account afterward. That's what let a terminated employee's browser
+// keep working for up to 8 more hours (Phase 1 finding R3, confirmed
+// still live by Phase 3's gap analysis, §6). This now additionally
+// requires a live, non-revoked, non-expired Session row (validateSession,
+// authService.ts), which also re-checks the linked Staff record's
+// current employment status directly, as defense in depth alongside
+// updateStaffStatus's own revoke-on-termination.
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {
   const token = extractToken(req);
   if (!token) {
@@ -45,17 +68,36 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
     return;
   }
 
+  let payload: StaffTokenPayload;
   try {
-    const payload = jwt.verify(token, env.jwtSecret) as {
-      sub: string;
-      tenantId: string;
-      role: string;
-    };
-    req.auth = { userId: payload.sub, tenantId: payload.tenantId, role: payload.role };
-    next();
+    payload = jwt.verify(token, env.jwtSecret) as StaffTokenPayload;
   } catch {
     res.status(401).json({ error: "Invalid or expired token" });
+    return;
   }
+
+  // Legacy-token compatibility rule (deliberate, not an oversight — see
+  // the WP-1 report): a token with no `sid` claim predates this change
+  // and has no Session row anything here could check revocation against.
+  // Trusting it anyway for the rest of its natural life would silently
+  // reopen the exact gap this work closes, so it's rejected outright — a
+  // one-time forced re-login for whoever holds one, not a standing
+  // exception carved out of the new guarantee.
+  if (!payload.sid) {
+    res.status(401).json({ error: "Your session has expired. Please log in again." });
+    return;
+  }
+
+  validateSession(payload.tenantId, payload.sid, payload.sub)
+    .then((valid) => {
+      if (!valid) {
+        res.status(401).json({ error: "Session no longer valid" });
+        return;
+      }
+      req.auth = { userId: payload.sub, tenantId: payload.tenantId, role: payload.role };
+      next();
+    })
+    .catch(next);
 }
 
 export function requireRole(...roles: string[]) {

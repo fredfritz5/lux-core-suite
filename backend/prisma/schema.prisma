@@ -42,6 +42,7 @@ model Tenant {
 
   properties                       Property[]
   users                            User[]
+  sessions                         Session[]
   events                           EventLog[]
   guests                           Guest[]
   menuCategories                   MenuCategory[]
@@ -698,10 +699,61 @@ model User {
   // wired but no longer written to by new code; Staff owns these going
   // forward.
   staff                      Staff?
+  // WP-1 (session/token revocation, 2026-09-24) — every authenticated
+  // session this User has ever had, live or revoked/expired. See the
+  // Session model's own comment for why this exists at all: a bare JWT
+  // is cryptographically valid until its 8h expiry regardless of
+  // anything that happens to the account after it's issued, which is
+  // exactly what let a terminated employee keep working. A row here is
+  // what makes "log this session out right now, not in up-to-8h" mean
+  // anything at the server.
+  sessions                   Session[]
 
   @@index([tenantId])
   @@index([primaryPropertyId])
   @@map("users")
+}
+
+// WP-1 (session/token revocation) — the missing piece Phase 3's gap
+// analysis found (§6/§54 MP-2): authentication here was, until now,
+// pure stateless JWT verification with no server-side record of "is
+// this specific session still meant to work" — so terminating a Staff
+// member only ever stopped *future* logins (once the login-time check
+// below also landed), never touched whatever JWT they already had in
+// their browser. One row per issued session; requireAuth now checks
+// this row (not found / revoked / expired → 401) in addition to the
+// JWT's own cryptographic validity, and updateStaffStatus revokes every
+// row here for a Staff member's linked User in the same transaction as
+// the TERMINATED write, so "terminated" and "logged out everywhere"
+// happen atomically. Deliberately minimal — no device/IP/user-agent
+// fingerprinting, no refresh-token rotation, none of that is what R3
+// asked for; see the WP-1 report for what was deliberately left out
+// and why.
+//
+// tenantId is carried directly (not just reachable via user.tenantId)
+// so every lookup can go through withTenant like every other
+// tenant-owned table in this schema — real RLS, not an exception, even
+// though (like User) every row here is first reached via a token whose
+// tenantId claim is trusted for the life of the request, the same way
+// User.role already is (see authMiddleware.ts's own comment on that).
+model Session {
+  id            String    @id @default(cuid())
+  tenantId      String
+  userId        String
+  createdAt     DateTime  @default(now())
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  // Free text, not an enum — this is diagnostic/audit context for a
+  // human reading the row (e.g. "employment_status_terminated",
+  // "logout"), not a value anything branches on.
+  revokedReason String?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@index([tenantId])
+  @@index([userId])
+  @@map("sessions")
 }
 
 enum EmploymentStatus {
