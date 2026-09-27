@@ -160,6 +160,9 @@ model Tenant {
   supplierItems                    SupplierItem[]
   purchaseOrderLines               PurchaseOrderLine[]
   spaTreatmentConsumptions         SpaTreatmentConsumption[]
+  departments                      Department[]
+  positions                        Position[]
+  positionAssignments              PositionAssignment[]
 
   @@map("tenants")
 }
@@ -525,9 +528,185 @@ model Staff {
   workAssignedToMe WorkAssignment[]     @relation("WorkAssignmentStaff")
   workAssignedByMe WorkAssignment[]     @relation("WorkAssignmentAssignedBy")
 
+  // WP-6 (Department/Position organizational foundation, 2026-09-27) —
+  // departmentsHeaded is deliberately the only direct Staff<->Department
+  // link; a Staff member's own department membership is read through
+  // their current PositionAssignment -> Position.departmentId, not a
+  // second, separate department-assignment table (see the WP-6 report's
+  // "Department model" section for why: Phase 2's own Position example
+  // already always carries a Department, so a second direct link would
+  // just be a second, driftable source of truth for the same fact).
+  departmentsHeaded   Department[]         @relation("DepartmentHead")
+  positionAssignments PositionAssignment[]
+
   @@index([tenantId])
   @@index([tenantId, primaryPropertyId])
   @@map("staff")
+}
+
+// WP-6 (Department/Position organizational foundation, 2026-09-27) —
+// Phase 2 blueprint §5/§13.3: "Department vs Business Unit are not
+// synonymous." A Business Unit is a customer-facing operating line
+// (Restaurant, Spa, ...) driven by the code-defined registry
+// (BusinessUnitInstallation.businessUnitId); a Department is an
+// internal organizational grouping that may live inside one BU
+// (Kitchen inside Restaurant) or be shared across every BU at a
+// property (Finance, HR, Security, Maintenance, IT). businessUnitId is
+// therefore a free string against that same registry, not an FK to a
+// BusinessUnit table (there is none — BUs are code-defined, matching
+// BusinessUnitInstallation's own established pattern), and it is
+// nullable: a shared department genuinely has no single owning BU.
+// propertyId is nullable for the same shared-vs-specific reason at the
+// property level — a tenant-wide "Finance" department serving every
+// property is a real, intended shape per the blueprint, not a wildcard
+// bug (see propertyContext.ts's own established distinction between a
+// null-property *definition* and a null-property *authorization
+// context*, which do not mean the same thing — this is a definition).
+//
+// Duplicate-name prevention is enforced at the service layer
+// (departmentService.ts), not a DB unique constraint: Postgres treats
+// NULL as distinct from NULL in a unique index, so a naive
+// @@unique([tenantId, propertyId, name]) would not actually catch two
+// tenant-wide (propertyId: null) departments named identically — the
+// service layer's explicit pre-insert check is the real guarantee here,
+// not an incidental gap.
+model Department {
+  id             String   @id @default(cuid())
+  tenantId       String
+  propertyId     String?
+  businessUnitId String?
+  name           String
+  code           String?
+  description    String?
+  isActive       Boolean  @default(true)
+  sortOrder      Int?
+  // Nullable to avoid the circular-creation problem WP-6's own brief
+  // named: a Department must be creatable before any Staff member has
+  // been assigned to lead it. Set later via updateDepartment once a
+  // real Staff record exists.
+  headStaffId    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id])
+  property  Property?  @relation(fields: [propertyId], references: [id])
+  headStaff Staff?     @relation("DepartmentHead", fields: [headStaffId], references: [id])
+  positions Position[]
+
+  @@index([tenantId])
+  @@index([tenantId, propertyId])
+  @@map("departments")
+}
+
+// WP-6 — Phase 2 blueprint §13.3: "Position becomes first-class... e.g.
+// Front Desk Agent, Department: Front Office, Default BU: Accommodation,
+// Reports To: Front Office Supervisor." Position does NOT grant system
+// authority by itself — see PositionAssignment's own comment and the
+// WP-6 report's explicit regression test proving assigning a Position
+// never touches User.role. departmentId/propertyId/
+// defaultBusinessUnitId are all nullable for the same D9 reason
+// Department's own fields are ("hotels are not required to instantiate
+// every standard position" — a Position can exist before its
+// Department is even defined, or apply tenant-wide).
+model Position {
+  id                    String    @id @default(cuid())
+  tenantId              String
+  propertyId            String?
+  departmentId          String?
+  defaultBusinessUnitId String?
+  // Self-referential organizational hierarchy (Phase 2 §13.3's "Reports
+  // To: Front Office Supervisor") — a template relationship between
+  // Positions, never a specific Staff member (a specific person's
+  // manager is Staff.managerId, already existing and untouched by
+  // WP-6; this is "which position this position organizationally
+  // reports to," independent of who currently holds either one).
+  reportsToPositionId   String?
+  name                  String
+  code                  String?
+  description           String?
+  isActive              Boolean   @default(true)
+  sortOrder             Int?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  tenant       Tenant               @relation(fields: [tenantId], references: [id])
+  property     Property?            @relation(fields: [propertyId], references: [id])
+  department   Department?          @relation(fields: [departmentId], references: [id])
+  reportsTo    Position?            @relation("PositionHierarchy", fields: [reportsToPositionId], references: [id])
+  subordinates Position[]           @relation("PositionHierarchy")
+  assignments  PositionAssignment[]
+
+  @@index([tenantId])
+  @@index([tenantId, propertyId])
+  @@index([departmentId])
+  @@map("positions")
+}
+
+// PRIMARY/ADDITIONAL/ACTING — Phase 2 §7's non-negotiable multi-position
+// requirement (D5): "Mary... Position: Front Desk Agent, with an
+// additional responsibility of Reservations" is exactly one PRIMARY row
+// plus one ADDITIONAL row, both belonging to the same Staff, both
+// concurrently active. ACTING exists for §8's temporary/acting
+// requirement (D8) as a data shape only — WP-6 does not implement
+// automatic expiry, notification, or an approval workflow around it
+// (explicitly out of scope per the Phase 2 blueprint's own "not
+// implemented in this checkpoint" note on §8); effectiveTo simply
+// stops an assignment counting as current once reached, checked at
+// read time by positionAssignmentService.ts, not by a background job.
+enum PositionAssignmentType {
+  PRIMARY
+  ADDITIONAL
+  ACTING
+}
+
+// WP-6 — the one model in this package that actually links a real
+// person to organizational responsibility. Deliberately does NOT grant
+// system authority — see assertRefundAuthorized/getUserBranchScope
+// elsewhere in this codebase for what actually does (User.role,
+// unchanged by WP-6; WP-8's future UserRoleAssignment). staffId has no
+// dependency on userId being set: a Staff record with no linked User at
+// all can hold PositionAssignments exactly as fully as one with a
+// login (Phase D3.1's own "Staff is the workforce entity, User is
+// optional login access" principle, unmodified — see staffService.ts).
+//
+// propertyId/businessUnitId on the assignment itself (not just on the
+// Position it points at) let the SAME Position template be assigned at
+// different properties/BUs for different staff, or override the
+// Position's own default for one specific person — e.g. a "Maintenance
+// Technician" Position with no defaultBusinessUnitId, assigned to one
+// Staff member for Accommodation and another for Restaurant.
+//
+// History is preserved by never overwriting a row: assigning a new
+// PRIMARY position for a Staff member closes (sets effectiveTo) any
+// existing current PRIMARY row for that same Staff first, in the same
+// transaction, then inserts the new one — matching Phase 2 §13.4's
+// "Transfers close the old assignment and create a new one." ADDITIONAL
+// and ACTING rows never auto-close each other; a Staff member may hold
+// several concurrently, which is the entire point of D5.
+model PositionAssignment {
+  id             String                 @id @default(cuid())
+  tenantId       String
+  staffId        String
+  positionId     String
+  assignmentType PositionAssignmentType @default(PRIMARY)
+  propertyId     String?
+  businessUnitId String?
+  effectiveFrom  DateTime               @default(now())
+  // NULL = currently active/ongoing. Set to close the assignment
+  // (either a real end, or the "old assignment closed" half of a
+  // transfer per §13.4) — never deleted, so history is never lost.
+  effectiveTo    DateTime?
+  createdAt      DateTime               @default(now())
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  staff    Staff     @relation(fields: [staffId], references: [id])
+  position Position  @relation(fields: [positionId], references: [id])
+  property Property? @relation(fields: [propertyId], references: [id])
+
+  @@index([tenantId])
+  @@index([staffId, effectiveTo])
+  @@index([positionId])
+  @@map("position_assignments")
 }
 
 // Phase 3 (shared workforce foundation, 2026-08-31) — "who's responsible
@@ -897,6 +1076,15 @@ model Property {
   staffBasedHere                   User[]
   staffMembers                     Staff[]
   leaveRequests                    LeaveRequest[]
+  // WP-6 (Department/Position organizational foundation, 2026-09-27) —
+  // nullable propertyId on Department/Position/PositionAssignment means
+  // "organization-wide/shared" (Finance, HR, Security are commonly
+  // shared across properties per the Phase 2 blueprint's own example);
+  // a non-null propertyId scopes a definition or assignment to exactly
+  // this property, same convention as BusinessUnitInstallation.
+  departments                      Department[]
+  positions                        Position[]
+  positionAssignments              PositionAssignment[]
 
   @@index([tenantId])
   @@map("properties")

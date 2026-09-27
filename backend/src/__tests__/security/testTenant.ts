@@ -96,6 +96,13 @@ export async function destroyTestTenant(tenantId: string): Promise<void> {
     // outbox.ts. EventLog has no policy exception; it's tenant-owned like
     // everything else, so it needs cleaning up here too.
     await tx.eventLog.deleteMany({ where: { tenantId } });
+    // Pre-existing gap, first exposed by a WP-6 test run: the
+    // notifications event subscriber can turn a published event (e.g.
+    // reservation.checked_in) into a real Notification row
+    // asynchronously, after the test's own synchronous work completes
+    // but before this cleanup runs — not previously hit by any earlier
+    // WP's own tests, same class of gap as every other addition below.
+    await tx.notification.deleteMany({ where: { tenantId } });
     await tx.payment.deleteMany({ where: { tenantId } });
     await tx.mediaAsset.deleteMany({ where: { tenantId } });
     await tx.workAssignment.deleteMany({ where: { tenantId } });
@@ -114,11 +121,29 @@ export async function destroyTestTenant(tenantId: string): Promise<void> {
     await tx.room.deleteMany({ where: { tenantId } });
     await tx.roomType.deleteMany({ where: { tenantId } });
     await tx.guest.deleteMany({ where: { tenantId } });
+    // WP-6 — PositionAssignment references Staff/Position; Position
+    // references Department (and itself, via reportsToPositionId);
+    // Department references Staff (headStaffId). All three must go
+    // before staff/property below.
+    await tx.positionAssignment.deleteMany({ where: { tenantId } });
+    await tx.position.updateMany({ where: { tenantId }, data: { reportsToPositionId: null } });
+    await tx.position.deleteMany({ where: { tenantId } });
+    await tx.department.updateMany({ where: { tenantId }, data: { headStaffId: null } });
+    await tx.department.deleteMany({ where: { tenantId } });
     await tx.staff.deleteMany({ where: { tenantId } });
     await tx.property.deleteMany({ where: { tenantId } });
     await tx.rolePermission.deleteMany({ where: { tenantId } });
     await tx.role.deleteMany({ where: { tenantId } });
   });
   await prisma.user.deleteMany({ where: { tenantId } });
+  // A final sweep, immediately before the tenant delete itself: the
+  // notifications event subscriber consumes published events
+  // asynchronously (a separate Redis Streams consumer, not synchronous
+  // with the test's own await chain), so a late-arriving Notification
+  // row can land at any point during the cleanup transaction above,
+  // including after the notification.deleteMany inside it already ran.
+  // Cheaper and more reliable than trying to synchronize with the
+  // consumer's own timing.
+  await withTenant(tenantId, (tx) => tx.notification.deleteMany({ where: { tenantId } }));
   await prisma.tenant.delete({ where: { id: tenantId } });
 }
