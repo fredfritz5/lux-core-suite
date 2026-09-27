@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { facilityBookingAmount, nightsBetween } from "../../shared/billing/charges.js";
 
@@ -12,8 +13,20 @@ import { facilityBookingAmount, nightsBetween } from "../../shared/billing/charg
 // specific stay), so they're correlated by the same guest whose booking
 // falls within this stay's date range — the closest honest
 // approximation available without a schema change to Facility itself.
-export async function getReservationFolio(tenantId: string, reservationId: string) {
-  return withTenant(tenantId, async (tx) => {
+// WP-5 (2026-09-27) — existingTx is opt-in, same withTenant convention
+// every other composable write in this codebase already uses (see
+// installUnit/grantSystemAccess). checkOutReservation needs this exact
+// canonical formula evaluated inside its OWN transaction — not a second,
+// separately-committed read moments earlier — so the balance it gates on
+// is read from the same connection/transaction as the reservation status
+// write that follows it, rather than two independently-committed steps
+// with a gap between them. The route's own call (no tx) is unaffected —
+// existingTx is optional and opens its own transaction exactly as before
+// when omitted.
+export async function getReservationFolio(tenantId: string, reservationId: string, existingTx?: Prisma.TransactionClient) {
+  return withTenant(
+    tenantId,
+    async (tx) => {
     const reservation = await tx.reservation.findUniqueOrThrow({
       where: { id: reservationId },
       include: {
@@ -98,10 +111,23 @@ export async function getReservationFolio(tenantId: string, reservationId: strin
     // ever surface stale historical charges here). Every line has a real
     // catalog price snapshot, so there's no "unpriced" case anymore —
     // unlike the old free-text/nullable-price LaundryRequest.
-    const laundryOrders = await tx.laundryOrder.findMany({
-      where: { reservationId, status: { notIn: ["CANCELLED"] } },
-      include: { items: { include: { service: { select: { name: true } } } } },
-    });
+    //
+    // Two guest-billing rules layered on top of that (2026-09-18):
+    // 1. A room type can mark laundry as already included in its price
+    //    (RoomType.includesLaundry) — the guest ordered a real service and
+    //    it's still fulfilled, just never turned into a folio charge.
+    // 2. Otherwise, a request only becomes a charge once it's actually
+    //    been handed back (COLLECTED/DELIVERED) — an in-progress order
+    //    (REQUESTED..READY) doesn't yet belong on the bill, since the
+    //    guest hasn't received the finished service (and could still, in
+    //    principle, have it cancelled before that point).
+    const laundryIncluded = reservation.room.roomType.includesLaundry;
+    const laundryOrders = laundryIncluded
+      ? []
+      : await tx.laundryOrder.findMany({
+          where: { reservationId, status: { in: ["COLLECTED", "DELIVERED"] } },
+          include: { items: { include: { service: { select: { name: true } } } } },
+        });
     const laundryLineItems = laundryOrders.map((order) => ({
       id: order.id,
       label: `Laundry order (${order.items.length} item${order.items.length === 1 ? "" : "s"})`,
@@ -172,6 +198,16 @@ export async function getReservationFolio(tenantId: string, reservationId: strin
       ),
     }));
 
+    // Front Desk's own manual/incidental charge escape hatch — see
+    // ReservationCharge's schema comment. Always genuinely due (no
+    // status to gate on, unlike a BU order that can be cancelled/voided).
+    const incidentalCharges = await tx.reservationCharge.findMany({ where: { reservationId } });
+    const otherLineItems = incidentalCharges.map((c) => ({
+      id: c.id,
+      label: c.description,
+      amount: Number(c.amount),
+    }));
+
     const charges = {
       room: { label: `Room (${nights} night${nights === 1 ? "" : "s"})`, amount: roomCharge },
       kitchen: kitchenLineItems,
@@ -184,6 +220,7 @@ export async function getReservationFolio(tenantId: string, reservationId: strin
       conferenceEvents: conferenceLineItems,
       poolRecreation: poolLineItems,
       facilities: facilityLineItems,
+      other: otherLineItems,
     };
 
     const totalCharges =
@@ -197,7 +234,8 @@ export async function getReservationFolio(tenantId: string, reservationId: strin
       gymPtLineItems.reduce((s, i) => s + i.amount, 0) +
       conferenceLineItems.reduce((s, i) => s + i.amount, 0) +
       poolLineItems.reduce((s, i) => s + i.amount, 0) +
-      facilityLineItems.reduce((s, i) => s + i.amount, 0);
+      facilityLineItems.reduce((s, i) => s + i.amount, 0) +
+      otherLineItems.reduce((s, i) => s + i.amount, 0);
 
     const totalPaid = reservation.payments.reduce((sum, p) => sum + Number(p.amount), 0);
 
@@ -214,5 +252,33 @@ export async function getReservationFolio(tenantId: string, reservationId: strin
       // need a breaking change; it's simply never non-zero anymore.
       unpricedLaundryCount: 0,
     };
+    },
+    existingTx,
+  );
+}
+
+// The Front Desk "charge the guest's room" escape hatch — see
+// ReservationCharge's schema comment for why this exists alongside every
+// Business Unit's own order model instead of forcing one through a BU.
+export async function addReservationCharge(
+  tenantId: string,
+  reservationId: string,
+  input: { description: string; amount: number; staffId?: string },
+) {
+  return withTenant(tenantId, async (tx) => {
+    const reservation = await tx.reservation.findUniqueOrThrow({
+      where: { id: reservationId },
+      select: { propertyId: true },
+    });
+    return tx.reservationCharge.create({
+      data: {
+        tenantId,
+        reservationId,
+        propertyId: reservation.propertyId,
+        description: input.description,
+        amount: input.amount,
+        addedByStaffId: input.staffId,
+      },
+    });
   });
 }

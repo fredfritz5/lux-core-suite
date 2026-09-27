@@ -5,6 +5,8 @@ import {
   createReservation,
   RoomNotAvailableError,
   RoomPropertyMismatchError,
+  RoomNotReadyForCheckInError,
+  OutstandingBalanceError,
   beginCheckIn,
   checkInReservation,
   checkOutReservation,
@@ -13,7 +15,7 @@ import {
   restoreReservation,
   completeRegistration,
 } from "./reservationService.js";
-import { getReservationFolio } from "./folioService.js";
+import { getReservationFolio, addReservationCharge } from "./folioService.js";
 import { InvalidStatusTransitionError } from "./reservationStateMachine.js";
 import { RoomLockError } from "../../shared/redis/roomLock.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
@@ -23,6 +25,7 @@ import { PropertyMismatchError, assertPropertyContextMatch, attachPropertyContex
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { env } from "../../config/env.js";
 import { toSafeGuest } from "../guests/guestService.js";
+import { resolveStaffIdForUser } from "../staff/staffService.js";
 import {
   activateGuestPortal,
   deactivateGuestPortal,
@@ -270,6 +273,50 @@ router.get(
   }),
 );
 
+const addChargeSchema = z.object({
+  description: z.string().min(1),
+  amount: z.coerce.number().positive(),
+});
+
+// Front Desk's manual/incidental charge — see ReservationCharge's schema
+// comment. Same branch-isolation guard as the folio route right above,
+// since this is the same "does this reservation id even belong to the
+// caller's branch" concern.
+router.post(
+  "/reservations/:id/charges",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("payments"),
+  asyncHandler(async (req, res) => {
+    const parsed = addChargeSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    const tenantId = req.auth!.tenantId;
+    const reservation = await withTenant(tenantId, (tx) =>
+      tx.reservation.findUnique({ where: { id: req.params.id }, select: { propertyId: true } }),
+    );
+    if (!reservation) {
+      res.status(404).json({ error: "Reservation not found" });
+      return;
+    }
+    try {
+      assertPropertyContextMatch(reservation.propertyId, req.propertyContext?.propertyId);
+    } catch {
+      res.status(404).json({ error: "Reservation not found" });
+      return;
+    }
+    const staffId = await resolveStaffIdForUser(tenantId, req.auth!.userId);
+    const charge = await addReservationCharge(tenantId, req.params.id, {
+      description: parsed.data.description,
+      amount: parsed.data.amount,
+      staffId,
+    });
+    res.status(201).json(charge);
+  }),
+);
+
 // Front desk's one action to turn a booking into real portal access — see
 // guestPortalActivationService.ts for what it actually does. Also the
 // "Reactivate" action for a guest whose access was previously switched
@@ -390,6 +437,14 @@ router.patch(
         res.status(409).json({ error: error.message });
         return;
       }
+      // WP-5 (R11-A) — a room that isn't READY blocks the whole check-in;
+      // this is a domain-level 409, the same convention as every other
+      // "valid request, current state doesn't allow it" case above, not a
+      // 400 (nothing about the request itself is malformed) or a 500.
+      if (error instanceof RoomNotReadyForCheckInError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
       throw error;
     }
   }),
@@ -410,6 +465,13 @@ router.patch(
         return;
       }
       if (error instanceof InvalidStatusTransitionError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      // WP-5 (R11-B) — a positive outstanding balance blocks checkout; same
+      // domain-level 409 convention as every other blocked-by-current-
+      // state case on this route.
+      if (error instanceof OutstandingBalanceError) {
         res.status(409).json({ error: error.message });
         return;
       }

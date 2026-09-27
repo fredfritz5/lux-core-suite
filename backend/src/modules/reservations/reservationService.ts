@@ -1,15 +1,45 @@
 import { Prisma, ReservationSource, ReservationStatus } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { withRoomLock, RoomLockError } from "../../shared/redis/roomLock.js";
-import { assertValidTransition } from "./reservationStateMachine.js";
+import { assertValidTransition, InvalidStatusTransitionError } from "./reservationStateMachine.js";
 import { publishEvent } from "../../shared/events/outbox.js";
 import { logStaffActivity } from "../../shared/staffActivity/staffActivityLog.js";
 import { findOrCreateGuest, type GuestInput } from "../guests/guestService.js";
 import { markOccupied, markDirty } from "../housekeeping/roomStatusService.js";
-import { InvalidRoomStatusTransitionError } from "../housekeeping/roomStatusStateMachine.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
+import { getReservationFolio } from "./folioService.js";
 
 const EXCLUSION_VIOLATION_SQLSTATE = "23P01";
+
+// WP-5 (2026-09-27) — R11-A. A room must be READY (the state machine's
+// only valid predecessor of OCCUPIED — see roomStatusStateMachine.ts) for
+// a check-in to proceed at all. Thrown BEFORE the reservation is ever
+// written, not after — the R11 defect this replaces let the reservation
+// commit to CHECKED_IN first and then silently swallowed the room's own
+// failed transition, which is exactly backwards.
+export class RoomNotReadyForCheckInError extends Error {
+  constructor(
+    public readonly roomLabel: string,
+    public readonly roomStatus: string,
+  ) {
+    super(`Room ${roomLabel} is not ready for check-in (current status: ${roomStatus}).`);
+  }
+}
+
+// WP-5 (2026-09-27) — R11-B. Checkout must not complete while the
+// reservation's own canonical folio balance (getReservationFolio's
+// `outstanding` — the one existing balance formula this codebase already
+// treats as authoritative; see folioService.ts) is still positive beyond
+// a cent-level rounding tolerance. tolerance exists because every amount
+// folioService produces is already Math.round(x*100)/100 — real currency
+// noise, not floating-point residue, is never smaller than a cent here —
+// so anything under it is rounding noise, never a genuine unpaid amount.
+export class OutstandingBalanceError extends Error {
+  constructor(public readonly outstanding: number) {
+    super(`This reservation has an outstanding balance of ${outstanding.toFixed(2)} and cannot be checked out yet.`);
+  }
+}
+const BALANCE_TOLERANCE = 0.01;
 
 export class RoomNotAvailableError extends Error {
   constructor(roomLabel: string) {
@@ -199,6 +229,40 @@ async function transitionReservation(
     assertPropertyContextMatch(reservation.propertyId, extra?.contextPropertyId);
     assertValidTransition(reservation.status, to);
 
+    // WP-5 (2026-09-27) — R11-A. Room readiness is checked and can reject
+    // the whole operation BEFORE any write is attempted — not after the
+    // reservation has already committed to CHECKED_IN, which is what let
+    // R11-A happen. READY is the state machine's only valid entry point
+    // into OCCUPIED (roomStatusStateMachine.ts); reservation.room is
+    // already loaded above, from inside this same transaction, so this is
+    // a real, current read, not a stale one.
+    if (to === "CHECKED_IN" && reservation.room.status !== "READY") {
+      throw new RoomNotReadyForCheckInError(reservation.room.label, reservation.room.status);
+    }
+
+    // WP-5 (2026-09-27) — R11-B. The reservation's own canonical folio
+    // balance (see folioService.ts — the one existing balance formula
+    // this codebase already treats as authoritative, not a new one
+    // invented here) is evaluated inside THIS SAME transaction, strictly
+    // before the checkout write — a client can't spoof it (nothing about
+    // it is client-supplied) and nothing can be posted against this
+    // reservation and disappear from view between this check and the
+    // write below, because they share one transaction. A residual race
+    // remains — a concurrent charge/payment committed in the gap between
+    // this SELECT and the UPDATE below, under Postgres's default READ
+    // COMMITTED isolation, would not be reflected here — see the WP-5
+    // report's concurrency section for why closing that fully is
+    // WP-9-adjacent (it would need either serializable isolation with
+    // retry logic across every charge-posting path, or a reservation-wide
+    // posting lock across every Business Unit's order module) and out of
+    // this package's scope.
+    if (to === "CHECKED_OUT") {
+      const folio = await getReservationFolio(tenantId, reservationId, tx);
+      if (folio.outstanding > BALANCE_TOLERANCE) {
+        throw new OutstandingBalanceError(folio.outstanding);
+      }
+    }
+
     const data: Prisma.ReservationUpdateInput = { status: to };
     // Key issuance/return is a plain log, not a real electronic lock — just
     // a timestamp and an optional label ("Key #12"), recorded automatically
@@ -212,7 +276,27 @@ async function transitionReservation(
 
     let updated;
     try {
-      updated = await tx.reservation.update({ where: { id: reservationId }, data });
+      // WP-5 (2026-09-27) — conditional update (status: reservation.status
+      // in the WHERE, not just id), the same compare-and-swap pattern
+      // WP-4 established for Staff.userId. This is what makes a
+      // front-desk double-click (two concurrent requests for the exact
+      // same transition) safe: whichever request's UPDATE commits second
+      // finds the row no longer matches its expected "from" status and
+      // gets count 0 below, instead of blindly re-applying the same write
+      // and then racing the OTHER request's room-status transition too.
+      const result = await tx.reservation.updateMany({ where: { id: reservationId, status: reservation.status }, data });
+      if (result.count === 0) {
+        const current = await tx.reservation.findUniqueOrThrow({ where: { id: reservationId } });
+        if (current.status === to) {
+          // Someone else already completed this exact transition
+          // concurrently (the double-click case above) — idempotent
+          // no-op, not an error: the invariant this reservation is
+          // already in is exactly the one being asked for.
+          return current;
+        }
+        throw new InvalidStatusTransitionError(current.status, to);
+      }
+      updated = await tx.reservation.findUniqueOrThrow({ where: { id: reservationId } });
     } catch (error) {
       // Only CANCELLED → CONFIRMED (a restore) can actually hit this —
       // every other transition either doesn't touch status in a way the
@@ -238,14 +322,20 @@ async function transitionReservation(
       // published just below but on its own separate connection, moments
       // later. Without this, a guest could check in and the room board
       // would still show it as READY/available until that separate step
-      // caught up. Tolerates the room already being OCCUPIED (e.g. a
-      // duplicate click) the same way the subscriber does — the reservation
-      // transition is the one that must not silently fail, not this.
-      try {
-        await markOccupied(tenantId, updated.roomId, tx);
-      } catch (error) {
-        if (!(error instanceof InvalidRoomStatusTransitionError)) throw error;
-      }
+      // caught up.
+      //
+      // WP-5 (2026-09-27) — no longer swallows
+      // InvalidRoomStatusTransitionError here. The readiness gate above
+      // already proved the room was READY, and the compare-and-swap above
+      // already proved this request is the sole owner of this exact
+      // transition (a genuine concurrent duplicate would have been caught
+      // as the idempotent no-op above, never reaching this line) — so a
+      // room-transition failure at this point is a real, previously-
+      // silently-lost failure (R11-A), not a benign duplicate. Letting it
+      // propagate rolls back the reservation status change too, which is
+      // the whole point: check-in either fully succeeds or doesn't happen
+      // at all.
+      await markOccupied(tenantId, updated.roomId, tx);
 
       await publishEvent(tx, tenantId, "reservation.checked_in", {
         reservationId,
@@ -268,12 +358,11 @@ async function transitionReservation(
     } else if (to === "CHECKED_OUT") {
       // Same reasoning as the check-in branch above, in reverse — the room
       // reads DIRTY the instant checkout completes, not once a separate
-      // async consumer happens to catch up.
-      try {
-        await markDirty(tenantId, updated.roomId, tx);
-      } catch (error) {
-        if (!(error instanceof InvalidRoomStatusTransitionError)) throw error;
-      }
+      // async consumer happens to catch up. Also no longer swallows
+      // InvalidRoomStatusTransitionError, for the same WP-5 reasoning as
+      // the check-in branch: the compare-and-swap above already
+      // guarantees this request is the sole owner of this transition.
+      await markDirty(tenantId, updated.roomId, tx);
 
       await publishEvent(tx, tenantId, "reservation.checked_out", {
         reservationId,
