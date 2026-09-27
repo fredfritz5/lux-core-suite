@@ -94,43 +94,76 @@ function readRequestedPropertyId(req: Request): string | undefined {
 // that closes that gap: does this user get to say which branch they're
 // operating in, or is it fixed to their own assignment?
 //
-// A user is "unrestricted" (may request any branch in the tenant, or none
-// at all for tenant-wide/"All properties") in exactly two cases:
-//   - their Role bypasses permission checks entirely (OWNER, AI_SERVICE) —
-//     the existing, unchanged meaning of that flag; or
-//   - they have no branch assignment on record (no linked Staff row, or a
-//     Staff row whose primaryPropertyId is null — "floating"/portfolio
-//     staff, the same null-means-tenant-wide convention already used by
-//     assertPropertyContextMatch and the Spa/Gym/Transportation
-//     linkXToStaff property-match checks). This is deliberately the
-//     default for every pre-existing tenant: GM was seeded with every
-//     operational resource and no primaryPropertyId is set by any
-//     existing flow, so this fix is additive — nothing that currently
-//     works for GM/Owner stops working. It only starts enforcing once a
-//     manager actually assigns a specific staff member's Staff record to
-//     one branch.
-// Otherwise the user is "restricted" to exactly the one branch on their
-// Staff.primaryPropertyId, full stop — a client-supplied propertyId that
-// disagrees is rejected outright rather than silently overridden, so a
-// stale/misconfigured frontend surfaces immediately instead of quietly
-// scoping to the wrong (or right, by luck) branch.
+// Phase 1.1 Security Containment (2026-09-23) — this used to treat "no
+// branch assignment on record" (no linked Staff row, or a Staff row whose
+// primaryPropertyId is null) the same as "explicitly authorized for every
+// branch," alongside the genuine bypassesPermissionChecks case. That was
+// C2: a User's *absence* of scope silently became the *broadest possible*
+// scope — exactly backwards from fail-closed, and it meant clearing a
+// staff member's branch assignment (accidentally or via C2's other half,
+// updateStaff) was a privilege escalation, not a restriction. Confirmed
+// live against roleCatalog.ts: GM (and every other role except OWNER/
+// AI_SERVICE) has bypassesPermissionChecks: false, so the old "no
+// assignment -> unrestricted" branch was never actually GM's *intended*
+// authority, just this bug's side effect.
+//
+// The fix keeps three real states instead of two, and removes the
+// null-as-wildcard branch entirely:
+//   - UNRESTRICTED: role.bypassesPermissionChecks (OWNER, AI_SERVICE) —
+//     unchanged, still the only source of explicit org-wide authority.
+//   - OWN_BRANCH: a Staff row with a real primaryPropertyId — unchanged.
+//   - OWN_BRANCH via single-property auto-resolve: no Staff row, or a
+//     Staff row with primaryPropertyId null, AND the tenant has exactly
+//     one Property. There is only one candidate branch to mean, so this
+//     isn't a wildcard — it's the same safe single-candidate resolution
+//     resolveCreatePropertyId (below) already uses for creates. This is
+//     what keeps every existing single-property tenant's GM/staff working
+//     unchanged after this fix.
+//   - NO_ACCESS: no Staff row (or a null-branch Staff row) AND the tenant
+//     has 2+ properties. There is no safe branch to resolve to, and no
+//     explicit authority says "every branch" either, so this fails
+//     closed: attachPropertyContext denies the request outright rather
+//     than falling through to undefined/tenant-wide. A tenant on this
+//     path needs an admin to actually assign the affected staff member's
+//     branch — a real, if inconvenient, operational consequence of
+//     closing a real privilege-escalation path. See Phase 1.1 report,
+//     sections 12–15, for GM/User-without-Staff semantics and why this is
+//     deliberately the narrow, fail-closed choice rather than a new scope
+//     model.
+export type BranchScopeKind = "UNRESTRICTED" | "OWN_BRANCH" | "NO_ACCESS";
+
 export interface UserBranchScope {
+  kind: BranchScopeKind;
+  // Convenience booleans mirroring `kind`, kept alongside it so existing
+  // callers that only cared about "is this user restricted to one
+  // branch" don't have to switch on `kind` themselves.
   restricted: boolean;
   ownPropertyId: string | null;
 }
 
 export async function getUserBranchScope(auth: AuthContext): Promise<UserBranchScope> {
   const role = await getRole(auth.tenantId, auth.role);
-  if (role?.bypassesPermissionChecks) return { restricted: false, ownPropertyId: null };
+  if (role?.bypassesPermissionChecks) return { kind: "UNRESTRICTED", restricted: false, ownPropertyId: null };
 
   const staff = await withTenant(auth.tenantId, (tx) =>
     tx.staff.findFirst({ where: { userId: auth.userId }, select: { primaryPropertyId: true } }),
   );
-  if (!staff?.primaryPropertyId) return { restricted: false, ownPropertyId: null };
-  return { restricted: true, ownPropertyId: staff.primaryPropertyId };
+  if (staff?.primaryPropertyId) {
+    return { kind: "OWN_BRANCH", restricted: true, ownPropertyId: staff.primaryPropertyId };
+  }
+
+  // No usable branch assignment. Auto-resolve only when it's unambiguous
+  // (exactly one Property in the tenant) — otherwise this is NO_ACCESS,
+  // never silent tenant-wide access.
+  const properties = await withTenant(auth.tenantId, (tx) => tx.property.findMany({ select: { id: true } }));
+  if (properties.length === 1) {
+    return { kind: "OWN_BRANCH", restricted: true, ownPropertyId: properties[0].id };
+  }
+  return { kind: "NO_ACCESS", restricted: true, ownPropertyId: null };
 }
 
 export class BranchAccessDeniedError extends Error {}
+export class NoBranchAssignedError extends Error {}
 
 // Must run after requireAuth. Resolves and validates the request's
 // propertyId exactly once per request, attaches it as req.propertyContext,
@@ -155,6 +188,9 @@ export async function attachPropertyContext(req: Request, res: Response, next: N
   try {
     const requested = readRequestedPropertyId(req);
     const scope = await getUserBranchScope(req.auth);
+    if (scope.kind === "NO_ACCESS") {
+      throw new NoBranchAssignedError();
+    }
     if (scope.restricted && requested && requested !== scope.ownPropertyId) {
       throw new BranchAccessDeniedError();
     }
@@ -175,6 +211,10 @@ export async function attachPropertyContext(req: Request, res: Response, next: N
     }
     if (error instanceof BranchAccessDeniedError) {
       res.status(403).json({ error: "You don't have access to that branch." });
+      return;
+    }
+    if (error instanceof NoBranchAssignedError) {
+      res.status(403).json({ error: "No branch is assigned to your account. Contact an administrator." });
       return;
     }
     throw error;

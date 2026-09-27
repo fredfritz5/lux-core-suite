@@ -1,0 +1,124 @@
+import bcrypt from "bcryptjs";
+import { prisma } from "../../shared/db/prisma.js";
+import { withTenant } from "../../shared/db/tenantContext.js";
+import { seedSystemRolesForTenant } from "../../modules/roles/roleService.js";
+import { seedDefaultPermissionsForTenant } from "../../modules/permissions/permissionService.js";
+
+// Phase 1.1 Security Containment — shared real-database test fixture.
+// Deliberately NOT mocked: C1/C2 are exactly the kind of bug that mocked
+// dependencies can hide (a mock doesn't have RLS, doesn't have Postgres's
+// actual FK/tenant-scoping behavior). Every test in this phase runs
+// against the same local dev Postgres the app itself uses
+// (DATABASE_URL/DIRECT_DATABASE_URL in backend/.env) and cleans up its
+// own rows afterward — nothing here touches production, and nothing here
+// is left behind.
+//
+// Every tenant-owned table now has FORCE ROW LEVEL SECURITY (staff
+// already did; work_assignments/staff_skills/staff_certifications/
+// staff_availability/inventory_batches as of this phase's own
+// migration), which applies to every role including this fixture's own
+// app_user connection — there is no "test superuser" bypass. Every write
+// below therefore goes through withTenant, exactly like production code,
+// so app.current_tenant_id is set before the query runs. tenant and user
+// are the two tables without a tenant_isolation policy (see
+// schema.prisma's own comments), so those two go through the plain
+// `prisma` client directly.
+
+export interface TestTenant {
+  tenantId: string;
+  propertyIds: string[];
+}
+
+let counter = 0;
+function unique(prefix: string): string {
+  counter += 1;
+  return `${prefix}-${Date.now()}-${counter}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export async function createTestTenant(propertyCount: 0 | 1 | 2): Promise<TestTenant> {
+  const slug = unique("phase11-test-tenant");
+  const tenant = await prisma.tenant.create({
+    data: { name: slug, slug, email: `${slug}@example.test` },
+  });
+  await seedDefaultPermissionsForTenant(tenant.id);
+  await seedSystemRolesForTenant(tenant.id);
+
+  const propertyIds: string[] = [];
+  for (let i = 0; i < propertyCount; i += 1) {
+    const property = await withTenant(tenant.id, (tx) =>
+      tx.property.create({
+        data: { tenantId: tenant.id, name: unique("branch"), email: `${unique("branch-email")}@example.test` },
+      }),
+    );
+    propertyIds.push(property.id);
+  }
+
+  return { tenantId: tenant.id, propertyIds };
+}
+
+export async function createTestUser(tenantId: string, role: string): Promise<string> {
+  const email = unique("user") + "@example.test";
+  const user = await prisma.user.create({
+    data: { tenantId, email, passwordHash: await bcrypt.hash("password123", 4), role },
+  });
+  return user.id;
+}
+
+export async function createTestStaff(
+  tenantId: string,
+  opts: { userId?: string; primaryPropertyId?: string | null } = {},
+): Promise<string> {
+  const staff = await withTenant(tenantId, (tx) =>
+    tx.staff.create({
+      data: {
+        tenantId,
+        fullName: unique("Staff Member"),
+        userId: opts.userId,
+        primaryPropertyId: opts.primaryPropertyId ?? undefined,
+      },
+    }),
+  );
+  return staff.id;
+}
+
+// Deletes every row this fixture could plausibly have created for a test
+// tenant, in FK-safe order (children before parents), then the tenant
+// itself. Every FK in this schema is ON DELETE RESTRICT (see
+// schema.prisma), so this can't be skipped with a single cascading
+// delete — same discipline production code follows, just run in reverse
+// for cleanup instead of forward for a write. Run inside withTenant for
+// the same RLS reason every create above is.
+export async function destroyTestTenant(tenantId: string): Promise<void> {
+  await withTenant(tenantId, async (tx) => {
+    await tx.session.deleteMany({ where: { tenantId } });
+    // Any code path that publishes an internal event (e.g. refundPayment's
+    // "payment.refunded") writes an EventLog row — see shared/events/
+    // outbox.ts. EventLog has no policy exception; it's tenant-owned like
+    // everything else, so it needs cleaning up here too.
+    await tx.eventLog.deleteMany({ where: { tenantId } });
+    await tx.payment.deleteMany({ where: { tenantId } });
+    await tx.mediaAsset.deleteMany({ where: { tenantId } });
+    await tx.workAssignment.deleteMany({ where: { tenantId } });
+    await tx.staffSkill.deleteMany({ where: { tenantId } });
+    await tx.staffCertification.deleteMany({ where: { tenantId } });
+    await tx.staffAvailability.deleteMany({ where: { tenantId } });
+    await tx.inventoryMovement.deleteMany({ where: { tenantId } });
+    await tx.inventoryBatch.deleteMany({ where: { tenantId } });
+    await tx.inventoryItem.deleteMany({ where: { tenantId } });
+    // WP-5 — reservation/room fixtures, in FK-safe order (children
+    // before parents): ReservationCharge/Reservation reference Room and
+    // Guest; Room references RoomType; both Room/RoomType/Guest
+    // reference Property, deleted further below.
+    await tx.reservationCharge.deleteMany({ where: { tenantId } });
+    await tx.reservation.deleteMany({ where: { tenantId } });
+    await tx.room.deleteMany({ where: { tenantId } });
+    await tx.roomType.deleteMany({ where: { tenantId } });
+    await tx.guest.deleteMany({ where: { tenantId } });
+    await tx.staff.deleteMany({ where: { tenantId } });
+    await tx.property.deleteMany({ where: { tenantId } });
+    await tx.rolePermission.deleteMany({ where: { tenantId } });
+    await tx.role.deleteMany({ where: { tenantId } });
+  });
+  await prisma.user.deleteMany({ where: { tenantId } });
+  await prisma.tenant.delete({ where: { id: tenantId } });
+}

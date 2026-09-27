@@ -39,6 +39,21 @@ export class EmailAlreadyInUseError extends Error {
   }
 }
 
+// Phase 1.1 Security Containment (2026-09-23) — C2's other half.
+// updateStaff used to validate only the staff record's OLD branch
+// (existing.primaryPropertyId against the actor's own context) and never
+// looked at the NEW value the caller was asking to set. A branch-limited
+// administrator (getUserBranchScope "restricted") could therefore PATCH
+// any staff member they were otherwise allowed to touch into a different
+// branch, or clear the assignment to null — which, before the
+// getUserBranchScope fix in propertyContext.ts, silently became
+// unrestricted access. Thrown whenever a restricted actor's requested
+// primaryPropertyId isn't exactly their own branch; always a 403, never a
+// 404 (unlike PropertyMismatchError) — this isn't "does this record
+// exist in your scope," it's "you may not grant this scope to anyone,
+// including yourself."
+export class BranchReassignmentDeniedError extends Error {}
+
 const staffInclude = {
   user: { select: { id: true, email: true, role: true } },
 } as const;
@@ -51,7 +66,7 @@ const staffInclude = {
 export function listStaff(tenantId: string, propertyId?: string, businessUnitId?: string) {
   return withTenant(tenantId, (tx) =>
     tx.staff.findMany({
-      where: { primaryPropertyId: propertyId, primaryBusinessUnitId: businessUnitId },
+      where: { tenantId, primaryPropertyId: propertyId, primaryBusinessUnitId: businessUnitId },
       include: staffInclude,
       orderBy: { createdAt: "asc" },
     }),
@@ -74,7 +89,23 @@ interface CreateStaffInput {
 // Deliberately no email/password here — that's the whole point of this
 // phase. A Staff record is complete as a workforce fact on its own;
 // login is a separate, optional step via grantSystemAccess below.
-export function createStaff(tenantId: string, input: CreateStaffInput) {
+//
+// Phase 1.1 Security Containment (2026-09-23) — the other unguarded C2
+// path: createStaff used to accept any primaryPropertyId the caller sent,
+// with no relation to the actor's own branch authority. A branch-limited
+// administrator could plant a new Staff row in a branch they don't
+// administer (or none at all). An unrestricted actor (Owner/AI_SERVICE,
+// or an Owner with no explicit branch filter selected) is unaffected —
+// contextPropertyId/actorUnrestricted come from the same
+// attachPropertyContext/getUserBranchScope resolution every other
+// branch-aware route already uses, not a new authorization path.
+export function createStaff(tenantId: string, input: CreateStaffInput, contextPropertyId: string | undefined, actorUnrestricted: boolean) {
+  if (!actorUnrestricted) {
+    if (input.primaryPropertyId !== undefined && input.primaryPropertyId !== contextPropertyId) {
+      throw new BranchReassignmentDeniedError();
+    }
+    input = { ...input, primaryPropertyId: contextPropertyId };
+  }
   return withTenant(tenantId, (tx) => tx.staff.create({ data: { tenantId, ...input }, include: staffInclude }));
 }
 
@@ -91,14 +122,45 @@ interface UpdateStaffInput {
   responsibilities?: string[];
 }
 
-export async function updateStaff(tenantId: string, id: string, input: UpdateStaffInput, contextPropertyId?: string) {
+// Phase 1.1 Security Containment (2026-09-23) — C2's core fix. Validates
+// BOTH the existing record's branch (unchanged — assertPropertyContextMatch
+// against contextPropertyId, "can this actor touch this record at all")
+// AND the requested NEW branch (new — a restricted actor may only ever
+// set primaryPropertyId to their own branch, never another branch, never
+// null). Because contextPropertyId is always the actor's own branch when
+// restricted (attachPropertyContext forces it), this single check also
+// covers self-edit: a restricted actor editing their own Staff row can't
+// clear or move their own assignment either, since that would likewise
+// mean input.primaryPropertyId !== contextPropertyId.
+export async function updateStaff(
+  tenantId: string,
+  id: string,
+  input: UpdateStaffInput,
+  contextPropertyId: string | undefined,
+  actorUnrestricted: boolean,
+) {
   return withTenant(tenantId, async (tx) => {
-    const existing = await tx.staff.findUniqueOrThrow({ where: { id }, select: { primaryPropertyId: true } });
+    const existing = await tx.staff.findFirstOrThrow({ where: { id, tenantId }, select: { primaryPropertyId: true } });
     assertPropertyContextMatch(existing.primaryPropertyId, contextPropertyId);
+
+    if (!actorUnrestricted && input.primaryPropertyId !== undefined && input.primaryPropertyId !== contextPropertyId) {
+      throw new BranchReassignmentDeniedError();
+    }
+
     return tx.staff.update({ where: { id }, data: input, include: staffInclude });
   });
 }
 
+// WP-1 (session/token revocation) — the termination half of closing R3.
+// Transitioning a Staff member to TERMINATED now revokes every
+// still-active Session belonging to their linked User, inside the exact
+// same withTenant transaction as the employmentStatus write itself — so
+// "Staff is TERMINATED but a session is still usable" can't happen from a
+// half-completed operation the way it could if these were two separate
+// calls. Reactivating (TERMINATED → ACTIVE) deliberately does not touch
+// Session rows at all: revoked sessions stay revoked forever (see the
+// WP-1 report's reactivation section) — the reactivated employee simply
+// logs in again and gets a brand-new one, the same as anyone else.
 export async function updateStaffStatus(
   tenantId: string,
   id: string,
@@ -223,32 +285,45 @@ export async function resolveStaffIdForUser(tenantId: string, userId: string): P
 // itself says not to force certification checks onto assignments unless
 // a task actually requires it, which this pass doesn't attempt.
 
-async function assertStaffPropertyContext(tx: Prisma.TransactionClient, staffId: string, contextPropertyId?: string) {
-  const staff = await tx.staff.findUniqueOrThrow({ where: { id: staffId }, select: { primaryPropertyId: true } });
+async function assertStaffPropertyContext(tx: Prisma.TransactionClient, tenantId: string, staffId: string, contextPropertyId?: string) {
+  const staff = await tx.staff.findFirstOrThrow({ where: { id: staffId, tenantId }, select: { primaryPropertyId: true } });
   assertPropertyContextMatch(staff.primaryPropertyId, contextPropertyId);
 }
 
-export async function listStaffSkills(tenantId: string, staffId: string) {
-  return withTenant(tenantId, (tx) => tx.staffSkill.findMany({ where: { staffId }, orderBy: { createdAt: "asc" } }));
+// Every list here also filters by the caller's contextPropertyId (their
+// own branch, or an Owner's explicit filter — see getUserBranchScope):
+// the parent Staff row is tenant-scoped but not branch-scoped by this
+// query alone, so without this a branch-restricted user could list
+// another branch's staff member's skills/certifications/availability by
+// guessing/enumerating a staffId. tenantId is included explicitly too,
+// defense-in-depth alongside the RLS policy on these tables.
+export async function listStaffSkills(tenantId: string, staffId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    await assertStaffPropertyContext(tx, tenantId, staffId, contextPropertyId);
+    return tx.staffSkill.findMany({ where: { tenantId, staffId }, orderBy: { createdAt: "asc" } });
+  });
 }
 
 export async function addStaffSkill(tenantId: string, staffId: string, input: { name: string; notes?: string }, contextPropertyId?: string) {
   return withTenant(tenantId, async (tx) => {
-    await assertStaffPropertyContext(tx, staffId, contextPropertyId);
+    await assertStaffPropertyContext(tx, tenantId, staffId, contextPropertyId);
     return tx.staffSkill.create({ data: { tenantId, staffId, ...input } });
   });
 }
 
 export async function removeStaffSkill(tenantId: string, id: string, contextPropertyId?: string) {
   return withTenant(tenantId, async (tx) => {
-    const skill = await tx.staffSkill.findUniqueOrThrow({ where: { id }, select: { staffId: true } });
-    await assertStaffPropertyContext(tx, skill.staffId, contextPropertyId);
+    const skill = await tx.staffSkill.findFirstOrThrow({ where: { id, tenantId }, select: { staffId: true } });
+    await assertStaffPropertyContext(tx, tenantId, skill.staffId, contextPropertyId);
     return tx.staffSkill.delete({ where: { id } });
   });
 }
 
-export async function listStaffCertifications(tenantId: string, staffId: string) {
-  return withTenant(tenantId, (tx) => tx.staffCertification.findMany({ where: { staffId }, orderBy: { createdAt: "asc" } }));
+export async function listStaffCertifications(tenantId: string, staffId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    await assertStaffPropertyContext(tx, tenantId, staffId, contextPropertyId);
+    return tx.staffCertification.findMany({ where: { tenantId, staffId }, orderBy: { createdAt: "asc" } });
+  });
 }
 
 export async function addStaffCertification(
@@ -258,7 +333,7 @@ export async function addStaffCertification(
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, async (tx) => {
-    await assertStaffPropertyContext(tx, staffId, contextPropertyId);
+    await assertStaffPropertyContext(tx, tenantId, staffId, contextPropertyId);
     return tx.staffCertification.create({ data: { tenantId, staffId, ...input } });
   });
 }
@@ -270,22 +345,25 @@ export async function updateStaffCertificationStatus(
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, async (tx) => {
-    const cert = await tx.staffCertification.findUniqueOrThrow({ where: { id }, select: { staffId: true } });
-    await assertStaffPropertyContext(tx, cert.staffId, contextPropertyId);
+    const cert = await tx.staffCertification.findFirstOrThrow({ where: { id, tenantId }, select: { staffId: true } });
+    await assertStaffPropertyContext(tx, tenantId, cert.staffId, contextPropertyId);
     return tx.staffCertification.update({ where: { id }, data: { status } });
   });
 }
 
 export async function removeStaffCertification(tenantId: string, id: string, contextPropertyId?: string) {
   return withTenant(tenantId, async (tx) => {
-    const cert = await tx.staffCertification.findUniqueOrThrow({ where: { id }, select: { staffId: true } });
-    await assertStaffPropertyContext(tx, cert.staffId, contextPropertyId);
+    const cert = await tx.staffCertification.findFirstOrThrow({ where: { id, tenantId }, select: { staffId: true } });
+    await assertStaffPropertyContext(tx, tenantId, cert.staffId, contextPropertyId);
     return tx.staffCertification.delete({ where: { id } });
   });
 }
 
-export async function listStaffAvailability(tenantId: string, staffId: string) {
-  return withTenant(tenantId, (tx) => tx.staffAvailability.findMany({ where: { staffId }, orderBy: { startDate: "desc" } }));
+export async function listStaffAvailability(tenantId: string, staffId: string, contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    await assertStaffPropertyContext(tx, tenantId, staffId, contextPropertyId);
+    return tx.staffAvailability.findMany({ where: { tenantId, staffId }, orderBy: { startDate: "desc" } });
+  });
 }
 
 export async function addStaffAvailability(
@@ -295,15 +373,15 @@ export async function addStaffAvailability(
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, async (tx) => {
-    await assertStaffPropertyContext(tx, staffId, contextPropertyId);
+    await assertStaffPropertyContext(tx, tenantId, staffId, contextPropertyId);
     return tx.staffAvailability.create({ data: { tenantId, staffId, ...input } });
   });
 }
 
 export async function removeStaffAvailability(tenantId: string, id: string, contextPropertyId?: string) {
   return withTenant(tenantId, async (tx) => {
-    const availability = await tx.staffAvailability.findUniqueOrThrow({ where: { id }, select: { staffId: true } });
-    await assertStaffPropertyContext(tx, availability.staffId, contextPropertyId);
+    const availability = await tx.staffAvailability.findFirstOrThrow({ where: { id, tenantId }, select: { staffId: true } });
+    await assertStaffPropertyContext(tx, tenantId, availability.staffId, contextPropertyId);
     return tx.staffAvailability.delete({ where: { id } });
   });
 }

@@ -4,7 +4,7 @@ import { Prisma } from "@prisma/client";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
-import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
+import { attachPropertyContext, getUserBranchScope, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 import {
   listStaff,
   createStaff,
@@ -15,6 +15,7 @@ import {
   RoleNotAssignableError,
   StaffAlreadyHasAccountError,
   EmailAlreadyInUseError,
+  BranchReassignmentDeniedError,
   listStaffSkills,
   addStaffSkill,
   removeStaffSkill,
@@ -72,8 +73,17 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const staff = await createStaff(req.auth!.tenantId, parsed.data);
-    res.status(201).json(staff);
+    const scope = await getUserBranchScope(req.auth!);
+    try {
+      const staff = await createStaff(req.auth!.tenantId, parsed.data, req.propertyContext?.propertyId, scope.kind === "UNRESTRICTED");
+      res.status(201).json(staff);
+    } catch (error) {
+      if (error instanceof BranchReassignmentDeniedError) {
+        res.status(403).json({ error: "You can't assign staff to a branch outside your own." });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -101,12 +111,23 @@ router.patch(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
+    const scope = await getUserBranchScope(req.auth!);
     try {
-      const staff = await updateStaff(req.auth!.tenantId, req.params.id, parsed.data, req.propertyContext?.propertyId);
+      const staff = await updateStaff(
+        req.auth!.tenantId,
+        req.params.id,
+        parsed.data,
+        req.propertyContext?.propertyId,
+        scope.kind === "UNRESTRICTED",
+      );
       res.json(staff);
     } catch (error) {
       if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Staff member not found" });
+        return;
+      }
+      if (error instanceof BranchReassignmentDeniedError) {
+        res.status(403).json({ error: "You can't move staff to a branch outside your own." });
         return;
       }
       throw error;
@@ -191,9 +212,18 @@ router.post(
 router.get(
   "/staff/:staffId/skills",
   requireAuth,
+  attachPropertyContext,
   requirePermission("staff"),
   asyncHandler(async (req, res) => {
-    res.json(await listStaffSkills(req.auth!.tenantId, req.params.staffId));
+    try {
+      res.json(await listStaffSkills(req.auth!.tenantId, req.params.staffId, req.propertyContext?.propertyId));
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Staff member not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -245,9 +275,18 @@ router.delete(
 router.get(
   "/staff/:staffId/certifications",
   requireAuth,
+  attachPropertyContext,
   requirePermission("staff"),
   asyncHandler(async (req, res) => {
-    res.json(await listStaffCertifications(req.auth!.tenantId, req.params.staffId));
+    try {
+      res.json(await listStaffCertifications(req.auth!.tenantId, req.params.staffId, req.propertyContext?.propertyId));
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Staff member not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -330,9 +369,18 @@ router.delete(
 router.get(
   "/staff/:staffId/availability",
   requireAuth,
+  attachPropertyContext,
   requirePermission("staff"),
   asyncHandler(async (req, res) => {
-    res.json(await listStaffAvailability(req.auth!.tenantId, req.params.staffId));
+    try {
+      res.json(await listStaffAvailability(req.auth!.tenantId, req.params.staffId, req.propertyContext?.propertyId));
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Staff member not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
