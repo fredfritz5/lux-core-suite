@@ -4,7 +4,6 @@ import rateLimit from "express-rate-limit";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { publicTenantMiddleware } from "../../shared/http/publicTenant.js";
-import { env } from "../../config/env.js";
 import {
   completeRegistration,
   createPublicReservation,
@@ -206,7 +205,34 @@ router.post(
       reservationId: req.params.id,
       phoneNumber: parsed.data.phoneNumber,
       amount: parsed.data.amount,
-      callbackBaseUrl: env.mpesa.callbackBaseUrl,
+    });
+
+    res.status(202).json(payment);
+  }),
+);
+
+const publicCardSchema = z.object({ amount: z.coerce.number().positive() });
+
+// CARD counterpart of the M-Pesa route above — see the guest portal's own
+// /guest/reservations/:id/pay/card for why: Razzo Pay's M-Pesa integration
+// is currently a debug stub on their side (no live Daraja credentials
+// configured server-side by them), so it never sends a real STK push;
+// CARD reaches their real, live Pesapal integration instead.
+router.post(
+  "/public/reservations/:id/pay/card",
+  writeLimiter,
+  asyncHandler(async (req, res) => {
+    const parsed = publicCardSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+
+    const payment = await initiateMpesaPayment({
+      tenantId: req.publicTenantId!,
+      reservationId: req.params.id,
+      amount: parsed.data.amount,
+      method: "CARD",
     });
 
     res.status(202).json(payment);
@@ -357,7 +383,15 @@ router.get(
   asyncHandler(async (req, res) => {
     const category = typeof req.query.category === "string" ? (req.query.category as MediaCategory) : undefined;
     const linkedToId = typeof req.query.linkedToId === "string" ? req.query.linkedToId : undefined;
-    const assets = await listMediaAssets(req.publicTenantId!, { category, linkedToId });
+    // WP-3 — listMediaAssets now takes a caller's branch scope, but a
+    // public guest-site visitor has no staff branch identity to scope
+    // to at all (they're not "in" any one property the way a logged-in
+    // employee is) — the pre-existing, correct behavior here is full
+    // tenant-wide visibility, the same as an unrestricted staff actor
+    // with no property filter selected. This is not a gap WP-3 needed
+    // to close: the security invariant is staff branch isolation, and
+    // there is no staff identity on this unauthenticated route at all.
+    const assets = await listMediaAssets(req.publicTenantId!, { category, linkedToId }, undefined, true);
     res.json(assets);
   }),
 );
