@@ -70,6 +70,10 @@ router.get(
     // list directly, so filtering here is what keeps them from being
     // offered a branch attachPropertyContext would then reject anyway.
     const scope = await getUserBranchScope(req.auth!);
+    if (scope.kind === "NO_ACCESS") {
+      res.json([]);
+      return;
+    }
     const properties = await withTenant(tenantId, (tx) =>
       tx.property.findMany({
         where: scope.restricted ? { id: scope.ownPropertyId! } : undefined,

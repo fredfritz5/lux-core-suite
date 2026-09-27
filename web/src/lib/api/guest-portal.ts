@@ -40,6 +40,10 @@ export function payMyReservationWithMpesa(reservationId: string, input: { phoneN
   return api.post<{ id: string; status: string }>(`/guest/reservations/${reservationId}/pay/mpesa`, input);
 }
 
+export function payMyReservationWithCard(reservationId: string, input: { amount: number }) {
+  return api.post<{ id: string; status: string; checkoutUrl: string | null }>(`/guest/reservations/${reservationId}/pay/card`, input);
+}
+
 // listMyFacilityBookings/createMyFacilityBooking retired here —
 // Facilities-migration Phase 3: the generic cross-Business-Unit Facility
 // booking model's guest-portal consumer (account.facilities.tsx) is gone;

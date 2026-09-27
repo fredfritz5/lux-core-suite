@@ -54,7 +54,7 @@ export function cancelBooking(id: string) {
   return api.patch<PoolBooking>(`/pool-recreation/bookings/${id}/cancel`, {});
 }
 export function payBooking(id: string, method: "CASH" | "CARD") {
-  return api.patch<PoolBooking>(`/pool-recreation/bookings/${id}/pay`, { method });
+  return api.patch<PoolBooking & { paymentPending?: boolean; checkoutUrl?: string; paymentId?: string }>(`/pool-recreation/bookings/${id}/pay`, { method });
 }
 export function payBookingWithMpesa(id: string, phoneNumber: string) {
   return api.patch<{ id: string }>(`/pool-recreation/bookings/${id}/pay`, { method: "MPESA", phoneNumber });

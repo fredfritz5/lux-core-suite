@@ -2,7 +2,8 @@ import { SpaAppointmentStatus, type Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { assertValidSpaAppointmentTransition } from "./spaAppointmentStateMachine.js";
-import { recordGenericPayment } from "../payments/paymentService.js";
+import { recordGenericPayment, initiateGatewayPayment } from "../payments/paymentService.js";
+import { registerOrderSettlementHandler } from "../payments/orderSettlementRegistry.js";
 import { findOrCreateGuest } from "../guests/guestService.js";
 import { recordMovement } from "../inventory/inventoryService.js";
 import { getConfig } from "../businessUnits/businessUnitService.js";
@@ -246,17 +247,43 @@ export const markNoShow = (tenantId: string, appointmentId: string, contextPrope
 // (businessUnitId: "spa", referenceType: "spa_appointment") — same
 // proof-of-standalone-POS pattern as payBarOrder/payCoffeeShopOrder.
 export async function payAppointment(tenantId: string, appointmentId: string, input: { method: "CASH" | "CARD" }, contextPropertyId?: string) {
-  return withTenant(tenantId, async (tx) => {
+  // Read + validate inside a short transaction; the CARD branch below
+  // makes a slow external HTTP call to Razzo Pay (initiateGatewayPayment)
+  // and must not hold a Prisma interactive transaction open for that —
+  // same split payBarOrder/payKitchenOrder already use.
+  const { appointment, amount } = await withTenant(tenantId, async (tx) => {
     const appointment = await tx.spaAppointment.findUniqueOrThrow({ where: { id: appointmentId } });
     assertPropertyContextMatch(appointment.propertyId, contextPropertyId);
     if (appointment.status !== "COMPLETED") throw new AppointmentNotCompletedForPaymentError();
     if (appointment.reservationId) throw new AppointmentNotPayableError();
+    const amount = await applyTaxAndServiceCharge(tenantId, Number(appointment.price));
+    return { appointment, amount };
+  });
 
+  if (input.method === "CARD") {
+    const payment = await initiateGatewayPayment({
+      tenantId,
+      propertyId: appointment.propertyId,
+      businessUnitId: "spa",
+      referenceType: "spa_appointment",
+      referenceId: appointment.id,
+      amount,
+      method: "CARD",
+      transactionDesc: `Spa Appointment ${appointment.id}`,
+    });
+    // Stays COMPLETED (not yet PAID) until the gateway webhook confirms
+    // payment, at which point settleSpaAppointmentIfCompleted (below)
+    // flips it to PAID via the orderSettlementRegistry — mirrors the
+    // CASH branch below, which does the same thing inline instead.
+    return { ...appointment, paymentPending: true, checkoutUrl: payment.checkoutUrl ?? undefined, paymentId: payment.id };
+  }
+
+  return withTenant(tenantId, async (tx) => {
     await recordGenericPayment(tenantId, {
       propertyId: appointment.propertyId,
       businessUnitId: "spa",
-      amount: await applyTaxAndServiceCharge(tenantId, Number(appointment.price)),
-      method: input.method,
+      amount,
+      method: "CASH",
       referenceType: "spa_appointment",
       referenceId: appointment.id,
     });
@@ -264,6 +291,21 @@ export async function payAppointment(tenantId: string, appointmentId: string, in
     return tx.spaAppointment.update({ where: { id: appointmentId }, data: { status: "PAID" } });
   });
 }
+
+// Razzo Pay integration (2026-09-15) — closes the gap payAppointment's
+// own CARD branch flags: a CARD payment only completes asynchronously
+// (the gateway webhook), so this is what flips a still-COMPLETED
+// appointment to PAID once it does, mirroring the CASH branch above.
+// Idempotent/defensive (a re-delivered webhook, or one that arrives
+// after a staff member already recorded a CASH payment by hand) —
+// same shape as barOrderService.settleBarOrderIfFullyPaid.
+async function settleSpaAppointmentIfCompleted(tx: Prisma.TransactionClient, tenantId: string, appointmentId: string): Promise<void> {
+  const appointment = await tx.spaAppointment.findUnique({ where: { id: appointmentId } });
+  if (!appointment || appointment.status !== "COMPLETED") return;
+  await tx.spaAppointment.update({ where: { id: appointmentId }, data: { status: "PAID" } });
+}
+
+registerOrderSettlementHandler("spa_appointment", settleSpaAppointmentIfCompleted);
 
 export class AppointmentNotVoidableError extends Error {
   constructor() {
@@ -327,7 +369,11 @@ interface SellPackageInput {
 // appointment: a guest buys a package once (e.g. "5x 60-min Massage"),
 // redeemed against future appointments via redeemPackageForAppointment.
 export async function sellPackage(tenantId: string, propertyId: string, input: SellPackageInput) {
-  return withTenant(tenantId, async (tx) => {
+  // The purchase row is created inside the transaction as before; the
+  // CARD branch below makes a slow external HTTP call to Razzo Pay
+  // (initiateGatewayPayment) and must happen outside it — same split
+  // payBarOrder/payKitchenOrder already use.
+  const { purchase, amount } = await withTenant(tenantId, async (tx) => {
     const pkg = await tx.spaPackage.findUniqueOrThrow({ where: { id: input.packageId }, include: { items: true } });
     if (pkg.propertyId !== propertyId) throw new PackagePropertyMismatchError(propertyId);
 
@@ -348,17 +394,38 @@ export async function sellPackage(tenantId: string, propertyId: string, input: S
       include: { package: true, guest: true },
     });
 
-    await recordGenericPayment(tenantId, {
+    const amount = await applyTaxAndServiceCharge(tenantId, Number(pkg.price));
+    return { purchase, amount };
+  });
+
+  if (input.method === "CARD") {
+    const payment = await initiateGatewayPayment({
+      tenantId,
       propertyId,
       businessUnitId: "spa",
-      amount: await applyTaxAndServiceCharge(tenantId, Number(pkg.price)),
-      method: input.method,
       referenceType: "spa_package_purchase",
       referenceId: purchase.id,
+      amount,
+      method: "CARD",
+      transactionDesc: `Spa Package Purchase ${purchase.id}`,
     });
+    // The purchase row (and its redemptionsRemaining) is already created
+    // above, same as CASH — only the payment itself is pending until the
+    // gateway confirms it (mirrors gymMemberService.sellMembership's
+    // equivalent choice).
+    return { ...purchase, paymentPending: true, checkoutUrl: payment.checkoutUrl ?? undefined, paymentId: payment.id };
+  }
 
-    return purchase;
+  await recordGenericPayment(tenantId, {
+    propertyId,
+    businessUnitId: "spa",
+    amount,
+    method: "CASH",
+    referenceType: "spa_package_purchase",
+    referenceId: purchase.id,
   });
+
+  return purchase;
 }
 
 // --- Retail sales ---
@@ -394,7 +461,11 @@ interface SellRetailInput {
 // Inventory ledger, same choke point (recordMovement) Bar/Coffee Shop
 // recipe consumption already uses.
 export async function sellRetailProduct(tenantId: string, propertyId: string, input: SellRetailInput) {
-  return withTenant(tenantId, async (tx: Prisma.TransactionClient) => {
+  // Inventory movement + sale row are created inside the transaction as
+  // before; the CARD branch below makes a slow external HTTP call to
+  // Razzo Pay (initiateGatewayPayment) and must happen outside it — same
+  // split payBarOrder/payKitchenOrder already use.
+  const { sale, amount } = await withTenant(tenantId, async (tx: Prisma.TransactionClient) => {
     const item = await tx.inventoryItem.findUniqueOrThrow({ where: { id: input.inventoryItemId }, select: { propertyId: true } });
     if (item.propertyId !== propertyId) throw new RetailItemPropertyMismatchError(propertyId);
 
@@ -416,15 +487,36 @@ export async function sellRetailProduct(tenantId: string, propertyId: string, in
       include: { inventoryItem: true, guest: true },
     });
 
-    await recordGenericPayment(tenantId, {
+    const amount = await applyTaxAndServiceCharge(tenantId, input.unitPrice * input.quantity);
+    return { sale, amount };
+  });
+
+  if (input.method === "CARD") {
+    const payment = await initiateGatewayPayment({
+      tenantId,
       propertyId,
       businessUnitId: "spa",
-      amount: await applyTaxAndServiceCharge(tenantId, input.unitPrice * input.quantity),
-      method: input.method,
       referenceType: "spa_retail_sale",
       referenceId: sale.id,
+      amount,
+      method: "CARD",
+      transactionDesc: `Spa Retail Sale ${sale.id}`,
     });
+    // Inventory is already decremented and the sale row already created
+    // above, same as CASH — only the payment itself is pending until the
+    // gateway confirms it (mirrors gymRetailSaleService.sellRetailProduct's
+    // equivalent choice).
+    return { ...sale, paymentPending: true, checkoutUrl: payment.checkoutUrl ?? undefined, paymentId: payment.id };
+  }
 
-    return sale;
+  await recordGenericPayment(tenantId, {
+    propertyId,
+    businessUnitId: "spa",
+    amount,
+    method: "CASH",
+    referenceType: "spa_retail_sale",
+    referenceId: sale.id,
   });
+
+  return sale;
 }

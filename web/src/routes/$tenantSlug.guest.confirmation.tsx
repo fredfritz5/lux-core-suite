@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CheckCircle2, IdCard, Loader2 } from "lucide-react";
 import { SiteShell } from "@/components/site/SiteShell";
-import { completePublicRegistration, getPublicReservation, payPublicReservationWithMpesa } from "@/lib/api/public";
+import { completePublicRegistration, getPublicReservation, payPublicReservationWithCard } from "@/lib/api/public";
 import { ApiError } from "@/lib/api/client";
 import { currency, formatDate } from "@/lib/format";
 import type { IdType } from "@/lib/api/types";
@@ -102,8 +102,6 @@ function RegistrationPanel({ reservationId, completed }: { reservationId: string
 
 function Confirmation() {
   const { reservationId } = Route.useSearch();
-  const [phone, setPhone] = useState("");
-  const [pushSent, setPushSent] = useState(false);
 
   const reservation = useQuery({
     queryKey: ["public", "reservation", reservationId],
@@ -111,15 +109,26 @@ function Confirmation() {
     enabled: Boolean(reservationId),
   });
 
+  // Card/mobile money via Razzo Pay's checkout link — the one gateway rail
+  // that actually settles today (M-Pesa's own STK push here used to call
+  // payPublicReservationWithMpesa, but Razzo Pay's M-Pesa integration is
+  // currently a debug stub on their side and never sends a real prompt).
+  // A guest paying their own booking, on their own device, should just be
+  // taken straight to the payment page rather than shown a link to click
+  // — so this navigates the browser directly instead of opening a dialog,
+  // unlike the staff-facing POS flows where a dialog is the correct
+  // pattern (a staff member hands off the link/QR to someone else).
   const pay = useMutation({
-    mutationFn: (input: { phoneNumber: string; amount: number }) =>
-      payPublicReservationWithMpesa(reservationId, input),
-    onSuccess: () => {
-      setPushSent(true);
-      toast.success("Check your phone for the M-Pesa prompt");
+    mutationFn: (amount: number) => payPublicReservationWithCard(reservationId, { amount }),
+    onSuccess: (data) => {
+      if (data.checkoutUrl) {
+        window.location.href = data.checkoutUrl;
+      } else {
+        toast.error("Could not start the payment.");
+      }
     },
     onError: (error) => {
-      toast.error(error instanceof ApiError ? error.message : "Could not start the M-Pesa payment.");
+      toast.error(error instanceof ApiError ? error.message : "Could not start the payment.");
     },
   });
 
@@ -150,7 +159,7 @@ function Confirmation() {
         <div className="mt-6 eyebrow">Confirmation · {r.id.slice(-8).toUpperCase()}</div>
         <h1 className="display-lg mt-3">Your room is reserved.</h1>
         <p className="mx-auto mt-6 max-w-lg text-lg leading-relaxed text-subtle">
-          Pay now via M-Pesa to secure it, or pay at check-in.
+          Pay now to secure it, or pay at check-in.
         </p>
 
         <div className="mx-auto mt-12 max-w-xl bg-card border border-hairline p-6 text-left">
@@ -164,32 +173,20 @@ function Confirmation() {
           </div>
         </div>
 
-        {!pushSent ? (
-          <div className="mx-auto mt-6 max-w-xl bg-card border border-hairline p-6 text-left">
-            <div className="mb-4 font-display text-lg">Pay with M-Pesa</div>
-            <label className="block border-b border-foreground/60 pb-2">
-              <span className="text-[11px] tracking-[0.2em] uppercase text-subtle">Phone number</span>
-              <input
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="2547XXXXXXXX"
-                className="mt-2 w-full bg-transparent outline-none font-display text-xl"
-              />
-            </label>
-            <button
-              onClick={() => pay.mutate({ phoneNumber: phone, amount: total })}
-              disabled={pay.isPending || !/^254\d{9}$/.test(phone)}
-              className="btn-primary mt-4 w-full disabled:opacity-50"
-            >
-              {pay.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-              Pay {currency(total)}
-            </button>
-          </div>
-        ) : (
-          <div className="mx-auto mt-6 max-w-xl bg-card border border-hairline p-6 text-left">
-            <p className="text-sm">An M-Pesa prompt was sent to {phone}. Enter your PIN to complete payment.</p>
-          </div>
-        )}
+        <div className="mx-auto mt-6 max-w-xl bg-card border border-hairline p-6 text-left">
+          <div className="mb-4 font-display text-lg">Pay now</div>
+          <p className="mb-4 text-sm text-subtle">
+            You'll be taken to a secure checkout page to pay by card or mobile money.
+          </p>
+          <button
+            onClick={() => pay.mutate(total)}
+            disabled={pay.isPending}
+            className="btn-primary w-full disabled:opacity-50"
+          >
+            {pay.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+            Pay {currency(total)}
+          </button>
+        </div>
 
         <RegistrationPanel reservationId={r.id} completed={Boolean(r.registrationCompletedAt)} />
 

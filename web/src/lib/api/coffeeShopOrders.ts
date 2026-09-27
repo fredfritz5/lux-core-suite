@@ -134,7 +134,7 @@ export function applyCoffeeShopOrderDiscount(id: string, input: { discountAmount
 // response comes back with mpesaPending: true and the order stays
 // unpaid until Safaricom's callback confirms it.
 export function payCoffeeShopOrder(id: string, input: { method: "CASH" | "CARD" | "MPESA"; amount?: number; phoneNumber?: string }) {
-  return api.patch<CoffeeShopOrder & CoffeeShopOrderBalance & { mpesaPending?: boolean; paymentId?: string }>(`/coffee-shop/orders/${id}/pay`, input);
+  return api.patch<CoffeeShopOrder & CoffeeShopOrderBalance & { mpesaPending?: boolean; paymentPending?: boolean; checkoutUrl?: string; paymentId?: string }>(`/coffee-shop/orders/${id}/pay`, input);
 }
 
 // A reversal of a SERVED/PAID order, distinct from cancelCoffeeShopOrder

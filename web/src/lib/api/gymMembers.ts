@@ -48,9 +48,9 @@ export function sellMembership(input: {
   endDate: string;
   method: "CASH" | "CARD";
 }) {
-  return api.post<GymMember>("/gym/members/sell", input);
+  return api.post<GymMember & { paymentPending?: boolean; checkoutUrl?: string; paymentId?: string }>("/gym/members/sell", input);
 }
 
 export function activateMembership(id: string, method: "CASH" | "CARD") {
-  return api.patch<GymMember>(`/gym/members/${id}/activate`, { method });
+  return api.patch<GymMember & { paymentPending?: boolean; checkoutUrl?: string; paymentId?: string }>(`/gym/members/${id}/activate`, { method });
 }

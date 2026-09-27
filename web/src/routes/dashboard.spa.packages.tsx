@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Boxes, Loader2, Plus, Trash2, X } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { CardCheckoutDialog } from "@/components/payments/CardCheckoutDialog";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
@@ -18,6 +19,7 @@ import {
 } from "@/lib/api/spaPackages";
 import { listTreatments } from "@/lib/api/spaTreatments";
 import { listPackagePurchases, sellPackage } from "@/lib/api/spaAppointments";
+import { listPayments } from "@/lib/api/payments";
 import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
 
@@ -53,8 +55,25 @@ function PackagesPage() {
   const [sellGuestName, setSellGuestName] = useState("");
   const [sellGuestPhone, setSellGuestPhone] = useState("");
   const [sellMethod, setSellMethod] = useState<"CASH" | "CARD">("CASH");
+  // SpaPackagePurchase has no status field at all (see
+  // spaAppointmentService.sellPackage's own comment: the purchase row is
+  // created up front, the same for CASH and CARD — only the payment
+  // itself is pending), so there's nothing on the purchase to poll for
+  // "paid" the way Bar/Kitchen/etc. poll their order's own status. Poll
+  // the Payment ledger directly by the paymentId the CARD branch returned
+  // instead.
+  const [cardCheckout, setCardCheckout] = useState<{ url: string; paymentId: string } | null>(null);
+  const cardPayment = useQuery({
+    queryKey: ["payments", "spa", filterPropertyId],
+    queryFn: () => listPayments(filterPropertyId, { businessUnitId: "spa" }),
+    enabled: Boolean(cardCheckout),
+  });
+  const cardSettled = Boolean(
+    cardCheckout && (cardPayment.data ?? []).some((p) => p.id === cardCheckout.paymentId && p.status === "COMPLETED"),
+  );
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["spa", "packages"] });
+  const invalidatePurchases = () => queryClient.invalidateQueries({ queryKey: ["spa", "package-purchases"] });
   const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
 
   const sell = useMutation({
@@ -65,12 +84,19 @@ function PackagesPage() {
         guestPhone: sellGuestPhone || undefined,
         method: sellMethod,
       }),
-    onSuccess: () => {
+    onSuccess: (data) => {
+      if (data.paymentPending && data.checkoutUrl && data.paymentId) {
+        setCardCheckout({ url: data.checkoutUrl, paymentId: data.paymentId });
+        setSellPackageId("");
+        setSellGuestName("");
+        setSellGuestPhone("");
+        return;
+      }
       toast.success("Package sold");
       setSellPackageId("");
       setSellGuestName("");
       setSellGuestPhone("");
-      queryClient.invalidateQueries({ queryKey: ["spa", "package-purchases"] });
+      invalidatePurchases();
     },
     onError,
   });
@@ -237,6 +263,20 @@ function PackagesPage() {
           )}
         </Panel>
       </div>
+
+      {cardCheckout && (
+        <CardCheckoutDialog
+          checkoutUrl={cardCheckout.url}
+          settled={cardSettled}
+          onPoll={() => {
+            cardPayment.refetch();
+          }}
+          onClose={() => {
+            setCardCheckout(null);
+            invalidatePurchases();
+          }}
+        />
+      )}
     </OpsShell>
   );
 }

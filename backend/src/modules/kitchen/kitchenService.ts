@@ -3,7 +3,7 @@ import { withTenant } from "../../shared/db/tenantContext.js";
 import { publishEvent } from "../../shared/events/outbox.js";
 import { assertValidKitchenOrderTransition } from "./kitchenOrderStateMachine.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
-import { recordGenericPayment, initiateGenericMpesaPayment } from "../payments/paymentService.js";
+import { recordGenericPayment, initiateGatewayPayment } from "../payments/paymentService.js";
 import { registerOrderSettlementHandler } from "../payments/orderSettlementRegistry.js";
 import { getConfig } from "../businessUnits/businessUnitService.js";
 import { resolveItemNameAndPrice } from "../pricing/polymorphicItem.js";
@@ -982,14 +982,18 @@ export async function payKitchenOrder(
   // payment (e.g. 2,000 cash toward a 5,000 bill, then 3,000 card next).
   // phoneNumber/callbackBaseUrl are only meaningful (and required) for
   // MPESA — validated below, not in the type, matching every other
-  // method-conditional input shape already in this codebase.
+  // method-conditional input shape already in this codebase. Note
+  // callbackBaseUrl is otherwise unused since Razzo Pay (2026-09-15) —
+  // kept only so existing route-layer callers that still pass it through
+  // (see barOrderService.payBarOrder's identical input shape) don't need
+  // an unrelated change here.
   input: { method: "CASH" | "CARD" | "MPESA"; amount?: number; phoneNumber?: string; callbackBaseUrl?: string },
   contextPropertyId?: string,
 ) {
   // Validate + compute the amount to charge inside one short, read-only
   // transaction. Deliberately NOT wrapping the rest of this function —
-  // the MPESA branch below makes a slow external HTTP call to Safaricom
-  // (initiateGenericMpesaPayment), and holding a Prisma interactive
+  // the MPESA/CARD branch below makes a slow external HTTP call to Razzo
+  // Pay (initiateGatewayPayment), and holding a Prisma interactive
   // transaction open for the duration of an external API call risks
   // hitting its 5s timeout and rolling back state that has nothing to do
   // with the slow call itself (same reasoning initiateMpesaPayment's own
@@ -1017,22 +1021,22 @@ export async function payKitchenOrder(
     },
   );
 
-  if (input.method === "MPESA") {
-    if (!input.phoneNumber || !input.callbackBaseUrl) {
+  if (input.method === "MPESA" || input.method === "CARD") {
+    if (input.method === "MPESA" && !input.phoneNumber) {
       throw new MpesaPhoneRequiredError();
     }
-    // Stays DELIVERED, unpaid, until Safaricom's callback arrives —
+    // Stays DELIVERED, unpaid, until the gateway webhook arrives —
     // settleKitchenOrderIfFullyPaid runs there instead, via the
-    // registry, exactly like the CASH/CARD branch below runs it inline.
-    const payment = await initiateGenericMpesaPayment({
+    // registry, exactly like the CASH branch below runs it inline.
+    const payment = await initiateGatewayPayment({
       tenantId,
       propertyId: order.propertyId,
       businessUnitId: "restaurant",
       referenceType: "kitchen_order",
       referenceId: order.id,
       amount: amountToCharge,
+      method: input.method,
       phoneNumber: input.phoneNumber,
-      callbackBaseUrl: input.callbackBaseUrl,
       transactionDesc: `Kitchen Order ${order.id}`,
       subtotal,
       discountAmount,
@@ -1046,15 +1050,12 @@ export async function payKitchenOrder(
       totalDue,
       totalPaid: round2(totalDue - balance),
       balance,
-      mpesaPending: true,
+      paymentPending: true,
+      checkoutUrl: payment.checkoutUrl ?? undefined,
       paymentId: payment.id,
     };
   }
 
-  // Narrowed to a local — TS's closure analysis won't otherwise carry the
-  // "not MPESA, we already returned above" narrowing of input.method
-  // into the nested arrow function below.
-  const cashOrCardMethod = input.method;
   return withTenant(tenantId, async (tx) => {
     // subtotal/discount/tax/serviceCharge snapshot the FULL bill's totals
     // on every payment tied to this order, split or not — not a
@@ -1066,7 +1067,7 @@ export async function payKitchenOrder(
       propertyId: order.propertyId,
       businessUnitId: "restaurant",
       amount: amountToCharge,
-      method: cashOrCardMethod,
+      method: "CASH",
       referenceType: "kitchen_order",
       referenceId: order.id,
       subtotal,

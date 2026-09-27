@@ -478,6 +478,7 @@ model Staff {
   kitchenOrderItemsVoided      KitchenOrderItem[]     @relation("KitchenOrderItemVoidedBy")
   paymentsDiscounted           Payment[]              @relation("PaymentDiscountedBy")
   paymentsRefunded             Payment[]              @relation("PaymentRefundedBy")
+  reservationChargesAdded      ReservationCharge[]    @relation("ReservationChargeAddedBy")
   maintenanceTasksReported     MaintenanceTask[]      @relation("MaintenanceReporter")
   maintenanceTasksAssigned     MaintenanceTask[]      @relation("MaintenanceAssignee")
   barOrdersServed              BarOrder[]             @relation("BarOrderStaff")
@@ -1036,6 +1037,12 @@ model RoomType {
   sizeSqm                  Decimal?      @db.Decimal(6, 2)
   sizeSqft                 Decimal?      @db.Decimal(6, 2)
   amenities                RoomAmenity[] @default([])
+  // Unlike `amenities` above (a purely cosmetic checklist the guest site
+  // displays â€” see folioService.ts, which never reads it), this one has a
+  // real billing effect: getReservationFolio skips adding a laundry charge
+  // for a stay in a room type where this is true, since the cost is
+  // already baked into basePrice rather than charged per use.
+  includesLaundry          Boolean       @default(false)
   smokingAllowed           Boolean       @default(false)
   petsAllowed              Boolean       @default(false)
   partiesAllowed           Boolean       @default(false)
@@ -1221,9 +1228,36 @@ model Reservation {
   gymPersonalTrainingAppointments GymPersonalTrainingAppointment[]
   conferenceBookings              ConferenceBooking[]
   poolBookings                    PoolBooking[]
+  incidentalCharges               ReservationCharge[]
 
   @@index([tenantId])
   @@map("reservations")
+}
+
+// A manual, one-off charge a Front Desk cashier adds directly to a
+// checked-in guest's room bill (mini bar restock, damage, a late-checkout
+// fee, anything with no dedicated Business Unit order of its own) — the
+// one gap every per-BU order/appointment/booking model doesn't cover,
+// since the folio otherwise only ever reflects a *real* order somewhere.
+// Deliberately just description + amount, no line items or tax handling
+// — those belong to a BU's own order model; this is the "front desk needs
+// to charge something ad hoc" escape hatch, not a second POS.
+model ReservationCharge {
+  id             String   @id @default(cuid())
+  tenantId       String
+  reservationId  String
+  propertyId     String
+  description    String
+  amount         Decimal  @db.Decimal(10, 2)
+  addedByStaffId String?
+  createdAt      DateTime @default(now())
+
+  reservation  Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  addedByStaff Staff?      @relation("ReservationChargeAddedBy", fields: [addedByStaffId], references: [id])
+
+  @@index([tenantId])
+  @@index([reservationId])
+  @@map("reservation_charges")
 }
 
 enum PaymentMethod {

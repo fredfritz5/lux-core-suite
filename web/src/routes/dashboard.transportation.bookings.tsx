@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { CardCheckoutDialog } from "@/components/payments/CardCheckoutDialog";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { useRequireAuth } from "@/hooks/use-auth";
@@ -84,6 +85,7 @@ function TransferBookingsPage() {
   const [guestPhone, setGuestPhone] = useState("");
   const [scheduledTime, setScheduledTime] = useState("");
   const [roomId, setRoomId] = useState("");
+  const [cardCheckout, setCardCheckout] = useState<{ id: string; url: string } | null>(null);
 
   const create = useMutation({
     mutationFn: () =>
@@ -128,7 +130,11 @@ function TransferBookingsPage() {
   const cancel = useMutation({ mutationFn: cancelBooking, onSuccess: invalidate, onError });
   const pay = useMutation({
     mutationFn: ({ id, method }: { id: string; method: "CASH" | "CARD" }) => payBooking(id, method),
-    onSuccess: () => {
+    onSuccess: (data, variables) => {
+      if (data.paymentPending && data.checkoutUrl) {
+        setCardCheckout({ id: variables.id, url: data.checkoutUrl });
+        return;
+      }
       toast.success("Payment recorded");
       invalidate();
     },
@@ -375,6 +381,15 @@ function TransferBookingsPage() {
           )}
         </Panel>
       </div>
+
+      {cardCheckout && (
+        <CardCheckoutDialog
+          checkoutUrl={cardCheckout.url}
+          settled={bookingRows.find((b) => b.id === cardCheckout.id)?.status === "PAID"}
+          onPoll={invalidate}
+          onClose={() => setCardCheckout(null)}
+        />
+      )}
     </OpsShell>
   );
 }

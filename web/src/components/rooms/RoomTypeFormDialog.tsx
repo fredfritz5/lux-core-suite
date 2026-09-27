@@ -43,6 +43,7 @@ interface FormState {
   sizeSqm: string;
   sizeSqft: string;
   amenities: RoomAmenity[];
+  includesLaundry: boolean;
   smokingAllowed: boolean;
   petsAllowed: boolean;
   partiesAllowed: boolean;
@@ -77,6 +78,7 @@ function blankForm(): FormState {
     sizeSqm: "",
     sizeSqft: "",
     amenities: [],
+    includesLaundry: false,
     smokingAllowed: false,
     petsAllowed: false,
     partiesAllowed: false,
@@ -112,6 +114,7 @@ function formFromExisting(rt: RoomType): FormState {
     sizeSqm: rt.sizeSqm ?? "",
     sizeSqft: rt.sizeSqft ?? "",
     amenities: rt.amenities,
+    includesLaundry: rt.includesLaundry,
     smokingAllowed: rt.smokingAllowed,
     petsAllowed: rt.petsAllowed,
     partiesAllowed: rt.partiesAllowed,
@@ -155,6 +158,7 @@ function toPayload(f: FormState) {
     sizeSqm: numOrUndefined(f.sizeSqm),
     sizeSqft: numOrUndefined(f.sizeSqft),
     amenities: f.amenities,
+    includesLaundry: f.includesLaundry,
     smokingAllowed: f.smokingAllowed,
     petsAllowed: f.petsAllowed,
     partiesAllowed: f.partiesAllowed,
@@ -201,7 +205,8 @@ export function RoomTypeFormDialog({
       setOpen(false);
       if (!isEdit) setForm(blankForm());
     },
-    onError: () => toast.error(isEdit ? "Could not update the room type." : "Could not add the room type."),
+    onError: (error: unknown) =>
+      toast.error(error instanceof Error ? error.message : isEdit ? "Could not update the room type." : "Could not add the room type."),
   });
 
   return (
@@ -341,6 +346,21 @@ export function RoomTypeFormDialog({
                 </AccordionItem>
               ))}
             </Accordion>
+
+            <div className="mt-4 border-t border-hairline pt-4">
+              <Label className="text-xs uppercase tracking-wide text-subtle">Included services</Label>
+              <p className="mt-1 text-xs text-subtle">
+                Unlike the checklist above, this one has a real billing effect: a guest in this room type is never
+                charged for laundry — the cost is already priced into the room.
+              </p>
+              <label className="mt-2 flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={form.includesLaundry}
+                  onCheckedChange={(v) => set("includesLaundry", Boolean(v))}
+                />
+                Laundry included in room price
+              </label>
+            </div>
           </TabsContent>
 
           <TabsContent value="policies" className="space-y-4">
@@ -401,8 +421,8 @@ export function RoomTypeFormDialog({
 
         <button
           onClick={() => {
-            if (!form.name.trim() || !form.basePrice) {
-              toast.error("Name and base price are required.");
+            if (!form.name.trim() || !(Number(form.basePrice) > 0)) {
+              toast.error("Name and a base price greater than 0 are required.");
               return;
             }
             save.mutate();

@@ -62,5 +62,5 @@ export function cancelBooking(id: string) {
   return api.patch<ConferenceBooking>(`/conference-events/bookings/${id}/cancel`, {});
 }
 export function payBooking(id: string, method: "CASH" | "CARD") {
-  return api.patch<ConferenceBooking>(`/conference-events/bookings/${id}/pay`, { method });
+  return api.patch<ConferenceBooking & { paymentPending?: boolean; checkoutUrl?: string; paymentId?: string }>(`/conference-events/bookings/${id}/pay`, { method });
 }

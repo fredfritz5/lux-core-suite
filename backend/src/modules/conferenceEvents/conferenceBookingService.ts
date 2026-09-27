@@ -1,8 +1,9 @@
-import { ConferenceBookingStatus } from "@prisma/client";
+import { ConferenceBookingStatus, type Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { assertValidConferenceBookingTransition } from "./conferenceBookingStateMachine.js";
-import { recordGenericPayment } from "../payments/paymentService.js";
+import { recordGenericPayment, initiateGatewayPayment } from "../payments/paymentService.js";
+import { registerOrderSettlementHandler } from "../payments/orderSettlementRegistry.js";
 import { getConfig } from "../businessUnits/businessUnitService.js";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -184,17 +185,42 @@ export const cancelBooking = (tenantId: string, bookingId: string, contextProper
   transitionBooking(tenantId, bookingId, "CANCELLED", contextPropertyId);
 
 export async function payBooking(tenantId: string, bookingId: string, input: { method: "CASH" | "CARD" }, contextPropertyId?: string) {
-  return withTenant(tenantId, async (tx) => {
+  // Read + validate inside a short transaction; the CARD branch below
+  // makes a slow external HTTP call to Razzo Pay (initiateGatewayPayment)
+  // and must not hold a Prisma interactive transaction open for that —
+  // same split payBarOrder/payKitchenOrder already use.
+  const { booking, amount } = await withTenant(tenantId, async (tx) => {
     const booking = await tx.conferenceBooking.findUniqueOrThrow({ where: { id: bookingId } });
     assertPropertyContextMatch(booking.propertyId, contextPropertyId);
     if (booking.status !== "COMPLETED") throw new BookingNotCompletedForPaymentError();
     if (booking.reservationId) throw new BookingNotPayableError();
+    const amount = await applyTaxAndServiceCharge(tenantId, Number(booking.quotedPrice));
+    return { booking, amount };
+  });
 
+  if (input.method === "CARD") {
+    const payment = await initiateGatewayPayment({
+      tenantId,
+      propertyId: booking.propertyId,
+      businessUnitId: "conference_events",
+      referenceType: "conference_booking",
+      referenceId: booking.id,
+      amount,
+      method: "CARD",
+      transactionDesc: `Conference & Events Booking ${booking.id}`,
+    });
+    // Stays COMPLETED (unpaid) until the gateway webhook arrives and
+    // settles it via the orderSettlementRegistry — mirrors the CASH
+    // branch below, which flips it to PAID inline instead.
+    return { ...booking, paymentPending: true, checkoutUrl: payment.checkoutUrl ?? undefined, paymentId: payment.id };
+  }
+
+  return withTenant(tenantId, async (tx) => {
     await recordGenericPayment(tenantId, {
       propertyId: booking.propertyId,
       businessUnitId: "conference_events",
-      amount: await applyTaxAndServiceCharge(tenantId, Number(booking.quotedPrice)),
-      method: input.method,
+      amount,
+      method: "CASH",
       referenceType: "conference_booking",
       referenceId: booking.id,
     });
@@ -202,3 +228,17 @@ export async function payBooking(tenantId: string, bookingId: string, input: { m
     return tx.conferenceBooking.update({ where: { id: bookingId }, data: { status: "PAID" } });
   });
 }
+
+// Razzo Pay integration (2026-09-15) — closes the gap payBooking's own
+// CARD branch flags: a CARD payment only completes asynchronously (the
+// gateway webhook), so this is what flips a still-COMPLETED booking to
+// PAID once it does, mirroring the CASH branch above.
+// Idempotent/defensive, same shape as
+// barOrderService.settleBarOrderIfFullyPaid.
+async function settleConferenceBookingIfCompleted(tx: Prisma.TransactionClient, tenantId: string, bookingId: string): Promise<void> {
+  const booking = await tx.conferenceBooking.findUnique({ where: { id: bookingId } });
+  if (!booking || booking.status !== "COMPLETED") return;
+  await tx.conferenceBooking.update({ where: { id: bookingId }, data: { status: "PAID" } });
+}
+
+registerOrderSettlementHandler("conference_booking", settleConferenceBookingIfCompleted);

@@ -25,5 +25,5 @@ export function sellRetailProduct(input: {
   guestName?: string;
   method: "CASH" | "CARD";
 }) {
-  return api.post<GymRetailSale>("/gym/retail-sales", input);
+  return api.post<GymRetailSale & { paymentPending?: boolean; checkoutUrl?: string; paymentId?: string }>("/gym/retail-sales", input);
 }

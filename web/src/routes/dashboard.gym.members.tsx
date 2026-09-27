@@ -4,12 +4,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, Trash2, Users } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { CardCheckoutDialog } from "@/components/payments/CardCheckoutDialog";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
 import { listPlans } from "@/lib/api/gym";
 import { deleteMember, listMembers, changeMembershipStatus, sellMembership, activateMembership } from "@/lib/api/gymMembers";
+import { listPayments } from "@/lib/api/payments";
 import type { GymMembershipStatus } from "@/lib/api/gym";
 import { formatDate } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
@@ -77,6 +79,22 @@ function MembersPage() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [method, setMethod] = useState<"CASH" | "CARD">("CASH");
+  // sellMembership creates the member row ACTIVE immediately regardless
+  // of payment method (see gymMemberService.sellMembership's own
+  // comment), so unlike activateMembership (where member.status stays
+  // PENDING until settled) there's no member field that flips once the
+  // gateway confirms a brand-new membership's payment. Both mutations
+  // share one Payment-ledger poll by paymentId instead, since only one
+  // checkout is realistically in flight at a time on this page.
+  const [cardCheckout, setCardCheckout] = useState<{ url: string; paymentId: string } | null>(null);
+  const cardPayment = useQuery({
+    queryKey: ["payments", "gym", filterPropertyId],
+    queryFn: () => listPayments(filterPropertyId, { businessUnitId: "gym" }),
+    enabled: Boolean(cardCheckout),
+  });
+  const cardSettled = Boolean(
+    cardCheckout && (cardPayment.data ?? []).some((p) => p.id === cardCheckout.paymentId && p.status === "COMPLETED"),
+  );
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["gym", "members"] });
   const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : "That action failed.");
@@ -89,7 +107,16 @@ function MembersPage() {
   // gym actually sells.
   const create = useMutation({
     mutationFn: () => sellMembership({ planId, fullName, email: email || undefined, phone: phone || undefined, startDate, endDate, method }),
-    onSuccess: () => {
+    onSuccess: (data) => {
+      if (data.paymentPending && data.checkoutUrl && data.paymentId) {
+        setCardCheckout({ url: data.checkoutUrl, paymentId: data.paymentId });
+        setFullName("");
+        setEmail("");
+        setPhone("");
+        setStartDate("");
+        setEndDate("");
+        return;
+      }
       toast.success("Membership sold");
       setFullName("");
       setEmail("");
@@ -107,7 +134,11 @@ function MembersPage() {
   });
   const activate = useMutation({
     mutationFn: ({ id, method }: { id: string; method: "CASH" | "CARD" }) => activateMembership(id, method),
-    onSuccess: () => {
+    onSuccess: (data) => {
+      if (data.paymentPending && data.checkoutUrl && data.paymentId) {
+        setCardCheckout({ url: data.checkoutUrl, paymentId: data.paymentId });
+        return;
+      }
       toast.success("Membership activated");
       invalidate();
     },
@@ -271,6 +302,20 @@ function MembersPage() {
           )}
         </Panel>
       </div>
+
+      {cardCheckout && (
+        <CardCheckoutDialog
+          checkoutUrl={cardCheckout.url}
+          settled={cardSettled}
+          onPoll={() => {
+            cardPayment.refetch();
+          }}
+          onClose={() => {
+            setCardCheckout(null);
+            invalidate();
+          }}
+        />
+      )}
     </OpsShell>
   );
 }

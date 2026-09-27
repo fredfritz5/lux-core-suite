@@ -114,9 +114,9 @@ export async function listInventoryMovementsForBusinessUnit(
 // link to it directly), or undefined when it split across several (or
 // none had enough stock — deliberately not clamped, same "negative is a
 // real signal" philosophy recordMovement already documents below).
-async function drawDownBatchesFefo(tx: Prisma.TransactionClient, itemId: string, quantity: number): Promise<string | undefined> {
+async function drawDownBatchesFefo(tx: Prisma.TransactionClient, tenantId: string, itemId: string, quantity: number): Promise<string | undefined> {
   const batches = await tx.inventoryBatch.findMany({
-    where: { itemId, quantityRemaining: { gt: 0 } },
+    where: { tenantId, itemId, quantityRemaining: { gt: 0 } },
     orderBy: [{ expiryDate: { sort: "asc", nulls: "last" } }, { receivedDate: "asc" }],
   });
 
@@ -191,7 +191,7 @@ export async function recordMovement(
       });
       batchId = batch.id;
     } else if (signedQuantity < 0) {
-      batchId = await drawDownBatchesFefo(tx, itemId, Math.abs(signedQuantity));
+      batchId = await drawDownBatchesFefo(tx, tenantId, itemId, Math.abs(signedQuantity));
     }
   }
 
@@ -352,6 +352,7 @@ export async function sweepExpiredBatches(tenantId: string, propertyId?: string,
   return withTenant(tenantId, async (tx) => {
     const expiredBatches = await tx.inventoryBatch.findMany({
       where: {
+        tenantId,
         expiryDate: { lt: new Date() },
         quantityRemaining: { gt: 0 },
         item: { propertyId, businessUnitId },

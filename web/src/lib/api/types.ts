@@ -167,6 +167,7 @@ export interface RoomType {
   sizeSqm: string | null;
   sizeSqft: string | null;
   amenities: RoomAmenity[];
+  includesLaundry: boolean;
   smokingAllowed: boolean;
   petsAllowed: boolean;
   partiesAllowed: boolean;
@@ -289,6 +290,7 @@ export interface ReservationFolio {
     conferenceEvents: { id: string; label: string; amount: number }[];
     poolRecreation: { id: string; label: string; amount: number }[];
     facilities: { id: string; label: string; amount: number }[];
+    other: { id: string; label: string; amount: number }[];
   };
   totalCharges: number;
   totalPaid: number;
@@ -333,6 +335,11 @@ export interface Payment {
   // guest+room for a reservation charge). See paymentService.ts's
   // listPaymentsForMasterPos.
   description: string;
+  // Set only for a CARD payment still awaiting the guest/payer to
+  // actually complete it on Razzo Pay's hosted checkout page — see
+  // CardCheckoutDialog, the shared UI every CARD-paying flow uses to
+  // show this link and wait.
+  checkoutUrl?: string | null;
 }
 
 export type EmploymentStatus = "ACTIVE" | "ON_LEAVE" | "TERMINATED";

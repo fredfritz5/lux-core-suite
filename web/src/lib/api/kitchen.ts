@@ -83,7 +83,7 @@ export function getKitchenOrderBalance(id: string) {
 // Safaricom's callback confirms it (see kitchenService.payKitchenOrder's
 // own comment).
 export function payKitchenOrder(id: string, input: { method: "CASH" | "CARD" | "MPESA"; amount?: number; phoneNumber?: string }) {
-  return api.patch<KitchenOrder & KitchenOrderBalance & { mpesaPending?: boolean; paymentId?: string }>(`/kitchen-orders/${id}/pay`, input);
+  return api.patch<KitchenOrder & KitchenOrderBalance & { mpesaPending?: boolean; paymentPending?: boolean; checkoutUrl?: string; paymentId?: string }>(`/kitchen-orders/${id}/pay`, input);
 }
 
 // Applied once to the whole bill, only before the first payment — see

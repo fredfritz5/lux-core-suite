@@ -2,7 +2,8 @@ import { TransferBookingStatus, type Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { assertValidTransferBookingTransition } from "./transferBookingStateMachine.js";
-import { recordGenericPayment } from "../payments/paymentService.js";
+import { recordGenericPayment, initiateGatewayPayment } from "../payments/paymentService.js";
+import { registerOrderSettlementHandler } from "../payments/orderSettlementRegistry.js";
 import { findOrCreateGuest } from "../guests/guestService.js";
 import { getConfig } from "../businessUnits/businessUnitService.js";
 
@@ -252,7 +253,11 @@ export const cancelBooking = (tenantId: string, bookingId: string, contextProper
   transitionBooking(tenantId, bookingId, "CANCELLED", contextPropertyId);
 
 export async function payBooking(tenantId: string, bookingId: string, input: { method: "CASH" | "CARD" }, contextPropertyId?: string) {
-  return withTenant(tenantId, async (tx) => {
+  // Read + validate inside a short transaction; the CARD branch below
+  // makes a slow external HTTP call to Razzo Pay (initiateGatewayPayment)
+  // and must not hold a Prisma interactive transaction open for that —
+  // same split payBarOrder/payKitchenOrder already use.
+  const { booking, amount } = await withTenant(tenantId, async (tx) => {
     const booking = await tx.transferBooking.findUniqueOrThrow({ where: { id: bookingId } });
     assertPropertyContextMatch(booking.propertyId, contextPropertyId);
     if (booking.status !== "COMPLETED") throw new BookingNotCompletedForPaymentError();
@@ -260,12 +265,34 @@ export async function payBooking(tenantId: string, bookingId: string, input: { m
     // same refusal Kitchen/Bar/Coffee Shop apply to a reservation-linked
     // order.
     if (booking.reservationId) throw new OrderNotPayableError();
+    const amount = await applyTaxAndServiceCharge(tenantId, Number(booking.price));
+    return { booking, amount };
+  });
 
+  if (input.method === "CARD") {
+    const payment = await initiateGatewayPayment({
+      tenantId,
+      propertyId: booking.propertyId,
+      businessUnitId: "transportation",
+      referenceType: "transfer_booking",
+      referenceId: booking.id,
+      amount,
+      method: "CARD",
+      transactionDesc: `Transfer Booking ${booking.id}`,
+    });
+    // Stays COMPLETED (not yet PAID) until the gateway webhook confirms
+    // payment, at which point settleTransferBookingIfCompleted (below)
+    // flips it to PAID via the orderSettlementRegistry — mirrors the
+    // CASH branch below, which does the same thing inline instead.
+    return { ...booking, paymentPending: true, checkoutUrl: payment.checkoutUrl ?? undefined, paymentId: payment.id };
+  }
+
+  return withTenant(tenantId, async (tx) => {
     await recordGenericPayment(tenantId, {
       propertyId: booking.propertyId,
       businessUnitId: "transportation",
-      amount: await applyTaxAndServiceCharge(tenantId, Number(booking.price)),
-      method: input.method,
+      amount,
+      method: "CASH",
       referenceType: "transfer_booking",
       referenceId: booking.id,
     });
@@ -273,3 +300,17 @@ export async function payBooking(tenantId: string, bookingId: string, input: { m
     return tx.transferBooking.update({ where: { id: bookingId }, data: { status: "PAID" } });
   });
 }
+
+// Razzo Pay integration (2026-09-15) — closes the gap payBooking's own
+// CARD branch flags: a CARD payment only completes asynchronously (the
+// gateway webhook), so this is what flips a still-COMPLETED booking to
+// PAID once it does, mirroring the CASH branch above.
+// Idempotent/defensive, same shape as
+// barOrderService.settleBarOrderIfFullyPaid.
+async function settleTransferBookingIfCompleted(tx: Prisma.TransactionClient, tenantId: string, bookingId: string): Promise<void> {
+  const booking = await tx.transferBooking.findUnique({ where: { id: bookingId } });
+  if (!booking || booking.status !== "COMPLETED") return;
+  await tx.transferBooking.update({ where: { id: bookingId }, data: { status: "PAID" } });
+}
+
+registerOrderSettlementHandler("transfer_booking", settleTransferBookingIfCompleted);

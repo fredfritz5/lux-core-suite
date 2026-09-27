@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
-import { recordGenericPayment } from "../payments/paymentService.js";
+import { recordGenericPayment, initiateGatewayPayment } from "../payments/paymentService.js";
 import { recordMovement } from "../inventory/inventoryService.js";
 import { getConfig } from "../businessUnits/businessUnitService.js";
 
@@ -52,7 +52,11 @@ interface SellRetailInput {
 }
 
 export async function sellRetailProduct(tenantId: string, propertyId: string, input: SellRetailInput) {
-  return withTenant(tenantId, async (tx: Prisma.TransactionClient) => {
+  // Inventory movement + sale row are created inside the transaction as
+  // before; the CARD branch below makes a slow external HTTP call to
+  // Razzo Pay (initiateGatewayPayment) and must happen outside it — same
+  // split payBarOrder/payKitchenOrder already use.
+  const { sale, amount } = await withTenant(tenantId, async (tx: Prisma.TransactionClient) => {
     const item = await tx.inventoryItem.findUniqueOrThrow({ where: { id: input.inventoryItemId }, select: { propertyId: true } });
     if (item.propertyId !== propertyId) throw new RetailItemPropertyMismatchError(propertyId);
 
@@ -72,15 +76,36 @@ export async function sellRetailProduct(tenantId: string, propertyId: string, in
       include: { inventoryItem: true, member: true },
     });
 
-    await recordGenericPayment(tenantId, {
+    const amount = await applyTaxAndServiceCharge(tenantId, input.unitPrice * input.quantity);
+    return { sale, amount };
+  });
+
+  if (input.method === "CARD") {
+    const payment = await initiateGatewayPayment({
+      tenantId,
       propertyId,
       businessUnitId: "gym",
-      amount: await applyTaxAndServiceCharge(tenantId, input.unitPrice * input.quantity),
-      method: input.method,
       referenceType: "gym_retail_sale",
       referenceId: sale.id,
+      amount,
+      method: "CARD",
+      transactionDesc: `Gym Retail Sale ${sale.id}`,
     });
+    // Inventory is already decremented and the sale row already created
+    // above, same as CASH — only the payment itself is pending until the
+    // gateway confirms it (mirrors gymMemberService.sellMembership's
+    // equivalent choice).
+    return { ...sale, paymentPending: true, checkoutUrl: payment.checkoutUrl ?? undefined, paymentId: payment.id };
+  }
 
-    return sale;
+  await recordGenericPayment(tenantId, {
+    propertyId,
+    businessUnitId: "gym",
+    amount,
+    method: "CASH",
+    referenceType: "gym_retail_sale",
+    referenceId: sale.id,
   });
+
+  return sale;
 }

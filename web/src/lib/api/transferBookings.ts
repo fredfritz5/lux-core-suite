@@ -79,5 +79,5 @@ export function cancelBooking(id: string) {
   return api.patch<TransferBooking>(`/transportation/bookings/${id}/cancel`, {});
 }
 export function payBooking(id: string, method: "CASH" | "CARD") {
-  return api.patch<TransferBooking>(`/transportation/bookings/${id}/pay`, { method });
+  return api.patch<TransferBooking & { paymentPending?: boolean; checkoutUrl?: string; paymentId?: string }>(`/transportation/bookings/${id}/pay`, { method });
 }

@@ -61,6 +61,13 @@ export function payPublicReservationWithMpesa(
   return api.post(`/public/reservations/${reservationId}/pay/mpesa`, input);
 }
 
+export function payPublicReservationWithCard(reservationId: string, input: { amount: number }) {
+  return api.post<{ id: string; status: string; checkoutUrl: string | null }>(
+    `/public/reservations/${reservationId}/pay/card`,
+    input,
+  );
+}
+
 export function listPublicFacilities(propertyId?: string) {
   return api.get<Facility[]>(propertyId ? `/public/facilities?propertyId=${propertyId}` : "/public/facilities");
 }

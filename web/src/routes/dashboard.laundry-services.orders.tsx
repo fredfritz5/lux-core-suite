@@ -4,11 +4,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, Trash2, X } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { CardCheckoutDialog } from "@/components/payments/CardCheckoutDialog";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
 import { listServices } from "@/lib/api/laundryServices";
+import { listPayments } from "@/lib/api/payments";
 import {
   listOrders,
   createOrder,
@@ -92,6 +94,20 @@ function LaundryOrdersPage() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [serviceToAdd, setServiceToAdd] = useState("");
   const [mpesaPhoneById, setMpesaPhoneById] = useState<Record<string, string>>({});
+  // A LaundryOrder has no "PAID" lifecycle status of its own (payment is
+  // tracked purely in the Payment ledger — see laundryOrderService.payOrder's
+  // own comment), so unlike Bar/Kitchen/Spa/etc. there's no order field that
+  // flips once the gateway confirms. Poll the Payment ledger directly by the
+  // paymentId the CARD branch returned instead.
+  const [cardCheckout, setCardCheckout] = useState<{ url: string; paymentId: string } | null>(null);
+  const cardPayment = useQuery({
+    queryKey: ["payments", "laundry_services", filterPropertyId],
+    queryFn: () => listPayments(filterPropertyId, { businessUnitId: "laundry_services" }),
+    enabled: Boolean(cardCheckout),
+  });
+  const cardSettled = Boolean(
+    cardCheckout && (cardPayment.data ?? []).some((p) => p.id === cardCheckout.paymentId && p.status === "COMPLETED"),
+  );
 
   const create = useMutation({
     mutationFn: () =>
@@ -118,7 +134,11 @@ function LaundryOrdersPage() {
   const cancel = useMutation({ mutationFn: cancelOrder, onSuccess: invalidate, onError });
   const pay = useMutation({
     mutationFn: ({ id, method }: { id: string; method: "CASH" | "CARD" }) => payOrder(id, method),
-    onSuccess: () => {
+    onSuccess: (data) => {
+      if (data.paymentPending && data.checkoutUrl && data.paymentId) {
+        setCardCheckout({ url: data.checkoutUrl, paymentId: data.paymentId });
+        return;
+      }
       toast.success("Payment recorded");
       invalidate();
     },
@@ -344,6 +364,21 @@ function LaundryOrdersPage() {
           )}
         </Panel>
       </div>
+
+      {cardCheckout && (
+        <CardCheckoutDialog
+          checkoutUrl={cardCheckout.url}
+          settled={cardSettled}
+          onPoll={() => {
+            cardPayment.refetch();
+            invalidate();
+          }}
+          onClose={() => {
+            setCardCheckout(null);
+            invalidate();
+          }}
+        />
+      )}
     </OpsShell>
   );
 }

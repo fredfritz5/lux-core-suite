@@ -154,7 +154,7 @@ export function cancelOrder(id: string) {
   return api.patch<LaundryOrder>(`/laundry-services/orders/${id}/cancel`, {});
 }
 export function payOrder(id: string, method: "CASH" | "CARD") {
-  return api.patch<LaundryOrder>(`/laundry-services/orders/${id}/pay`, { method });
+  return api.patch<LaundryOrder & { paymentPending?: boolean; checkoutUrl?: string; paymentId?: string }>(`/laundry-services/orders/${id}/pay`, { method });
 }
 export function payOrderWithMpesa(id: string, phoneNumber: string) {
   return api.patch<{ id: string }>(`/laundry-services/orders/${id}/pay`, { method: "MPESA", phoneNumber });

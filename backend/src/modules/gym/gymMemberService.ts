@@ -1,7 +1,8 @@
-import type { GymMembershipStatus } from "@prisma/client";
+import type { GymMembershipStatus, Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
-import { recordGenericPayment } from "../payments/paymentService.js";
+import { recordGenericPayment, initiateGatewayPayment } from "../payments/paymentService.js";
+import { registerOrderSettlementHandler } from "../payments/orderSettlementRegistry.js";
 import { getConfig } from "../businessUnits/businessUnitService.js";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -170,16 +171,42 @@ export class MemberNotPendingError extends Error {
 // flips PENDING -> ACTIVE in one step, same shape as sellMembership but
 // for a member row that already exists.
 export async function activateMembership(tenantId: string, id: string, input: { method: "CASH" | "CARD" }, contextPropertyId?: string) {
-  return withTenant(tenantId, async (tx) => {
+  // Read + validate inside a short transaction; the CARD branch below
+  // makes a slow external HTTP call to Razzo Pay (initiateGatewayPayment)
+  // and must not hold a Prisma interactive transaction open for that —
+  // same split payBarOrder/payKitchenOrder already use.
+  const { member, amount } = await withTenant(tenantId, async (tx) => {
     const member = await tx.gymMember.findUniqueOrThrow({ where: { id }, include: { plan: true } });
     assertPropertyContextMatch(member.propertyId, contextPropertyId);
     if (member.status !== "PENDING") throw new MemberNotPendingError();
+    const amount = await applyTaxAndServiceCharge(tenantId, Number(member.plan.price));
+    return { member, amount };
+  });
 
+  if (input.method === "CARD") {
+    const payment = await initiateGatewayPayment({
+      tenantId,
+      propertyId: member.propertyId,
+      businessUnitId: "gym",
+      referenceType: "gym_membership",
+      referenceId: member.id,
+      amount,
+      method: "CARD",
+      transactionDesc: `Gym Membership ${member.id}`,
+    });
+    // Stays PENDING (not yet ACTIVE) until the gateway webhook confirms
+    // payment, at which point settleGymMembershipIfPending (below) flips
+    // it to ACTIVE via the orderSettlementRegistry — mirrors the CASH
+    // branch below, which does the same thing inline instead.
+    return { ...member, paymentPending: true, checkoutUrl: payment.checkoutUrl ?? undefined, paymentId: payment.id };
+  }
+
+  return withTenant(tenantId, async (tx) => {
     await recordGenericPayment(tenantId, {
       propertyId: member.propertyId,
       businessUnitId: "gym",
-      amount: await applyTaxAndServiceCharge(tenantId, Number(member.plan.price)),
-      method: input.method,
+      amount,
+      method: "CASH",
       referenceType: "gym_membership",
       referenceId: member.id,
     });
@@ -202,7 +229,7 @@ export async function sellMembership(
   propertyId: string,
   input: { planId: string; fullName: string; email?: string; phone?: string; startDate: string; endDate: string; method: "CASH" | "CARD" },
 ) {
-  return withTenant(tenantId, async (tx) => {
+  const { member, amount } = await withTenant(tenantId, async (tx) => {
     const plan = await tx.gymMembershipPlan.findUniqueOrThrow({ where: { id: input.planId }, select: { propertyId: true, price: true } });
     if (plan.propertyId !== propertyId) throw new ParentPropertyMismatchError();
 
@@ -219,15 +246,54 @@ export async function sellMembership(
       },
     });
 
-    await recordGenericPayment(tenantId, {
+    const amount = await applyTaxAndServiceCharge(tenantId, Number(plan.price));
+    return { member, amount };
+  });
+
+  if (input.method === "CARD") {
+    const payment = await initiateGatewayPayment({
+      tenantId,
       propertyId,
       businessUnitId: "gym",
-      amount: await applyTaxAndServiceCharge(tenantId, Number(plan.price)),
-      method: input.method,
       referenceType: "gym_membership",
       referenceId: member.id,
+      amount,
+      method: "CARD",
+      transactionDesc: `Gym Membership ${member.id}`,
     });
+    // The member row is created ACTIVE immediately regardless of payment
+    // method (GymMember.status defaults to ACTIVE — see schema.prisma),
+    // same as before this pass; only the payment itself is now pending
+    // until the gateway confirms it.
+    return { ...member, paymentPending: true, checkoutUrl: payment.checkoutUrl ?? undefined, paymentId: payment.id };
+  }
 
-    return member;
+  await recordGenericPayment(tenantId, {
+    propertyId,
+    businessUnitId: "gym",
+    amount,
+    method: "CASH",
+    referenceType: "gym_membership",
+    referenceId: member.id,
   });
+
+  return member;
 }
+
+// Razzo Pay integration (2026-09-15) — closes the gap
+// activateMembership's own CARD branch flags: a CARD payment only
+// completes asynchronously (the gateway webhook), so this is what
+// flips a still-PENDING member to ACTIVE once it does, mirroring the
+// CASH branch there. sellMembership shares the same "gym_membership"
+// referenceType but creates the member ACTIVE immediately either way
+// (see its own comment) — this is a no-op for that case, since the
+// member is never PENDING by the time a webhook for it could arrive.
+// Idempotent/defensive, same shape as
+// barOrderService.settleBarOrderIfFullyPaid.
+async function settleGymMembershipIfPending(tx: Prisma.TransactionClient, tenantId: string, memberId: string): Promise<void> {
+  const member = await tx.gymMember.findUnique({ where: { id: memberId } });
+  if (!member || member.status !== "PENDING") return;
+  await tx.gymMember.update({ where: { id: memberId }, data: { status: "ACTIVE" } });
+}
+
+registerOrderSettlementHandler("gym_membership", settleGymMembershipIfPending);

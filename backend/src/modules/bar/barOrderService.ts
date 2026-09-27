@@ -2,7 +2,7 @@ import { BarOrderStatus, type Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { assertValidBarOrderTransition } from "./barOrderStateMachine.js";
-import { recordGenericPayment, initiateGenericMpesaPayment } from "../payments/paymentService.js";
+import { recordGenericPayment, initiateGatewayPayment } from "../payments/paymentService.js";
 import { registerOrderSettlementHandler } from "../payments/orderSettlementRegistry.js";
 import { recordMovement } from "../inventory/inventoryService.js";
 import { findOrCreateGuest } from "../guests/guestService.js";
@@ -515,31 +515,38 @@ export async function payBarOrder(
     return { ...result, amountToCharge };
   });
 
-  if (input.method === "MPESA") {
-    if (!input.phoneNumber || !input.callbackBaseUrl) throw new MpesaPhoneRequiredError();
-    const payment = await initiateGenericMpesaPayment({
+  if (input.method === "MPESA" || input.method === "CARD") {
+    if (input.method === "MPESA" && !input.phoneNumber) throw new MpesaPhoneRequiredError();
+    const payment = await initiateGatewayPayment({
       tenantId,
       propertyId: order.propertyId,
       businessUnitId: "bar",
       referenceType: "bar_order",
       referenceId: order.id,
       amount: amountToCharge,
+      method: input.method,
       phoneNumber: input.phoneNumber,
-      callbackBaseUrl: input.callbackBaseUrl,
       transactionDesc: `Bar Order ${order.id}`,
       subtotal,
       discountAmount,
     });
-    return { ...order, totalDue, totalPaid: round2(totalDue - balance), balance, mpesaPending: true, paymentId: payment.id };
+    return {
+      ...order,
+      totalDue,
+      totalPaid: round2(totalDue - balance),
+      balance,
+      paymentPending: true,
+      checkoutUrl: payment.checkoutUrl ?? undefined,
+      paymentId: payment.id,
+    };
   }
 
-  const cashOrCardMethod = input.method;
   return withTenant(tenantId, async (tx) => {
     await recordGenericPayment(tenantId, {
       propertyId: order.propertyId,
       businessUnitId: "bar",
       amount: amountToCharge,
-      method: cashOrCardMethod,
+      method: "CASH",
       referenceType: "bar_order",
       referenceId: order.id,
       subtotal,

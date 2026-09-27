@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { CardCheckoutDialog } from "@/components/payments/CardCheckoutDialog";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { useRequireAuth } from "@/hooks/use-auth";
@@ -67,6 +68,7 @@ function PersonalTrainingPage() {
   const [durationMinutes, setDurationMinutes] = useState("60");
   const [price, setPrice] = useState("");
   const [notes, setNotes] = useState("");
+  const [cardCheckout, setCardCheckout] = useState<{ id: string; url: string } | null>(null);
 
   const create = useMutation({
     mutationFn: () =>
@@ -100,7 +102,11 @@ function PersonalTrainingPage() {
   const noShow = useMutation({ mutationFn: markNoShow, onSuccess: invalidate, onError });
   const pay = useMutation({
     mutationFn: ({ id, method }: { id: string; method: "CASH" | "CARD" }) => payAppointment(id, method),
-    onSuccess: () => {
+    onSuccess: (data, variables) => {
+      if (data.paymentPending && data.checkoutUrl) {
+        setCardCheckout({ id: variables.id, url: data.checkoutUrl });
+        return;
+      }
       toast.success("Payment recorded");
       invalidate();
     },
@@ -270,6 +276,15 @@ function PersonalTrainingPage() {
           )}
         </Panel>
       </div>
+
+      {cardCheckout && (
+        <CardCheckoutDialog
+          checkoutUrl={cardCheckout.url}
+          settled={appointmentRows.find((a) => a.id === cardCheckout.id)?.status === "PAID"}
+          onPoll={invalidate}
+          onClose={() => setCardCheckout(null)}
+        />
+      )}
     </OpsShell>
   );
 }

@@ -80,6 +80,7 @@ const roomTypeDetailSchema = z.object({
   sizeSqm: z.coerce.number().positive().optional(),
   sizeSqft: z.coerce.number().positive().optional(),
   amenities: z.array(z.nativeEnum(RoomAmenity)).optional(),
+  includesLaundry: z.boolean().optional(),
   smokingAllowed: z.boolean().optional(),
   petsAllowed: z.boolean().optional(),
   partiesAllowed: z.boolean().optional(),

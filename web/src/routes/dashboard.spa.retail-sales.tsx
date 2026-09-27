@@ -4,11 +4,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, ShoppingBag } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { CardCheckoutDialog } from "@/components/payments/CardCheckoutDialog";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
 import { listRetailSales, sellRetailProduct } from "@/lib/api/spaAppointments";
 import { listInventoryItems } from "@/lib/api/inventory";
+import { listPayments } from "@/lib/api/payments";
 import { currency } from "@/lib/format";
 import { ApiError } from "@/lib/api/client";
 
@@ -48,6 +50,27 @@ function RetailSalesPage() {
   const [guestName, setGuestName] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [method, setMethod] = useState<"CASH" | "CARD">("CASH");
+  // SpaRetailSale has no status field at all (see
+  // spaAppointmentService.sellRetailProduct's own comment: the sale row
+  // and inventory decrement both happen up front, the same for CASH and
+  // CARD — only the payment itself is pending), so there's nothing on the
+  // sale to poll for "paid" the way Bar/Kitchen/etc. poll their order's
+  // own status. Poll the Payment ledger directly by the paymentId the
+  // CARD branch returned instead.
+  const [cardCheckout, setCardCheckout] = useState<{ url: string; paymentId: string } | null>(null);
+  const cardPayment = useQuery({
+    queryKey: ["payments", "spa", filterPropertyId],
+    queryFn: () => listPayments(filterPropertyId, { businessUnitId: "spa" }),
+    enabled: Boolean(cardCheckout),
+  });
+  const cardSettled = Boolean(
+    cardCheckout && (cardPayment.data ?? []).some((p) => p.id === cardCheckout.paymentId && p.status === "COMPLETED"),
+  );
+
+  const invalidateSales = () => {
+    queryClient.invalidateQueries({ queryKey: ["spa", "retail-sales"] });
+    queryClient.invalidateQueries({ queryKey: ["inventory-items", "spa"] });
+  };
 
   const sell = useMutation({
     mutationFn: () =>
@@ -59,15 +82,23 @@ function RetailSalesPage() {
         guestPhone: guestPhone || undefined,
         method,
       }),
-    onSuccess: () => {
+    onSuccess: (data) => {
+      if (data.paymentPending && data.checkoutUrl && data.paymentId) {
+        setCardCheckout({ url: data.checkoutUrl, paymentId: data.paymentId });
+        setInventoryItemId("");
+        setQuantity("1");
+        setUnitPrice("");
+        setGuestName("");
+        setGuestPhone("");
+        return;
+      }
       toast.success("Sale recorded");
       setInventoryItemId("");
       setQuantity("1");
       setUnitPrice("");
       setGuestName("");
       setGuestPhone("");
-      queryClient.invalidateQueries({ queryKey: ["spa", "retail-sales"] });
-      queryClient.invalidateQueries({ queryKey: ["inventory-items", "spa"] });
+      invalidateSales();
     },
     onError,
   });
@@ -184,6 +215,20 @@ function RetailSalesPage() {
           )}
         </Panel>
       </div>
+
+      {cardCheckout && (
+        <CardCheckoutDialog
+          checkoutUrl={cardCheckout.url}
+          settled={cardSettled}
+          onPoll={() => {
+            cardPayment.refetch();
+          }}
+          onClose={() => {
+            setCardCheckout(null);
+            invalidateSales();
+          }}
+        />
+      )}
     </OpsShell>
   );
 }

@@ -132,7 +132,7 @@ export function applyBarOrderDiscount(id: string, input: { discountAmount: numbe
 // response comes back with mpesaPending: true and the order stays
 // unpaid until Safaricom's callback confirms it.
 export function payBarOrder(id: string, input: { method: "CASH" | "CARD" | "MPESA"; amount?: number; phoneNumber?: string }) {
-  return api.patch<BarOrder & BarOrderBalance & { mpesaPending?: boolean; paymentId?: string }>(`/bar/orders/${id}/pay`, input);
+  return api.patch<BarOrder & BarOrderBalance & { mpesaPending?: boolean; paymentPending?: boolean; checkoutUrl?: string; paymentId?: string }>(`/bar/orders/${id}/pay`, input);
 }
 
 // A reversal of a SERVED/PAID order, distinct from cancelBarOrder —

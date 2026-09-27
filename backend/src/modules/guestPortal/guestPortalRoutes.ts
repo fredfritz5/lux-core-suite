@@ -1,7 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
 import { GuestServiceCategory } from "@prisma/client";
-import { env } from "../../config/env.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireGuestAuth } from "../guestAuth/guestAuthMiddleware.js";
@@ -215,7 +214,45 @@ router.post(
       reservationId: req.params.id,
       phoneNumber: parsed.data.phoneNumber,
       amount: parsed.data.amount,
-      callbackBaseUrl: env.mpesa.callbackBaseUrl,
+    });
+    res.status(202).json(payment);
+  }),
+);
+
+const guestCardPaymentSchema = z.object({
+  amount: z.coerce.number().positive(),
+});
+
+// The M-Pesa route above only ever reaches Razzo Pay's own M-Pesa
+// integration, which — as of 2026-09 — is a debug stub on their side
+// (no live Daraja credentials configured server-side by them yet), so
+// no real STK push is ever sent no matter what we do here. CARD goes
+// through their real, live Pesapal integration instead, so this is the
+// one path that actually settles a guest's bill today; it returns a
+// checkoutUrl for the frontend to send the guest to (a hosted page,
+// same as every Business Unit's own CARD flow), rather than resolving
+// synchronously like M-Pesa's STK prompt does.
+router.post(
+  "/guest/reservations/:id/pay/card",
+  requireGuestAuth,
+  asyncHandler(async (req, res) => {
+    const parsed = guestCardPaymentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    const reservation = await withTenant(req.guestAuth!.tenantId, (tx) =>
+      tx.reservation.findUnique({ where: { id: req.params.id }, select: { guestId: true } }),
+    );
+    if (!reservation || reservation.guestId !== req.guestAuth!.guestId) {
+      res.status(404).json({ error: "Reservation not found" });
+      return;
+    }
+    const payment = await initiateMpesaPayment({
+      tenantId: req.guestAuth!.tenantId,
+      reservationId: req.params.id,
+      amount: parsed.data.amount,
+      method: "CARD",
     });
     res.status(202).json(payment);
   }),

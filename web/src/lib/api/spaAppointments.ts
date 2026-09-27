@@ -78,7 +78,7 @@ export function markNoShow(id: string) {
   return api.patch<SpaAppointment>(`/spa/appointments/${id}/no-show`, {});
 }
 export function payAppointment(id: string, method: "CASH" | "CARD") {
-  return api.patch<SpaAppointment>(`/spa/appointments/${id}/pay`, { method });
+  return api.patch<SpaAppointment & { paymentPending?: boolean; checkoutUrl?: string; paymentId?: string }>(`/spa/appointments/${id}/pay`, { method });
 }
 export function voidAppointment(id: string, reason?: string) {
   return api.patch<SpaAppointment>(`/spa/appointments/${id}/void`, { reason });
@@ -111,7 +111,7 @@ export function sellPackage(input: {
   method: "CASH" | "CARD";
   expiresAt?: string;
 }) {
-  return api.post<SpaPackagePurchase>("/spa/package-purchases", input);
+  return api.post<SpaPackagePurchase & { paymentPending?: boolean; checkoutUrl?: string; paymentId?: string }>("/spa/package-purchases", input);
 }
 
 // --- Retail sales ---
@@ -142,5 +142,5 @@ export function sellRetailProduct(input: {
   guestPhone?: string;
   method: "CASH" | "CARD";
 }) {
-  return api.post<SpaRetailSale>("/spa/retail-sales", input);
+  return api.post<SpaRetailSale & { paymentPending?: boolean; checkoutUrl?: string; paymentId?: string }>("/spa/retail-sales", input);
 }

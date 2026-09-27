@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, Trash2, X } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { CardCheckoutDialog } from "@/components/payments/CardCheckoutDialog";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { useRequireAuth } from "@/hooks/use-auth";
@@ -72,6 +73,7 @@ function PoolBookingsPage() {
   const [kindToAdd, setKindToAdd] = useState<PoolBookingItemKind>("ACTIVITY");
   const [itemToAdd, setItemToAdd] = useState("");
   const [scheduledTimeToAdd, setScheduledTimeToAdd] = useState("");
+  const [cardCheckout, setCardCheckout] = useState<{ id: string; url: string } | null>(null);
 
   const create = useMutation({
     mutationFn: () =>
@@ -101,7 +103,11 @@ function PoolBookingsPage() {
   const cancel = useMutation({ mutationFn: cancelBooking, onSuccess: invalidate, onError });
   const pay = useMutation({
     mutationFn: ({ id, method }: { id: string; method: "CASH" | "CARD" }) => payBooking(id, method),
-    onSuccess: () => {
+    onSuccess: (data, variables) => {
+      if (data.paymentPending && data.checkoutUrl) {
+        setCardCheckout({ id: variables.id, url: data.checkoutUrl });
+        return;
+      }
       toast.success("Payment recorded");
       invalidate();
     },
@@ -340,6 +346,15 @@ function PoolBookingsPage() {
           )}
         </Panel>
       </div>
+
+      {cardCheckout && (
+        <CardCheckoutDialog
+          checkoutUrl={cardCheckout.url}
+          settled={bookingRows.find((b) => b.id === cardCheckout.id)?.status === "PAID"}
+          onPoll={invalidate}
+          onClose={() => setCardCheckout(null)}
+        />
+      )}
     </OpsShell>
   );
 }

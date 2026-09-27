@@ -1,7 +1,8 @@
-import { GymPTAppointmentStatus } from "@prisma/client";
+import { GymPTAppointmentStatus, type Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
-import { recordGenericPayment } from "../payments/paymentService.js";
+import { recordGenericPayment, initiateGatewayPayment } from "../payments/paymentService.js";
+import { registerOrderSettlementHandler } from "../payments/orderSettlementRegistry.js";
 import { findOrCreateGuest } from "../guests/guestService.js";
 import { getConfig } from "../businessUnits/businessUnitService.js";
 
@@ -177,17 +178,43 @@ export class AppointmentNotPayableError extends Error {
 }
 
 export async function payAppointment(tenantId: string, id: string, input: { method: "CASH" | "CARD" }, contextPropertyId?: string) {
-  return withTenant(tenantId, async (tx) => {
+  // Read + validate inside a short transaction; the CARD branch below
+  // makes a slow external HTTP call to Razzo Pay (initiateGatewayPayment)
+  // and must not hold a Prisma interactive transaction open for that —
+  // same split payBarOrder/payKitchenOrder already use.
+  const { appt, amount } = await withTenant(tenantId, async (tx) => {
     const appt = await tx.gymPersonalTrainingAppointment.findUniqueOrThrow({ where: { id } });
     assertPropertyContextMatch(appt.propertyId, contextPropertyId);
     if (appt.status !== "COMPLETED") throw new AppointmentNotCompletedForPaymentError();
     if (appt.reservationId) throw new AppointmentNotPayableError();
+    const amount = await applyTaxAndServiceCharge(tenantId, Number(appt.price));
+    return { appt, amount };
+  });
 
+  if (input.method === "CARD") {
+    const payment = await initiateGatewayPayment({
+      tenantId,
+      propertyId: appt.propertyId,
+      businessUnitId: "gym",
+      referenceType: "gym_pt_appointment",
+      referenceId: appt.id,
+      amount,
+      method: "CARD",
+      transactionDesc: `Gym PT Appointment ${appt.id}`,
+    });
+    // Stays COMPLETED (not yet PAID) until the gateway webhook confirms
+    // payment, at which point settleGymPtAppointmentIfCompleted (below)
+    // flips it to PAID via the orderSettlementRegistry — mirrors the
+    // CASH branch below, which does the same thing inline instead.
+    return { ...appt, paymentPending: true, checkoutUrl: payment.checkoutUrl ?? undefined, paymentId: payment.id };
+  }
+
+  return withTenant(tenantId, async (tx) => {
     await recordGenericPayment(tenantId, {
       propertyId: appt.propertyId,
       businessUnitId: "gym",
-      amount: await applyTaxAndServiceCharge(tenantId, Number(appt.price)),
-      method: input.method,
+      amount,
+      method: "CASH",
       referenceType: "gym_pt_appointment",
       referenceId: appt.id,
     });
@@ -195,3 +222,17 @@ export async function payAppointment(tenantId: string, id: string, input: { meth
     return tx.gymPersonalTrainingAppointment.update({ where: { id }, data: { status: "PAID" } });
   });
 }
+
+// Razzo Pay integration (2026-09-15) — closes the gap payAppointment's
+// own CARD branch flags: a CARD payment only completes asynchronously
+// (the gateway webhook), so this is what flips a still-COMPLETED
+// appointment to PAID once it does, mirroring the CASH branch above.
+// Idempotent/defensive, same shape as
+// barOrderService.settleBarOrderIfFullyPaid.
+async function settleGymPtAppointmentIfCompleted(tx: Prisma.TransactionClient, tenantId: string, appointmentId: string): Promise<void> {
+  const appt = await tx.gymPersonalTrainingAppointment.findUnique({ where: { id: appointmentId } });
+  if (!appt || appt.status !== "COMPLETED") return;
+  await tx.gymPersonalTrainingAppointment.update({ where: { id: appointmentId }, data: { status: "PAID" } });
+}
+
+registerOrderSettlementHandler("gym_pt_appointment", settleGymPtAppointmentIfCompleted);

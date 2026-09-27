@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ChefHat, Loader2, Plus, Settings2, Trash2, X } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { CardCheckoutDialog } from "@/components/payments/CardCheckoutDialog";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import {
@@ -391,6 +392,7 @@ function OrderCard({
   const [addItemOpen, setAddItemOpen] = useState(false);
   const [addItemMenuItemId, setAddItemMenuItemId] = useState("");
   const [addItemQty, setAddItemQty] = useState("1");
+  const [cardCheckoutUrl, setCardCheckoutUrl] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
   const balance = useQuery({
@@ -435,6 +437,11 @@ function OrderCard({
   const pay = useMutation({
     mutationFn: (method: "CASH" | "CARD") => payKitchenOrder(order.id, { method, amount: payAmount ? Number(payAmount) : undefined }),
     onSuccess: (data) => {
+      if (data.paymentPending && data.checkoutUrl) {
+        setCardCheckoutUrl(data.checkoutUrl);
+        setPayAmount("");
+        return;
+      }
       toast.success(data.status === "PAID" ? "Payment recorded. Order settled" : "Partial payment recorded");
       setPayAmount("");
       onChanged();
@@ -948,6 +955,18 @@ function OrderCard({
             Pay M-Pesa
           </button>
         </div>
+      )}
+
+      {cardCheckoutUrl && (
+        <CardCheckoutDialog
+          checkoutUrl={cardCheckoutUrl}
+          settled={order.status === "PAID"}
+          onPoll={onChanged}
+          onClose={() => {
+            setCardCheckoutUrl(null);
+            refreshBalance();
+          }}
+        />
       )}
     </div>
   );

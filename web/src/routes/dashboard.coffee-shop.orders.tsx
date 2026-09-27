@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, Split, Trash2, X } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import { CardCheckoutDialog } from "@/components/payments/CardCheckoutDialog";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
@@ -404,6 +405,7 @@ function CoffeeShopOrderRow({
   const [holdReason, setHoldReasonState] = useState("");
   const [mergeOpen, setMergeOpen] = useState(false);
   const [mergeTargetId, setMergeTargetId] = useState("");
+  const [cardCheckoutUrl, setCardCheckoutUrl] = useState<string | null>(null);
 
   const balance = useQuery({ queryKey: ["coffee-shop-order-balance", order.id], queryFn: () => getCoffeeShopOrderBalance(order.id), enabled: payable });
   // Refetch on error, not just success — a 409 usually means the order's
@@ -431,6 +433,11 @@ function CoffeeShopOrderRow({
   const pay = useMutation({
     mutationFn: (method: "CASH" | "CARD") => payCoffeeShopOrder(order.id, { method, amount: payAmount ? Number(payAmount) : undefined }),
     onSuccess: (data) => {
+      if (data.paymentPending && data.checkoutUrl) {
+        setCardCheckoutUrl(data.checkoutUrl);
+        setPayAmount("");
+        return;
+      }
       toast.success(data.status === "PAID" ? "Payment recorded. Order settled" : "Partial payment recorded");
       setPayAmount("");
       onChanged();
@@ -777,6 +784,18 @@ function CoffeeShopOrderRow({
         <div className="mt-3 rounded-md bg-stone/50 px-3 py-2 text-[11px] text-primary">
           Billed to room {order.room?.label ?? ""} · settles at checkout
         </div>
+      )}
+
+      {cardCheckoutUrl && (
+        <CardCheckoutDialog
+          checkoutUrl={cardCheckoutUrl}
+          settled={order.status === "PAID"}
+          onPoll={onChanged}
+          onClose={() => {
+            setCardCheckoutUrl(null);
+            refreshBalance();
+          }}
+        />
       )}
     </div>
   );

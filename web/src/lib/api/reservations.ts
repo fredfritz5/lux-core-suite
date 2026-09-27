@@ -13,6 +13,12 @@ export function getReservationFolio(id: string) {
   return api.get<ReservationFolio>(`/reservations/${id}/folio`);
 }
 
+// Front Desk's manual/incidental charge — see backend ReservationCharge's
+// schema comment.
+export function addReservationCharge(id: string, input: { description: string; amount: number }) {
+  return api.post<{ id: string; description: string; amount: string }>(`/reservations/${id}/charges`, input);
+}
+
 // EPIC1 Phase 7 gap-closure — the room line plus every other charge
 // category's line items, flattened. Every consumer of a folio should use
 // this instead of hand-picking category keys (e.g. `charges.kitchen`,

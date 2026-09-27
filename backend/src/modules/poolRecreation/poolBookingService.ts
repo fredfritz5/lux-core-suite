@@ -2,7 +2,7 @@ import { PoolBookingStatus, type Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { assertValidPoolBookingTransition } from "./poolBookingStateMachine.js";
-import { recordGenericPayment, initiateGenericMpesaPayment } from "../payments/paymentService.js";
+import { recordGenericPayment, initiateGatewayPayment } from "../payments/paymentService.js";
 import { registerOrderSettlementHandler } from "../payments/orderSettlementRegistry.js";
 import { getConfig } from "../businessUnits/businessUnitService.js";
 
@@ -208,19 +208,42 @@ function computeBookingAmount(items: { unitPrice: Prisma.Decimal; quantity: numb
 }
 
 export async function payBooking(tenantId: string, bookingId: string, input: { method: "CASH" | "CARD" }, contextPropertyId?: string) {
-  return withTenant(tenantId, async (tx) => {
+  // Read + validate inside a short transaction; the CARD branch below
+  // makes a slow external HTTP call to Razzo Pay (initiateGatewayPayment)
+  // and must not hold a Prisma interactive transaction open for that —
+  // same split payBarOrder/payKitchenOrder already use.
+  const { booking, amount } = await withTenant(tenantId, async (tx) => {
     const booking = await tx.poolBooking.findUniqueOrThrow({ where: { id: bookingId }, include: { items: true } });
     assertPropertyContextMatch(booking.propertyId, contextPropertyId);
     if (booking.status !== "COMPLETED") throw new BookingNotCompletedForPaymentError();
     if (booking.reservationId) throw new BookingNotPayableError();
-
     const amount = await applyTaxAndServiceCharge(tenantId, computeBookingAmount(booking.items));
+    return { booking, amount };
+  });
 
+  if (input.method === "CARD") {
+    const payment = await initiateGatewayPayment({
+      tenantId,
+      propertyId: booking.propertyId,
+      businessUnitId: "pool_recreation",
+      referenceType: "pool_booking",
+      referenceId: booking.id,
+      amount,
+      method: "CARD",
+      transactionDesc: "Pool & Recreation booking",
+    });
+    // Stays COMPLETED (unpaid) until the gateway webhook arrives —
+    // settlePoolBookingIfPaid flips it to PAID there, via the registry,
+    // exactly like the CASH branch below flips it inline.
+    return { ...booking, paymentPending: true, checkoutUrl: payment.checkoutUrl ?? undefined, paymentId: payment.id };
+  }
+
+  return withTenant(tenantId, async (tx) => {
     await recordGenericPayment(tenantId, {
       propertyId: booking.propertyId,
       businessUnitId: "pool_recreation",
       amount,
-      method: input.method,
+      method: "CASH",
       referenceType: "pool_booking",
       referenceId: booking.id,
     });
@@ -242,6 +265,10 @@ export class MpesaPhoneRequiredError extends Error {
 export async function initiateMpesaPaymentForBooking(
   tenantId: string,
   bookingId: string,
+  // callbackBaseUrl is now vestigial — Razzo Pay (2026-09-15) has its own
+  // configured webhook, not a per-call callback URL — but the field stays
+  // on this input type because poolBookingRoutes.ts (outside this pass's
+  // scope) still passes it in; it's simply not forwarded below anymore.
   input: { phoneNumber: string; callbackBaseUrl: string },
   contextPropertyId?: string,
 ) {
@@ -254,15 +281,15 @@ export async function initiateMpesaPaymentForBooking(
 
     const amount = await applyTaxAndServiceCharge(tenantId, computeBookingAmount(booking.items));
 
-    return initiateGenericMpesaPayment({
+    return initiateGatewayPayment({
       tenantId,
       propertyId: booking.propertyId,
       businessUnitId: "pool_recreation",
       referenceType: "pool_booking",
       referenceId: booking.id,
       amount,
+      method: "MPESA",
       phoneNumber: input.phoneNumber,
-      callbackBaseUrl: input.callbackBaseUrl,
       transactionDesc: "Pool & Recreation booking",
     });
   });

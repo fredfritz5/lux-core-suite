@@ -90,7 +90,7 @@ export async function closeWorkAssignmentsForEntity(
 export function listMyWorkAssignments(tenantId: string, staffId: string) {
   return withTenant(tenantId, (tx) =>
     tx.workAssignment.findMany({
-      where: { staffId, status: { in: ["PENDING", "IN_PROGRESS"] } },
+      where: { tenantId, staffId, status: { in: ["PENDING", "IN_PROGRESS"] } },
       include: { staff: { select: { id: true, fullName: true } }, assignedBy: { select: { id: true, fullName: true } } },
       orderBy: [{ priority: "desc" }, { dueAt: "asc" }, { createdAt: "asc" }],
     }),
@@ -107,6 +107,7 @@ export function listWorkAssignments(
   return withTenant(tenantId, (tx) =>
     tx.workAssignment.findMany({
       where: {
+        tenantId,
         propertyId: filters.propertyId,
         businessUnitId: filters.businessUnitId,
         staffId: filters.staffId,
@@ -128,7 +129,7 @@ export function listWorkAssignments(
 // truth for "what actually happened."
 export async function updateWorkAssignmentStatus(tenantId: string, id: string, status: WorkAssignmentStatus, contextPropertyId?: string) {
   return withTenant(tenantId, async (tx) => {
-    const existing = await tx.workAssignment.findUniqueOrThrow({ where: { id }, select: { propertyId: true } });
+    const existing = await tx.workAssignment.findFirstOrThrow({ where: { id, tenantId }, select: { propertyId: true } });
     assertPropertyContextMatch(existing.propertyId, contextPropertyId);
     return tx.workAssignment.update({
       where: { id },

@@ -50,5 +50,5 @@ export function markNoShow(id: string) {
   return api.patch<GymPTAppointment>(`/gym/personal-training/${id}/no-show`, {});
 }
 export function payAppointment(id: string, method: "CASH" | "CARD") {
-  return api.patch<GymPTAppointment>(`/gym/personal-training/${id}/pay`, { method });
+  return api.patch<GymPTAppointment & { paymentPending?: boolean; checkoutUrl?: string; paymentId?: string }>(`/gym/personal-training/${id}/pay`, { method });
 }

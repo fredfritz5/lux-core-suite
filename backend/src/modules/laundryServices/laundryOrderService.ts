@@ -1,7 +1,7 @@
 import { LaundryOrderStatus, type Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
-import { recordGenericPayment, initiateGenericMpesaPayment } from "../payments/paymentService.js";
+import { recordGenericPayment, initiateGatewayPayment } from "../payments/paymentService.js";
 import { registerOrderSettlementHandler } from "../payments/orderSettlementRegistry.js";
 import { findOrCreateGuest } from "../guests/guestService.js";
 import { getConfig } from "../businessUnits/businessUnitService.js";
@@ -189,25 +189,43 @@ export class OrderNotPayableError extends Error {
 const PAYABLE_STATUSES: LaundryOrderStatus[] = ["READY", "COLLECTED", "DELIVERED"];
 
 export async function payOrder(tenantId: string, orderId: string, input: { method: "CASH" | "CARD" }, contextPropertyId?: string) {
-  return withTenant(tenantId, async (tx) => {
+  // Read + validate inside a short transaction; the CARD branch below
+  // makes a slow external HTTP call to Razzo Pay (initiateGatewayPayment)
+  // and must not hold a Prisma interactive transaction open for that —
+  // same split payBarOrder/payKitchenOrder already use.
+  const { order, amount } = await withTenant(tenantId, async (tx) => {
     const order = await tx.laundryOrder.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } });
     assertPropertyContextMatch(order.propertyId, contextPropertyId);
     if (!PAYABLE_STATUSES.includes(order.status)) throw new OrderNotReadyForPaymentError();
     if (order.reservationId) throw new OrderNotPayableError();
-
     const amount = await applyTaxAndServiceCharge(tenantId, computeOrderAmount(order.items));
+    return { order, amount };
+  });
 
-    await recordGenericPayment(tenantId, {
+  if (input.method === "CARD") {
+    const payment = await initiateGatewayPayment({
+      tenantId,
       propertyId: order.propertyId,
       businessUnitId: "laundry_services",
-      amount,
-      method: input.method,
       referenceType: "laundry_order",
       referenceId: order.id,
+      amount,
+      method: "CARD",
+      transactionDesc: "Laundry order payment",
     });
+    return { ...order, paymentPending: true, checkoutUrl: payment.checkoutUrl ?? undefined, paymentId: payment.id };
+  }
 
-    return order;
+  await recordGenericPayment(tenantId, {
+    propertyId: order.propertyId,
+    businessUnitId: "laundry_services",
+    amount,
+    method: "CASH",
+    referenceType: "laundry_order",
+    referenceId: order.id,
   });
+
+  return order;
 }
 
 export class MpesaPhoneRequiredError extends Error {
@@ -219,6 +237,10 @@ export class MpesaPhoneRequiredError extends Error {
 export async function initiateMpesaPaymentForOrder(
   tenantId: string,
   orderId: string,
+  // callbackBaseUrl is now vestigial — Razzo Pay (2026-09-15) has its own
+  // configured webhook, not a per-call callback URL — but the field stays
+  // on this input type because laundryOrderRoutes.ts (outside this pass's
+  // scope) still passes it in; it's simply not forwarded below anymore.
   input: { phoneNumber: string; callbackBaseUrl: string },
   contextPropertyId?: string,
 ) {
@@ -231,15 +253,15 @@ export async function initiateMpesaPaymentForOrder(
 
     const amount = await applyTaxAndServiceCharge(tenantId, computeOrderAmount(order.items));
 
-    return initiateGenericMpesaPayment({
+    return initiateGatewayPayment({
       tenantId,
       propertyId: order.propertyId,
       businessUnitId: "laundry_services",
       referenceType: "laundry_order",
       referenceId: order.id,
       amount,
+      method: "MPESA",
       phoneNumber: input.phoneNumber,
-      callbackBaseUrl: input.callbackBaseUrl,
       transactionDesc: "Laundry order payment",
     });
   });
@@ -250,7 +272,7 @@ export async function initiateMpesaPaymentForOrder(
 // (unlike Bar/Coffee/Pool, which have a real PAID terminal state) since
 // payment doesn't gate the production pipeline here; this handler is
 // deliberately a no-op beyond what recordGenericPayment/
-// initiateGenericMpesaPayment already record on the Payment row itself
+// initiateGatewayPayment already record on the Payment row itself
 // — kept only so the registry has a handler to call without erroring.
 export async function settleLaundryOrderIfApplicable(_tx: Prisma.TransactionClient, _tenantId: string, _orderId: string): Promise<void> {
   return;
