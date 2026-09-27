@@ -40,3 +40,7 @@ export function payWithMpesa(reservationId: string, input: { phoneNumber: string
 export function payWithCash(reservationId: string, input: { amount: number }) {
   return api.post<Payment>(`/reservations/${reservationId}/pay/cash`, input);
 }
+
+export function payWithCard(reservationId: string, input: { amount: number }) {
+  return api.post<Payment>(`/reservations/${reservationId}/pay/card`, input);
+}

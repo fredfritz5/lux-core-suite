@@ -9,6 +9,7 @@ import propertyRoutes from "./modules/properties/propertyRoutes.js";
 import subscriptionRoutes from "./modules/subscriptions/subscriptionRoutes.js";
 import authRoutes from "./modules/auth/authRoutes.js";
 import paymentRoutes from "./modules/payments/paymentRoutes.js";
+import razzoPayWebhookRoutes from "./modules/payments/razzoPayWebhookRoutes.js";
 import guestRoutes from "./modules/guests/guestRoutes.js";
 import reportingRoutes from "./modules/reporting/reportingRoutes.js";
 import publicRoutes from "./modules/public/publicRoutes.js";
@@ -102,7 +103,18 @@ async function main() {
     }),
   );
   app.use(cookieParser());
-  app.use(express.json());
+  // Razzo Pay's webhook signature (once we learn its exact scheme — see
+  // razzoPayWebhookRoutes.ts) will almost certainly need to verify the
+  // raw bytes actually sent, not a re-serialization of the parsed body
+  // (the standard HMAC-webhook gotcha). Stashing it here, on every
+  // request, is cheap and harmless for every other route.
+  app.use(
+    express.json({
+      verify: (req, _res, buf) => {
+        (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
+      },
+    }),
+  );
 
   app.get("/health", async (_req, res) => {
     await prisma.$queryRaw`SELECT 1`;
@@ -126,6 +138,7 @@ async function main() {
     unit.routers.forEach((r) => app.use(r));
   }
   app.use(paymentRoutes);
+  app.use(razzoPayWebhookRoutes);
   app.use(guestRoutes);
   app.use(reportingRoutes);
   app.use(publicRoutes);

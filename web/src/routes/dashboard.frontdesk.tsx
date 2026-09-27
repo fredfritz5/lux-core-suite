@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   activateGuestPortal,
+  addReservationCharge,
   beginCheckIn,
   checkInReservation,
   checkOutReservation,
@@ -33,8 +34,10 @@ import {
   searchReservations,
   type ActivateGuestPortalResult,
 } from "@/lib/api/reservations";
+import { payWithCash, payWithCard } from "@/lib/api/payments";
 import { listProperties, listRooms } from "@/lib/api/tenants";
 import { searchGuests } from "@/lib/api/guests";
+import { CardCheckoutDialog } from "@/components/payments/CardCheckoutDialog";
 import { currency } from "@/lib/format";
 import { useNavForRole } from "@/lib/role-nav";
 import type { Guest, IdType, Reservation, Room, RoomStatus } from "@/lib/api/types";
@@ -417,11 +420,18 @@ function CheckInDialog({ reservation, onDone }: { reservation: Reservation; onDo
 
 function CheckoutDialog({ reservation, onDone }: { reservation: Reservation; onDone: () => void }) {
   const [open, setOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const [chargeDescription, setChargeDescription] = useState("");
+  const [chargeAmount, setChargeAmount] = useState("");
+  const [cashAmount, setCashAmount] = useState("");
+  const [cardCheckoutUrl, setCardCheckoutUrl] = useState<string | null>(null);
+
   const folio = useQuery({
     queryKey: ["reservation-folio", reservation.id],
     queryFn: () => getReservationFolio(reservation.id),
     enabled: open,
   });
+  const invalidateFolio = () => queryClient.invalidateQueries({ queryKey: ["reservation-folio", reservation.id] });
 
   const checkOut = useMutation({
     mutationFn: () => checkOutReservation(reservation.id),
@@ -431,6 +441,39 @@ function CheckoutDialog({ reservation, onDone }: { reservation: Reservation; onD
       setOpen(false);
     },
     onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not check the guest out."),
+  });
+
+  const addCharge = useMutation({
+    mutationFn: () => addReservationCharge(reservation.id, { description: chargeDescription.trim(), amount: Number(chargeAmount) }),
+    onSuccess: () => {
+      toast.success("Charge added to the bill");
+      setChargeDescription("");
+      setChargeAmount("");
+      invalidateFolio();
+    },
+    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not add the charge."),
+  });
+
+  const payCash = useMutation({
+    mutationFn: () => payWithCash(reservation.id, { amount: Number(cashAmount) }),
+    onSuccess: () => {
+      toast.success("Cash payment recorded");
+      setCashAmount("");
+      invalidateFolio();
+    },
+    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not record the payment."),
+  });
+
+  const payCard = useMutation({
+    mutationFn: () => payWithCard(reservation.id, { amount: folio.data?.outstanding ?? 0 }),
+    onSuccess: (data) => {
+      if (data.checkoutUrl) {
+        setCardCheckoutUrl(data.checkoutUrl);
+      } else {
+        toast.error("Could not start the payment.");
+      }
+    },
+    onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not start the payment."),
   });
 
   const allCharges = folio.data ? flattenFolioCharges(folio.data.charges) : [];
@@ -480,6 +523,64 @@ function CheckoutDialog({ reservation, onDone }: { reservation: Reservation; onD
                 {folio.data.unpricedLaundryCount} laundry request(s) not yet priced, not included above.
               </p>
             )}
+
+            {folio.data.outstanding > 0 && (
+              <div className="border-t border-hairline pt-3">
+                <Label className="text-[11px] uppercase tracking-wide text-subtle">Collect payment</Label>
+                <div className="mt-1.5 flex gap-2">
+                  <Input
+                    type="number"
+                    min={0}
+                    placeholder={`Amount (up to ${currency(folio.data.outstanding)})`}
+                    value={cashAmount}
+                    onChange={(e) => setCashAmount(e.target.value)}
+                    className="flex-1"
+                  />
+                  <button
+                    onClick={() => payCash.mutate()}
+                    disabled={payCash.isPending || !(Number(cashAmount) > 0)}
+                    className="btn-ghost text-xs whitespace-nowrap"
+                  >
+                    {payCash.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Record cash
+                  </button>
+                </div>
+                <button
+                  onClick={() => payCard.mutate()}
+                  disabled={payCard.isPending}
+                  className="btn-ghost mt-2 w-full text-xs justify-center"
+                >
+                  {payCard.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Charge card / mobile money for {currency(folio.data.outstanding)}
+                </button>
+              </div>
+            )}
+
+            <div className="border-t border-hairline pt-3">
+              <Label className="text-[11px] uppercase tracking-wide text-subtle">Add a charge</Label>
+              <div className="mt-1.5 flex gap-2">
+                <Input
+                  placeholder="Description (e.g. mini bar, damage)"
+                  value={chargeDescription}
+                  onChange={(e) => setChargeDescription(e.target.value)}
+                  className="flex-1"
+                />
+                <Input
+                  type="number"
+                  min={0}
+                  placeholder="Amount"
+                  value={chargeAmount}
+                  onChange={(e) => setChargeAmount(e.target.value)}
+                  className="w-28"
+                />
+                <button
+                  onClick={() => addCharge.mutate()}
+                  disabled={addCharge.isPending || !chargeDescription.trim() || !(Number(chargeAmount) > 0)}
+                  className="btn-ghost text-xs whitespace-nowrap"
+                >
+                  {addCharge.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Add
+                </button>
+              </div>
+            </div>
           </div>
         ) : (
           <p className="text-sm text-subtle">Could not load the bill.</p>
@@ -488,6 +589,14 @@ function CheckoutDialog({ reservation, onDone }: { reservation: Reservation; onD
           {checkOut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirm check-out"}
         </button>
       </DialogContent>
+      {cardCheckoutUrl && (
+        <CardCheckoutDialog
+          checkoutUrl={cardCheckoutUrl}
+          settled={(folio.data?.outstanding ?? 0) <= 0}
+          onPoll={invalidateFolio}
+          onClose={() => setCardCheckoutUrl(null)}
+        />
+      )}
     </Dialog>
   );
 }

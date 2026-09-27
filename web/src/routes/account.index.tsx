@@ -37,14 +37,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   cancelMyReservation,
-  checkOutMyReservation,
   getMyGuestBusinessUnits,
   getMyReservationFolio,
   listMyNotifications,
   listMyReservations,
   listMyTransferBookings,
   markNotificationRead,
-  payMyReservationWithMpesa,
+  payMyReservationWithCard,
 } from "@/lib/api/guest-portal";
 import { flattenFolioCharges } from "@/lib/api/reservations";
 import { ApiError, getPreviewTenantSlug } from "@/lib/api/client";
@@ -181,15 +180,6 @@ function GuestPage() {
   const accessLevel = overallAccessLevel(all);
   const stage = guestJourneyStage(nextStay);
   const [billsOpen, setBillsOpen] = useState(false);
-
-  const checkOutNow = useMutation({
-    mutationFn: (id: string) => checkOutMyReservation(id),
-    onSuccess: () => {
-      toast.success("You're checked out. Thank you for staying with us.");
-      queryClient.invalidateQueries({ queryKey: ["guest", "reservations"] });
-    },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Could not check you out."),
-  });
 
   // Business-Unit-contributed portal sections (e.g. Accommodation's "Your
   // Room") filtered by the same access-level bar staff dashboard nav uses
@@ -360,15 +350,11 @@ function GuestPage() {
                   <div className="mt-6 flex flex-wrap gap-3">
                     {nextStay.status === "CHECKED_IN" ? (
                       <>
-                        <button
-                          onClick={() => checkOutNow.mutate(nextStay.id)}
-                          disabled={checkOutNow.isPending}
-                          className="btn-primary disabled:opacity-50"
-                        >
-                          {checkOutNow.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                          Check out now
-                        </button>
-                        <button onClick={() => setBillsOpen(true)} className="btn-ghost">
+                        {/* Self-checkout removed by design — front desk always
+                            checks a guest out in person (settles any last-minute
+                            charge, hands back ID/deposit, etc.); the guest's own
+                            action here is limited to viewing/paying their bill. */}
+                        <button onClick={() => setBillsOpen(true)} className="btn-primary">
                           View bill
                         </button>
                       </>
@@ -484,7 +470,7 @@ function BillsDialog({ reservationId, onClose }: { reservationId: string; onClos
               <Row label="Paid" value={currency(folio.data.totalPaid)} />
               <Row label="Outstanding balance" value={currency(folio.data.outstanding)} bold />
             </div>
-            {folio.data.outstanding > 0 && <PayNowForm reservationId={reservationId} outstanding={folio.data.outstanding} />}
+            <PayNowForm reservationId={reservationId} initialOutstanding={folio.data.outstanding} />
           </div>
         ) : (
           <p className="p-6 text-sm text-subtle">Could not load your bill.</p>
@@ -494,48 +480,40 @@ function BillsDialog({ reservationId, onClose }: { reservationId: string; onClos
   );
 }
 
-function PayNowForm({ reservationId, outstanding }: { reservationId: string; outstanding: number }) {
-  const [phoneNumber, setPhoneNumber] = useState("");
-  const [sent, setSent] = useState(false);
-
+// Card/mobile money via Razzo Pay's checkout link — the one gateway rail
+// that actually settles today. M-Pesa's own STK push used to live here,
+// but Razzo Pay's M-Pesa integration is currently a debug stub on their
+// side (no live Daraja credentials configured server-side by them), so
+// it never sent a real prompt no matter what this form did; swap back to
+// it (payMyReservationWithMpesa already exists) the moment that changes.
+//
+// A guest paying their own bill, on their own device, is taken straight
+// to the checkout page (a full-page redirect) rather than shown a dialog
+// with a link to click — that in-between step only makes sense for the
+// staff-facing POS flows (dashboard.*.tsx), where a staff member hands
+// the link/QR to someone else rather than paying themselves.
+function PayNowForm({ reservationId, initialOutstanding }: { reservationId: string; initialOutstanding: number }) {
   const pay = useMutation({
-    mutationFn: () => payMyReservationWithMpesa(reservationId, { phoneNumber, amount: outstanding }),
-    onSuccess: () => setSent(true),
+    mutationFn: () => payMyReservationWithCard(reservationId, { amount: initialOutstanding }),
+    onSuccess: (data) => {
+      if (data.checkoutUrl) {
+        window.location.href = data.checkoutUrl;
+      } else {
+        toast.error("Could not start the payment.");
+      }
+    },
     onError: (error) => toast.error(error instanceof ApiError ? error.message : "Could not start the payment."),
   });
 
-  if (sent) {
-    return (
-      <div className="mt-6 border-t border-hairline pt-4">
-        <p className="text-sm">Check your phone. Enter your M-Pesa PIN to complete the payment.</p>
-      </div>
-    );
-  }
+  if (initialOutstanding <= 0) return null;
 
   return (
     <div className="mt-6 border-t border-hairline pt-4">
       <div className="text-[11px] tracking-[0.2em] uppercase text-subtle">Pay now</div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <input
-          type="tel"
-          value={phoneNumber}
-          onChange={(e) => setPhoneNumber(e.target.value)}
-          placeholder="2547XXXXXXXX"
-          className="flex-1 min-w-[10rem] border border-hairline bg-background px-3 py-2 text-sm"
-        />
-        <button
-          onClick={() => {
-            if (!/^254\d{9}$/.test(phoneNumber)) {
-              toast.error("Enter your number as 2547XXXXXXXX.");
-              return;
-            }
-            pay.mutate();
-          }}
-          disabled={pay.isPending}
-          className="btn-primary disabled:opacity-50"
-        >
+      <div className="mt-3">
+        <button onClick={() => pay.mutate()} disabled={pay.isPending} className="btn-primary disabled:opacity-50">
           {pay.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-          Pay {currency(outstanding)} with M-Pesa
+          Pay {currency(initialOutstanding)} by card / mobile money
         </button>
       </div>
     </div>

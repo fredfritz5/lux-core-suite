@@ -337,6 +337,25 @@ model GuestServiceRequest {
   @@map("guest_service_requests")
 }
 
+// Razzo Pay integration (2026-09-15) — a single-row, platform-global
+// credential store. Deliberately NOT tenant-scoped and NOT RLS'd (same
+// reasoning as EventLog/users: this is one shared "Razzo Stay" merchant
+// account on Razzo Pay used by every tenant's payments, not per-tenant
+// data) — accessed via the plain prisma client (see razzoPayClient.ts),
+// never withTenant. Razzo Pay rotates AND blacklists the refresh token
+// on every use, so the latest one must be persisted here (a static
+// .env value gets blacklisted after the very first refresh) — seeded
+// once from RAZZO_PAY_REFRESH_TOKEN, self-maintaining after that.
+model RazzoPayCredential {
+  id                    String    @id @default(cuid())
+  accessToken           String?
+  accessTokenExpiresAt  DateTime?
+  refreshToken          String
+  updatedAt             DateTime  @updatedAt
+
+  @@map("razzo_pay_credentials")
+}
+
 model EventLog {
   id          String    @id @default(cuid())
   tenantId    String
@@ -1283,6 +1302,28 @@ model Payment {
   merchantRequestId   String?
   mpesaReceiptNumber  String?
   failureReason       String?
+  // Razzo Pay integration (2026-09) — every new MPESA/CARD payment now
+  // routes through Razzo Pay (one gateway for both rails) instead of
+  // calling Safaricom Daraja directly. checkoutRequestId/
+  // merchantRequestId/mpesaReceiptNumber above are read-only legacy
+  // fields now — real historical rows from the old direct-Daraja
+  // integration stay exactly as they are; nothing new writes them.
+  // gatewayPaymentId is the join key both the webhook and the
+  // verify-poll fallback look this row up by (see paymentService.ts).
+  gatewayPaymentId    String?       @unique
+  gatewayReference    String?
+  // Which underlying rail Razzo Pay actually used (e.g. "MPESA",
+  // "PESAPAL") — informational, since we call one Razzo Pay API
+  // regardless of which rail ends up processing it.
+  gatewayRail         String?
+  // The rail's own transaction id (Pesapal's OrderTrackingId, or
+  // M-Pesa's receipt number once Razzo Pay's own Daraja setup is live)
+  // — the gateway-agnostic generalization of mpesaReceiptNumber above.
+  gatewayTxnReference String?
+  // Populated only for CARD (a hosted Pesapal checkout redirect) — null
+  // for MPESA (an STK push needs no URL) and CASH (no gateway at all).
+  // Staff POS screens render this as a QR code for the guest to scan.
+  checkoutUrl         String?
   // Restaurant Business Unit Program, Phase 3 (POS lifecycle) — set only
   // when status is REFUNDED; refundPayment is the only writer.
   refundReason        String?

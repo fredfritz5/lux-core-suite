@@ -1,6 +1,6 @@
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { publishEvent } from "../../shared/events/outbox.js";
-import { initiateStkPush } from "./mpesaClient.js";
+import { createRazzoPayPayment, getRazzoPayPayment, refundRazzoPayPayment, toLocalPaymentStatus, type RazzoPayPayment, type RazzoPayStatus } from "./razzoPayClient.js";
 import { toSafeGuest } from "../guests/guestService.js";
 import { settleReferencedOrderIfApplicable } from "./orderSettlementRegistry.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
@@ -99,9 +99,13 @@ async function stampGatewayResultOrFail(tenantId: string, paymentId: string, cal
 interface InitiateMpesaPaymentInput {
   tenantId: string;
   reservationId: string;
-  phoneNumber: string;
+  phoneNumber?: string;
   amount: number;
-  callbackBaseUrl: string;
+  // Defaults to MPESA — every existing caller (guest portal's own STK
+  // route, staff Payments page, pre-login public booking) predates CARD
+  // support here and keeps working unchanged. The guest portal's new
+  // card-checkout route is the one caller that passes CARD explicitly.
+  method?: "MPESA" | "CARD";
 }
 
 // Reservation-based payments (room charges) keep their original, simpler
@@ -112,6 +116,7 @@ interface InitiateMpesaPaymentInput {
 // future unit's own order) go through recordGenericPayment below
 // instead, where the caller supplies propertyId/businessUnitId directly.
 export async function initiateMpesaPayment(input: InitiateMpesaPaymentInput) {
+  const method = input.method ?? "MPESA";
   const reservation = await withTenant(input.tenantId, (tx) =>
     tx.reservation.findUniqueOrThrow({ where: { id: input.reservationId }, select: { propertyId: true } }),
   );
@@ -124,36 +129,22 @@ export async function initiateMpesaPayment(input: InitiateMpesaPaymentInput) {
         businessUnitId: "accommodation",
         reservationId: input.reservationId,
         amount: input.amount,
-        method: "MPESA",
+        method,
         phoneNumber: input.phoneNumber,
       },
     }),
   );
 
-  try {
-    const { checkoutRequestId, merchantRequestId } = await initiateStkPush({
-      phoneNumber: input.phoneNumber,
+  return stampGatewayResultOrFail(input.tenantId, payment.id, () =>
+    createRazzoPayPayment({
       amount: input.amount,
-      accountReference: input.reservationId,
-      transactionDesc: `Reservation ${input.reservationId}`,
-      callbackUrl: `${input.callbackBaseUrl}/payments/mpesa/callback/${input.tenantId}/${payment.id}`,
-    });
-
-    return await withTenant(input.tenantId, (tx) =>
-      tx.payment.update({
-        where: { id: payment.id },
-        data: { checkoutRequestId, merchantRequestId },
-      }),
-    );
-  } catch (error) {
-    await withTenant(input.tenantId, (tx) =>
-      tx.payment.update({
-        where: { id: payment.id },
-        data: { status: "FAILED", failureReason: (error as Error).message },
-      }),
-    );
-    throw error;
-  }
+      method,
+      customerPhone: input.phoneNumber,
+      description: `Reservation ${input.reservationId}`,
+      idempotencyKey: payment.id,
+      metadata: { tenantId: input.tenantId, paymentId: payment.id },
+    }),
+  );
 }
 
 export async function recordCashPayment(tenantId: string, reservationId: string, amount: number) {
@@ -188,7 +179,7 @@ interface RecordGenericPaymentInput {
   propertyId: string;
   businessUnitId: string;
   amount: number;
-  method: "CASH" | "CARD";
+  method: "CASH";
   referenceType?: string;
   referenceId?: string;
   // Restaurant Business Unit Program, Phase 2 — an informative breakdown
@@ -207,9 +198,12 @@ interface RecordGenericPaymentInput {
 // isn't a room charge (a Bar order today, any future unit's order next).
 // referenceType/referenceId is the soft link back to whichever order
 // generated the charge (see Payment's schema comment for why it isn't a
-// hard FK). No MPESA variant yet — initiateStkPush's accountReference/
-// transactionDesc are currently reservation-shaped; generalizing MPESA
-// for non-reservation charges is follow-up work, not part of this pass.
+// hard FK). CASH only, deliberately — Razzo Pay integration (2026-09-15)
+// moved CARD into initiateGatewayPayment below, alongside MPESA, since
+// both are now real async gateway calls (a hosted Pesapal checkout for
+// CARD, an STK push for MPESA) rather than something recordable
+// instantly. Only CASH has no gateway at all and settles the moment
+// this is called.
 export async function recordGenericPayment(tenantId: string, input: RecordGenericPaymentInput) {
   return withTenant(tenantId, async (tx) => {
     const payment = await tx.payment.create({
@@ -242,16 +236,20 @@ export async function recordGenericPayment(tenantId: string, input: RecordGeneri
   });
 }
 
-interface InitiateGenericMpesaPaymentInput {
+interface InitiateGatewayPaymentInput {
   tenantId: string;
   propertyId: string;
   businessUnitId: string;
   referenceType: string;
   referenceId: string;
   amount: number;
-  phoneNumber: string;
-  callbackBaseUrl: string;
+  method: "MPESA" | "CARD";
+  // Required for MPESA (there's no STK push without a phone); unused
+  // for CARD (Pesapal's hosted checkout page collects it there).
+  phoneNumber?: string;
   transactionDesc: string;
+  customerName?: string;
+  customerEmail?: string;
   subtotal?: number;
   discountAmount?: number;
   discountReason?: string;
@@ -260,20 +258,21 @@ interface InitiateGenericMpesaPaymentInput {
   serviceChargeAmount?: number;
 }
 
-// The M-Pesa counterpart to recordGenericPayment — for a non-reservation
-// charge (a Kitchen order today, any future unit's order next) paid via
-// STK push rather than cash/card. Deliberately separate from
-// initiateMpesaPayment (reservation-only, unchanged) rather than a
-// shared function with an optional reservationId bolted on — the two
-// have genuinely different required inputs (a reservation's propertyId/
-// businessUnitId are inferred from the reservation itself; a generic
-// charge's caller must supply them directly, same split
-// recordCashPayment/recordGenericPayment already made). Creates a
-// PENDING Payment immediately (same reasoning as initiateMpesaPayment:
-// the checkout attempt itself is a real fact worth recording even before
-// Safaricom confirms anything), then requests the STK push; on failure
-// the payment is marked FAILED rather than left dangling PENDING forever.
-export async function initiateGenericMpesaPayment(input: InitiateGenericMpesaPaymentInput) {
+// The gateway counterpart to recordGenericPayment — for a non-reservation
+// charge (a Kitchen order today, any future unit's order next) paid by
+// MPESA or CARD, both now real Razzo Pay calls (2026-09-15) rather than
+// CARD's old instant-simulated path. Deliberately separate from
+// initiateMpesaPayment (reservation-only) rather than a shared function
+// with an optional reservationId bolted on — the two have genuinely
+// different required inputs (a reservation's propertyId/businessUnitId
+// are inferred from the reservation itself; a generic charge's caller
+// must supply them directly, same split recordCashPayment/
+// recordGenericPayment already made). Creates a PENDING Payment
+// immediately (the checkout attempt itself is a real fact worth
+// recording even before Razzo Pay confirms anything) — the caller must
+// treat the order as unsettled until the webhook (or a /verify poll)
+// confirms COMPLETED, exactly like MPESA already worked.
+export async function initiateGatewayPayment(input: InitiateGatewayPaymentInput) {
   const payment = await withTenant(input.tenantId, (tx) =>
     tx.payment.create({
       data: {
@@ -283,7 +282,7 @@ export async function initiateGenericMpesaPayment(input: InitiateGenericMpesaPay
         referenceType: input.referenceType,
         referenceId: input.referenceId,
         amount: input.amount,
-        method: "MPESA",
+        method: input.method,
         phoneNumber: input.phoneNumber,
         subtotal: input.subtotal,
         discountAmount: input.discountAmount ?? 0,
@@ -295,24 +294,18 @@ export async function initiateGenericMpesaPayment(input: InitiateGenericMpesaPay
     }),
   );
 
-  try {
-    const { checkoutRequestId, merchantRequestId } = await initiateStkPush({
-      phoneNumber: input.phoneNumber,
+  return stampGatewayResultOrFail(input.tenantId, payment.id, () =>
+    createRazzoPayPayment({
       amount: input.amount,
-      accountReference: input.referenceId,
-      transactionDesc: input.transactionDesc,
-      callbackUrl: `${input.callbackBaseUrl}/payments/mpesa/callback/${input.tenantId}/${payment.id}`,
-    });
-
-    return await withTenant(input.tenantId, (tx) =>
-      tx.payment.update({ where: { id: payment.id }, data: { checkoutRequestId, merchantRequestId } }),
-    );
-  } catch (error) {
-    await withTenant(input.tenantId, (tx) =>
-      tx.payment.update({ where: { id: payment.id }, data: { status: "FAILED", failureReason: (error as Error).message } }),
-    );
-    throw error;
-  }
+      method: input.method,
+      customerName: input.customerName,
+      customerEmail: input.customerEmail,
+      customerPhone: input.phoneNumber,
+      description: input.transactionDesc,
+      idempotencyKey: payment.id,
+      metadata: { tenantId: input.tenantId, paymentId: payment.id },
+    }),
+  );
 }
 
 export class PaymentNotRefundableError extends Error {
@@ -513,6 +506,127 @@ interface MpesaCallbackInput {
   mpesaReceiptNumber?: string;
 }
 
+export class RazzoPayWebhookMetadataMissingError extends Error {
+  constructor(gatewayPaymentId: string) {
+    super(`Razzo Pay payment ${gatewayPaymentId} has no tenantId/paymentId metadata`);
+  }
+}
+
+// The one place a Razzo Pay payment's real-world outcome (webhook OR a
+// manual /verify poll — both funnel through here) gets applied to our
+// own Payment row. Deliberately re-fetches the payment from Razzo Pay
+// by id rather than trusting whatever a webhook body itself claims —
+// a webhook is just a "something changed, go check" trigger; the
+// re-fetch (authenticated with our own credentials) is the actual
+// source of truth for amount/status. metadata.tenantId/paymentId (set
+// when the payment was created — see initiateGatewayPayment/
+// initiateMpesaPayment) is what lets this one merchant-wide webhook
+// resolve which tenant's Payment row to update at all, since Razzo Pay
+// itself has no idea "Razzo Stay" is a multi-tenant platform.
+// Confirmed by direct observation (2026-09-17): two real webhook
+// deliveries both re-fetched PENDING moments after Razzo Pay's own
+// "payment.success" event fired, because their read path hadn't caught
+// up with their own write yet — the update below then silently no-op'd
+// (payment.status === status, both still PENDING) with nothing logged,
+// even though the payment really had succeeded. A short, bounded retry
+// closes that race without giving up the "never trust the webhook body"
+// rule above — we still only act on what re-fetching tells us.
+//
+// Also confirmed the same day: pay-api.razzorisiti.com's connection is
+// itself intermittently flaky from this environment (real
+// ConnectTimeoutErrors, not just a slow read) — since we always ack a
+// webhook with 200 regardless of outcome (see the route), a re-fetch
+// that throws on attempt 1 would otherwise strand an already-succeeded
+// real payment with no further retry from Razzo Pay's side. So retries
+// below are on "haven't yet confirmed a terminal status," which covers
+// both causes with one bounded loop instead of two.
+const NON_TERMINAL_STATUSES: RazzoPayStatus[] = ["PENDING", "PROCESSING"];
+const SETTLEMENT_RETRY_DELAYS_MS = [0, 300, 600, 1000, 1500, 2000];
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchRazzoPayPaymentWithRetry(gatewayPaymentId: string): Promise<RazzoPayPayment> {
+  let lastResult: RazzoPayPayment | undefined;
+  let lastError: unknown;
+  for (const waitMs of SETTLEMENT_RETRY_DELAYS_MS) {
+    if (waitMs > 0) await delay(waitMs);
+    try {
+      lastResult = await getRazzoPayPayment(gatewayPaymentId);
+      lastError = undefined;
+      if (!NON_TERMINAL_STATUSES.includes(lastResult.status)) return lastResult;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  // Every attempt either errored or kept reading a non-terminal status.
+  // A real success we simply couldn't confirm in time is safest treated
+  // as "still pending" (the no-op-on-unchanged-status guard below makes
+  // that a harmless outcome) rather than surfaced as a hard failure —
+  // unless we never got a single successful read at all, in which case
+  // there's nothing safe to fall back to.
+  if (lastResult) return lastResult;
+  throw lastError;
+}
+
+export async function handleRazzoPayPaymentUpdate(gatewayPaymentId: string): Promise<void> {
+  const gatewayPayment = await fetchRazzoPayPaymentWithRetry(gatewayPaymentId);
+  const metadata = gatewayPayment.metadata as { tenantId?: string; paymentId?: string } | null;
+  if (!metadata?.tenantId || !metadata?.paymentId) {
+    throw new RazzoPayWebhookMetadataMissingError(gatewayPaymentId);
+  }
+  const tenantId = metadata.tenantId;
+  const paymentId = metadata.paymentId;
+
+  await withTenant(tenantId, async (tx) => {
+    const payment = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
+    const status = toLocalPaymentStatus(gatewayPayment.status);
+    // Webhooks can retry/redeliver — already-applied updates are a
+    // no-op rather than re-settling an order or re-publishing an event.
+    if (payment.status === status) return;
+
+    await tx.payment.update({
+      where: { id: paymentId },
+      data: {
+        status,
+        gatewayRail: gatewayPayment.provider,
+        gatewayTxnReference: gatewayPayment.provider_reference || gatewayPayment.pesapal_order_tracking_id || gatewayPayment.mpesa_receipt_number || null,
+        failureReason: status === "FAILED" ? gatewayPayment.mpesa_customer_message || "Payment failed" : null,
+      },
+    });
+
+    if (status !== "COMPLETED") return;
+
+    // MPESA/CARD payments used to always be reservation-based; both
+    // initiateGatewayPayment and initiateMpesaPayment make a
+    // non-reservation charge possible too, so this is guarded rather
+    // than assumed — reservationId is nullable on Payment either way.
+    const reservation = payment.reservationId
+      ? await tx.reservation.findUnique({ where: { id: payment.reservationId }, include: { guest: true } })
+      : null;
+
+    // The CASH equivalent of this (kitchenService.payKitchenOrder,
+    // barOrderService.payBarOrder, etc.) flips the order to PAID inline
+    // the instant the payment completes — a gateway payment only
+    // completes here, asynchronously, so this is the one place that
+    // same "did this fully settle the order" check has to run for it.
+    await settleReferencedOrderIfApplicable(tx, tenantId, payment.referenceType, payment.referenceId);
+
+    await publishEvent(tx, tenantId, "payment.completed", {
+      paymentId,
+      reservationId: payment.reservationId,
+      amount: payment.amount.toString(),
+      method: payment.method,
+      guestName: reservation?.guest.name ?? "Guest",
+    });
+  });
+}
+
+// Legacy — real historical rows from the pre-Razzo-Pay direct-Daraja
+// integration may still be PENDING when this deploys; kept so any
+// already-in-flight STK push still resolves correctly. No new payment
+// ever populates checkoutRequestId again (see initiateMpesaPayment).
 export async function handleMpesaCallback(input: MpesaCallbackInput): Promise<void> {
   await withTenant(input.tenantId, async (tx) => {
     const payment = await tx.payment.findUniqueOrThrow({ where: { id: input.paymentId } });

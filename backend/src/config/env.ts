@@ -49,6 +49,16 @@ export const env = {
         environment: required("MPESA_ENVIRONMENT"),
         callbackBaseUrl: required("MPESA_CALLBACK_BASE_URL"),
     },
+    // The one gateway MPESA and CARD payments now route through (see
+    // razzoPayClient.ts) instead of calling Safaricom Daraja directly.
+    // webhookSecret is intentionally optional here — it doesn't exist
+    // yet on first setup (see razzoPayWebhookRoutes.ts for why).
+    razzoPay: {
+        baseUrl: required("RAZZO_PAY_BASE_URL"),
+        environment: required("RAZZO_PAY_ENVIRONMENT"),
+        refreshToken: required("RAZZO_PAY_REFRESH_TOKEN"),
+        webhookSecret: process.env.RAZZO_PAY_WEBHOOK_SECRET ?? "",
+    },
     // Every uploaded photo/video goes straight to Cloudinary now, not local
     // disk — Render's filesystem is wiped on every redeploy, which was
     // silently destroying every previously uploaded file (see
