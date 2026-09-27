@@ -1,6 +1,5 @@
 import { Router } from "express";
 import { z } from "zod";
-import { env } from "../../config/env.js";
 import { Prisma } from "@prisma/client";
 import {
   initiateMpesaPayment,
@@ -10,10 +9,11 @@ import {
   getPaymentTotalsByBusinessUnit,
   refundPayment,
   PaymentNotRefundableError,
+  RefundNotAuthorizedError,
 } from "./paymentService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
-import { requirePermission, requireAnyPermission } from "../permissions/permissionMiddleware.js";
+import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
 
@@ -69,11 +69,22 @@ const refundPaymentSchema = z.object({ reason: z.string().optional() });
 // automatic full-refund of every COMPLETED payment on an order. Operates
 // directly on the shared Payment model, so it's usable by Restaurant,
 // Bar, and Coffee Shop alike without a per-BU refund endpoint each.
+//
+// WP-2 (2026-09-24) — closes R6. There is deliberately no
+// requireAnyPermission(...) resource gate on this route: the earlier
+// "any refund-capable permission" OR-gate ran before the target Payment
+// was even loaded, so holding *any one* BU's refund permission passed
+// this same gate for *every* BU's payments. The real, per-payment
+// authorization decision now happens inside refundPayment itself, once
+// the Payment's actual (server-side, trusted) businessUnitId is known —
+// see assertRefundAuthorized in paymentService.ts. requireAuth below is
+// still the floor (must be an authenticated tenant user at all);
+// attachPropertyContext still enforces branch scope exactly as before,
+// unrelated to and unweakened by this change.
 router.patch(
   "/payments/:id/refund",
   requireAuth,
   attachPropertyContext,
-  requireAnyPermission("payments", "restaurant.pos.refund", "bar.pos.refund", "coffeeShop.pos.refund"),
   asyncHandler(async (req, res) => {
     const parsed = refundPaymentSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
@@ -82,9 +93,19 @@ router.patch(
     }
     try {
       const refundedByStaffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
-      const payment = await refundPayment(req.auth!.tenantId, req.params.id, { ...parsed.data, refundedByStaffId }, req.propertyContext?.propertyId);
+      const payment = await refundPayment(
+        req.auth!.tenantId,
+        req.params.id,
+        { ...parsed.data, refundedByStaffId },
+        req.propertyContext?.propertyId,
+        req.auth!.role,
+      );
       res.json(payment);
     } catch (error) {
+      if (error instanceof RefundNotAuthorizedError) {
+        res.status(403).json({ error: "Your role doesn't have refund access for this payment's business unit." });
+        return;
+      }
       if (error instanceof PaymentNotRefundableError) {
         res.status(409).json({ error: error.message });
         return;
@@ -119,7 +140,6 @@ router.post(
       reservationId: req.params.id,
       phoneNumber: parsed.data.phoneNumber,
       amount: parsed.data.amount,
-      callbackBaseUrl: env.mpesa.callbackBaseUrl,
     });
 
     // 202: the push has been sent to the guest's phone, but the payment is
@@ -145,6 +165,38 @@ router.post(
 
     const payment = await recordCashPayment(req.auth!.tenantId, req.params.id, parsed.data.amount);
     res.status(201).json(payment);
+  }),
+);
+
+const cardPaymentSchema = z.object({
+  amount: z.coerce.number().positive(),
+});
+
+// CARD counterpart of /pay/mpesa above — a staff member (Front Desk) can
+// collect a card/mobile-money payment against a guest's room bill the
+// same way the guest portal's own bill payment does, just staff-initiated
+// rather than guest-initiated. Razzo Pay's M-Pesa integration is
+// currently a debug stub on their side (see initiateMpesaPayment's own
+// comment) — this is the rail that actually settles.
+router.post(
+  "/reservations/:id/pay/card",
+  requireAuth,
+  requirePermission("payments"),
+  asyncHandler(async (req, res) => {
+    const parsed = cardPaymentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+
+    const payment = await initiateMpesaPayment({
+      tenantId: req.auth!.tenantId,
+      reservationId: req.params.id,
+      amount: parsed.data.amount,
+      method: "CARD",
+    });
+
+    res.status(202).json(payment);
   }),
 );
 

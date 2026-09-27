@@ -4,6 +4,97 @@ import { initiateStkPush } from "./mpesaClient.js";
 import { toSafeGuest } from "../guests/guestService.js";
 import { settleReferencedOrderIfApplicable } from "./orderSettlementRegistry.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
+import { hasPermission } from "../permissions/permissionService.js";
+import type { Resource } from "../permissions/permissionCatalog.js";
+
+// WP-2 (refund Business-Unit scope, 2026-09-24) — closes R6. Before this,
+// the refund *route* (paymentRoutes.ts) gated on
+// requireAnyPermission("payments", "restaurant.pos.refund",
+// "bar.pos.refund", "coffeeShop.pos.refund") — an OR across every BU's
+// refund key, checked before the target Payment was even loaded. Holding
+// *any one* of those let an actor refund a payment belonging to *any*
+// BU: a Bar-only refund permission could refund a Restaurant payment. The
+// route never compared the permission the actor actually holds against
+// the BU the target Payment actually belongs to — the two were checked
+// entirely independently.
+//
+// Only three Business Units currently have their own action-level POS
+// refund permission (restaurant.pos.refund/bar.pos.refund/
+// coffeeShop.pos.refund — see permissionCatalog.ts's own "EPIC 1
+// gap-closure" comments); every other BU (Spa, Gym, Pool, Transport,
+// Laundry, Conference) and Accommodation itself have no BU-specific
+// refund key at all today, so the broad "payments" resource (held by
+// Owner/GM/Accounting per the existing route's own comment) remains the
+// only way to refund those — which is already correctly scoped, since
+// there is no narrower permission for a mismatch to occur between. The
+// vulnerability is specifically the three-BU case, and the fix below is
+// written to generalize (a map, not a hardcoded if/else per BU) rather
+// than special-casing Restaurant/Bar the way the old route did.
+const BU_REFUND_RESOURCE: Partial<Record<string, Resource>> = {
+  restaurant: "restaurant.pos.refund",
+  bar: "bar.pos.refund",
+  coffee_shop: "coffeeShop.pos.refund",
+};
+
+export class RefundNotAuthorizedError extends Error {}
+
+// The single choke point every refund path (currently just
+// PATCH /payments/:id/refund, but any future caller too) goes through.
+// Deliberately takes the already-loaded Payment row, never a
+// client-supplied businessUnitId — the whole point is that the BU used
+// for this decision comes from trusted server-side data, not the
+// request. `payments` (the broad resource) always satisfies any BU,
+// mirroring hasPermission's own OWNER/AI_SERVICE bypass reasoning at one
+// level down: a holder of the broad permission is authorized everywhere
+// a BU-specific holder is authorized for just their own BU. A BU with no
+// dedicated refund resource in BU_REFUND_RESOURCE (every BU except the
+// three named above) falls through to requiring "payments" specifically
+// — there is no narrower key to check, so nothing narrower can be
+// satisfied instead. Payment.businessUnitId is a required (non-nullable)
+// column in this schema, always populated (Accommodation payments are
+// explicitly "accommodation", never null — see recordCashPayment/
+// initiateMpesaPayment below), but this still fails closed rather than
+// wildcard-authorizing on the defensive off-chance a future/legacy value
+// doesn't match anything in the map.
+export async function assertRefundAuthorized(tenantId: string, role: string, businessUnitId: string): Promise<void> {
+  if (await hasPermission(tenantId, role, "payments")) return;
+  const buResource = BU_REFUND_RESOURCE[businessUnitId];
+  if (buResource && (await hasPermission(tenantId, role, buResource))) return;
+  throw new RefundNotAuthorizedError();
+}
+
+// Razzo Pay integration (2026-09-15) — shared by every initiate*
+// function below: the Payment row already exists (status PENDING) by
+// the time this runs; this calls Razzo Pay and stamps the result onto
+// that same row — gateway* fields + checkoutUrl on success, status:
+// FAILED with a reason on failure — so initiateMpesaPayment
+// (reservations) and initiateGatewayPayment (everything else) share
+// one create/call/stamp/fail sequence instead of drifting apart.
+async function stampGatewayResultOrFail(tenantId: string, paymentId: string, callRazzoPay: () => Promise<RazzoPayPayment>) {
+  try {
+    const result = await callRazzoPay();
+    return await withTenant(tenantId, (tx) =>
+      tx.payment.update({
+        where: { id: paymentId },
+        data: {
+          gatewayPaymentId: result.id,
+          gatewayReference: result.reference,
+          gatewayRail: result.provider,
+          checkoutUrl: result.checkout_url || null,
+          status: toLocalPaymentStatus(result.status),
+        },
+      }),
+    );
+  } catch (error) {
+    await withTenant(tenantId, (tx) =>
+      tx.payment.update({
+        where: { id: paymentId },
+        data: { status: "FAILED", failureReason: (error as Error).message },
+      }),
+    );
+    throw error;
+  }
+}
 
 interface InitiateMpesaPaymentInput {
   tenantId: string;
@@ -241,14 +332,39 @@ export async function refundPayment(
   tenantId: string,
   paymentId: string,
   input: { reason?: string; refundedByStaffId?: string },
-  contextPropertyId?: string,
+  contextPropertyId: string | undefined,
+  actorRole: string,
 ) {
-  return withTenant(tenantId, async (tx) => {
-    const payment = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
-    assertPropertyContextMatch(payment.propertyId, contextPropertyId);
-    if (payment.status !== "COMPLETED") {
+  // Read + validate first, same short-transaction-then-slow-external-call
+  // split initiateGatewayPayment already uses — a Prisma interactive
+  // transaction shouldn't stay open for the duration of Razzo Pay's own
+  // HTTP round trip below.
+  const payment = await withTenant(tenantId, async (tx) => {
+    const existing = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
+    assertPropertyContextMatch(existing.propertyId, contextPropertyId);
+    if (existing.status !== "COMPLETED") {
       throw new PaymentNotRefundableError();
     }
+    return existing;
+  });
+
+  // WP-2 — the actual R6 fix. Runs after the Payment is loaded (so
+  // payment.businessUnitId is real, trusted, server-side data — never
+  // whatever a client might have sent) and before anything below this
+  // point that could have an external side effect (the Razzo Pay refund
+  // call immediately following). A denial here throws before either the
+  // gateway call or the local status/audit write happens.
+  await assertRefundAuthorized(tenantId, actorRole, payment.businessUnitId);
+
+  // CASH never touched a gateway — nothing to reverse upstream, only
+  // the local record. MPESA/CARD are real Razzo Pay payments now
+  // (2026-09-15); a refund on those must actually reverse the charge,
+  // not just flip a local flag.
+  if (payment.gatewayPaymentId) {
+    await refundRazzoPayPayment(payment.gatewayPaymentId, { amount: Number(payment.amount), reason: input.reason });
+  }
+
+  return withTenant(tenantId, async (tx) => {
     const refunded = await tx.payment.update({
       where: { id: paymentId },
       data: {
