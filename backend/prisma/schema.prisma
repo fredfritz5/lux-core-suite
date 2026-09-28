@@ -1383,6 +1383,31 @@ model Reservation {
   // channel (and, through it, by platform) without re-parsing externalUid.
   // Null for DIRECT/WALK_IN reservations, which have no channel at all.
   channelId   String?
+  // WP-7 (2026-09-28) — closes the R11/D19 rate-drift gap: the room
+  // portion of a reservation's financial obligation used to be read
+  // live from RoomType.basePrice at *calculation* time (folio, checkout,
+  // accounting/reporting), not fixed at *booking* time — editing a room
+  // type's catalog price could silently rewrite an in-flight or even a
+  // checked-out guest's bill. This is that fix: createReservation now
+  // stamps the room type's basePrice onto the reservation itself, once,
+  // at creation, from trusted server-side data only (never client
+  // input — see reservationService.ts's own comment on why). Every
+  // financial calculation over an *existing* reservation must read this
+  // field, never RoomType.basePrice directly, via the one shared
+  // getEffectiveRoomRate() helper (roomRate.ts) — never inlined
+  // separately per call site.
+  //
+  // Nullable only for reservations created before this field existed;
+  // no backfill was performed (there is no immutable historical
+  // evidence in this schema to reconstruct an old reservation's exact
+  // agreed nightly rate from — see the WP-7 report's legacy-data
+  // section for why guessing was rejected). getEffectiveRoomRate()
+  // falls back to the room type's current basePrice for these rows
+  // only, which is the same behavior every calculation already had
+  // before this migration — a legacy reservation's price is not made
+  // *less* accurate by this change, only reservations booked from here
+  // on gain the real guarantee.
+  bookedRoomRate Decimal?       @db.Decimal(10, 2)
   createdAt   DateTime          @default(now())
 
   // Digital pre-arrival check-in: a guest can fill this in themselves right

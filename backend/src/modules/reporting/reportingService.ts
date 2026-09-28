@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { nightsBetween } from "../../shared/billing/charges.js";
+import { getEffectiveRoomRate } from "../reservations/roomRate.js";
 
 interface RevenueByDayRow {
   day: Date;
@@ -929,7 +930,10 @@ export async function getAccommodationSalesReport(
     let earnedRevenue = 0;
     for (const r of earnedReservations) {
       const nights = nightsBetween(r.checkIn, r.checkOut);
-      const amount = nights * Number(r.room.roomType.basePrice);
+      // WP-7 — same historical-accuracy reasoning as accountingService's
+      // getRevenueByDepartment: a sales/earned-revenue report must not
+      // shift after the fact when catalog pricing changes.
+      const amount = nights * getEffectiveRoomRate(r, r.room.roomType);
       nightsSold += nights;
       earnedRevenue += amount;
       const typeName = r.room.roomType.name;

@@ -89,8 +89,19 @@ export async function createTestStaff(
 // for cleanup instead of forward for a write. Run inside withTenant for
 // the same RLS reason every create above is.
 export async function destroyTestTenant(tenantId: string): Promise<void> {
-  await withTenant(tenantId, async (tx) => {
-    await tx.session.deleteMany({ where: { tenantId } });
+  // WP-7 — plain prisma.$transaction with an explicit, longer timeout
+  // (not withTenant's own default) here specifically: this function's
+  // own single transaction now runs ~20 sequential deleteMany calls
+  // (one per WP's own cumulative addition to this fixture), which can
+  // exceed Prisma's default 5s interactive-transaction timeout under
+  // real system load — a real, reproducible failure, not
+  // hypothetical (seen directly: "5359 ms passed" against the 5000ms
+  // default). Scoped to this test-only function, not withTenant itself,
+  // to avoid changing timeout behavior for any production code path.
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.current_tenant_id', ${tenantId}, true)`;
+      await tx.session.deleteMany({ where: { tenantId } });
     // Any code path that publishes an internal event (e.g. refundPayment's
     // "payment.refunded") writes an EventLog row — see shared/events/
     // outbox.ts. EventLog has no policy exception; it's tenant-owned like
@@ -133,8 +144,10 @@ export async function destroyTestTenant(tenantId: string): Promise<void> {
     await tx.staff.deleteMany({ where: { tenantId } });
     await tx.property.deleteMany({ where: { tenantId } });
     await tx.rolePermission.deleteMany({ where: { tenantId } });
-    await tx.role.deleteMany({ where: { tenantId } });
-  });
+      await tx.role.deleteMany({ where: { tenantId } });
+    },
+    { timeout: 15_000 },
+  );
   await prisma.user.deleteMany({ where: { tenantId } });
   // A final sweep, immediately before the tenant delete itself: the
   // notifications event subscriber consumes published events

@@ -1,5 +1,6 @@
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { facilityBookingAmount, nightsBetween } from "../../shared/billing/charges.js";
+import { getEffectiveRoomRate } from "../reservations/roomRate.js";
 
 export async function listExpenses(tenantId: string, propertyId?: string, businessUnitId?: string) {
   return withTenant(tenantId, (tx) =>
@@ -147,8 +148,12 @@ export async function getRevenueByDepartment(tenantId: string, propertyId?: stri
       }),
     ]);
 
+    // WP-7 — historical earned revenue must use each reservation's own
+    // booked rate, not the room type's live catalog price, or a past
+    // month's revenue report would silently change whenever basePrice
+    // is edited later (see roomRate.ts).
     const room = reservations.reduce(
-      (sum, r) => sum + nightsBetween(r.checkIn, r.checkOut) * Number(r.room.roomType.basePrice),
+      (sum, r) => sum + nightsBetween(r.checkIn, r.checkOut) * getEffectiveRoomRate(r, r.room.roomType),
       0,
     );
     const kitchen = kitchenOrders.reduce(

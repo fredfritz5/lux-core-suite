@@ -89,7 +89,10 @@ interface CreateReservationInput {
 export async function createReservation(input: CreateReservationInput) {
   return withRoomLock(input.roomId, () =>
     withTenant(input.tenantId, async (tx) => {
-      const room = await tx.room.findUniqueOrThrow({ where: { id: input.roomId }, select: { propertyId: true, label: true } });
+      const room = await tx.room.findUniqueOrThrow({
+        where: { id: input.roomId },
+        select: { propertyId: true, label: true, roomType: { select: { basePrice: true } } },
+      });
       if (room.propertyId !== input.propertyId) {
         throw new RoomPropertyMismatchError(input.roomId, input.propertyId);
       }
@@ -108,6 +111,16 @@ export async function createReservation(input: CreateReservationInput) {
             source: input.source,
             externalUid: input.externalUid,
             channelId: input.channelId,
+            // WP-7 — the room type's current catalog price, captured
+            // once, here, from trusted server-side data (never
+            // request.body — CreateReservationInput has no price field
+            // at all, for any of the three real booking paths that call
+            // this function). This becomes the reservation's own
+            // historical financial fact, immune to any later catalog
+            // price edit — see roomRate.ts's getEffectiveRoomRate,
+            // which every downstream calculation must read instead of
+            // RoomType.basePrice directly.
+            bookedRoomRate: room.roomType.basePrice,
           },
           include: { guest: true, room: true },
         });

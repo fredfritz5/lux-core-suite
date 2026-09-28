@@ -1,0 +1,11 @@
+-- WP-7 (reservation booked-rate snapshot, 2026-09-28) — closes the
+-- rate-drift gap: a reservation's room charge used to be read live from
+-- RoomType.basePrice at calculation time, so editing a room type's
+-- catalog price could silently rewrite an in-flight or checked-out
+-- guest's bill. Hand-written rather than taken verbatim from
+-- `prisma migrate dev`'s own output, same discipline as every migration
+-- in this program since Phase 1.1: the raw output also contained ~50
+-- lines of unrelated, pre-existing constraint/index-name drift across
+-- ~20 other tables. Only the one real column addition below is this
+-- package's actual change.
+ALTER TABLE "reservations" ADD COLUMN "bookedRoomRate" DECIMAL(10,2);

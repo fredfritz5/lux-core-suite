@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { facilityBookingAmount, nightsBetween } from "../../shared/billing/charges.js";
+import { getEffectiveRoomRate } from "./roomRate.js";
 
 // The real "outstanding bill" a front desk checkout needs — room charge
 // plus every department's real charges against this exact stay, minus
@@ -37,7 +38,9 @@ export async function getReservationFolio(tenantId: string, reservationId: strin
     });
 
     const nights = nightsBetween(reservation.checkIn, reservation.checkOut);
-    const roomCharge = Number(reservation.room.roomType.basePrice) * nights;
+    // WP-7 — the reservation's own historical booked rate, never the
+    // room type's live catalog price (see roomRate.ts).
+    const roomCharge = getEffectiveRoomRate(reservation, reservation.room.roomType) * nights;
 
     const kitchenOrders = await tx.kitchenOrder.findMany({
       // Phase 3 (POS lifecycle) — VOIDED excluded alongside CANCELLED, same
