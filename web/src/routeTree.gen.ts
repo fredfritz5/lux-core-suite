@@ -51,6 +51,7 @@ import { Route as DashboardGuestRequestsRouteImport } from './routes/dashboard.g
 import { Route as DashboardFrontdeskRouteImport } from './routes/dashboard.frontdesk'
 import { Route as DashboardFinanceRouteImport } from './routes/dashboard.finance'
 import { Route as DashboardFacilitiesRouteImport } from './routes/dashboard.facilities'
+import { Route as DashboardDataImportRouteImport } from './routes/dashboard.data-import'
 import { Route as DashboardConferenceEventsRouteImport } from './routes/dashboard.conference-events'
 import { Route as DashboardConciergeRouteImport } from './routes/dashboard.concierge'
 import { Route as DashboardCoffeeShopRouteImport } from './routes/dashboard.coffee-shop'
@@ -414,6 +415,11 @@ const DashboardFinanceRoute = DashboardFinanceRouteImport.update({
 const DashboardFacilitiesRoute = DashboardFacilitiesRouteImport.update({
   id: '/facilities',
   path: '/facilities',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardDataImportRoute = DashboardDataImportRouteImport.update({
+  id: '/data-import',
+  path: '/data-import',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardConferenceEventsRoute =
@@ -1297,6 +1303,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/coffee-shop': typeof DashboardCoffeeShopRouteWithChildren
   '/dashboard/concierge': typeof DashboardConciergeRoute
   '/dashboard/conference-events': typeof DashboardConferenceEventsRouteWithChildren
+  '/dashboard/data-import': typeof DashboardDataImportRoute
   '/dashboard/facilities': typeof DashboardFacilitiesRoute
   '/dashboard/finance': typeof DashboardFinanceRoute
   '/dashboard/frontdesk': typeof DashboardFrontdeskRoute
@@ -1487,6 +1494,7 @@ export interface FileRoutesByTo {
   '/dashboard/branches': typeof DashboardBranchesRoute
   '/dashboard/channels': typeof DashboardChannelsRoute
   '/dashboard/concierge': typeof DashboardConciergeRoute
+  '/dashboard/data-import': typeof DashboardDataImportRoute
   '/dashboard/facilities': typeof DashboardFacilitiesRoute
   '/dashboard/finance': typeof DashboardFinanceRoute
   '/dashboard/frontdesk': typeof DashboardFrontdeskRoute
@@ -1678,6 +1686,7 @@ export interface FileRoutesById {
   '/dashboard/coffee-shop': typeof DashboardCoffeeShopRouteWithChildren
   '/dashboard/concierge': typeof DashboardConciergeRoute
   '/dashboard/conference-events': typeof DashboardConferenceEventsRouteWithChildren
+  '/dashboard/data-import': typeof DashboardDataImportRoute
   '/dashboard/facilities': typeof DashboardFacilitiesRoute
   '/dashboard/finance': typeof DashboardFinanceRoute
   '/dashboard/frontdesk': typeof DashboardFrontdeskRoute
@@ -1877,6 +1886,7 @@ export interface FileRouteTypes {
     | '/dashboard/coffee-shop'
     | '/dashboard/concierge'
     | '/dashboard/conference-events'
+    | '/dashboard/data-import'
     | '/dashboard/facilities'
     | '/dashboard/finance'
     | '/dashboard/frontdesk'
@@ -2067,6 +2077,7 @@ export interface FileRouteTypes {
     | '/dashboard/branches'
     | '/dashboard/channels'
     | '/dashboard/concierge'
+    | '/dashboard/data-import'
     | '/dashboard/facilities'
     | '/dashboard/finance'
     | '/dashboard/frontdesk'
@@ -2257,6 +2268,7 @@ export interface FileRouteTypes {
     | '/dashboard/coffee-shop'
     | '/dashboard/concierge'
     | '/dashboard/conference-events'
+    | '/dashboard/data-import'
     | '/dashboard/facilities'
     | '/dashboard/finance'
     | '/dashboard/frontdesk'
@@ -2723,6 +2735,13 @@ declare module '@tanstack/react-router' {
       path: '/facilities'
       fullPath: '/dashboard/facilities'
       preLoaderRoute: typeof DashboardFacilitiesRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/data-import': {
+      id: '/dashboard/data-import'
+      path: '/data-import'
+      fullPath: '/dashboard/data-import'
+      preLoaderRoute: typeof DashboardDataImportRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/conference-events': {
@@ -4208,6 +4227,7 @@ interface DashboardRouteChildren {
   DashboardCoffeeShopRoute: typeof DashboardCoffeeShopRouteWithChildren
   DashboardConciergeRoute: typeof DashboardConciergeRoute
   DashboardConferenceEventsRoute: typeof DashboardConferenceEventsRouteWithChildren
+  DashboardDataImportRoute: typeof DashboardDataImportRoute
   DashboardFacilitiesRoute: typeof DashboardFacilitiesRoute
   DashboardFinanceRoute: typeof DashboardFinanceRoute
   DashboardFrontdeskRoute: typeof DashboardFrontdeskRoute
@@ -4255,6 +4275,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardCoffeeShopRoute: DashboardCoffeeShopRouteWithChildren,
   DashboardConciergeRoute: DashboardConciergeRoute,
   DashboardConferenceEventsRoute: DashboardConferenceEventsRouteWithChildren,
+  DashboardDataImportRoute: DashboardDataImportRoute,
   DashboardFacilitiesRoute: DashboardFacilitiesRoute,
   DashboardFinanceRoute: DashboardFinanceRoute,
   DashboardFrontdeskRoute: DashboardFrontdeskRoute,

@@ -163,6 +163,9 @@ model Tenant {
   departments                      Department[]
   positions                        Position[]
   positionAssignments              PositionAssignment[]
+  // Import-I (Excel import validation/preview) — see ImportJob below.
+  importJobs                       ImportJob[]
+  importIssues                     ImportIssue[]
 
   @@map("tenants")
 }
@@ -1085,6 +1088,9 @@ model Property {
   departments                      Department[]
   positions                        Position[]
   positionAssignments              PositionAssignment[]
+  // Import-I — preview jobs bound to this property (cascade-deleted with
+  // it; they are import metadata, not operational history).
+  importJobs                       ImportJob[]
 
   @@index([tenantId])
   @@map("properties")
@@ -5956,4 +5962,108 @@ model SubscriptionEvent {
 
   @@index([tenantId])
   @@map("subscription_events")
+}
+
+// ---------------------------------------------------------------------------
+// Import-I (Excel bulk import — validation & preview only, 2026-10-09).
+//
+// Import METADATA, not operational hospitality data: nothing here creates
+// a RoomType/Room/Staff/etc. An ImportJob is the durable record of one
+// uploaded workbook's validation run — who uploaded it, against which
+// tenant/property/business-unit scope (taken from the authenticated
+// request, never from the file), which template/version, the outcome
+// counts, and (previewPayload) the normalized, validated row values that a
+// future, separately-approved Import-II confirmation step needs in order
+// to RE-validate against current data and execute. The raw uploaded file
+// is never stored. previewPayload is purged (set to NULL, status EXPIRED)
+// lazily once expiresAt passes — no background sweeper.
+//
+// Tenant isolation is a database guarantee: both tables carry tenantId
+// with FORCE ROW LEVEL SECURITY (see this package's migration), same
+// tenant_isolation policy as every table since Phase 1.1. Property scope
+// is application-layer (assertPropertyContextMatch), as everywhere else.
+//
+// Deliberately NOT included yet: ImportRowResult (the per-row execution
+// ledger) — nothing executes in Import-I, so it has no consumer. Import-II
+// adds it, plus READY_FOR_CONFIRMATION/IMPORTING/COMPLETED statuses, via
+// its own additive migration (ALTER TYPE ... ADD VALUE).
+// ---------------------------------------------------------------------------
+enum ImportJobStatus {
+  // Validation ran to completion; previewPayload holds the row preview
+  // (which may still contain invalid rows — see the counts).
+  VALIDATED
+  // The file was rejected before a row preview could be built (wrong
+  // template, formula, damaged/unsafe file). Issues explain why.
+  FAILED
+  // A VALIDATED preview past expiresAt; previewPayload has been purged.
+  EXPIRED
+}
+
+enum ImportIssueSeverity {
+  ERROR
+  WARNING
+}
+
+model ImportJob {
+  id                String          @id @default(cuid())
+  tenantId          String
+  // Null only for organization-wide workbooks (none are available in
+  // Import-I); every Accommodation job is bound to exactly one property.
+  propertyId        String?
+  // BusinessUnitInstallation.businessUnitId the workbook required at
+  // upload time (e.g. "accommodation"), or null for platform master data.
+  businessUnitId    String?
+  workbookType      String
+  templateVersion   String
+  // Plain id, deliberately no FK to users: this is an audit fact about
+  // who ran the validation and must not block (or be cascaded by) any
+  // existing user-lifecycle operation.
+  initiatedByUserId String
+  status            ImportJobStatus
+  // Sanitized display name only (path stripped, length-capped).
+  fileName          String
+  fileSizeBytes     Int
+  // SHA-256 of the uploaded bytes — advisory "you already uploaded this
+  // exact file" signal only, never an idempotency key (approval spec §7).
+  fileHash          String
+  totalRows         Int             @default(0)
+  createRows        Int             @default(0)
+  duplicateRows     Int             @default(0)
+  errorRows         Int             @default(0)
+  errorCount        Int             @default(0)
+  warningCount      Int             @default(0)
+  previewPayload    Json?
+  expiresAt         DateTime
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  tenant   Tenant        @relation(fields: [tenantId], references: [id])
+  property Property?     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  issues   ImportIssue[]
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, propertyId, createdAt])
+  @@map("import_jobs")
+}
+
+model ImportIssue {
+  id          String              @id @default(cuid())
+  tenantId    String
+  importJobId String
+  // Null sheet/row = a file-level issue (e.g. "formula not allowed").
+  sheetName   String?
+  rowNumber   Int?
+  columnName  String?
+  cellRef     String?
+  severity    ImportIssueSeverity
+  code        String
+  message     String
+  createdAt   DateTime            @default(now())
+
+  tenant Tenant    @relation(fields: [tenantId], references: [id])
+  job    ImportJob @relation(fields: [importJobId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([importJobId, sheetName, rowNumber])
+  @@map("import_issues")
 }

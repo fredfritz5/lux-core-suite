@@ -15,6 +15,7 @@ import {
   CreditCard,
   DoorOpen,
   Dumbbell,
+  FileSpreadsheet,
   Gauge,
   IdCard,
   Inbox,
@@ -238,6 +239,18 @@ const NAV: NavEntry[] = [
   { label: "Automation", to: "/dashboard/automation", icon: <Zap className="h-4 w-4" />, section: "Management", roles: ["OWNER", "GM"], resource: "automation" },
   { label: "Settings", to: "/dashboard/settings", icon: <Settings className="h-4 w-4" />, section: "Management", roles: ["OWNER", "GM"], resource: "settings" },
   { label: "Staff Permissions", to: "/dashboard/permissions", icon: <ShieldAlert className="h-4 w-4" />, section: "Management", roles: ["OWNER"] },
+  // Import-I — Excel template download + upload validation/preview (no
+  // records are created). Visibility follows the destination permission of
+  // the only workbook available today (Accommodation -> "properties"); the
+  // page itself asks the server which workbooks this user can actually use.
+  {
+    label: "Data Import",
+    to: "/dashboard/data-import",
+    icon: <FileSpreadsheet className="h-4 w-4" />,
+    section: "Management",
+    roles: ["OWNER", "GM"],
+    resource: "properties",
+  },
 ];
 
 // A Business-Unit-contributed item's parent — lets OpsShell collapse an
