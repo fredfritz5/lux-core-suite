@@ -1,0 +1,16 @@
+{
+  "$comment": "STAGED, NOT ACTIVE. To activate, merge the 'hooks' key below into the Claude Code project settings at <project root>/.claude/settings.json (project root = the 'Razzo Risiti Hospitality - EPIC1' folder that holds CLAUDE.md). Requires the user's own approval, since it changes Claude Code configuration. Verify afterwards with: npm run db:hook:selftest (logic) and by asking Claude to run 'npx prisma migrate reset --force' (must be blocked).",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/web/backend/scripts/db-safety/claude-db-guard-hook.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}

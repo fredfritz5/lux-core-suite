@@ -1,0 +1,50 @@
+{
+  "$comment": "Hospitality Core database safety registry (added after the 2026-10-11 shadow-database incident). Read by scripts/db-safety/lib/core.ts. Classification is read from each database's own hc_safety.database_identity row (written once by docker/init-hc at cluster creation, superuser-owned); this file only states what each configured target is EXPECTED to be. Any mismatch, missing marker, or unreachable target is refused (fail closed).",
+  "targets": {
+    "dev": {
+      "urlEnv": "DIRECT_DATABASE_URL",
+      "appUrlEnv": "DATABASE_URL",
+      "expectedEnvironment": "development",
+      "expectedDatabase": "hospitality_core_dev",
+      "container": "hc-dev-postgres"
+    },
+    "shadow": {
+      "urlEnv": "SHADOW_DATABASE_URL",
+      "expectedEnvironment": "disposable-shadow",
+      "expectedDatabase": "hospitality_core_shadow",
+      "container": "hc-shadow-postgres"
+    },
+    "test": {
+      "urlEnv": "TEST_DIRECT_DATABASE_URL",
+      "appUrlEnv": "TEST_DATABASE_URL",
+      "expectedEnvironment": "disposable-test",
+      "expectedDatabase": "hospitality_core_test",
+      "container": "hc-test-postgres"
+    }
+  },
+  "protectedDatabaseNames": [
+    "hospitality_core",
+    "hospitality_core_dev",
+    "postgres",
+    "template0",
+    "template1"
+  ],
+  "protectedDatabaseNotes": {
+    "hospitality_core": "2026-10-11 incident-state database (container razzo-hospitality-core-postgres-1, volume backend_postgres_data, port 5435). Preserved as evidence/fallback. Has no hc_safety marker, so every wrapper command refuses it.",
+    "hospitality_core_dev": "Current development database (container hc-dev-postgres, volume hospitality_core_dev_pgdata, port 5437)."
+  },
+  "environmentClasses": {
+    "development": { "destructive": false, "migrateDeploy": true, "snapshotBeforeDeploy": true },
+    "disposable-shadow": { "destructive": true, "migrateDeploy": false, "snapshotBeforeDeploy": false },
+    "disposable-test": { "destructive": true, "migrateDeploy": true, "snapshotBeforeDeploy": false },
+    "disposable-restore-check": { "destructive": true, "migrateDeploy": false, "snapshotBeforeDeploy": false }
+  },
+  "containerSuperuser": "postgres",
+  "snapshotDir": ".db-snapshots",
+  "snapshotRetention": {
+    "$comment": "Applied by `npm run db:snapshot:prune` (dry run unless --apply). A snapshot is KEPT if ANY rule keeps it.",
+    "keepLabelPrefix": "keep-",
+    "keepAllYoungerThanDays": 14,
+    "keepNewestPerDatabase": 10
+  }
+}

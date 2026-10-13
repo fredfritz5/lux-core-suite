@@ -7,7 +7,19 @@
         "dev": "tsx watch src/server.ts",
         "build": "tsc",
         "start": "node dist/server.js",
-        "test": "vitest run"
+        "test": "vitest run",
+        "db:identify": "tsx scripts/db-safety/db-safe.ts identify",
+        "db:migrate:status": "tsx scripts/db-safety/db-safe.ts migrate:status",
+        "db:migrate:deploy": "tsx scripts/db-safety/db-safe.ts migrate:deploy",
+        "db:migrate:diff": "tsx scripts/db-safety/db-safe.ts migrate:diff",
+        "db:reset:disposable": "tsx scripts/db-safety/db-safe.ts reset:disposable",
+        "db:test:prepare": "tsx scripts/db-safety/db-safe.ts test:prepare",
+        "db:snapshot": "tsx scripts/db-safety/db-safe.ts snapshot",
+        "db:snapshot:list": "tsx scripts/db-safety/db-safe.ts snapshot:list",
+        "db:snapshot:prune": "tsx scripts/db-safety/db-safe.ts snapshot:prune",
+        "db:restore:verify": "tsx scripts/db-safety/db-safe.ts restore:verify",
+        "db:safety:selftest": "tsx scripts/db-safety/selftest.ts",
+        "db:hook:selftest": "node scripts/db-safety/hook-selftest.mjs"
     },
     "dependencies": {
         "@anthropic-ai/sdk": "^0.112.1",

@@ -1,32 +1,107 @@
+# Hospitality Core — local databases (rebuilt 2026-10-13 after the 2026-10-11
+# shadow-database incident; see ../HOSPITALITY_CORE_DATABASE_RECOVERY_AND_SAFETY_REPORT.md).
+#
+# Three SEPARATE Postgres clusters, so that credentials for a disposable
+# database cannot even authenticate against the development database:
+#
+#   postgres         hc-dev-postgres     :5437  hospitality_core_dev     development (persistent volume)
+#   postgres-shadow  hc-shadow-postgres  :5438  hospitality_core_shadow  disposable-shadow (tmpfs, wiped on restart)
+#   postgres-test    hc-test-postgres    :5439  hospitality_core_test    disposable-test   (tmpfs, wiped on restart)
+#
+# All credentials come from backend/.env (Compose reads it automatically);
+# nothing secret is written in this file. Each cluster is bootstrapped by
+# docker/init-hc/001-hc-roles-and-database.sh (roles, ownership, identity
+# marker, and — on development only — the destructive-DDL guard).
+#
+# The incident-state database is NOT managed by this file any more. It is
+# still running, untouched, as container razzo-hospitality-core-postgres-1
+# (project "razzo-hospitality-core", port 5435, volume backend_postgres_data)
+# and is preserved as evidence/fallback. Do not attach it to this project.
+#
+# Redis: the existing container backend-redis-1 (project "backend") already
+# serves :6379 and is left as-is. The redis service below is only started
+# with `docker compose --profile redis up -d` if that container is retired.
+#
+# Ports are bound to IPv4 loopback only (not the LAN). Use 127.0.0.1 — not
+# "localhost" — in every URL: on this Windows host Prisma's engine resolves
+# localhost to ::1 first and each new pooled connection then stalls long
+# enough to exceed Prisma's 2s transaction maxWait (P2028), which broke the
+# WP-4 concurrency test until the URLs were switched (2026-10-13).
+#
+# Usage (from web/backend):
+#   docker compose up -d postgres postgres-shadow postgres-test
+#   npm run db:identify
+#   npm run db:test:prepare     # after any restart of postgres-test (tmpfs)
+
+name: hospitality-core-dev
+
+x-hc-postgres: &hc-postgres
+  image: postgres:16
+  restart: unless-stopped
+  volumes:
+    - ./docker/init-hc:/docker-entrypoint-initdb.d:ro
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U postgres"]
+    interval: 5s
+    timeout: 3s
+    retries: 20
+
 services:
   postgres:
-    image: postgres:16
-    restart: unless-stopped
+    <<: *hc-postgres
+    container_name: hc-dev-postgres
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: hospitality_core
+      POSTGRES_PASSWORD: ${HC_DEV_POSTGRES_PASSWORD:?set HC_DEV_POSTGRES_PASSWORD in backend/.env}
+      HC_DB_NAME: hospitality_core_dev
+      HC_ENVIRONMENT: development
+      HC_MIGRATOR_ROLE: hc_migrator
+      HC_MIGRATOR_PASSWORD: ${HC_DEV_MIGRATOR_PASSWORD:?set HC_DEV_MIGRATOR_PASSWORD in backend/.env}
+      HC_APP_USER_PASSWORD: ${HC_DEV_APP_USER_PASSWORD:?set HC_DEV_APP_USER_PASSWORD in backend/.env}
     ports:
-      - "5435:5432"
+      - "127.0.0.1:5437:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./docker/init-db:/docker-entrypoint-initdb.d
+      - ./docker/init-hc:/docker-entrypoint-initdb.d:ro
+      - hospitality_core_dev_pgdata:/var/lib/postgresql/data
+
+  postgres-shadow:
+    <<: *hc-postgres
+    container_name: hc-shadow-postgres
+    environment:
+      POSTGRES_PASSWORD: ${HC_SHADOW_POSTGRES_PASSWORD:?set HC_SHADOW_POSTGRES_PASSWORD in backend/.env}
+      HC_DB_NAME: hospitality_core_shadow
+      HC_ENVIRONMENT: disposable-shadow
+      HC_MIGRATOR_ROLE: hc_shadow
+      HC_MIGRATOR_PASSWORD: ${HC_SHADOW_MIGRATOR_PASSWORD:?set HC_SHADOW_MIGRATOR_PASSWORD in backend/.env}
+      HC_APP_USER_PASSWORD: ${HC_SHADOW_APP_USER_PASSWORD:?set HC_SHADOW_APP_USER_PASSWORD in backend/.env}
+    ports:
+      - "127.0.0.1:5438:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+
+  postgres-test:
+    <<: *hc-postgres
+    container_name: hc-test-postgres
+    environment:
+      POSTGRES_PASSWORD: ${HC_TEST_POSTGRES_PASSWORD:?set HC_TEST_POSTGRES_PASSWORD in backend/.env}
+      HC_DB_NAME: hospitality_core_test
+      HC_ENVIRONMENT: disposable-test
+      HC_MIGRATOR_ROLE: hc_test_migrator
+      HC_MIGRATOR_PASSWORD: ${HC_TEST_MIGRATOR_PASSWORD:?set HC_TEST_MIGRATOR_PASSWORD in backend/.env}
+      HC_APP_USER_PASSWORD: ${HC_TEST_APP_USER_PASSWORD:?set HC_TEST_APP_USER_PASSWORD in backend/.env}
+    ports:
+      - "127.0.0.1:5439:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
 
   redis:
     image: redis:7
     restart: unless-stopped
+    profiles: ["redis"]
     ports:
       - "6379:6379"
 
 volumes:
-  # Pinned to the exact pre-existing volume by name (not compose's default
-  # "<project>_postgres_data") — 2026-09-23: another, unrelated project on
-  # this machine whose compose file also lives in a folder literally named
-  # "backend" collided on Docker Compose's directory-derived default
-  # project name, silently replacing this project's own "backend-
-  # postgres-1" container with theirs (same name, different image/volume).
-  # The real data was never touched — it was just orphaned under its
-  # original volume name from before this file used an explicit -p flag.
-  postgres_data:
-    external: true
-    name: backend_postgres_data
+  # A NEW volume, deliberately distinct from backend_postgres_data (the
+  # preserved incident state) and razzo-hospitality-core_postgres_data.
+  hospitality_core_dev_pgdata:
+    name: hospitality_core_dev_pgdata

@@ -1,6 +1,10 @@
 node_modules/
 dist/
 .env
+# Local copies of .env taken before edits (contain secrets).
+.env.backup-*
+# Local pg_dump snapshots from `npm run db:snapshot` (contain real data).
+.db-snapshots/
 # Local-disk upload stopgap (see modules/media/uploadStorage.ts) — never
 # committed, and doesn't survive a Render redeploy either.
 uploads/
