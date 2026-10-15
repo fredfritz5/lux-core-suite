@@ -20,7 +20,7 @@ import { InvalidStatusTransitionError } from "./reservationStateMachine.js";
 import { RoomLockError } from "../../shared/redis/roomLock.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
-import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { requireAnyPermission, requirePermission } from "../permissions/permissionMiddleware.js";
 import { PropertyMismatchError, assertPropertyContextMatch, attachPropertyContext } from "../../shared/http/propertyContext.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { env } from "../../config/env.js";
@@ -111,10 +111,17 @@ router.post(
   }),
 );
 
+// WP-8A1 (PF-09a) — every read below used to check only "is logged in":
+// Kitchen, Laundry, Security and Housekeeping could list every
+// reservation at their branch, including guest phone/email and ID
+// number. Now gated by an explicit view key. Existing tenants' Front
+// Desk/GM (`reservations`) and Accounting/cashiers (`payments`) receive it
+// through LEGACY_IMPLIED_RESOURCES; nobody else does unless granted.
 router.get(
   "/reservations",
   requireAuth,
   attachPropertyContext,
+  requirePermission("accommodation.reservations.view"),
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
     const propertyId = req.propertyContext?.propertyId;
@@ -140,6 +147,7 @@ router.get(
   "/reservations/search",
   requireAuth,
   attachPropertyContext,
+  requirePermission("accommodation.reservations.view"),
   asyncHandler(async (req, res) => {
     const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
     if (!q) {
@@ -165,6 +173,36 @@ router.get(
       }),
     );
     res.json(reservations.map(sanitizeReservation));
+  }),
+);
+
+// WP-8A1 (D-A02) — the restricted operational view Housekeeping (and a
+// maintenance manager planning OOO repairs) actually needs: which room
+// has which stay, in what state, on which dates. Deliberately carries NO
+// guest data at all — no name, phone, email, ID type/number — and no
+// payments, so holding `housekeeping` never implies full reservation
+// access. Property-scoped exactly like the full list (a restricted user
+// is forced to their own branch by attachPropertyContext). Registered
+// before /reservations/:id so the literal path is never read as an id.
+router.get(
+  "/reservations/operational-summary",
+  requireAuth,
+  attachPropertyContext,
+  requireAnyPermission("accommodation.reservations.view", "housekeeping", "housekeeping_assign", "maintenance_manage"),
+  asyncHandler(async (req, res) => {
+    const tenantId = req.auth!.tenantId;
+    const propertyId = req.propertyContext?.propertyId;
+    const rows = await withTenant(tenantId, (tx) =>
+      tx.reservation.findMany({
+        where: {
+          ...(propertyId ? { propertyId } : {}),
+          status: { in: ["CONFIRMED", "CHECKING_IN", "CHECKED_IN"] },
+        },
+        select: { id: true, propertyId: true, roomId: true, status: true, checkIn: true, checkOut: true },
+        orderBy: { checkIn: "asc" },
+      }),
+    );
+    res.json(rows);
   }),
 );
 
@@ -208,6 +246,7 @@ router.get(
   "/reservations/:id",
   requireAuth,
   attachPropertyContext,
+  requirePermission("accommodation.reservations.view"),
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
     const reservation = await withTenant(tenantId, (tx) =>
@@ -361,16 +400,23 @@ router.post(
   }),
 );
 
+// WP-8A1 (PF-10c) — this route ran property context only implicitly (via
+// gateRouter) and neither the handler nor deactivateGuestPortal compared
+// the reservation's property to it, so a branch-restricted user could
+// switch off another branch's guest's portal login by reservation id.
+// attachPropertyContext is now explicit here (not left to the gate
+// wrapper) and the service enforces the object-level match.
 router.post(
   "/reservations/:id/deactivate-portal",
   requireAuth,
+  attachPropertyContext,
   requirePermission("reservations"),
   asyncHandler(async (req, res) => {
     try {
-      const result = await deactivateGuestPortal(req.auth!.tenantId, req.params.id);
+      const result = await deactivateGuestPortal(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
       res.json(result);
     } catch (error) {
-      if (error instanceof ReservationNotFoundError || isNotFoundError(error)) {
+      if (error instanceof ReservationNotFoundError || isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Reservation not found" });
         return;
       }

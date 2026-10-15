@@ -2,9 +2,9 @@ import { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { prisma } from "../../shared/db/prisma.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
-import { getRole } from "../roles/roleService.js";
-import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
+import { assertPropertyContextMatch, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 import { revokeAllSessionsForUser } from "../auth/authService.js";
+import { getEffectiveResourcesUncached, lockTenantAuthorization } from "../permissions/permissionService.js";
 
 // Phase D3.1 (Business Unit Operational Completeness Program) — Staff is
 // the real workforce entity; User is login access, now optional and
@@ -37,6 +37,44 @@ export class EmailAlreadyInUseError extends Error {
   constructor() {
     super("A user with this email already exists");
   }
+}
+
+// WP-8A1 (PF-04 / FI-02, decision D-P03 option b) — the grant ceiling.
+// All three are 403s at the route: the request is well-formed and the
+// target exists in the caller's scope, but the caller may not confer
+// this authority.
+export class RoleGrantExceedsAuthorityError extends Error {
+  constructor(public readonly missing: string[]) {
+    super("You can't grant a role that has access you don't have yourself.");
+  }
+}
+export class SelfGrantNotAllowedError extends Error {
+  constructor() {
+    super("You can't grant system access to your own staff record.");
+  }
+}
+export class GrantorAuthorityChangedError extends Error {
+  constructor() {
+    super("Your account's role has changed since you signed in. Sign in again and retry.");
+  }
+}
+export class StaffNotEligibleForAccessError extends Error {
+  constructor() {
+    super("A terminated staff member can't be given system access.");
+  }
+}
+
+// Who is asking — resolved server-side by the route from the session and
+// getUserBranchScope, never from the request body.
+export interface GrantActor {
+  userId: string;
+  role: string;
+  // true only for bypassesPermissionChecks roles (OWNER, AI_SERVICE) —
+  // getUserBranchScope's UNRESTRICTED.
+  unrestricted: boolean;
+  // The actor's own branch when restricted (never null for a restricted
+  // actor that got past attachPropertyContext).
+  ownPropertyId: string | null;
 }
 
 // Phase 1.1 Security Containment (2026-09-23) — C2's other half.
@@ -202,38 +240,123 @@ export async function updateStaffStatus(
 // tenantRoutes.ts's registerTenant already establishes for the Owner's
 // own User row — RLS or not, it's still part of the one atomic
 // transaction, so it still rolls back with everything else.
+//
+// WP-8A1 (PF-04, decision D-P03 option b) — the grant ceiling. Before
+// this, the only rule was "not a bypass role": any holder of the broad
+// `staff` permission could create a Staff row and mint a login with ANY
+// other role (GM, or any custom role) using an email and password they
+// chose — i.e. give themselves a second, stronger account. Now, inside
+// the same single WP-4 transaction and under the tenant authorization
+// lock (lockTenantAuthorization — serialized against concurrent
+// permission-grid edits):
+//   1. The target role is re-read from the database (never the 30 s role
+//      cache) by its exact key; a bypass role (OWNER, AI_SERVICE) is
+//      never grantable by anyone, Owner included.
+//   2. The actor's role is re-read from users and must still equal the
+//      session's role claim — a stale session is refused, not trusted.
+//   3. Unless the actor is a bypass role (the Owner's legitimate,
+//      controlled administrative path), the target role's EFFECTIVE
+//      permission set must be a subset of the actor's EFFECTIVE set, both
+//      computed uncached from RolePermission inside this transaction. A
+//      custom role is judged by exactly the same rule — there is no
+//      role-name shortcut to exploit. Equal authority is allowed (a GM can
+//      provision another GM); strictly greater is not.
+//   4. The actor may not provision their own Staff record.
+//   5. A restricted actor may only provision staff whose effective branch
+//      is the actor's own branch (a Staff row with no branch counts only
+//      when the tenant has exactly one property — the same single-candidate
+//      rule getUserBranchScope uses). Mismatch is a 404, hiding existence.
+//   6. A TERMINATED staff member can't receive a login.
+// The user row stores the role key exactly as it exists in the database
+// (role.key), never the raw request string.
+//
+// The current authorization model has one role per user and one branch
+// per staff member; this ceiling is expressed only in those terms and
+// does not pretend multi-role or multi-property scope exists (WP-8C).
 export async function grantSystemAccess(
   tenantId: string,
   staffId: string,
   input: { email: string; password: string; role: string },
-  contextPropertyId?: string,
+  contextPropertyId: string | undefined,
+  actor: GrantActor,
 ) {
-  const role = await getRole(tenantId, input.role);
-  if (!role) throw new RoleNotFoundError(input.role);
-  // Can't provision a new Owner or the AI_SERVICE machine account via
-  // staff access grants — matches the original staff-creation route's
-  // same exclusion.
-  if (role.bypassesPermissionChecks) throw new RoleNotAssignableError(role.name);
-
   const passwordHash = await bcrypt.hash(input.password, 10);
 
   return prisma.$transaction(async (tx) => {
+    await withTenant(tenantId, (scoped) => lockTenantAuthorization(scoped, tenantId), tx);
+
+    const role = await withTenant(
+      tenantId,
+      (scoped) =>
+        scoped.role.findUnique({
+          where: { tenantId_key: { tenantId, key: input.role } },
+          select: { key: true, name: true, bypassesPermissionChecks: true },
+        }),
+      tx,
+    );
+    if (!role) throw new RoleNotFoundError(input.role);
+    // Can't provision a new Owner or the AI_SERVICE machine account via
+    // staff access grants — matches the original staff-creation route's
+    // same exclusion. Applies to every actor, Owner included.
+    if (role.bypassesPermissionChecks) throw new RoleNotAssignableError(role.name);
+
+    const actorUser = await tx.user.findUnique({ where: { id: actor.userId }, select: { tenantId: true, role: true } });
+    if (!actorUser || actorUser.tenantId !== tenantId || actorUser.role !== actor.role) {
+      throw new GrantorAuthorityChangedError();
+    }
+    const actorRole = await withTenant(
+      tenantId,
+      (scoped) => scoped.role.findUnique({ where: { tenantId_key: { tenantId, key: actorUser.role } }, select: { bypassesPermissionChecks: true } }),
+      tx,
+    );
+    const actorBypasses = actorRole?.bypassesPermissionChecks === true;
+
+    if (!actorBypasses) {
+      const [actorEffective, targetEffective] = await withTenant(
+        tenantId,
+        (scoped) =>
+          Promise.all([
+            getEffectiveResourcesUncached(scoped, tenantId, actorUser.role),
+            getEffectiveResourcesUncached(scoped, tenantId, role.key),
+          ]),
+        tx,
+      );
+      const missing = [...targetEffective].filter((resource) => !actorEffective.has(resource)).sort();
+      if (missing.length > 0) throw new RoleGrantExceedsAuthorityError(missing);
+    }
+
     const staff = await withTenant(
       tenantId,
       (scoped) =>
         scoped.staff.findUniqueOrThrow({
           where: { id: staffId },
-          select: { id: true, userId: true, fullName: true, primaryPropertyId: true },
+          select: { id: true, userId: true, fullName: true, primaryPropertyId: true, employmentStatus: true },
         }),
       tx,
     );
     assertPropertyContextMatch(staff.primaryPropertyId, contextPropertyId);
+    if (!actor.unrestricted) {
+      let targetBranch = staff.primaryPropertyId;
+      if (!targetBranch) {
+        const properties = await withTenant(tenantId, (scoped) => scoped.property.findMany({ select: { id: true } }), tx);
+        targetBranch = properties.length === 1 ? properties[0].id : null;
+      }
+      if (!actor.ownPropertyId || targetBranch !== actor.ownPropertyId) throw new PropertyMismatchError();
+    }
+
+    const actorStaff = await withTenant(
+      tenantId,
+      (scoped) => scoped.staff.findFirst({ where: { userId: actor.userId }, select: { id: true } }),
+      tx,
+    );
+    if (actorStaff?.id === staff.id) throw new SelfGrantNotAllowedError();
     if (staff.userId) throw new StaffAlreadyHasAccountError();
+    if (staff.employmentStatus === "TERMINATED") throw new StaffNotEligibleForAccessError();
 
     let user;
     try {
       user = await tx.user.create({
-        data: { tenantId, email: input.email, passwordHash, role: input.role, fullName: staff.fullName },
+        data: { tenantId, email: input.email, passwordHash, role: role.key, fullName: staff.fullName },
         select: { id: true, email: true, role: true },
       });
     } catch (error) {

@@ -1,7 +1,7 @@
 import { redis } from "../../shared/redis/redis.js";
 import { DOMAIN_EVENTS_STREAM } from "../../shared/events/dispatcher.js";
 import { listActiveRulesForEvent, renderTemplate } from "./automationRuleService.js";
-import { notifyStaff } from "../notifications/notificationService.js";
+import { notifyStaff, resolveEventPropertyId } from "../notifications/notificationService.js";
 
 // A separate consumer group from notifications'/housekeeping's — Redis
 // Streams consumer groups each get their own independent copy of every
@@ -28,11 +28,16 @@ async function ensureConsumerGroup(): Promise<void> {
 
 async function handleEvent(type: string, tenantId: string, payload: Record<string, unknown>): Promise<void> {
   const rules = await listActiveRulesForEvent(tenantId, type);
+  // WP-8A1 (PF-13) — automation notifications are tagged with the
+  // property their triggering event is about (null when unresolvable), so
+  // the staff feed can scope them like every other staff notification.
+  const propertyId = rules.length > 0 ? await resolveEventPropertyId(tenantId, payload) : null;
   for (const rule of rules) {
     await notifyStaff(tenantId, {
       type: `automation.${rule.id}`,
       title: renderTemplate(rule.notificationTitle, payload),
       body: renderTemplate(rule.notificationBody, payload),
+      propertyId,
     });
   }
 }

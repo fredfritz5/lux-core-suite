@@ -158,6 +158,13 @@ export const RESOURCES = [
   "transportation.locations.manage",
   "transportation.bookings.view",
   "transportation.bookings.manage",
+  // WP-8A1 (backend authorization hardening) — kept in sync with the
+  // backend catalog so the Owner's permission grid can grant them.
+  "accommodation.reservations.view",
+  "accommodation.payments.refund",
+  "guests.view",
+  "guests.manage",
+  "payments.refund",
 ] as const;
 
 export type Resource = (typeof RESOURCES)[number];
@@ -225,7 +232,18 @@ function splitCamelCase(segment: string): string {
     .replace(/^./, (c) => c.toUpperCase());
 }
 
+// WP-8A1 — explicit labels: two-segment keys (guests.view) don't fit the
+// "<unit>.<area>.<tier>" auto-label pattern below.
+const WP8A1_RESOURCE_LABELS: Record<string, string> = {
+  "accommodation.reservations.view": "Reservations: view guest bookings",
+  "accommodation.payments.refund": "Accommodation: execute refunds",
+  "guests.view": "Guests: view profiles",
+  "guests.manage": "Guests: create & edit profiles",
+  "payments.refund": "Payments: execute refunds (all business units)",
+};
+
 function labelForResource(resource: string): string {
+  if (WP8A1_RESOURCE_LABELS[resource]) return WP8A1_RESOURCE_LABELS[resource];
   if (!resource.includes(".")) return FLAT_RESOURCE_LABELS[resource] ?? resource;
   const [unit, area, tier] = resource.split(".");
   const unitName = BUSINESS_UNIT_DISPLAY_NAMES[unit] ?? splitCamelCase(unit);

@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { listRooms } from "@/lib/api/tenants";
 import { listStaff } from "@/lib/api/staff";
 import { listStaffActivity } from "@/lib/api/staff-activity";
-import { listReservations } from "@/lib/api/reservations";
+import { listReservationOperationalSummary, type ReservationOperationalSummary } from "@/lib/api/reservations";
 import {
   assignRoom,
   failInspection,
@@ -25,7 +25,7 @@ import {
 } from "@/lib/api/housekeeping";
 import { generateHousekeepingPriority } from "@/lib/api/ai";
 import { useNavForRole } from "@/lib/role-nav";
-import type { Reservation, Room, RoomStatus } from "@/lib/api/types";
+import type { Room, RoomStatus } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/housekeeping")({
   head: () => ({ meta: [{ title: "Housekeeping | Razzo Stay" }, { name: "robots", content: "noindex" }] }),
@@ -35,7 +35,7 @@ export const Route = createFileRoute("/dashboard/housekeeping")({
 // Priority is driven by what the system already knows — whether a real
 // CONFIRMED reservation is checking into this exact room today — not a
 // fabricated urgency score.
-function roomUrgency(roomId: string, reservations: Reservation[]): "high" | "medium" | "low" {
+function roomUrgency(roomId: string, reservations: ReservationOperationalSummary[]): "high" | "medium" | "low" {
   const upcoming = reservations.filter((r) => r.roomId === roomId && r.status === "CONFIRMED");
   const today = new Date().toDateString();
   if (upcoming.some((r) => new Date(r.checkIn).toDateString() === today)) return "high";
@@ -85,8 +85,10 @@ function HousekeepingPage() {
     enabled: isReady,
   });
   const reservations = useQuery({
-    queryKey: ["reservations", filterPropertyId],
-    queryFn: () => listReservations(filterPropertyId),
+    // WP-8A1 — guest-free operational summary; the full reservation list
+    // (guest phone/email/ID) is no longer readable by HOUSEKEEPING.
+    queryKey: ["reservations", "operational-summary", filterPropertyId],
+    queryFn: () => listReservationOperationalSummary(filterPropertyId),
     enabled: isReady,
   });
   // Phase 2 (staff-linking pattern extension, 2026-08-31) — Room

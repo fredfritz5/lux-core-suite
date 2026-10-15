@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { withTenant } from "../../shared/db/tenantContext.js";
+import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { sendEmail } from "../../shared/email/email.js";
 import { generateTemporaryPassword } from "../../shared/security/tempPassword.js";
 import { renderTemporaryPasswordEmail } from "./temporaryPasswordEmailTemplate.js";
@@ -120,10 +121,15 @@ export async function activateGuestPortal(tenantId: string, reservationId: strin
 // not "do they have it right now"; that distinction is exactly what lets
 // the reservations page tell "Activate" (never activated) apart from
 // "Reactivate" (deactivated, needs a fresh temporary password).
-export async function deactivateGuestPortal(tenantId: string, reservationId: string) {
+//
+// WP-8A1 (PF-10c) — contextPropertyId is the caller's resolved property
+// context; a mismatch throws PropertyMismatchError before any write, so a
+// branch-restricted user can't revoke another branch's guest login.
+export async function deactivateGuestPortal(tenantId: string, reservationId: string, contextPropertyId: string | undefined) {
   return withTenant(tenantId, async (tx) => {
     const reservation = await tx.reservation.findUnique({ where: { id: reservationId } });
     if (!reservation) throw new ReservationNotFoundError();
+    assertPropertyContextMatch(reservation.propertyId, contextPropertyId);
     await tx.guest.update({
       where: { id: reservation.guestId },
       data: { passwordHash: null, passwordIsTemporary: false },

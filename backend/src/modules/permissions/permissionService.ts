@@ -1,7 +1,33 @@
 import type { Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
-import { RESOURCES, DEFAULT_ROLE_RESOURCES, type Resource } from "./permissionCatalog.js";
+import { RESOURCES, DEFAULT_ROLE_RESOURCES, expandEffectiveResources, type Resource } from "./permissionCatalog.js";
 import { getRole } from "../roles/roleService.js";
+
+// WP-8A1 — serializes every change to "who holds what authority" within
+// one tenant: setRoleResources (the Owner's permission grid) and
+// grantSystemAccess (login provisioning, with its grant ceiling) both take
+// this transaction-scoped Postgres advisory lock first. Without it, a
+// grant-ceiling check could read the target role's grants, an Owner's
+// concurrent grid edit could then widen that role (or narrow the
+// grantor's), and the provisioning would commit against a decision made
+// on data that was no longer true. pg_advisory_xact_lock releases
+// automatically at COMMIT/ROLLBACK, so there is nothing to clean up and
+// no way to leak a held lock. No schema change: advisory locks are
+// keyed by an integer, not a table.
+export async function lockTenantAuthorization(tx: Prisma.TransactionClient, tenantId: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`hc:authz:${tenantId}`}, 0))`;
+}
+
+// WP-8A1 — the grant ceiling must never trust the 30 s in-process cache
+// (an attacker who could predict a stale entry could otherwise be judged
+// against grants that were already revoked). Reads RolePermission rows
+// directly through the caller's own transaction and applies the same
+// legacy implications hasPermission does, so "effective" means the same
+// thing at both the route gate and the ceiling.
+export async function getEffectiveResourcesUncached(tx: Prisma.TransactionClient, tenantId: string, role: string): Promise<Set<string>> {
+  const rows = await tx.rolePermission.findMany({ where: { tenantId, role }, select: { resource: true } });
+  return expandEffectiveResources(rows.map((r) => r.resource));
+}
 
 type UserRole = string;
 
@@ -33,7 +59,10 @@ async function getGrantedResources(tenantId: string, role: UserRole): Promise<Se
   const rows = await withTenant(tenantId, (tx) =>
     tx.rolePermission.findMany({ where: { tenantId, role }, select: { resource: true } }),
   );
-  const grants = new Set(rows.map((r) => r.resource));
+  // WP-8A1 — cached as the EFFECTIVE set (explicit grants plus the legacy
+  // implications in permissionCatalog.ts), so every caller below sees the
+  // same answer the grant ceiling computes uncached.
+  const grants = expandEffectiveResources(rows.map((r) => r.resource));
   cache.set(key, { grants, expiresAt: Date.now() + CACHE_TTL_MS });
   return grants;
 }
@@ -81,6 +110,9 @@ export async function getPermissionGrid(tenantId: string) {
 // toggling individual rows one request at a time.
 export async function setRoleResources(tenantId: string, role: UserRole, resources: Resource[]): Promise<void> {
   await withTenant(tenantId, async (tx) => {
+    // WP-8A1 — same lock grantSystemAccess's ceiling check holds; see
+    // lockTenantAuthorization above.
+    await lockTenantAuthorization(tx, tenantId);
     await tx.rolePermission.deleteMany({ where: { tenantId, role } });
     if (resources.length > 0) {
       await tx.rolePermission.createMany({

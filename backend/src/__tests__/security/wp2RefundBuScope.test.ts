@@ -26,6 +26,11 @@ describe("WP-2 — refund Business-Unit scope enforcement", () => {
     await grantRole("TEST_BROAD_PAYMENTS", ["payments"]);
     await grantRole("TEST_UNRELATED_ONLY", ["spa.dashboard.view"]);
     await grantRole("TEST_NOTHING", []);
+    // WP-8A1 — the explicit cross-BU refund authority, the legacy
+    // finance combination that implies it, and the new Accommodation key.
+    await grantRole("TEST_PAYMENTS_REFUND", ["payments.refund"]);
+    await grantRole("TEST_PAYMENTS_AND_ACCOUNTING", ["payments", "accounting"]);
+    await grantRole("TEST_ACCOMMODATION_REFUND", ["accommodation.payments.refund"]);
   });
 
   afterAll(async () => {
@@ -47,15 +52,35 @@ describe("WP-2 — refund Business-Unit scope enforcement", () => {
     { role: "TEST_RESTAURANT_AND_BAR", businessUnitId: "restaurant", expected: "allow", label: "Case 5 — dual-permission holder, Restaurant payment" },
     { role: "TEST_RESTAURANT_AND_BAR", businessUnitId: "bar", expected: "allow", label: "Case 5 — dual-permission holder, Bar payment" },
     { role: "TEST_RESTAURANT_AND_BAR", businessUnitId: "coffee_shop", expected: "deny", label: "dual-permission holder does not gain a third BU" },
-    { role: "TEST_BROAD_PAYMENTS", businessUnitId: "restaurant", expected: "allow", label: "broad payments permission covers Restaurant" },
-    { role: "TEST_BROAD_PAYMENTS", businessUnitId: "spa", expected: "allow", label: "broad payments permission covers Spa (no BU-specific key needed)" },
-    { role: "TEST_BROAD_PAYMENTS", businessUnitId: "accommodation", expected: "allow", label: "broad payments permission covers Accommodation" },
-    { role: "TEST_BROAD_PAYMENTS", businessUnitId: "gym", expected: "allow", label: "broad payments permission covers Gym" },
+    // WP-8A1 (PF-11) — CHANGED CONTRACT. Before WP-8A1 these five rows
+    // asserted ALLOW: the broad `payments` resource (FRONT_DESK's default
+    // grant for receiving payments) was a universal, every-BU, full-amount
+    // refund authority. That is exactly the vulnerability WP-8A1 was
+    // ordered to close (brief §8: "Front Desk cannot refund merely because
+    // it has `payments`"), so they now assert DENY. Refund authority comes
+    // only from `payments.refund`, a BU's own refund key, or a bypass role.
+    { role: "TEST_BROAD_PAYMENTS", businessUnitId: "restaurant", expected: "deny", label: "WP-8A1 — broad payments alone no longer refunds Restaurant" },
+    { role: "TEST_BROAD_PAYMENTS", businessUnitId: "spa", expected: "deny", label: "WP-8A1 — broad payments alone no longer refunds Spa" },
+    { role: "TEST_BROAD_PAYMENTS", businessUnitId: "accommodation", expected: "deny", label: "WP-8A1 — broad payments alone no longer refunds Accommodation" },
+    { role: "TEST_BROAD_PAYMENTS", businessUnitId: "gym", expected: "deny", label: "WP-8A1 — broad payments alone no longer refunds Gym" },
     { role: "TEST_NOTHING", businessUnitId: "restaurant", expected: "deny", label: "Case 6 — no refund permission at all" },
     { role: "TEST_UNRELATED_ONLY", businessUnitId: "spa", expected: "deny", label: "Case 7 — unrelated permission does not grant refund even within the same BU" },
     { role: "TEST_UNRELATED_ONLY", businessUnitId: "restaurant", expected: "deny", label: "Case 7 — unrelated permission grants nothing elsewhere either" },
     { role: "TEST_NOTHING", businessUnitId: "not-a-real-bu", expected: "deny", label: "Case 13 — an unmapped/unrecognized businessUnitId fails closed, not wildcard" },
-    { role: "TEST_BROAD_PAYMENTS", businessUnitId: "not-a-real-bu", expected: "allow", label: "broad payments permission still covers an unrecognized BU (it's the fail-closed default, not a special deny)" },
+    { role: "TEST_BROAD_PAYMENTS", businessUnitId: "not-a-real-bu", expected: "deny", label: "WP-8A1 — broad payments alone no longer covers an unrecognized BU either" },
+    // WP-8A1 — the explicit cross-BU refund authority covers every BU,
+    // including one with no BU-specific key and an unrecognized one.
+    { role: "TEST_PAYMENTS_REFUND", businessUnitId: "restaurant", expected: "allow", label: "WP-8A1 — payments.refund covers Restaurant" },
+    { role: "TEST_PAYMENTS_REFUND", businessUnitId: "accommodation", expected: "allow", label: "WP-8A1 — payments.refund covers Accommodation" },
+    { role: "TEST_PAYMENTS_REFUND", businessUnitId: "spa", expected: "allow", label: "WP-8A1 — payments.refund covers Spa (no BU-specific key exists)" },
+    { role: "TEST_PAYMENTS_REFUND", businessUnitId: "not-a-real-bu", expected: "allow", label: "WP-8A1 — payments.refund covers an unrecognized BU" },
+    // WP-8A1 — existing tenants: `payments` + `accounting` (GM/ACCOUNTING's
+    // legacy combination) implies payments.refund; `payments` alone does not.
+    { role: "TEST_PAYMENTS_AND_ACCOUNTING", businessUnitId: "gym", expected: "allow", label: "WP-8A1 — legacy payments+accounting implies payments.refund" },
+    // WP-8A1 — Accommodation joins the BU refund map, scoped to itself only.
+    { role: "TEST_ACCOMMODATION_REFUND", businessUnitId: "accommodation", expected: "allow", label: "WP-8A1 — accommodation.payments.refund + Accommodation payment" },
+    { role: "TEST_ACCOMMODATION_REFUND", businessUnitId: "restaurant", expected: "deny", label: "WP-8A1 — Accommodation-only refund authority cannot refund Restaurant" },
+    { role: "TEST_ACCOMMODATION_REFUND", businessUnitId: "spa", expected: "deny", label: "WP-8A1 — Accommodation-only refund authority cannot refund Spa" },
   ];
 
   for (const { role, businessUnitId, expected, label } of matrix) {
@@ -74,9 +99,15 @@ describe("WP-2 — refund Business-Unit scope enforcement", () => {
     await expect(assertRefundAuthorized(tenant.tenantId, "OWNER", "not-a-real-bu")).resolves.not.toThrow();
   });
 
-  it("Case 15 — GM's existing seeded grants (includes the broad `payments` resource) still authorize refunds across BUs, unchanged", async () => {
+  it("Case 15 — GM's seeded grants still authorize refunds across BUs, unchanged (now via payments.refund, not via `payments`)", async () => {
     await expect(assertRefundAuthorized(tenant.tenantId, "GM", "restaurant")).resolves.not.toThrow();
     await expect(assertRefundAuthorized(tenant.tenantId, "GM", "spa")).resolves.not.toThrow();
+  });
+
+  it("WP-8A1 — seeded FRONT_DESK (holds `payments`) is denied refunds for every BU, Accommodation included", async () => {
+    for (const bu of ["accommodation", "restaurant", "bar", "spa"]) {
+      await expect(assertRefundAuthorized(tenant.tenantId, "FRONT_DESK", bu)).rejects.toBeInstanceOf(RefundNotAuthorizedError);
+    }
   });
 
   describe("full refundPayment() integration — real Payment rows, real tenant/property scope", () => {

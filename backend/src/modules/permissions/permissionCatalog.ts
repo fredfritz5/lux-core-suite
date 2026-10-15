@@ -173,9 +173,72 @@ export const RESOURCES = [
   "transportation.locations.manage",
   "transportation.bookings.view",
   "transportation.bookings.manage",
+  // WP-8A1 (backend authorization hardening) — the minimum action-level
+  // keys needed to close PF-09 (reservation/guest reads open to every
+  // authenticated staff member) and PF-11 (broad `payments` = universal
+  // refund authority). Deliberately not the full 24-key WP-8D set — only
+  // what an existing route now actually enforces. See
+  // LEGACY_IMPLIED_RESOURCES below for how existing tenants (whose
+  // RolePermission rows were seeded before these keys existed) receive
+  // them without an Owner having to opt in first.
+  "accommodation.reservations.view",
+  "accommodation.payments.refund",
+  "guests.view",
+  "guests.manage",
+  "payments.refund",
 ] as const;
 
 export type Resource = (typeof RESOURCES)[number];
+
+// WP-8A1 — the single place a legacy (pre-WP-8A1) grant implies one of
+// the new action-level keys above (roadmap D-P04(b): "this mapping lives
+// in one function in permissionService.ts, not at call sites").
+//
+// Why this is needed at all: seedDefaultPermissionsForTenant only seeds a
+// tenant that has ZERO RolePermission rows, so every existing tenant's
+// roles hold exactly the keys they held before this change. Without an
+// implication, adding requirePermission("accommodation.reservations.view")
+// would lock every existing tenant's Front Desk/GM/Accounting out of the
+// reservation list the moment this deploys.
+//
+// Why this does NOT restore the vulnerability: each entry is a list of
+// alternative requirement SETS — the new key is implied only when the
+// role holds EVERY key in at least one set. The sets are chosen so that
+// exactly the roles with a legitimate operational need gain the key, and
+// the roles the audit found over-privileged do not:
+//   - reservation/guest reads: implied by `reservations` (Front Desk, GM)
+//     or `payments` (Accounting/cashiers — collecting a payment, the
+//     invoices page and the Master POS all need to look up the stay).
+//     HOUSEKEEPING/KITCHEN/LAUNDRY/SECURITY hold neither, so they lose
+//     the PII read they had only by omission (PF-09a/b).
+//   - guest edits: implied by `reservations` only (guest-record owner).
+//   - cross-BU refund execution (`payments.refund`): implied only by
+//     `payments` AND `accounting` together — a finance/management
+//     combination GM and ACCOUNTING hold by default and FRONT_DESK does
+//     not. This is the PF-11 fix for existing tenants: Front Desk's
+//     `payments` alone no longer refunds anything (see
+//     paymentService.assertRefundAuthorized), with no Owner action needed.
+//   - `accommodation.payments.refund` has NO legacy implication on
+//     purpose — it is only ever an explicit grant.
+// A role that holds the new key explicitly is unaffected by this table.
+export const LEGACY_IMPLIED_RESOURCES: Partial<Record<Resource, Resource[][]>> = {
+  "accommodation.reservations.view": [["reservations"], ["payments"]],
+  "guests.view": [["reservations"], ["payments"]],
+  "guests.manage": [["reservations"]],
+  "payments.refund": [["payments", "accounting"]],
+};
+
+// Effective = explicit grants ∪ every key whose requirement set is fully
+// held. One pass is enough: no implied key appears inside another
+// requirement set, so implications never chain.
+export function expandEffectiveResources(granted: Iterable<string>): Set<string> {
+  const effective = new Set(granted);
+  for (const [implied, requirementSets] of Object.entries(LEGACY_IMPLIED_RESOURCES) as [Resource, Resource[][]][]) {
+    if (effective.has(implied)) continue;
+    if (requirementSets.some((set) => set.every((key) => effective.has(key)))) effective.add(implied);
+  }
+  return effective;
+}
 
 // Seeded to match exactly what each role could already do in code before
 // this system existed — this migration changes zero real behavior on its
@@ -349,11 +412,21 @@ export const DEFAULT_ROLE_RESOURCES: Record<string, Resource[]> = {
     "transportation.locations.manage",
     "transportation.bookings.view",
     "transportation.bookings.manage",
+    // WP-8A1 — explicit for new tenants (existing tenants receive the same
+    // effective authority through LEGACY_IMPLIED_RESOURCES).
+    "accommodation.reservations.view",
+    "accommodation.payments.refund",
+    "guests.view",
+    "guests.manage",
+    "payments.refund",
   ],
-  FRONT_DESK: ["concierge", "facilities_book", "guest_services", "guest_requests_queue", "kitchen_orders", "laundry_request", "lost_found_report", "lost_found_manage", "maintenance_report", "payments", "reservations", "restaurant.tables.view", "restaurant.reservations.view", "restaurant.reservations.manage", "security_create"],
+  // WP-8A1 — FRONT_DESK keeps `payments` (receive payments, post
+  // incidental charges) but receives NO refund key: refunds are executed
+  // by a manager or finance role until an approval workflow exists (D-A04).
+  FRONT_DESK: ["accommodation.reservations.view", "concierge", "facilities_book", "guest_services", "guest_requests_queue", "guests.view", "guests.manage", "kitchen_orders", "laundry_request", "lost_found_report", "lost_found_manage", "maintenance_report", "payments", "reservations", "restaurant.tables.view", "restaurant.reservations.view", "restaurant.reservations.manage", "security_create"],
   HOUSEKEEPING: ["guest_services", "housekeeping", "inventory_report", "laundry_request", "lost_found_report", "maintenance_report"],
   KITCHEN: ["inventory_report", "kitchen_orders", "kitchen_manage", "restaurant.tables.view", "restaurant.recipes.view"],
   LAUNDRY: ["inventory_report", "laundry_request", "laundry_manage"],
   SECURITY: ["security", "security_create", "lost_found_report", "maintenance_report"],
-  ACCOUNTING: ["accounting", "finance", "inventory_report", "inventory_manage", "payments", "reports", "suppliers"],
+  ACCOUNTING: ["accommodation.reservations.view", "accounting", "finance", "guests.view", "inventory_report", "inventory_manage", "payments", "payments.refund", "reports", "suppliers"],
 };

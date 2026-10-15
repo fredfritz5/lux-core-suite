@@ -12,7 +12,8 @@ import { updateStaffStatus } from "../../modules/staff/staffService.js";
 import { PropertyMismatchError } from "../../shared/http/propertyContext.js";
 import { prisma } from "../../shared/db/prisma.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
-import { createTestTenant, createTestStaff, destroyTestTenant, type TestTenant } from "./testTenant.js";
+import { createTestTenant, createTestStaff, createTestUser, destroyTestTenant, type TestTenant } from "./testTenant.js";
+import type { GrantActor } from "../../modules/staff/staffService.js";
 
 // WP-4 (2026-09-27) — real-database tests, same discipline as every
 // other suite in this program: no mocked Prisma client, real RLS, real
@@ -42,9 +43,24 @@ function uniqueEmail(prefix: string): string {
 
 describe("WP-4 — atomic staff system-access provisioning", () => {
   let tenant: TestTenant;
+  // WP-8A1 — grantSystemAccess now requires the server-resolved actor (the
+  // grant ceiling). These WP-4 cases are about atomicity, not the ceiling,
+  // so they provision as the tenant Owner (whose controlled administrative
+  // path the ceiling deliberately preserves); the two branch-restricted
+  // cases (13/13b) use a real branch-restricted GM. Both actors have a
+  // linked Staff row, so Case 17's orphan scan is unaffected. The
+  // ceiling itself is covered in wp8a1AuthorizationHardening.test.ts.
+  let ownerActor: GrantActor;
+  let gmP0Actor: GrantActor;
 
   beforeAll(async () => {
     tenant = await createTestTenant(2);
+    const ownerUserId = await createTestUser(tenant.tenantId, "OWNER");
+    await createTestStaff(tenant.tenantId, { userId: ownerUserId, primaryPropertyId: null });
+    ownerActor = { userId: ownerUserId, role: "OWNER", unrestricted: true, ownPropertyId: null };
+    const gmUserId = await createTestUser(tenant.tenantId, "GM");
+    await createTestStaff(tenant.tenantId, { userId: gmUserId, primaryPropertyId: tenant.propertyIds[0] });
+    gmP0Actor = { userId: gmUserId, role: "GM", unrestricted: false, ownPropertyId: tenant.propertyIds[0] };
   });
 
   afterAll(async () => {
@@ -56,7 +72,7 @@ describe("WP-4 — atomic staff system-access provisioning", () => {
       const staffId = await createTestStaff(tenant.tenantId, { primaryPropertyId: tenant.propertyIds[0] });
       const email = uniqueEmail("grant-success");
 
-      const user = await grantSystemAccess(tenant.tenantId, staffId, { email, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0]);
+      const user = await grantSystemAccess(tenant.tenantId, staffId, { email, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0], ownerActor);
 
       expect(user.email).toBe(email);
       const dbUser = await findUserByEmail(email);
@@ -68,7 +84,7 @@ describe("WP-4 — atomic staff system-access provisioning", () => {
     it("Case 4 — the newly provisioned User can authenticate", async () => {
       const staffId = await createTestStaff(tenant.tenantId, { primaryPropertyId: tenant.propertyIds[0] });
       const email = uniqueEmail("grant-login");
-      await grantSystemAccess(tenant.tenantId, staffId, { email, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0]);
+      await grantSystemAccess(tenant.tenantId, staffId, { email, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0], ownerActor);
 
       const result = await authenticate(email, PASSWORD);
       expect(result.sessionId).toBeDefined();
@@ -79,7 +95,7 @@ describe("WP-4 — atomic staff system-access provisioning", () => {
     it("Case 5 — nonexistent Staff → no User created, rejects", async () => {
       const email = uniqueEmail("grant-no-staff");
       await expect(
-        grantSystemAccess(tenant.tenantId, "not-a-real-staff-id", { email, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0]),
+        grantSystemAccess(tenant.tenantId, "not-a-real-staff-id", { email, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0], ownerActor),
       ).rejects.toThrow();
       expect(await findUserByEmail(email)).toBeNull();
     });
@@ -87,11 +103,11 @@ describe("WP-4 — atomic staff system-access provisioning", () => {
     it("Case 6 — already-provisioned Staff → no second User, StaffAlreadyHasAccountError", async () => {
       const staffId = await createTestStaff(tenant.tenantId, { primaryPropertyId: tenant.propertyIds[0] });
       const firstEmail = uniqueEmail("grant-already-first");
-      await grantSystemAccess(tenant.tenantId, staffId, { email: firstEmail, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0]);
+      await grantSystemAccess(tenant.tenantId, staffId, { email: firstEmail, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0], ownerActor);
 
       const secondEmail = uniqueEmail("grant-already-second");
       await expect(
-        grantSystemAccess(tenant.tenantId, staffId, { email: secondEmail, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0]),
+        grantSystemAccess(tenant.tenantId, staffId, { email: secondEmail, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0], ownerActor),
       ).rejects.toBeInstanceOf(StaffAlreadyHasAccountError);
       expect(await findUserByEmail(secondEmail)).toBeNull();
     });
@@ -99,11 +115,11 @@ describe("WP-4 — atomic staff system-access provisioning", () => {
     it("Case 7 — duplicate email/login → fails cleanly, no partial Staff link", async () => {
       const takenEmail = uniqueEmail("grant-taken");
       const firstStaffId = await createTestStaff(tenant.tenantId, { primaryPropertyId: tenant.propertyIds[0] });
-      await grantSystemAccess(tenant.tenantId, firstStaffId, { email: takenEmail, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0]);
+      await grantSystemAccess(tenant.tenantId, firstStaffId, { email: takenEmail, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0], ownerActor);
 
       const secondStaffId = await createTestStaff(tenant.tenantId, { primaryPropertyId: tenant.propertyIds[0] });
       await expect(
-        grantSystemAccess(tenant.tenantId, secondStaffId, { email: takenEmail, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0]),
+        grantSystemAccess(tenant.tenantId, secondStaffId, { email: takenEmail, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0], ownerActor),
       ).rejects.toBeInstanceOf(EmailAlreadyInUseError);
       expect(await staffUserId(tenant.tenantId, secondStaffId)).toBeNull();
     });
@@ -112,7 +128,7 @@ describe("WP-4 — atomic staff system-access provisioning", () => {
       const staffId = await createTestStaff(tenant.tenantId, { primaryPropertyId: tenant.propertyIds[0] });
       const email = uniqueEmail("grant-bad-role");
       await expect(
-        grantSystemAccess(tenant.tenantId, staffId, { email, password: PASSWORD, role: "NOT_A_REAL_ROLE" }, tenant.propertyIds[0]),
+        grantSystemAccess(tenant.tenantId, staffId, { email, password: PASSWORD, role: "NOT_A_REAL_ROLE" }, tenant.propertyIds[0], ownerActor),
       ).rejects.toBeInstanceOf(RoleNotFoundError);
       expect(await findUserByEmail(email)).toBeNull();
       expect(await staffUserId(tenant.tenantId, staffId)).toBeNull();
@@ -122,7 +138,7 @@ describe("WP-4 — atomic staff system-access provisioning", () => {
       const staffId = await createTestStaff(tenant.tenantId, { primaryPropertyId: tenant.propertyIds[0] });
       const email = uniqueEmail("grant-owner-role");
       await expect(
-        grantSystemAccess(tenant.tenantId, staffId, { email, password: PASSWORD, role: "OWNER" }, tenant.propertyIds[0]),
+        grantSystemAccess(tenant.tenantId, staffId, { email, password: PASSWORD, role: "OWNER" }, tenant.propertyIds[0], ownerActor),
       ).rejects.toBeInstanceOf(RoleNotAssignableError);
       expect(await findUserByEmail(email)).toBeNull();
     });
@@ -143,9 +159,16 @@ describe("WP-4 — atomic staff system-access provisioning", () => {
       // User — inside that same transaction. This is exactly "failure
       // after User creation" forced by real concurrency rather than a
       // corrupted database or a mocked Prisma client.
+      //
+      // WP-8A1 — both grants now also take the tenant authorization
+      // advisory lock first, so they serialize: the loser usually fails at
+      // the early `staff.userId` check, before creating a User at all. The
+      // conditional link update remains as defence in depth; either way
+      // the assertions below (one winner, StaffAlreadyHasAccountError, no
+      // orphan) are unchanged.
       const [resultA, resultB] = await Promise.allSettled([
-        grantSystemAccess(tenant.tenantId, staffId, { email: emailA, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0]),
-        grantSystemAccess(tenant.tenantId, staffId, { email: emailB, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0]),
+        grantSystemAccess(tenant.tenantId, staffId, { email: emailA, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0], ownerActor),
+        grantSystemAccess(tenant.tenantId, staffId, { email: emailB, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0], ownerActor),
       ]);
 
       const outcomes = [resultA, resultB];
@@ -176,7 +199,7 @@ describe("WP-4 — atomic staff system-access provisioning", () => {
       const email = uniqueEmail("grant-cross-tenant");
 
       await expect(
-        grantSystemAccess(tenant.tenantId, otherStaffId, { email, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0]),
+        grantSystemAccess(tenant.tenantId, otherStaffId, { email, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0], ownerActor),
       ).rejects.toThrow();
       expect(await findUserByEmail(email)).toBeNull();
 
@@ -192,7 +215,7 @@ describe("WP-4 — atomic staff system-access provisioning", () => {
       // (propertyIds[1]) — the same assertPropertyContextMatch check
       // every other branch-scoped write in this codebase already uses.
       await expect(
-        grantSystemAccess(tenant.tenantId, staffId, { email, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0]),
+        grantSystemAccess(tenant.tenantId, staffId, { email, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0], gmP0Actor),
       ).rejects.toBeInstanceOf(PropertyMismatchError);
       expect(await findUserByEmail(email)).toBeNull();
       expect(await staffUserId(tenant.tenantId, staffId)).toBeNull();
@@ -201,7 +224,7 @@ describe("WP-4 — atomic staff system-access provisioning", () => {
     it("Case 13b — same-property grant succeeds for a branch-restricted actor", async () => {
       const staffId = await createTestStaff(tenant.tenantId, { primaryPropertyId: tenant.propertyIds[0] });
       const email = uniqueEmail("grant-same-property");
-      const user = await grantSystemAccess(tenant.tenantId, staffId, { email, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0]);
+      const user = await grantSystemAccess(tenant.tenantId, staffId, { email, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0], gmP0Actor);
       expect(await staffUserId(tenant.tenantId, staffId)).toBe(user.id);
     });
   });
@@ -210,16 +233,16 @@ describe("WP-4 — atomic staff system-access provisioning", () => {
     it("Case 14 — sequential repeated requests for the same Staff never create a second User", async () => {
       const staffId = await createTestStaff(tenant.tenantId, { primaryPropertyId: tenant.propertyIds[0] });
       const email1 = uniqueEmail("grant-repeat-1");
-      await grantSystemAccess(tenant.tenantId, staffId, { email: email1, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0]);
+      await grantSystemAccess(tenant.tenantId, staffId, { email: email1, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0], ownerActor);
 
       const email2 = uniqueEmail("grant-repeat-2");
       await expect(
-        grantSystemAccess(tenant.tenantId, staffId, { email: email2, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0]),
+        grantSystemAccess(tenant.tenantId, staffId, { email: email2, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0], ownerActor),
       ).rejects.toBeInstanceOf(StaffAlreadyHasAccountError);
 
       const email3 = uniqueEmail("grant-repeat-3");
       await expect(
-        grantSystemAccess(tenant.tenantId, staffId, { email: email3, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0]),
+        grantSystemAccess(tenant.tenantId, staffId, { email: email3, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0], ownerActor),
       ).rejects.toBeInstanceOf(StaffAlreadyHasAccountError);
 
       expect(await findUserByEmail(email2)).toBeNull();
@@ -231,7 +254,7 @@ describe("WP-4 — atomic staff system-access provisioning", () => {
     it("Case 16 — a newly provisioned Staff/User can log in, get a valid session, and lose it immediately on termination", async () => {
       const staffId = await createTestStaff(tenant.tenantId, { primaryPropertyId: tenant.propertyIds[0] });
       const email = uniqueEmail("grant-wp1");
-      const user = await grantSystemAccess(tenant.tenantId, staffId, { email, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0]);
+      const user = await grantSystemAccess(tenant.tenantId, staffId, { email, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0], ownerActor);
 
       const { sessionId } = await authenticate(email, PASSWORD);
       expect(await validateSession(tenant.tenantId, sessionId, user.id)).toBe(true);

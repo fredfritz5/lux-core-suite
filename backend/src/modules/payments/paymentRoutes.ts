@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Response } from "express";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import {
@@ -10,11 +10,15 @@ import {
   refundPayment,
   PaymentNotRefundableError,
   RefundNotAuthorizedError,
+  ReservationNotPayableError,
+  PaymentExceedsOutstandingError,
+  InvalidPaymentAmountError,
 } from "./paymentService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
+import { requireBusinessUnit } from "../businessUnits/businessUnitMiddleware.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
 
 function isNotFoundError(error: unknown): boolean {
@@ -93,6 +97,13 @@ router.patch(
     }
     try {
       const refundedByStaffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
+      // WP-8A1 — every refund must remain attributable to a workforce
+      // identity (Payment.refundedByStaffId). A login with no linked Staff
+      // record can't produce one, so it can't execute a refund.
+      if (!refundedByStaffId) {
+        res.status(403).json({ error: "Refunds must be made by a staff member with a linked staff record." });
+        return;
+      }
       const payment = await refundPayment(
         req.auth!.tenantId,
         req.params.id,
@@ -124,10 +135,40 @@ const mpesaPaymentSchema = z.object({
   amount: z.coerce.number().positive(),
 });
 
+// WP-8A1 (PF-10a / R4, AC-02) — the three staff reservation-payment
+// routes below used to run only requireAuth + requirePermission("payments"):
+// no property context, no Accommodation gate (they live on the platform
+// payments router, outside gateRouter("accommodation", ...)), and no
+// reservation-state or amount check, so a branch-restricted cashier could
+// post a payment against another branch's reservation, a cancelled stay,
+// or any amount at all. Each now runs, in order: authenticated session →
+// fail-closed property context → Accommodation installed+entitled for
+// that property → `payments` (payment collection) → service-level
+// reservation load under tenant RLS, property match (404), state and
+// amount/balance validation, all inside the payment's own transaction.
+const reservationPaymentGuards = [requireAuth, attachPropertyContext, requireBusinessUnit("accommodation"), requirePermission("payments")];
+
+// Maps the shared reservation-payment domain errors onto HTTP. Returns
+// true when it handled the error.
+function respondToReservationPaymentError(error: unknown, res: Response): boolean {
+  if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+    res.status(404).json({ error: "Reservation not found" });
+    return true;
+  }
+  if (error instanceof ReservationNotPayableError || error instanceof PaymentExceedsOutstandingError) {
+    res.status(409).json({ error: error.message });
+    return true;
+  }
+  if (error instanceof InvalidPaymentAmountError) {
+    res.status(400).json({ error: error.message });
+    return true;
+  }
+  return false;
+}
+
 router.post(
   "/reservations/:id/pay/mpesa",
-  requireAuth,
-  requirePermission("payments"),
+  ...reservationPaymentGuards,
   asyncHandler(async (req, res) => {
     const parsed = mpesaPaymentSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -135,16 +176,22 @@ router.post(
       return;
     }
 
-    const payment = await initiateMpesaPayment({
-      tenantId: req.auth!.tenantId,
-      reservationId: req.params.id,
-      phoneNumber: parsed.data.phoneNumber,
-      amount: parsed.data.amount,
-    });
+    try {
+      const payment = await initiateMpesaPayment({
+        tenantId: req.auth!.tenantId,
+        reservationId: req.params.id,
+        phoneNumber: parsed.data.phoneNumber,
+        amount: parsed.data.amount,
+        contextPropertyId: req.propertyContext?.propertyId,
+      });
 
-    // 202: the push has been sent to the guest's phone, but the payment is
-    // still PENDING — we don't know the real outcome until the callback.
-    res.status(202).json(payment);
+      // 202: the push has been sent to the guest's phone, but the payment is
+      // still PENDING — we don't know the real outcome until the callback.
+      res.status(202).json(payment);
+    } catch (error) {
+      if (respondToReservationPaymentError(error, res)) return;
+      throw error;
+    }
   }),
 );
 
@@ -154,8 +201,7 @@ const cashPaymentSchema = z.object({
 
 router.post(
   "/reservations/:id/pay/cash",
-  requireAuth,
-  requirePermission("payments"),
+  ...reservationPaymentGuards,
   asyncHandler(async (req, res) => {
     const parsed = cashPaymentSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -163,8 +209,13 @@ router.post(
       return;
     }
 
-    const payment = await recordCashPayment(req.auth!.tenantId, req.params.id, parsed.data.amount);
-    res.status(201).json(payment);
+    try {
+      const payment = await recordCashPayment(req.auth!.tenantId, req.params.id, parsed.data.amount, req.propertyContext?.propertyId);
+      res.status(201).json(payment);
+    } catch (error) {
+      if (respondToReservationPaymentError(error, res)) return;
+      throw error;
+    }
   }),
 );
 
@@ -180,8 +231,7 @@ const cardPaymentSchema = z.object({
 // comment) — this is the rail that actually settles.
 router.post(
   "/reservations/:id/pay/card",
-  requireAuth,
-  requirePermission("payments"),
+  ...reservationPaymentGuards,
   asyncHandler(async (req, res) => {
     const parsed = cardPaymentSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -189,14 +239,20 @@ router.post(
       return;
     }
 
-    const payment = await initiateMpesaPayment({
-      tenantId: req.auth!.tenantId,
-      reservationId: req.params.id,
-      amount: parsed.data.amount,
-      method: "CARD",
-    });
+    try {
+      const payment = await initiateMpesaPayment({
+        tenantId: req.auth!.tenantId,
+        reservationId: req.params.id,
+        amount: parsed.data.amount,
+        method: "CARD",
+        contextPropertyId: req.propertyContext?.propertyId,
+      });
 
-    res.status(202).json(payment);
+      res.status(202).json(payment);
+    } catch (error) {
+      if (respondToReservationPaymentError(error, res)) return;
+      throw error;
+    }
   }),
 );
 

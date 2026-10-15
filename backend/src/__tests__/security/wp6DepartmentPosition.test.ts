@@ -320,7 +320,12 @@ describe("WP-6 — Department/Position organizational foundation", () => {
       await assignPosition(tenant.tenantId, { staffId, positionId: pos.id }, tenant.propertyIds[0]);
 
       const email = uniqueName("wp6-grant") + "@example.test";
-      const user = await grantSystemAccess(tenant.tenantId, staffId, { email, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0]);
+      // WP-8A1 — grantSystemAccess now requires the server-resolved actor
+      // (grant ceiling); this WP-6 regression provisions as the Owner.
+      const ownerUserId = await createTestUser(tenant.tenantId, "OWNER");
+      await createTestStaff(tenant.tenantId, { userId: ownerUserId, primaryPropertyId: null });
+      const ownerActor = { userId: ownerUserId, role: "OWNER", unrestricted: true, ownPropertyId: null };
+      const user = await grantSystemAccess(tenant.tenantId, staffId, { email, password: PASSWORD, role: "FRONT_DESK" }, tenant.propertyIds[0], ownerActor);
 
       const { sessionId } = await authenticate(email, PASSWORD);
       expect(await validateSession(tenant.tenantId, sessionId, user.id)).toBe(true);

@@ -5,6 +5,24 @@ export function listReservations(propertyId?: string) {
   return api.get<Reservation[]>(propertyId ? `/reservations?propertyId=${propertyId}` : "/reservations");
 }
 
+// WP-8A1 — the restricted operational view (no guest data) Housekeeping
+// and maintenance managers use; GET /reservations itself now requires
+// accommodation.reservations.view.
+export interface ReservationOperationalSummary {
+  id: string;
+  propertyId: string;
+  roomId: string;
+  status: Reservation["status"];
+  checkIn: string;
+  checkOut: string;
+}
+
+export function listReservationOperationalSummary(propertyId?: string) {
+  return api.get<ReservationOperationalSummary[]>(
+    propertyId ? `/reservations/operational-summary?propertyId=${propertyId}` : "/reservations/operational-summary",
+  );
+}
+
 export function getReservation(id: string) {
   return api.get<Reservation>(`/reservations/${id}`);
 }

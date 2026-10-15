@@ -141,13 +141,23 @@ router.get(
   }),
 );
 
+// WP-8A1 (PF-10b) — these two read req.query.propertyId directly with no
+// property context at all: a branch-restricted GM/Accountant holding
+// `reports` could request any branch's figures, or omit the parameter
+// to receive tenant-wide totals. Both now run the same fail-closed
+// attachPropertyContext every other report above uses and read ONLY
+// req.propertyContext.propertyId: a restricted user is forced to their
+// own branch (another branch via query/body/x-property-id → 403;
+// omitted/empty → own branch, never tenant-wide; unknown id → 404);
+// "all properties" (undefined) is reachable only by an unrestricted
+// (bypass) role.
 router.get(
   "/reports/dashboard",
   requireAuth,
+  attachPropertyContext,
   requirePermission("reports"),
   asyncHandler(async (req, res) => {
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
-    const report = await getDashboardReport(req.auth!.tenantId, propertyId);
+    const report = await getDashboardReport(req.auth!.tenantId, req.propertyContext?.propertyId);
     res.json(report);
   }),
 );
@@ -155,10 +165,10 @@ router.get(
 router.get(
   "/reports/ota-channels",
   requireAuth,
+  attachPropertyContext,
   requirePermission("reports"),
   asyncHandler(async (req, res) => {
-    const propertyId = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
-    const report = await getOtaChannelReport(req.auth!.tenantId, propertyId);
+    const report = await getOtaChannelReport(req.auth!.tenantId, req.propertyContext?.propertyId);
     res.json(report);
   }),
 );

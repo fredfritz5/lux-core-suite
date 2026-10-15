@@ -50,7 +50,7 @@ import {
   listMyGuestServiceRequests,
 } from "../guestServices/guestServiceRequestService.js";
 import { toSafeGuest } from "../guests/guestService.js";
-import { initiateMpesaPayment } from "../payments/paymentService.js";
+import { initiateMpesaPayment, classifyReservationPaymentError } from "../payments/paymentService.js";
 import { listActiveForNav } from "../businessUnits/businessUnitService.js";
 import { listMyNotifications, markMyNotificationRead, NotificationNotFoundError } from "../notifications/notificationService.js";
 
@@ -209,13 +209,23 @@ router.post(
       res.status(404).json({ error: "Reservation not found" });
       return;
     }
-    const payment = await initiateMpesaPayment({
-      tenantId: req.guestAuth!.tenantId,
-      reservationId: req.params.id,
-      phoneNumber: parsed.data.phoneNumber,
-      amount: parsed.data.amount,
-    });
-    res.status(202).json(payment);
+    try {
+      const payment = await initiateMpesaPayment({
+        tenantId: req.guestAuth!.tenantId,
+        reservationId: req.params.id,
+        phoneNumber: parsed.data.phoneNumber,
+        amount: parsed.data.amount,
+      });
+      res.status(202).json(payment);
+    } catch (error) {
+      // WP-8A1 — reservation state/amount guards (shared payment service).
+      const mapped = classifyReservationPaymentError(error);
+      if (mapped) {
+        res.status(mapped.status).json({ error: mapped.message });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -248,13 +258,23 @@ router.post(
       res.status(404).json({ error: "Reservation not found" });
       return;
     }
-    const payment = await initiateMpesaPayment({
-      tenantId: req.guestAuth!.tenantId,
-      reservationId: req.params.id,
-      amount: parsed.data.amount,
-      method: "CARD",
-    });
-    res.status(202).json(payment);
+    try {
+      const payment = await initiateMpesaPayment({
+        tenantId: req.guestAuth!.tenantId,
+        reservationId: req.params.id,
+        amount: parsed.data.amount,
+        method: "CARD",
+      });
+      res.status(202).json(payment);
+    } catch (error) {
+      // WP-8A1 — reservation state/amount guards (shared payment service).
+      const mapped = classifyReservationPaymentError(error);
+      if (mapped) {
+        res.status(mapped.status).json({ error: mapped.message });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 

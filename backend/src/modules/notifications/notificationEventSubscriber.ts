@@ -1,6 +1,6 @@
 import { redis } from "../../shared/redis/redis.js";
 import { DOMAIN_EVENTS_STREAM } from "../../shared/events/dispatcher.js";
-import { notifyGuest, notifyStaff } from "./notificationService.js";
+import { notifyGuest, notifyStaff as notifyStaffUnscoped, resolveEventPropertyId } from "./notificationService.js";
 
 const currencyKsh = (amount: number) => `KSh ${amount.toLocaleString("en-KE", { maximumFractionDigits: 0 })}`;
 
@@ -26,6 +26,12 @@ async function ensureConsumerGroup(): Promise<void> {
 }
 
 async function handleEvent(type: string, tenantId: string, payload: Record<string, unknown>): Promise<void> {
+  // WP-8A1 (PF-13) — every staff notification below is tagged with the
+  // property its event is about, so the staff feed can be branch-scoped.
+  // Shadows the imported notifyStaff for this handler only; each branch
+  // below is otherwise unchanged.
+  const notifyStaff = async (_tenantId: string, input: { type: string; title: string; body: string }) =>
+    notifyStaffUnscoped(tenantId, { ...input, propertyId: await resolveEventPropertyId(tenantId, payload) });
   if (type === "reservation.created") {
     const guestName = payload.guestName as string;
     const roomLabel = payload.roomLabel as string;

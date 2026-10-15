@@ -16,6 +16,10 @@ import {
   StaffAlreadyHasAccountError,
   EmailAlreadyInUseError,
   BranchReassignmentDeniedError,
+  RoleGrantExceedsAuthorityError,
+  SelfGrantNotAllowedError,
+  GrantorAuthorityChangedError,
+  StaffNotEligibleForAccessError,
   listStaffSkills,
   addStaffSkill,
   removeStaffSkill,
@@ -181,10 +185,30 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
+    // WP-8A1 — the grant ceiling's actor, resolved entirely server-side
+    // (session + getUserBranchScope), never from the request body.
+    const scope = await getUserBranchScope(req.auth!);
     try {
-      const user = await grantSystemAccess(req.auth!.tenantId, req.params.id, parsed.data, req.propertyContext?.propertyId);
+      const user = await grantSystemAccess(req.auth!.tenantId, req.params.id, parsed.data, req.propertyContext?.propertyId, {
+        userId: req.auth!.userId,
+        role: req.auth!.role,
+        unrestricted: scope.kind === "UNRESTRICTED",
+        ownPropertyId: scope.ownPropertyId,
+      });
       res.status(201).json(user);
     } catch (error) {
+      if (
+        error instanceof RoleGrantExceedsAuthorityError ||
+        error instanceof SelfGrantNotAllowedError ||
+        error instanceof GrantorAuthorityChangedError
+      ) {
+        res.status(403).json({ error: error.message });
+        return;
+      }
+      if (error instanceof StaffNotEligibleForAccessError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
       if (error instanceof StaffAlreadyHasAccountError) {
         res.status(409).json({ error: error.message });
         return;

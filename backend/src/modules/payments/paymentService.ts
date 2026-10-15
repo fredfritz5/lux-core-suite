@@ -3,9 +3,11 @@ import { publishEvent } from "../../shared/events/outbox.js";
 import { createRazzoPayPayment, getRazzoPayPayment, refundRazzoPayPayment, toLocalPaymentStatus, type RazzoPayPayment, type RazzoPayStatus } from "./razzoPayClient.js";
 import { toSafeGuest } from "../guests/guestService.js";
 import { settleReferencedOrderIfApplicable } from "./orderSettlementRegistry.js";
+import type { Prisma } from "@prisma/client";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { hasPermission } from "../permissions/permissionService.js";
 import type { Resource } from "../permissions/permissionCatalog.js";
+import { getReservationFolio } from "../reservations/folioService.js";
 
 // WP-2 (refund Business-Unit scope, 2026-09-24) — closes R6. Before this,
 // the refund *route* (paymentRoutes.ts) gated on
@@ -30,10 +32,17 @@ import type { Resource } from "../permissions/permissionCatalog.js";
 // vulnerability is specifically the three-BU case, and the fix below is
 // written to generalize (a map, not a hardcoded if/else per BU) rather
 // than special-casing Restaurant/Bar the way the old route did.
+//
+// WP-8A1 (PF-11 / AC-06, decision D-A04) — `accommodation` joins the map
+// (Accommodation previously had no BU refund key, so only the broad
+// `payments` resource could refund a room payment), and the broad
+// `payments` resource NO LONGER authorizes any refund on its own — see
+// assertRefundAuthorized below.
 const BU_REFUND_RESOURCE: Partial<Record<string, Resource>> = {
   restaurant: "restaurant.pos.refund",
   bar: "bar.pos.refund",
   coffee_shop: "coffeeShop.pos.refund",
+  accommodation: "accommodation.payments.refund",
 };
 
 export class RefundNotAuthorizedError extends Error {}
@@ -56,11 +65,103 @@ export class RefundNotAuthorizedError extends Error {}
 // initiateMpesaPayment below), but this still fails closed rather than
 // wildcard-authorizing on the defensive off-chance a future/legacy value
 // doesn't match anything in the map.
+//
+// WP-8A1 (PF-11) — receiving a payment and executing a refund are now
+// separate authorities. The broad `payments` resource (held by
+// FRONT_DESK by default) means "receive/record payments" and no longer
+// satisfies this check. A refund is authorized only by:
+//   1. a bypass role (OWNER/AI_SERVICE) — via hasPermission, unchanged;
+//   2. `payments.refund` — the explicit, separately-justified cross-BU
+//      refund authority (GM/ACCOUNTING by default; existing tenants'
+//      roles holding BOTH `payments` and `accounting` receive it through
+//      LEGACY_IMPLIED_RESOURCES — Front Desk does not); or
+//   3. the payment's own BU refund key from BU_REFUND_RESOURCE (now
+//      including accommodation.payments.refund).
+// A BU with no dedicated refund key can only be refunded via 1 or 2. An
+// unrecognized businessUnitId still fails closed for everyone except 1/2.
 export async function assertRefundAuthorized(tenantId: string, role: string, businessUnitId: string): Promise<void> {
-  if (await hasPermission(tenantId, role, "payments")) return;
+  if (await hasPermission(tenantId, role, "payments.refund")) return;
   const buResource = BU_REFUND_RESOURCE[businessUnitId];
   if (buResource && (await hasPermission(tenantId, role, buResource))) return;
   throw new RefundNotAuthorizedError();
+}
+
+// WP-8A1 (AC-02 / D-A12) — reservation payment safeguards, shared by
+// every path that initiates a payment against a reservation (staff
+// /reservations/:id/pay/*, guest portal, public booking).
+export class ReservationNotPayableError extends Error {}
+export class PaymentExceedsOutstandingError extends Error {
+  constructor(public readonly outstanding: number) {
+    super(`This payment is more than the outstanding balance (KSh ${outstanding.toFixed(2)}).`);
+  }
+}
+export class InvalidPaymentAmountError extends Error {
+  constructor() {
+    super("Enter a positive amount with at most two decimal places.");
+  }
+}
+
+// Shared HTTP classification for the domain errors above, so the guest
+// portal and public booking routes (which also call initiateMpesaPayment)
+// answer with the same 409/400 as the staff routes instead of a 500.
+export function classifyReservationPaymentError(error: unknown): { status: number; message: string } | undefined {
+  if (error instanceof ReservationNotPayableError || error instanceof PaymentExceedsOutstandingError) {
+    return { status: 409, message: error.message };
+  }
+  if (error instanceof InvalidPaymentAmountError) return { status: 400, message: error.message };
+  return undefined;
+}
+
+// Folio rounding tolerance — the same 0.01 the WP-5 checkout gate uses.
+const BALANCE_TOLERANCE = 0.01;
+
+// Runs INSIDE the transaction that creates the Payment row, after taking
+// a per-reservation advisory lock, so two concurrent payments against the
+// same stay can't both pass the balance check before either is written.
+// Order matters: property scope first (404, hide existence), then state,
+// then amount. Returns the reservation's propertyId for the Payment row.
+//
+// CHECKED_OUT (documented business rule): WP-5 requires a zero balance to
+// check out, but a Business-Unit charge completed after checkout (e.g.
+// laundry delivered later — Document 3 XD-03) can legitimately reopen it.
+// Settling that genuine balance is allowed; anything beyond it is not.
+// CANCELLED / NO_SHOW: rejected outright — no supported, separately
+// authorized workflow exists for taking money against them (a
+// cancellation fee needs D-A13 first).
+// Overpayment: rejected with a controlled 409 rather than silently
+// creating a credit balance. Only COMPLETED payments reduce the folio
+// (the canonical WP-5/WP-7 formula), so an abandoned PENDING gateway
+// attempt never blocks a real payment; the residual risk of two gateway
+// payments for the same balance BOTH completing later is documented in
+// the WP-8A1 report.
+async function assertReservationPayable(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  reservationId: string,
+  amount: number,
+  contextPropertyId: string | undefined,
+): Promise<{ propertyId: string; guestName: string }> {
+  // Cents check with a float tolerance (0.29 * 100 is 28.999999999999996).
+  if (!Number.isFinite(amount) || amount <= 0 || Math.abs(Math.round(amount * 100) - amount * 100) > 1e-6) {
+    throw new InvalidPaymentAmountError();
+  }
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`hc:pay:${reservationId}`}, 0))`;
+  const reservation = await tx.reservation.findUniqueOrThrow({
+    where: { id: reservationId },
+    select: { propertyId: true, status: true, guest: { select: { name: true } } },
+  });
+  assertPropertyContextMatch(reservation.propertyId, contextPropertyId);
+  if (reservation.status === "CANCELLED" || reservation.status === "NO_SHOW") {
+    throw new ReservationNotPayableError(`A ${reservation.status === "CANCELLED" ? "cancelled" : "no-show"} reservation can't take a payment.`);
+  }
+  const folio = await getReservationFolio(tenantId, reservationId, tx);
+  if (folio.outstanding <= BALANCE_TOLERANCE) {
+    throw new ReservationNotPayableError("This reservation has no outstanding balance to pay.");
+  }
+  if (amount > folio.outstanding + BALANCE_TOLERANCE) {
+    throw new PaymentExceedsOutstandingError(folio.outstanding);
+  }
+  return { propertyId: reservation.propertyId, guestName: reservation.guest.name };
 }
 
 // Razzo Pay integration (2026-09-15) — shared by every initiate*
@@ -106,6 +207,10 @@ interface InitiateMpesaPaymentInput {
   // support here and keeps working unchanged. The guest portal's new
   // card-checkout route is the one caller that passes CARD explicitly.
   method?: "MPESA" | "CARD";
+  // WP-8A1 — the staff caller's resolved property context (undefined for
+  // the guest portal/public callers, which prove ownership themselves, and
+  // for an unrestricted Owner viewing all properties).
+  contextPropertyId?: string;
 }
 
 // Reservation-based payments (room charges) keep their original, simpler
@@ -115,25 +220,28 @@ interface InitiateMpesaPaymentInput {
 // Phase D3 Payment generalization. Non-reservation charges (Bar, and any
 // future unit's own order) go through recordGenericPayment below
 // instead, where the caller supplies propertyId/businessUnitId directly.
+//
+// WP-8A1 (PF-10a / AC-02) — the reservation is now validated (property
+// scope, state, amount, outstanding balance) in the SAME transaction that
+// creates the PENDING Payment row, before Razzo Pay is ever called; a
+// rejected payment therefore never reaches the gateway and leaves no row.
 export async function initiateMpesaPayment(input: InitiateMpesaPaymentInput) {
   const method = input.method ?? "MPESA";
-  const reservation = await withTenant(input.tenantId, (tx) =>
-    tx.reservation.findUniqueOrThrow({ where: { id: input.reservationId }, select: { propertyId: true } }),
-  );
 
-  const payment = await withTenant(input.tenantId, (tx) =>
-    tx.payment.create({
+  const payment = await withTenant(input.tenantId, async (tx) => {
+    const { propertyId } = await assertReservationPayable(tx, input.tenantId, input.reservationId, input.amount, input.contextPropertyId);
+    return tx.payment.create({
       data: {
         tenantId: input.tenantId,
-        propertyId: reservation.propertyId,
+        propertyId,
         businessUnitId: "accommodation",
         reservationId: input.reservationId,
         amount: input.amount,
         method,
         phoneNumber: input.phoneNumber,
       },
-    }),
-  );
+    });
+  });
 
   return stampGatewayResultOrFail(input.tenantId, payment.id, () =>
     createRazzoPayPayment({
@@ -147,9 +255,13 @@ export async function initiateMpesaPayment(input: InitiateMpesaPaymentInput) {
   );
 }
 
-export async function recordCashPayment(tenantId: string, reservationId: string, amount: number) {
+// WP-8A1 (PF-10a / AC-02) — contextPropertyId is now required: the only
+// caller is the staff route, which always passes its resolved property
+// context (undefined only for an unrestricted Owner). State, amount and
+// balance are checked inside the same transaction as the insert.
+export async function recordCashPayment(tenantId: string, reservationId: string, amount: number, contextPropertyId: string | undefined) {
   return withTenant(tenantId, async (tx) => {
-    const reservation = await tx.reservation.findUniqueOrThrow({ where: { id: reservationId }, include: { guest: true } });
+    const reservation = await assertReservationPayable(tx, tenantId, reservationId, amount, contextPropertyId);
 
     const payment = await tx.payment.create({
       data: {
@@ -168,7 +280,7 @@ export async function recordCashPayment(tenantId: string, reservationId: string,
       reservationId,
       amount: amount.toString(),
       method: "CASH",
-      guestName: reservation.guest.name ?? "Guest",
+      guestName: reservation.guestName ?? "Guest",
     });
 
     return payment;
@@ -358,8 +470,12 @@ export async function refundPayment(
   }
 
   return withTenant(tenantId, async (tx) => {
-    const refunded = await tx.payment.update({
-      where: { id: paymentId },
+    // WP-8A1 — compare-and-swap on status (same pattern as WP-4/WP-5): a
+    // second concurrent refund of the same payment matches zero rows here
+    // and fails cleanly instead of overwriting the first refund's actor
+    // and timestamp.
+    const flipped = await tx.payment.updateMany({
+      where: { id: paymentId, status: "COMPLETED" },
       data: {
         status: "REFUNDED",
         refundReason: input.reason,
@@ -367,6 +483,8 @@ export async function refundPayment(
         refundedAt: new Date(),
       },
     });
+    if (flipped.count === 0) throw new PaymentNotRefundableError();
+    const refunded = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
 
     await publishEvent(tx, tenantId, "payment.refunded", {
       paymentId: refunded.id,

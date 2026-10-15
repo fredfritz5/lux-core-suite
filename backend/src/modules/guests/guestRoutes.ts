@@ -4,8 +4,24 @@ import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { attachPropertyContext } from "../../shared/http/propertyContext.js";
+import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { searchGuests, toSafeGuest } from "./guestService.js";
 
+// WP-8A1 (PF-09b, PF-10d) — every route here used to check only "is
+// logged in": any staff role (Kitchen, Laundry, Security, Housekeeping)
+// could list, search, read and EDIT guest name/phone/email, and the
+// guest detail returned stays from every branch. Now:
+//   - reads require `guests.view`; create/edit require `guests.manage`
+//     (existing tenants' Front Desk/GM receive both via `reservations`,
+//     Accounting receives `guests.view` via `payments` — see
+//     LEGACY_IMPLIED_RESOURCES);
+//   - GET /guests/:id returns only stays at the caller's authorized
+//     property (a shared tenant-wide guest identity no longer implies
+//     access to every stay attached to it);
+//   - POST /guests now runs attachPropertyContext like every other route
+//     here (fail-closed NO_ACCESS for unassigned staff in multi-branch
+//     tenants).
+// Guest self-service (/guest/*) is a separate auth domain and untouched.
 const router = Router();
 
 // Powers the "existing guest found" search-as-you-type on guest-entry
@@ -19,6 +35,7 @@ router.get(
   "/guests/search",
   requireAuth,
   attachPropertyContext,
+  requirePermission("guests.view"),
   asyncHandler(async (req, res) => {
     const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
     if (!q) {
@@ -45,6 +62,7 @@ router.get(
   "/guests",
   requireAuth,
   attachPropertyContext,
+  requirePermission("guests.view"),
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
     const propertyId = req.propertyContext?.propertyId;
@@ -80,6 +98,7 @@ router.get(
   "/guests/:id",
   requireAuth,
   attachPropertyContext,
+  requirePermission("guests.view"),
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
     const propertyId = req.propertyContext?.propertyId;
@@ -88,6 +107,13 @@ router.get(
         where: { id: req.params.id, ...(propertyId ? { reservations: { some: { propertyId } } } : {}) },
         include: {
           reservations: {
+            // WP-8A1 (PF-10d / R7) — stay history is filtered to the
+            // caller's authorized property. Before this, a branch-limited
+            // user who could see the guest at all (one stay at their
+            // branch) received every stay at every branch, with property
+            // details. undefined propertyId (Owner, "All properties") still
+            // returns the full history.
+            where: propertyId ? { propertyId } : undefined,
             orderBy: { checkIn: "desc" },
             include: { room: { include: { roomType: true } }, property: true },
           },
@@ -113,6 +139,7 @@ router.patch(
   "/guests/:id",
   requireAuth,
   attachPropertyContext,
+  requirePermission("guests.manage"),
   asyncHandler(async (req, res) => {
     const parsed = updateGuestSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -145,6 +172,8 @@ const createGuestSchema = z.object({
 router.post(
   "/guests",
   requireAuth,
+  attachPropertyContext,
+  requirePermission("guests.manage"),
   asyncHandler(async (req, res) => {
     const parsed = createGuestSchema.safeParse(req.body);
     if (!parsed.success) {

@@ -11,7 +11,7 @@ import {
   NoRoomsAvailableError,
 } from "../reservations/reservationService.js";
 import { RoomLockError, FacilityLockError } from "../../shared/redis/roomLock.js";
-import { initiateMpesaPayment } from "../payments/paymentService.js";
+import { initiateMpesaPayment, classifyReservationPaymentError } from "../payments/paymentService.js";
 import {
   checkFacilityAvailability,
   createFacilityBooking,
@@ -200,14 +200,24 @@ router.post(
       return;
     }
 
-    const payment = await initiateMpesaPayment({
-      tenantId: req.publicTenantId!,
-      reservationId: req.params.id,
-      phoneNumber: parsed.data.phoneNumber,
-      amount: parsed.data.amount,
-    });
+    try {
+      const payment = await initiateMpesaPayment({
+        tenantId: req.publicTenantId!,
+        reservationId: req.params.id,
+        phoneNumber: parsed.data.phoneNumber,
+        amount: parsed.data.amount,
+      });
 
-    res.status(202).json(payment);
+      res.status(202).json(payment);
+    } catch (error) {
+      // WP-8A1 — reservation state/amount guards (shared payment service).
+      const mapped = classifyReservationPaymentError(error);
+      if (mapped) {
+        res.status(mapped.status).json({ error: mapped.message });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -228,14 +238,24 @@ router.post(
       return;
     }
 
-    const payment = await initiateMpesaPayment({
-      tenantId: req.publicTenantId!,
-      reservationId: req.params.id,
-      amount: parsed.data.amount,
-      method: "CARD",
-    });
+    try {
+      const payment = await initiateMpesaPayment({
+        tenantId: req.publicTenantId!,
+        reservationId: req.params.id,
+        amount: parsed.data.amount,
+        method: "CARD",
+      });
 
-    res.status(202).json(payment);
+      res.status(202).json(payment);
+    } catch (error) {
+      // WP-8A1 — reservation state/amount guards (shared payment service).
+      const mapped = classifyReservationPaymentError(error);
+      if (mapped) {
+        res.status(mapped.status).json({ error: mapped.message });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
