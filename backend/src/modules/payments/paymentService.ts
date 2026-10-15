@@ -3,7 +3,7 @@ import { publishEvent } from "../../shared/events/outbox.js";
 import { createRazzoPayPayment, getRazzoPayPayment, refundRazzoPayPayment, toLocalPaymentStatus, type RazzoPayPayment, type RazzoPayStatus } from "./razzoPayClient.js";
 import { toSafeGuest } from "../guests/guestService.js";
 import { settleReferencedOrderIfApplicable } from "./orderSettlementRegistry.js";
-import type { Prisma } from "@prisma/client";
+import type { Prisma, PaymentStatus } from "@prisma/client";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { hasPermission } from "../permissions/permissionService.js";
 import type { Resource } from "../permissions/permissionCatalog.js";
@@ -171,30 +171,55 @@ async function assertReservationPayable(
 // FAILED with a reason on failure — so initiateMpesaPayment
 // (reservations) and initiateGatewayPayment (everything else) share
 // one create/call/stamp/fail sequence instead of drifting apart.
+//
+// EMERGENCY HOTFIX PAY-03 (2026-10-15) — the PENDING row is committed
+// BEFORE Razzo Pay is called, so the signed webhook (which re-fetches the
+// real status) can complete the row while this function is still waiting
+// for the create response. The old code then wrote the create response's
+// status unconditionally — overwriting a webhook-applied COMPLETED with
+// PENDING (WP-8A1 acceptance CP-07), so a real payment stopped reducing
+// the folio. Likewise a create exception (e.g. a client-side timeout after
+// the gateway had already taken the money) unconditionally wrote FAILED.
+// Both status writes are now compare-and-swap on `status = 'PENDING'`
+// evaluated by Postgres itself (updateMany + WHERE), so whichever writer
+// commits first wins and a late initiation result can never reverse it,
+// across processes as well as within one. The gateway reference fields
+// are still stamped (they are facts about the attempt, never a status
+// decision), but only when the row has no gateway id yet or the same one.
 async function stampGatewayResultOrFail(tenantId: string, paymentId: string, callRazzoPay: () => Promise<RazzoPayPayment>) {
+  let result: RazzoPayPayment;
   try {
-    const result = await callRazzoPay();
-    return await withTenant(tenantId, (tx) =>
-      tx.payment.update({
-        where: { id: paymentId },
-        data: {
-          gatewayPaymentId: result.id,
-          gatewayReference: result.reference,
-          gatewayRail: result.provider,
-          checkoutUrl: result.checkout_url || null,
-          status: toLocalPaymentStatus(result.status),
-        },
-      }),
-    );
+    result = await callRazzoPay();
   } catch (error) {
     await withTenant(tenantId, (tx) =>
-      tx.payment.update({
-        where: { id: paymentId },
+      tx.payment.updateMany({
+        where: { id: paymentId, tenantId, status: "PENDING" },
         data: { status: "FAILED", failureReason: (error as Error).message },
       }),
     );
     throw error;
   }
+  return withTenant(tenantId, async (tx) => {
+    await tx.payment.updateMany({
+      where: { id: paymentId, tenantId, OR: [{ gatewayPaymentId: null }, { gatewayPaymentId: result.id }] },
+      data: {
+        gatewayPaymentId: result.id,
+        gatewayReference: result.reference,
+        gatewayRail: result.provider,
+        checkoutUrl: result.checkout_url || null,
+      },
+    });
+    const createStatus = toLocalPaymentStatus(result.status);
+    if (createStatus !== "PENDING") {
+      await tx.payment.updateMany({
+        where: { id: paymentId, tenantId, status: "PENDING" },
+        data: { status: createStatus },
+      });
+    }
+    // The row as it actually stands — possibly already COMPLETED by a
+    // webhook that won the race, which is exactly what the caller should see.
+    return tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
+  });
 }
 
 interface InitiateMpesaPaymentInput {
@@ -615,15 +640,6 @@ export async function getPaymentTotalsByBusinessUnit(tenantId: string, filters: 
   });
 }
 
-interface MpesaCallbackInput {
-  tenantId: string;
-  paymentId: string;
-  checkoutRequestId: string;
-  resultCode: number;
-  resultDesc: string;
-  mpesaReceiptNumber?: string;
-}
-
 export class RazzoPayWebhookMetadataMissingError extends Error {
   constructor(gatewayPaymentId: string) {
     super(`Razzo Pay payment ${gatewayPaymentId} has no tenantId/paymentId metadata`);
@@ -659,6 +675,36 @@ export class RazzoPayWebhookMetadataMissingError extends Error {
 // below are on "haven't yet confirmed a terminal status," which covers
 // both causes with one bounded loop instead of two.
 const NON_TERMINAL_STATUSES: RazzoPayStatus[] = ["PENDING", "PROCESSING"];
+
+// EMERGENCY HOTFIX PAY-03 (2026-10-15) — which local statuses a
+// gateway-reported (re-fetched, authenticated) status may replace. This is
+// the actual Payment state machine, not "terminal = never touch":
+//   PENDING   — never written by the webhook path. A re-fetch that still
+//               reads PENDING/PROCESSING (or a stale read) must not
+//               un-complete, un-fail or un-refund anything.
+//   COMPLETED — from PENDING (normal), or FAILED (the initiation call
+//               errored/timed out locally but the gateway really took the
+//               money — the gateway is the source of truth). NOT from
+//               REFUNDED: a stale SUCCESS read must not resurrect a refund.
+//   FAILED    — from PENDING only. A failure report never overwrites a
+//               confirmed settlement or a refund; there is no supported
+//               reconciliation process that does that automatically.
+//   REFUNDED  — from COMPLETED (gateway-side refund), and from PENDING/
+//               FAILED (the gateway settled then refunded before we saw the
+//               success) — unchanged from before this hotfix.
+const GATEWAY_STATUS_ALLOWED_FROM: Record<PaymentStatus, PaymentStatus[]> = {
+  PENDING: [],
+  COMPLETED: ["PENDING", "FAILED"],
+  FAILED: ["PENDING"],
+  REFUNDED: ["PENDING", "FAILED", "COMPLETED"],
+};
+
+export class RazzoPayGatewayPaymentMismatchError extends Error {
+  constructor(gatewayPaymentId: string, paymentId: string) {
+    super(`Razzo Pay payment ${gatewayPaymentId} does not match the gateway id stored on payment ${paymentId}`);
+  }
+}
+
 const SETTLEMENT_RETRY_DELAYS_MS = [0, 300, 600, 1000, 1500, 2000];
 
 function delay(ms: number): Promise<void> {
@@ -699,13 +745,28 @@ export async function handleRazzoPayPaymentUpdate(gatewayPaymentId: string): Pro
 
   await withTenant(tenantId, async (tx) => {
     const payment = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
+    // PAY-03 — the gateway payment we re-fetched must be the one this row
+    // is bound to. A row with no gateway id yet is the legitimate
+    // webhook-before-stamp race (the stamp writes the id afterwards).
+    if (payment.gatewayPaymentId && payment.gatewayPaymentId !== gatewayPayment.id) {
+      throw new RazzoPayGatewayPaymentMismatchError(gatewayPayment.id, paymentId);
+    }
     const status = toLocalPaymentStatus(gatewayPayment.status);
     // Webhooks can retry/redeliver — already-applied updates are a
     // no-op rather than re-settling an order or re-publishing an event.
     if (payment.status === status) return;
 
-    await tx.payment.update({
-      where: { id: paymentId },
+    // PAY-03 — only forward transitions of the real payment state machine
+    // are applied (see GATEWAY_STATUS_ALLOWED_FROM). The in-memory check
+    // is just a fast path; the guarantee is the compare-and-swap below.
+    const allowedFrom = GATEWAY_STATUS_ALLOWED_FROM[status];
+    if (!allowedFrom.includes(payment.status)) {
+      console.warn(`[payments] ignored gateway status ${status} for payment ${paymentId} (local status ${payment.status} is not a valid predecessor)`);
+      return;
+    }
+
+    const applied = await tx.payment.updateMany({
+      where: { id: paymentId, tenantId, status: { in: allowedFrom } },
       data: {
         status,
         gatewayRail: gatewayPayment.provider,
@@ -713,6 +774,9 @@ export async function handleRazzoPayPaymentUpdate(gatewayPaymentId: string): Pro
         failureReason: status === "FAILED" ? gatewayPayment.mpesa_customer_message || "Payment failed" : null,
       },
     });
+    // A concurrent writer (another webhook delivery, another app process)
+    // moved the row first — it already did the settlement/event work.
+    if (applied.count !== 1) return;
 
     if (status !== "COMPLETED") return;
 
@@ -741,55 +805,12 @@ export async function handleRazzoPayPaymentUpdate(gatewayPaymentId: string): Pro
   });
 }
 
-// Legacy — real historical rows from the pre-Razzo-Pay direct-Daraja
-// integration may still be PENDING when this deploys; kept so any
-// already-in-flight STK push still resolves correctly. No new payment
-// ever populates checkoutRequestId again (see initiateMpesaPayment).
-export async function handleMpesaCallback(input: MpesaCallbackInput): Promise<void> {
-  await withTenant(input.tenantId, async (tx) => {
-    const payment = await tx.payment.findUniqueOrThrow({ where: { id: input.paymentId } });
-
-    // The tenantId/paymentId in the callback URL aren't secret on their own —
-    // this check, against the checkoutRequestId only we and Safaricom know,
-    // is what actually confirms this callback belongs to this payment.
-    if (payment.checkoutRequestId !== input.checkoutRequestId) {
-      throw new Error("Callback checkoutRequestId does not match payment record");
-    }
-
-    if (input.resultCode === 0) {
-      await tx.payment.update({
-        where: { id: input.paymentId },
-        data: { status: "COMPLETED", mpesaReceiptNumber: input.mpesaReceiptNumber },
-      });
-
-      // MPESA payments used to always be reservation-based (see
-      // initiateMpesaPayment above); initiateGenericMpesaPayment now
-      // makes a non-reservation charge (a Kitchen order, e.g.) possible
-      // too, so both are guarded rather than assumed — reservationId is
-      // nullable on Payment either way.
-      const reservation = payment.reservationId
-        ? await tx.reservation.findUnique({ where: { id: payment.reservationId }, include: { guest: true } })
-        : null;
-
-      // The CASH/CARD equivalent of this (kitchenService.payKitchenOrder,
-      // barOrderService.payBarOrder, etc.) flips the order to PAID inline
-      // the instant the payment completes — an M-Pesa payment only
-      // completes here, asynchronously, so this is the one place that
-      // same "did this fully settle the order" check has to run for it.
-      await settleReferencedOrderIfApplicable(tx, input.tenantId, payment.referenceType, payment.referenceId);
-
-      await publishEvent(tx, input.tenantId, "payment.completed", {
-        paymentId: input.paymentId,
-        reservationId: payment.reservationId,
-        amount: payment.amount.toString(),
-        method: "MPESA",
-        guestName: reservation?.guest.name ?? "Guest",
-      });
-    } else {
-      await tx.payment.update({
-        where: { id: input.paymentId },
-        data: { status: "FAILED", failureReason: input.resultDesc },
-      });
-    }
-  });
-}
+// EMERGENCY HOTFIX PAY-01 (2026-10-15) — handleMpesaCallback (the legacy
+// direct-Daraja STK callback handler) has been deleted. It completed,
+// failed or resurrected a payment on the say-so of an unauthenticated,
+// unsigned request with no provider re-verification and no status
+// precondition. Its route now unconditionally answers 410 (paymentRoutes.ts)
+// and no code path can write a payment status from a Daraja callback.
+// Historical legacy rows (non-null checkoutRequestId) are left exactly as
+// they are; reconciling any still-PENDING ones is a manual, separately
+// authorized finance task, not something an inbound request may do.

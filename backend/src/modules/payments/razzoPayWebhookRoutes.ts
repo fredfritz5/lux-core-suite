@@ -73,9 +73,10 @@ router.post("/payments/razzo-pay/webhook", async (req, res) => {
     await handleRazzoPayPaymentUpdate(gatewayPaymentId);
   } catch (error) {
     // Always 200 once the signature's verified — Razzo Pay's own retry
-    // policy shouldn't hammer us over an error on our side; same "ack
-    // regardless" reasoning the existing M-Pesa callback route already
-    // documents.
+    // policy shouldn't hammer us over an error on our side. (The legacy
+    // Daraja callback route that shared this reasoning was retired by the
+    // PAY-01 hotfix — this signed webhook is the only gateway completion
+    // path.)
     console.error("[razzo-pay webhook] error processing update", error);
   }
 

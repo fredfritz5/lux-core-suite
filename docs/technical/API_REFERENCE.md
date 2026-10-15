@@ -228,7 +228,7 @@ Modules that are not gated behind any single Business Unit's install state — e
 | PATCH | `/payments/:id/refund` | requireAuth + `payments`/`*.pos.refund` | No | Standalone refund |
 | POST | `/reservations/:id/pay/mpesa` | requireAuth + `payments` | Yes (accommodation, via reservation) | Staff-initiated M-Pesa STK push against a reservation |
 | POST | `/reservations/:id/pay/cash` | requireAuth + `payments` | Yes | Record a cash payment against a reservation |
-| POST | `/payments/mpesa/callback/:tenantId/:paymentId` | **none — see §6** | No | M-Pesa Daraja webhook |
+| ANY | `/payments/mpesa/callback/*` | none | No | **Retired (PAY-01 hotfix, 2026-10-15)** — always `410`, never changes a payment. See §6 |
 | GET/POST | `/expenses` | requireAuth + attachPropertyContext + `accounting` | No | Expense ledger |
 | GET | `/accounting/summary` | requireAuth + `accounting` | No | Revenue/expenses/net income |
 | GET | `/accounting/revenue-by-department` | requireAuth + `accounting` | No | Billed revenue per Business Unit |
@@ -530,23 +530,21 @@ Separate account type (`SuperAdminUser`), separate session (`hc_super_session`),
 
 ## 6. Webhook / callback endpoints
 
-### M-Pesa Daraja STK Push callback
+### Razzo Pay webhook (the only gateway completion path)
 
 ```
-POST /payments/mpesa/callback/:tenantId/:paymentId
+POST /payments/razzo-pay/webhook
 ```
 
-Called directly by Safaricom's Daraja API after a customer completes (or fails/cancels) an STK push prompt — **not** by any client of this API. Deliberately runs with **no `requireAuth`**: Safaricom has no way to send this backend's JWT. Trust is instead established by the URL itself carrying the exact `tenantId`/`paymentId` this backend generated when it initiated the push (`initiateMpesaPayment`), cross-checked in `handleMpesaCallback` against the `checkoutRequestId` recorded at initiation time — an attacker would need to guess a live, in-flight payment's exact IDs and checkout-request ID to forge a callback.
+No `requireAuth`; trust is an HMAC-SHA256 signature over `${x-razzo-timestamp}.${rawBody}` (5-minute tolerance, timing-safe compare, `401` on failure). The body is never trusted for amount/status: `handleRazzoPayPaymentUpdate` re-fetches the payment from Razzo Pay with our own credentials and applies only forward transitions of the payment state machine, as an atomic compare-and-swap (PAY-03 hotfix, 2026-10-15): it never writes `PENDING` over another status, never overwrites `COMPLETED` with `FAILED`, never resurrects a `REFUNDED` payment, and refuses a re-fetched gateway payment whose id differs from the one stored on the row.
 
-Request body is Safaricom's own fixed shape (`Body.stkCallback.{MerchantRequestID, CheckoutRequestID, ResultCode, ResultDesc, CallbackMetadata}`), validated with a dedicated Zod schema; a malformed body is logged and does not throw. On success, the relevant `Payment` row's `status`/`mpesaReceiptNumber`/`failureReason` are updated from `ResultCode`/`CallbackMetadata`.
+### Retired: legacy M-Pesa Daraja STK Push callback
 
-The response is **always** the same fixed acknowledgment, regardless of what happened internally — this is a Safaricom API contract requirement (a different shape, or an HTTP error status, causes Daraja to retry delivery repeatedly):
-
-```json
-{ "ResultCode": 0, "ResultDesc": "Accepted" }
+```
+ANY /payments/mpesa/callback/*   ->  410 Gone, no payment is changed
 ```
 
-The callback URL Safaricom is given at STK-push-initiation time is built from `MPESA_CALLBACK_BASE_URL` (`.env.example`) + this path — in production this must be the real, publicly reachable `api.razzorisiti.com` origin, not `localhost`.
+Retired by the emergency PAY-01 hotfix (2026-10-15). It was unauthenticated and unsigned, never re-verified the transaction with Safaricom, ignored amount/merchant and had no status precondition, so a forged request could complete an unpaid legacy payment, fail a completed one or resurrect a refunded one. The handler (`handleMpesaCallback`) has been deleted; the path remains registered only as an unconditional `410` denial. No code creates direct Daraja STK pushes any more (all M-Pesa and card payments go through Razzo Pay). Production deployments should additionally block the path at the edge (Nginx/Cloudflare) — see `HOSPITALITY_CORE_EMERGENCY_PAYMENT_SECURITY_HOTFIX_REPORT.md`.
 
 No other webhook/callback endpoint exists in this codebase as of this session — a repo-wide check for other unauthenticated `POST` routes accepting external-system payloads (a KRA eTIMS callback, a WhatsApp Business API webhook, a certified OTA push notification) found none; those integrations are not implemented (see `docs/PROJECT_DOCUMENTATION.md` §3's integration-status table and `docs/technical/VENDOR_REGISTER.md`).
 

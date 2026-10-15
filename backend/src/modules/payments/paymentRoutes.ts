@@ -4,7 +4,6 @@ import { Prisma } from "@prisma/client";
 import {
   initiateMpesaPayment,
   recordCashPayment,
-  handleMpesaCallback,
   listPaymentsForMasterPos,
   getPaymentTotalsByBusinessUnit,
   refundPayment,
@@ -256,65 +255,36 @@ router.post(
   }),
 );
 
-const stkCallbackSchema = z.object({
-  Body: z.object({
-    stkCallback: z.object({
-      MerchantRequestID: z.string(),
-      CheckoutRequestID: z.string(),
-      ResultCode: z.number(),
-      ResultDesc: z.string(),
-      CallbackMetadata: z
-        .object({
-          Item: z.array(
-            z.object({ Name: z.string(), Value: z.union([z.string(), z.number()]).optional() }),
-          ),
-        })
-        .optional(),
-    }),
-  }),
+// EMERGENCY HOTFIX PAY-01 (2026-10-15) — the legacy direct-Daraja STK
+// callback (`POST /payments/mpesa/callback/:tenantId/:paymentId`) is
+// permanently retired. It was unauthenticated and unsigned, never
+// re-verified the transaction with Safaricom, ignored amount/merchant, and
+// had no status precondition, so anyone holding a legacy row's
+// tenantId/paymentId/checkoutRequestId could mark it COMPLETED, flip a
+// COMPLETED row to FAILED, or resurrect a REFUNDED row (WP-8A1 acceptance
+// CB-01..CB-04). Nothing creates a Daraja STK push any more
+// (mpesaClient.initiateStkPush has no callers; every M-Pesa/card payment
+// goes through Razzo Pay and settles only via the signed, re-fetching
+// webhook in razzoPayWebhookRoutes.ts), so the route has no legitimate
+// caller. The handler that performed the writes (handleMpesaCallback) has
+// been deleted from paymentService.ts, so no path can reach it.
+//
+// The path stays registered ONLY as an unconditional, mutation-free
+// denial, so a probe gets a clear, stable answer instead of falling
+// through to whatever router happens to be mounted next. `all` covers
+// every HTTP method; the bare prefix plus `/*` covers every sub-path
+// shape (missing/extra segments). Express matches paths
+// case-insensitively and ignores a trailing slash by default, so
+// `/PAYMENTS/MPESA/CALLBACK/x/y/` lands here too. Percent-encoded variants
+// (e.g. `%6Dpesa`) are not decoded by Express's router and fall through to
+// the normal 404 path — no handler anywhere performs the legacy write.
+// This deliberately does NOT send Safaricom's `{ResultCode:0}` "Accepted"
+// acknowledgment: nothing was accepted.
+const LEGACY_DARAJA_CALLBACK_PATHS = ["/payments/mpesa/callback", "/payments/mpesa/callback/*"];
+router.all(LEGACY_DARAJA_CALLBACK_PATHS, (_req, res) => {
+  res.status(410).json({
+    error: "This legacy M-Pesa callback endpoint has been permanently retired. No payment was changed.",
+  });
 });
-
-function extractMetadataValue(
-  items: { Name: string; Value?: string | number }[] | undefined,
-  name: string,
-): string | undefined {
-  const item = items?.find((i) => i.Name === name);
-  return item?.Value !== undefined ? String(item.Value) : undefined;
-}
-
-// No requireAuth here — Safaricom calls this URL directly and has no way to
-// send our JWT. Trust is established differently: see handleMpesaCallback's
-// checkoutRequestId cross-check.
-router.post(
-  "/payments/mpesa/callback/:tenantId/:paymentId",
-  asyncHandler(async (req, res) => {
-    const parsed = stkCallbackSchema.safeParse(req.body);
-
-    if (parsed.success) {
-      const { stkCallback } = parsed.data.Body;
-      try {
-        await handleMpesaCallback({
-          tenantId: req.params.tenantId,
-          paymentId: req.params.paymentId,
-          checkoutRequestId: stkCallback.CheckoutRequestID,
-          resultCode: stkCallback.ResultCode,
-          resultDesc: stkCallback.ResultDesc,
-          mpesaReceiptNumber: extractMetadataValue(
-            stkCallback.CallbackMetadata?.Item,
-            "MpesaReceiptNumber",
-          ),
-        });
-      } catch (error) {
-        console.error("[payments] error processing M-Pesa callback", error);
-      }
-    } else {
-      console.error("[payments] malformed M-Pesa callback body", parsed.error);
-    }
-
-    // Safaricom expects exactly this acknowledgment shape, regardless of
-    // what we did internally — otherwise it may retry delivery repeatedly.
-    res.json({ ResultCode: 0, ResultDesc: "Accepted" });
-  }),
-);
 
 export default router;
