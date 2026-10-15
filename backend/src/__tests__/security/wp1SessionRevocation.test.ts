@@ -221,7 +221,7 @@ describe("WP-1 — session/token revocation", () => {
       expect(await validateSession(tenant.tenantId, sessionId, userId)).toBe(true);
 
       await destroyTestTenant(otherTenant.tenantId);
-    });
+    }, 15_000); // a full tenant create/destroy (role+permission seeding) inside the test body — same fixture budget as WP-3's comparable cross-tenant test
   });
 
   describe("requireAuth middleware — legacy-token compatibility and malformed tokens", () => {
