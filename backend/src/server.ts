@@ -80,6 +80,16 @@ async function isAllowedOrigin(origin: string): Promise<boolean> {
     return false;
   }
 
+  // A local browser can reach the same development machine through either
+  // `localhost` or its loopback IP. Treat those names as equivalent only
+  // when this backend is explicitly configured for local development. This
+  // keeps production's domain allowlist strict while preventing a valid
+  // local frontend opened at 127.0.0.1 from losing every API response to
+  // CORS before React can read it.
+  if (env.siteDomain === "localhost" && ["localhost", "127.0.0.1", "::1"].includes(hostname)) {
+    return true;
+  }
+
   if (hostname === env.siteDomain || hostname.endsWith(`.${env.siteDomain}`)) {
     return true;
   }

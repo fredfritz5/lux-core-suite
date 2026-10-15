@@ -12,6 +12,7 @@ export interface RegisterBranchInput {
 }
 
 export function registerTenant(input: {
+  onboarding: true;
   name: string;
   email: string;
   ownerEmail: string;
