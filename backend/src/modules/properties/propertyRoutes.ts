@@ -2,11 +2,16 @@ import { Router } from "express";
 import { z } from "zod";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
-import { requireAuth } from "../auth/authMiddleware.js";
+import { requireAuth, requireRole } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { deleteProperty, PropertyHasHistoryError } from "../tenants/propertyService.js";
 import { assertBranchLimit, BranchLimitExceededError } from "../subscriptions/subscriptionService.js";
-import { getUserBranchScope } from "../../shared/http/propertyContext.js";
+import {
+  assertPropertyContextMatch,
+  attachPropertyContext,
+  getUserBranchScope,
+  PropertyMismatchError,
+} from "../../shared/http/propertyContext.js";
 
 // Platform Consolidation Phase B — Property CRUD, genuinely platform-level
 // and mounted directly in server.ts (not wrapped in gateRouter). A
@@ -27,7 +32,10 @@ const router = Router();
 router.post(
   "/properties",
   requireAuth,
-  requirePermission("properties"),
+  // Creating a new branch changes the organization's portfolio and its
+  // subscription footprint. A branch GM may manage rooms inside their
+  // existing branch, but may not create another branch.
+  requireRole("OWNER"),
   asyncHandler(async (req, res) => {
     const parsed = z
       .object({
@@ -95,6 +103,7 @@ const updatePropertySchema = z.object({
 router.patch(
   "/properties/:id",
   requireAuth,
+  attachPropertyContext,
   requirePermission("properties"),
   asyncHandler(async (req, res) => {
     const parsed = updatePropertySchema.safeParse(req.body);
@@ -103,17 +112,33 @@ router.patch(
       return;
     }
     const tenantId = req.auth!.tenantId;
-    const property = await withTenant(tenantId, (tx) =>
-      tx.property.update({ where: { id: req.params.id }, data: parsed.data }),
-    );
-    res.json(property);
+    try {
+      // A restricted user is forced to their own property by
+      // attachPropertyContext. Comparing the target id before the update
+      // prevents a GM from renaming or deactivating another branch by
+      // guessing its id. An Owner in portfolio scope has no property
+      // context and may deliberately administer any branch.
+      assertPropertyContextMatch(req.params.id, req.propertyContext?.propertyId);
+      const property = await withTenant(tenantId, (tx) =>
+        tx.property.update({ where: { id: req.params.id }, data: parsed.data }),
+      );
+      res.json(property);
+    } catch (error) {
+      if (error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Property not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
 router.delete(
   "/properties/:id",
   requireAuth,
-  requirePermission("properties"),
+  // Removing a branch is an organization-level ownership decision. It is
+  // never delegated by the room/property configuration permission.
+  requireRole("OWNER"),
   asyncHandler(async (req, res) => {
     try {
       await deleteProperty(req.auth!.tenantId, req.params.id);

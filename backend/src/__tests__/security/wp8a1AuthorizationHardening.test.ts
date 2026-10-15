@@ -21,6 +21,7 @@ import guestRoutes from "../../modules/guests/guestRoutes.js";
 import reportingRoutes from "../../modules/reporting/reportingRoutes.js";
 import notificationRoutes from "../../modules/notifications/notificationRoutes.js";
 import staffRoutes from "../../modules/staff/staffRoutes.js";
+import propertyRoutes from "../../modules/properties/propertyRoutes.js";
 import { createTestTenant, createTestStaff, createTestUser, destroyTestTenant, type TestTenant } from "./testTenant.js";
 
 // WP-8A1 — emergency backend authorization hardening: adversarial
@@ -261,6 +262,7 @@ describe("WP-8A1 — backend authorization hardening (real Postgres, real middle
     app.use(reportingRoutes);
     app.use(notificationRoutes);
     app.use(staffRoutes);
+    app.use(propertyRoutes);
     app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
       console.error("[wp8a1 test app] unhandled", err);
       res.status(500).json({ error: "Internal server error" });
@@ -456,6 +458,35 @@ describe("WP-8A1 — backend authorization hardening (real Postgres, real middle
       await edit;
       await expect(attempt).rejects.toBeInstanceOf(RoleGrantExceedsAuthorityError);
       expect(await prisma.user.findUnique({ where: { email } })).toBeNull();
+    });
+  });
+
+  // ================================================================
+  // Branch administration boundary — Owner portfolio vs branch GM
+  // ================================================================
+  describe("branch administration is separated from branch operations", () => {
+    it("GM cannot create or delete a branch", async () => {
+      const create = await call(gmP1, "POST", "/properties", {
+        name: "Unauthorized branch",
+        email: uniqueEmail("unauthorized-branch"),
+      });
+      expect(create.status).toBe(403);
+
+      const remove = await call(gmP1, "DELETE", `/properties/${P1}`);
+      expect(remove.status).toBe(403);
+    });
+
+    it("GM may update its own branch but another branch is hidden", async () => {
+      const own = await call(gmP1, "PATCH", `/properties/${P1}`, { phone: "+254700000001" });
+      expect(own.status).toBe(200);
+
+      const foreign = await call(gmP1, "PATCH", `/properties/${P2}`, { phone: "+254700000002" });
+      expect(foreign.status).toBe(404);
+    });
+
+    it("Owner may administer a branch from organization scope", async () => {
+      const update = await call(ownerA, "PATCH", `/properties/${P2}`, { phone: "+254700000003" });
+      expect(update.status).toBe(200);
     });
   });
 
