@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Check, ChevronLeft, Loader2, Plus, Trash2, UserPlus } from "lucide-react";
+import { AlertCircle, Check, ChevronLeft, Loader2, Plus, RefreshCw, Trash2, UserPlus } from "lucide-react";
 import heroLobby from "@/assets/hero-lobby.jpg";
 import { useLogin } from "@/hooks/use-auth";
 import { routeAfterAuth } from "@/lib/post-auth-routing";
@@ -81,6 +81,7 @@ function SignupPage() {
   const signup = useMutation({
     mutationFn: () =>
       registerTenant({
+        onboarding: true,
         name: orgName,
         // The org's own contact email defaults to the owner's — they're
         // the same person/inbox for the overwhelming majority of
@@ -248,6 +249,24 @@ function SignupPage() {
               {catalog.isLoading ? (
                 <div className="mt-8 grid h-32 place-items-center">
                   <Loader2 className="h-6 w-6 animate-spin text-subtle" />
+                </div>
+              ) : catalog.isError ? (
+                <div role="alert" className="mt-8 border border-red-200 bg-red-50 px-4 py-4 text-sm text-red-800">
+                  <div className="flex items-start gap-3">
+                    <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                    <div>
+                      <p className="font-medium">Business Units could not be loaded.</p>
+                      <p className="mt-1 text-xs text-red-700">Check the connection and try again.</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void catalog.refetch()}
+                    className="mt-4 inline-flex items-center gap-2 border border-red-300 bg-white px-3 py-2 text-xs font-medium uppercase tracking-wide transition hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2"
+                  >
+                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                    Try again
+                  </button>
                 </div>
               ) : (
                 <div className="mt-8 grid gap-2 max-h-80 overflow-y-auto">

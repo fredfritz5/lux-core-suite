@@ -34,6 +34,10 @@ const branchSchema = z.object({
 });
 
 const registerTenantSchema = z.object({
+  // Public signup sets this discriminator so the backend can enforce the
+  // complete onboarding contract without breaking older internal callers
+  // that deliberately create an empty tenant for later administration.
+  onboarding: z.literal(true).optional(),
   name: z.string().min(1),
   // The organization's own contact email — distinct from ownerEmail
   // (the owner's login credential). Used as the destination for
@@ -69,6 +73,15 @@ const registerTenantSchema = z.object({
     })
     .optional(),
   properties: z.array(branchSchema).optional(),
+}).superRefine((data, ctx) => {
+  if (!data.onboarding) return;
+
+  if (!data.planId) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["planId"], message: "Choose a subscription plan." });
+  }
+  if (!data.properties || data.properties.length === 0) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["properties"], message: "Add at least one branch." });
+  }
 });
 
 router.post(
