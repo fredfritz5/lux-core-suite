@@ -6,7 +6,7 @@ import { withTenant } from "../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { attachPropertyContext } from "../../shared/http/propertyContext.js";
 import { requireAuth } from "../auth/authMiddleware.js";
-import { checkWorkbookAccess, type ImportActor } from "./importAuthorization.js";
+import { checkMasterAccess, checkWorkbookAccess, type ImportActor } from "./importAuthorization.js";
 import {
   getImportJob,
   ImportJobNotFoundError,
@@ -14,13 +14,23 @@ import {
   listImportIssues,
   listImportJobs,
   runImportValidation,
+  runMasterValidation,
 } from "./importJobService.js";
-import { IMPORT_LIMITS, IMPORT_WORKBOOKS, findWorkbook, isAvailableWorkbook, type AvailableWorkbookDef } from "./importRegistry.js";
-import { generateTemplate, templateFileName } from "./importTemplate.js";
+import {
+  IMPORT_LIMITS,
+  IMPORT_WORKBOOKS,
+  MASTER_LIMITS,
+  MASTER_TEMPLATE_VERSION,
+  findWorkbook,
+  isAvailableWorkbook,
+  type AvailableWorkbookDef,
+} from "./importRegistry.js";
+import { generateMasterTemplate, generateTemplate, masterTemplateFileName, templateFileName } from "./importTemplate.js";
 
-// Import-I HTTP surface — template catalog/download, upload-to-validate,
-// and preview/history retrieval. There is deliberately NO confirm/execute
-// endpoint: Import-I never creates operational records.
+// Import-I / Milestone A HTTP surface — template catalog/download (each of
+// the 13 workbooks plus the master onboarding workbook), upload-to-
+// validate, and preview/history retrieval. There is deliberately NO
+// confirm/execute endpoint: nothing here creates operational records.
 //
 // Platform-level (mounted in server.ts like inventory/suppliers), not
 // wrapped in a single Business Unit's gateRouter — the catalog spans many
@@ -64,6 +74,9 @@ router.get(
         unavailableReason: wb.unavailableReason ?? null,
         worksheets: wb.plannedWorksheets,
         templateVersion: wb.templateVersion ?? null,
+        // Ready for data entry / validation / execution (creating records).
+        // execution is false for every workbook in Milestone A.
+        readiness: wb.readiness,
         canUse: access.allowed,
         denialReason: access.allowed ? null : access.reason,
         denialMessage: access.allowed ? null : access.message,
@@ -75,11 +88,51 @@ router.get(
           : [],
       });
     }
+    const master = await checkMasterAccess(actor);
     res.json({
       limits: { maxUploadBytes: IMPORT_LIMITS.maxUploadBytes, maxDataRows: IMPORT_LIMITS.maxDataRowsPerJob, retentionDays: IMPORT_LIMITS.previewRetentionDays },
       propertyId: req.propertyContext?.propertyId ?? null,
       workbooks,
+      // The master onboarding workbook: exactly the sections this caller
+      // could use individually at the selected property.
+      master: {
+        templateVersion: MASTER_TEMPLATE_VERSION,
+        readiness: { dataEntry: true, validation: true, execution: false },
+        canUse: master.allowed,
+        sections: master.allowed ? master.sections.map((s) => s.id) : [],
+        denialReason: master.allowed ? null : master.reason,
+        denialMessage: master.allowed ? null : master.message,
+        limits: { maxUploadBytes: MASTER_LIMITS.maxUploadBytes, maxDataRows: MASTER_LIMITS.maxDataRowsPerJob, maxDataRowsPerSheet: MASTER_LIMITS.maxDataRowsPerSheet },
+      },
     });
+  }),
+);
+
+// --------------------------------------------------------------------------
+// GET /imports/master/template — the master onboarding workbook for the
+// selected property, containing only the sections this caller may use.
+// --------------------------------------------------------------------------
+router.get(
+  "/imports/master/template",
+  requireAuth,
+  attachPropertyContext,
+  asyncHandler(async (req, res) => {
+    const actor = actorFrom(req);
+    const access = await checkMasterAccess(actor);
+    if (!access.allowed) {
+      res.status(access.status).json({ error: access.message });
+      return;
+    }
+    const context = await withTenant(actor.tenantId, async (tx) => {
+      const tenant = await tx.tenant.findUnique({ where: { id: actor.tenantId }, select: { name: true } });
+      const property = await tx.property.findFirst({ where: { id: access.propertyId }, select: { name: true } });
+      return { organizationName: tenant?.name ?? "Your organization", propertyName: property?.name ?? null };
+    });
+    const buffer = await generateMasterTemplate(access.sections, context);
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", `attachment; filename="${masterTemplateFileName()}"`);
+    res.setHeader("Cache-Control", "no-store");
+    res.send(buffer);
   }),
 );
 
@@ -154,6 +207,44 @@ function receiveFile(req: Request, res: Response, next: NextFunction) {
     next(err);
   });
 }
+
+// The master workbook: authorized (property + the caller's usable
+// sections) before multer reads the body, exactly like an individual one.
+// Declared before /imports/:workbookType/validate so "master" is never
+// treated as a workbook id.
+async function authorizeMasterUpload(req: Request, res: Response, next: NextFunction) {
+  const access = await checkMasterAccess(actorFrom(req));
+  if (!access.allowed) {
+    res.status(access.status).json({ error: access.message });
+    return;
+  }
+  res.locals.importMasterSections = access.sections;
+  res.locals.importPropertyId = access.propertyId;
+  next();
+}
+
+router.post(
+  "/imports/master/validate",
+  requireAuth,
+  attachPropertyContext,
+  uploadLimiter,
+  asyncHandler(authorizeMasterUpload),
+  receiveFile,
+  asyncHandler(async (req, res) => {
+    if (!req.file) {
+      res.status(400).json({ error: "Choose an .xlsx file to upload." });
+      return;
+    }
+    const actor = actorFrom(req);
+    const jobId = await runMasterValidation(actor, res.locals.importMasterSections as AvailableWorkbookDef[], res.locals.importPropertyId as string, {
+      buffer: req.file.buffer,
+      originalName: req.file.originalname,
+      size: req.file.size,
+    });
+    const job = await getImportJob(actor, jobId);
+    res.status(201).json(job);
+  }),
+);
 
 router.post(
   "/imports/:workbookType/validate",

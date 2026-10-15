@@ -6007,14 +6007,19 @@ enum ImportIssueSeverity {
 model ImportJob {
   id                String          @id @default(cuid())
   tenantId          String
-  // Null only for organization-wide workbooks (none are available in
-  // Import-I); every Accommodation job is bound to exactly one property.
+  // Null only for organization-wide workbooks (Suppliers); every other
+  // job, including a master onboarding job, is bound to exactly one property.
   propertyId        String?
   // BusinessUnitInstallation.businessUnitId the workbook required at
   // upload time (e.g. "accommodation"), or null for platform master data.
   businessUnitId    String?
   workbookType      String
   templateVersion   String
+  // Milestone A — every workbook type this job covers: [workbookType] for
+  // an individual workbook, each section for a MASTER onboarding
+  // workbook. Empty on Import-I rows (treated as [workbookType]). Used to
+  // re-authorize the job per covered workbook on every read.
+  includedWorkbookTypes String[]    @default([])
   // Plain id, deliberately no FK to users: this is an audit fact about
   // who ran the validation and must not block (or be cascaded by) any
   // existing user-lifecycle operation.

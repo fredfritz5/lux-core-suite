@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import { crc32, deflateRawSync } from "node:zlib";
-import { findWorkbook, META_SHEET, type AvailableWorkbookDef } from "../../modules/imports/importRegistry.js";
-import { generateTemplate } from "../../modules/imports/importTemplate.js";
+import { findWorkbook, META_SHEET, type AvailableWorkbookDef, type ImportSheetDef } from "../../modules/imports/importRegistry.js";
+import { generateMasterTemplate, generateTemplate } from "../../modules/imports/importTemplate.js";
 
 // Import-I test helpers. Workbooks are built the way a customer would:
 // download the real generated template, type values into it, save. No
@@ -51,6 +51,94 @@ export async function filledAccommodation(options: FillOptions = {}): Promise<Bu
   write("Rooms", options.rooms);
   options.mutate?.(workbook);
   return Buffer.from(await workbook.xlsx.writeBuffer());
+}
+
+// ---------------------------------------------------------------------------
+// Milestone A — any workbook, and the master onboarding workbook. Rows are
+// given per registry sheet id as { columnKey: value }, written into the
+// column the registry assigns, so tests never hardcode column positions.
+// ---------------------------------------------------------------------------
+export type KeyedRow = Record<string, CellInput>;
+
+const templateCache = new Map<string, Promise<Buffer>>();
+export function workbookTemplateBuffer(workbook: AvailableWorkbookDef): Promise<Buffer> {
+  let cached = templateCache.get(workbook.id);
+  if (!cached) {
+    cached = generateTemplate(workbook, { organizationName: "Test Org", propertyName: "Test Property" });
+    templateCache.set(workbook.id, cached);
+  }
+  return cached;
+}
+
+export function masterTemplateBuffer(sections: AvailableWorkbookDef[]): Promise<Buffer> {
+  const key = `MASTER:${sections.map((s) => s.id).join(",")}`;
+  let cached = templateCache.get(key);
+  if (!cached) {
+    cached = generateMasterTemplate(sections, { organizationName: "Test Org", propertyName: "Test Property" });
+    templateCache.set(key, cached);
+  }
+  return cached;
+}
+
+async function fillInto(buffer: Buffer, tabFor: (sheetId: string) => { tab: string; keys: string[] }, rows: Record<string, KeyedRow[]>, mutate?: (wb: ExcelJS.Workbook) => void): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+  for (const [sheetId, sheetRows] of Object.entries(rows)) {
+    const { tab, keys } = tabFor(sheetId);
+    const sheet = workbook.getWorksheet(tab)!;
+    sheetRows.forEach((row, i) => {
+      for (const [key, value] of Object.entries(row)) {
+        if (value === null) continue;
+        const col = keys.indexOf(key);
+        if (col < 0) throw new Error(`test bug: no column ${key} on ${sheetId}`);
+        sheet.getCell(i + 2, col + 1).value = value as ExcelJS.CellValue;
+      }
+    });
+  }
+  mutate?.(workbook);
+  return Buffer.from(await workbook.xlsx.writeBuffer());
+}
+
+export async function fillWorkbook(workbook: AvailableWorkbookDef, rows: Record<string, KeyedRow[]>, mutate?: (wb: ExcelJS.Workbook) => void): Promise<Buffer> {
+  return fillInto(
+    await workbookTemplateBuffer(workbook),
+    (sheetId) => {
+      const s = workbook.sheets.find((x) => x.id === sheetId)!;
+      return { tab: s.name, keys: s.columns.map((c) => c.key) };
+    },
+    rows,
+    mutate,
+  );
+}
+
+export async function fillMaster(sections: AvailableWorkbookDef[], rows: Record<string, KeyedRow[]>, mutate?: (wb: ExcelJS.Workbook) => void): Promise<Buffer> {
+  return fillInto(
+    await masterTemplateBuffer(sections),
+    (sheetId) => {
+      const s = sections.flatMap((w) => w.sheets).find((x) => x.id === sheetId)!;
+      return { tab: s.masterName, keys: s.columns.map((c) => c.key) };
+    },
+    rows,
+    mutate,
+  );
+}
+
+// One row per column built from each column's own registry example — the
+// examples are written to be individually valid at stage 2.
+export function exampleRow(sheet: ImportSheetDef): KeyedRow {
+  return Object.fromEntries(sheet.columns.map((c) => [c.key, c.example === "" ? null : c.example]));
+}
+
+export function setMetaValue(workbook: ExcelJS.Workbook, key: string, value: string) {
+  const meta = workbook.getWorksheet(META_SHEET)!;
+  let found = false;
+  meta.eachRow((row) => {
+    if (row.getCell(1).value === key) {
+      row.getCell(2).value = value;
+      found = true;
+    }
+  });
+  if (!found) meta.addRow([key, value]);
 }
 
 export function setMeta(workbook: ExcelJS.Workbook, key: "workbookType" | "templateVersion", value: string) {

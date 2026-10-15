@@ -304,13 +304,15 @@ describe("Import-I — Accommodation validation, preview persistence, and isolat
       expect((await upload(ownerC, undefined, { rooms: [["1", "x"]] })).status).toBe(403);
       const catalog = (await (await call(ownerC, "GET", "/imports/templates")).json()) as { workbooks: { id: string; canUse: boolean; denialReason: string }[] };
       expect(catalog.workbooks.find((w) => w.id === "ACCOMMODATION")).toMatchObject({ canUse: false, denialReason: "BUSINESS_UNIT_NOT_ACTIVE" });
-      expect(catalog.workbooks.filter((w) => w.canUse)).toEqual([]);
+      // Milestone A: only the workbooks that need no business unit
+      // (Suppliers, Workforce, Inventory) remain usable for tenant C.
+      expect(catalog.workbooks.filter((w) => w.canUse).map((w) => w.id).sort()).toEqual(["INVENTORY", "SUPPLIERS", "WORKFORCE"]);
     });
 
-    it("a COMING_LATER or unknown workbook cannot be downloaded or validated", async () => {
-      expect((await call(ownerA, "GET", `/imports/templates/SUPPLIERS?propertyId=${P1}`)).status).toBe(404);
-      expect((await call(ownerA, "POST", `/imports/SUPPLIERS/validate?propertyId=${P1}`, form(Buffer.from("x")))).status).toBe(404);
+    it("an unknown workbook cannot be downloaded or validated", async () => {
       expect((await call(ownerA, "GET", `/imports/templates/NOPE?propertyId=${P1}`)).status).toBe(404);
+      expect((await call(ownerA, "POST", `/imports/NOPE/validate?propertyId=${P1}`, form(Buffer.from("x")))).status).toBe(404);
+      expect((await call(ownerA, "GET", `/imports/templates/MASTER?propertyId=${P1}`)).status).toBe(404);
     });
 
     it("a restricted user cannot forge another branch's property context", async () => {

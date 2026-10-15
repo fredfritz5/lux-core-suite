@@ -40,7 +40,9 @@ import {
   getImportCatalog,
   getImportJob,
   listImportJobs,
+  MASTER_WORKBOOK_ID,
   validateImportFile,
+  type ImportCatalog,
   type ImportCatalogWorkbook,
   type ImportIssue,
   type ImportJobDetail,
@@ -57,8 +59,10 @@ export const Route = createFileRoute("/dashboard/data-import")({
   component: DataImportPage,
 });
 
-// Import-I — the permanent Data Import workspace. This phase supports
-// template download, upload, validation, and a row-by-row preview ONLY.
+// Import-I / Milestone A — the permanent Data Import workspace: the 13
+// business-unit templates plus the master onboarding workbook. This phase
+// supports template download, upload, validation, and a row-by-row
+// preview ONLY.
 // There is deliberately no "Import now" action anywhere on this page:
 // nothing here creates, changes, or deletes hotel records. Which workbooks
 // a user can use is decided server-side (permission + business unit +
@@ -84,8 +88,9 @@ const STATUS_META: Record<
   EXPIRED: { label: "Preview expired", variant: "neutral" },
 };
 
-// Column keys shown in the preview table, per sheet (labels come from the
-// catalog's column list so the page never hardcodes a template header).
+// Import-I payloads (formatVersion 1) carry no column labels, so their two
+// Accommodation sheets keep this fallback. Milestone A payloads carry
+// sheet.columns from the server registry and never use it.
 const PREVIEW_KEYS: Record<string, string[]> = {
   ROOM_TYPES: ["name", "basePrice", "category", "maxAdults", "maxChildren"],
   ROOMS: ["label", "roomTypeName", "floor", "wing"],
@@ -101,6 +106,37 @@ const KEY_LABELS: Record<string, string> = {
   floor: "Floor",
   wing: "Wing",
 };
+
+// The master onboarding workbook, presented as one more entry in the
+// template list. Its sections are exactly the workbooks the server says
+// this user may use at the selected property.
+function masterEntry(catalog: ImportCatalog): ImportCatalogWorkbook {
+  const names = catalog.master.sections.map(
+    (id) => catalog.workbooks.find((w) => w.id === id)?.displayName ?? id,
+  );
+  return {
+    id: MASTER_WORKBOOK_ID,
+    displayName: "Master onboarding workbook",
+    description: "Every business unit you can manage here, in one file.",
+    scope: "PROPERTY",
+    businessUnitId: null,
+    availability: "AVAILABLE",
+    unavailableReason: null,
+    worksheets: names.length > 0 ? names : ["All of your sections"],
+    templateVersion: catalog.master.templateVersion,
+    readiness: catalog.master.readiness,
+    canUse: catalog.master.canUse,
+    denialReason: catalog.master.denialReason,
+    denialMessage: catalog.master.denialMessage,
+    columns: [],
+  };
+}
+
+function formatValue(value: unknown): string {
+  if (Array.isArray(value)) return value.join("; ");
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  return String(value);
+}
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -134,7 +170,10 @@ function DataImportPage() {
     enabled: isReady && Boolean(openJobId),
   });
 
-  const workbooks = catalog.data?.workbooks ?? [];
+  const workbooks = useMemo(
+    () => (catalog.data ? [masterEntry(catalog.data), ...catalog.data.workbooks] : []),
+    [catalog.data],
+  );
   const usable = workbooks.filter((w) => w.canUse);
   const needsPropertySelection =
     usable.length === 0 && workbooks.some((w) => w.denialReason === "PROPERTY_REQUIRED");
@@ -162,7 +201,9 @@ function DataImportPage() {
         <AlertTitle>Validation and preview only</AlertTitle>
         <AlertDescription className="text-subtle">
           Uploading a file checks it and shows, row by row, what would be created, skipped, or needs
-          fixing. No rooms, room types, or other records are created or changed in this phase.
+          fixing. No records of any kind — rooms, menus, staff, suppliers, stock, or anything else —
+          are created or changed in this phase. Every template is ready for data entry and
+          validation; importing (creating records) is not available yet.
         </AlertDescription>
       </Alert>
 
@@ -214,8 +255,16 @@ function DataImportPage() {
                 selected.scope === "PROPERTY" && !filterPropertyId && properties.length > 1
               }
               propertyId={filterPropertyId}
-              maxBytes={catalog.data!.limits.maxUploadBytes}
-              maxRows={catalog.data!.limits.maxDataRows}
+              maxBytes={
+                selected.id === MASTER_WORKBOOK_ID
+                  ? catalog.data!.master.limits.maxUploadBytes
+                  : catalog.data!.limits.maxUploadBytes
+              }
+              maxRows={
+                selected.id === MASTER_WORKBOOK_ID
+                  ? catalog.data!.master.limits.maxDataRows
+                  : catalog.data!.limits.maxDataRows
+              }
               onValidated={(job) => {
                 setOpenJobId(job.id);
                 queryClient.setQueryData(["import-job", job.id, filterPropertyId ?? "all"], job);
@@ -427,6 +476,13 @@ function WorkbookList({
                   {w.worksheets.join(" → ")}
                   {!comingLater && !w.canUse && w.denialMessage ? ` · ${w.denialMessage}` : ""}
                 </span>
+                {!comingLater && (
+                  <span className="mt-1 block text-[11px] text-subtle">
+                    Data entry: {w.readiness?.dataEntry ? "ready" : "not yet"} · Validation:{" "}
+                    {w.readiness?.validation ? "ready" : "not yet"} · Import:{" "}
+                    {w.readiness?.execution ? "ready" : "not yet"}
+                  </span>
+                )}
               </span>
             </button>
           </li>
@@ -511,8 +567,10 @@ function UploadStep({
           {workbook.displayName} template
         </Button>
         <p className="mt-2 text-xs text-subtle">
-          Fill in {workbook.worksheets.join(", then ")}. Required columns end with “*”. Read the
-          START HERE sheet first.
+          {workbook.id === MASTER_WORKBOOK_ID
+            ? `Sections included: ${workbook.worksheets.join(", ")}. Leave any sheet empty if it doesn't apply.`
+            : `Fill in ${workbook.worksheets.join(", then ")}.`}{" "}
+          Required columns end with “*”. Read the START HERE sheet first.
         </p>
       </div>
 
@@ -710,7 +768,12 @@ function IssueList({ title, issues }: { title: string; issues: ImportIssue[] }) 
 }
 
 function SheetPreview({ sheet, issues }: { sheet: ImportPreviewSheet; issues: ImportIssue[] }) {
-  const keys = PREVIEW_KEYS[sheet.sheetId] ?? Object.keys(sheet.rows[0]?.values ?? {});
+  const columns =
+    sheet.columns ??
+    (PREVIEW_KEYS[sheet.sheetId] ?? Object.keys(sheet.rows[0]?.values ?? {})).map((key) => ({
+      key,
+      header: KEY_LABELS[key] ?? key,
+    }));
   const issuesByRow = new Map<number, ImportIssue[]>();
   for (const i of issues) {
     const list = issuesByRow.get(i.rowNumber!) ?? [];
@@ -745,9 +808,9 @@ function SheetPreview({ sheet, issues }: { sheet: ImportPreviewSheet; issues: Im
             <TableRow>
               <TableHead className="w-14">Row</TableHead>
               <TableHead>Result</TableHead>
-              {keys.map((k) => (
-                <TableHead key={k} className="whitespace-nowrap">
-                  {KEY_LABELS[k] ?? k}
+              {columns.map((c) => (
+                <TableHead key={c.key} className="whitespace-nowrap">
+                  {c.header}
                 </TableHead>
               ))}
               <TableHead className="min-w-[16rem]">Details</TableHead>
@@ -762,12 +825,12 @@ function SheetPreview({ sheet, issues }: { sheet: ImportPreviewSheet; issues: Im
                     {OUTCOME_META[r.outcome].label}
                   </Badge>
                 </TableCell>
-                {keys.map((k) => (
+                {columns.map(({ key: k }) => (
                   <TableCell key={k} className="whitespace-nowrap text-sm">
                     {r.values[k] === null || r.values[k] === undefined ? (
                       <span className="text-text-faint">—</span>
                     ) : (
-                      String(r.values[k])
+                      formatValue(r.values[k])
                     )}
                   </TableCell>
                 ))}

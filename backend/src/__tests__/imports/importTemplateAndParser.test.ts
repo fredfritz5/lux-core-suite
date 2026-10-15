@@ -62,14 +62,11 @@ describe("Import-I — registry", () => {
     expect(IMPORT_WORKBOOKS.reduce((n, w) => n + w.plannedWorksheets.length, 0)).toBe(28);
   });
 
-  it("only Accommodation is AVAILABLE; every other workbook is COMING_LATER with a reason and ships no columns", () => {
-    const available = IMPORT_WORKBOOKS.filter(isAvailableWorkbook).map((w) => w.id);
-    expect(available).toEqual(["ACCOMMODATION"]);
-    for (const w of IMPORT_WORKBOOKS.filter((x) => x.id !== "ACCOMMODATION")) {
-      expect(w.availability).toBe("COMING_LATER");
-      expect(w.unavailableReason).toBeTruthy();
-      expect(w.sheets).toBeUndefined();
-      expect(w.templateVersion).toBeUndefined();
+  it("Milestone A: every workbook is AVAILABLE for data entry and validation, none for execution", () => {
+    expect(IMPORT_WORKBOOKS.filter(isAvailableWorkbook)).toHaveLength(13);
+    for (const w of IMPORT_WORKBOOKS) {
+      expect(w.readiness).toEqual({ dataEntry: true, validation: true, execution: false });
+      expect(w.templateVersion).toBeTruthy();
     }
   });
 

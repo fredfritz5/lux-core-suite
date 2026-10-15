@@ -1,42 +1,38 @@
 import { createHash } from "node:crypto";
 import { Prisma, type ImportIssueSeverity, type ImportJobStatus } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
-import { assertPropertyContextMatch, PropertyMismatchError } from "../../shared/http/propertyContext.js";
-import { preflightXlsx, XlsxPreflightError } from "./xlsxPreflight.js";
-import { fileIssue, parseWorkbook, type IssueDraft, type ParsedRow } from "./importParser.js";
-import { validateAccommodation, type PreviewSheet, type ValidationOutcome } from "./accommodationValidator.js";
-import { checkWorkbookAccess, type ImportActor } from "./importAuthorization.js";
-import { IMPORT_LIMITS, findWorkbook, type AvailableWorkbookDef } from "./importRegistry.js";
+import { assertPropertyContextMatch, getUserBranchScope, PropertyMismatchError } from "../../shared/http/propertyContext.js";
+import { preflightXlsx, XlsxPreflightError, type PreflightLimits } from "./xlsxPreflight.js";
+import { fileIssue, parseWorkbook, type IssueDraft, type ParsedWorkbook, type SheetBinding } from "./importParser.js";
+import { runValidationEngine, type PreviewSheet } from "./importValidationEngine.js";
+import { SHEET_DOMAINS } from "./importDomains.js";
+import { MASTER_PREFLIGHT_LIMITS, parseMasterWorkbook } from "./importMaster.js";
+import { canAccessMasterSections, checkMasterAccess, checkWorkbookAccess, type ImportActor } from "./importAuthorization.js";
+import { IMPORT_LIMITS, MASTER_TEMPLATE_VERSION, MASTER_WORKBOOK_ID, findWorkbook, type AvailableWorkbookDef } from "./importRegistry.js";
 
-// Import-I — orchestration + persistence for one validation run:
+// Import-I / Milestone A — orchestration + persistence for one validation
+// run, for an individual workbook OR the master onboarding workbook:
 //   upload buffer -> security preflight -> parse (structural + field) ->
-//   relationship + business validation -> persist ImportJob/ImportIssue.
+//   relationship + business validation (one shared engine for all 28
+//   worksheets) -> persist ImportJob/ImportIssue.
 // READ-ONLY toward every operational table. The only writes anywhere in
-// this module are to import_jobs / import_issues (import metadata).
-
-type WorkbookValidator = (
-  tenantId: string,
-  propertyId: string,
-  workbookDef: AvailableWorkbookDef,
-  rowsBySheet: Record<string, ParsedRow[]>,
-) => Promise<ValidationOutcome>;
-
-// One entry per AVAILABLE workbook. A workbook marked AVAILABLE in the
-// registry without a validator here is a programming error, caught by
-// the import tests (every available workbook is exercised end to end).
-const VALIDATORS: Record<string, WorkbookValidator> = {
-  ACCOMMODATION: validateAccommodation,
-};
+// this module are to import_jobs / import_issues (import metadata). There
+// is no confirm/execute path (Milestone B is not implemented).
 
 export class ImportJobNotFoundError extends Error {}
 
 export interface PreviewPayload {
-  formatVersion: 1;
-  workbookType: string;
+  // 1 = Import-I (Accommodation only); 2 = Milestone A (every workbook and
+  // the master workbook; sheets carry workbookType + column labels).
+  formatVersion: 2;
+  workbookType: string; // a workbook id, or "MASTER"
   templateVersion: string;
+  // The workbook types this preview covers (one, or each master section)
+  // with the template version each was validated against.
+  sections: { workbookType: string; templateVersion: string }[];
   validatedAt: string;
   // Normalized, validated input (never the raw file) — what a future
-  // Import-II confirmation must RE-validate against current data before
+  // confirmation step must RE-validate against current data before
   // executing anything. Contains no internal database ids.
   sheets: PreviewSheet[];
 }
@@ -64,37 +60,55 @@ function summarizeIssues(issues: IssueDraft[]) {
   return { errorCount, warningCount };
 }
 
-export async function runImportValidation(
-  actor: ImportActor,
-  workbook: AvailableWorkbookDef,
-  propertyId: string | null,
-  file: UploadedFile,
-) {
+// What one validation run is about: the job's identity (an individual
+// workbook, or the master workbook with its sections) and how to turn the
+// uploaded bytes into parsed rows plus the sheet bindings to validate.
+interface ValidationRunSpec {
+  workbookType: string;
+  templateVersion: string;
+  businessUnitId: string | null;
+  propertyId: string | null;
+  preflightLimits?: PreflightLimits;
+  parse(buffer: Buffer, rawFormulaDetected: boolean): Promise<{ parsed: ParsedWorkbook; sections: AvailableWorkbookDef[]; bindings: SheetBinding[] }>;
+  // Sections recorded on the job before parsing succeeds (used for a file
+  // rejected before its own section list could be read).
+  fallbackSections: AvailableWorkbookDef[];
+}
+
+async function runValidation(actor: ImportActor, spec: ValidationRunSpec, file: UploadedFile) {
   const fileHash = createHash("sha256").update(file.buffer).digest("hex");
   const fileName = sanitizeFileName(file.originalName);
   let issues: IssueDraft[] = [];
   let status: ImportJobStatus = "FAILED";
   let payload: PreviewPayload | null = null;
   let counts = { totalRows: 0, createRows: 0, duplicateRows: 0, errorRows: 0 };
+  let includedWorkbookTypes = spec.fallbackSections.map((s) => s.id);
 
   try {
-    const preflight = preflightXlsx(file.buffer, file.originalName);
-    const parsed = await parseWorkbook(file.buffer, workbook, preflight.rawFormulaDetected);
+    const preflight = preflightXlsx(file.buffer, file.originalName, spec.preflightLimits);
+    const { parsed, sections, bindings } = await spec.parse(file.buffer, preflight.rawFormulaDetected);
     issues = parsed.issues;
+    if (sections.length > 0) includedWorkbookTypes = sections.map((s) => s.id);
     if (!parsed.fatal) {
-      const validator = VALIDATORS[workbook.id];
-      if (!validator || !propertyId) {
-        // Defensive: route-level authorization guarantees both for every
-        // AVAILABLE property-scoped workbook. Fail closed, never guess.
-        throw new Error(`No validator/property for available workbook ${workbook.id}`);
-      }
-      const outcome = await validator(actor.tenantId, propertyId, workbook, parsed.rowsBySheet);
+      // The organization-wide rule for Departments/Positions/Staff is the
+      // exact one departmentService/positionService/createStaff apply.
+      const scope = await getUserBranchScope({ tenantId: actor.tenantId, userId: actor.userId, role: actor.role } as Parameters<typeof getUserBranchScope>[0]);
+      const workbookTypeBySheet = new Map<string, string>();
+      for (const section of sections) for (const sheet of section.sheets) workbookTypeBySheet.set(sheet.id, section.id);
+      const outcome = await runValidationEngine(
+        { tenantId: actor.tenantId, propertyId: spec.propertyId, actorUnrestricted: scope.kind === "UNRESTRICTED" },
+        bindings,
+        parsed.rowsBySheet,
+        SHEET_DOMAINS,
+        workbookTypeBySheet,
+      );
       issues = [...issues, ...outcome.issues];
       status = "VALIDATED";
       payload = {
-        formatVersion: 1,
-        workbookType: workbook.id,
-        templateVersion: workbook.templateVersion,
+        formatVersion: 2,
+        workbookType: spec.workbookType,
+        templateVersion: spec.templateVersion,
+        sections: sections.map((s) => ({ workbookType: s.id, templateVersion: s.templateVersion })),
         validatedAt: new Date().toISOString(),
         sheets: outcome.sheets,
       };
@@ -114,12 +128,13 @@ export async function runImportValidation(
 
   const now = new Date();
   const expiresAt = new Date(now.getTime() + IMPORT_LIMITS.previewRetentionDays * 24 * 60 * 60 * 1000);
+  const { workbookType, propertyId } = spec;
 
   return withTenant(actor.tenantId, async (tx) => {
     // Advisory only (approval spec §7): the same bytes uploaded again is a
     // new, independent job — never merged, never used to skip validation.
     const previous = await tx.importJob.findFirst({
-      where: { fileHash, workbookType: workbook.id, propertyId, status: { in: ["VALIDATED", "EXPIRED"] } },
+      where: { fileHash, workbookType, propertyId, status: { in: ["VALIDATED", "EXPIRED"] } },
       orderBy: { createdAt: "desc" },
       select: { createdAt: true },
     });
@@ -150,9 +165,10 @@ export async function runImportValidation(
       data: {
         tenantId: actor.tenantId,
         propertyId,
-        businessUnitId: workbook.businessUnitId,
-        workbookType: workbook.id,
-        templateVersion: workbook.templateVersion,
+        businessUnitId: spec.businessUnitId,
+        workbookType,
+        templateVersion: spec.templateVersion,
+        includedWorkbookTypes,
         initiatedByUserId: actor.userId,
         status,
         fileName,
@@ -184,6 +200,73 @@ export async function runImportValidation(
   });
 }
 
+// One individual workbook. `propertyId` is the scope route-level
+// authorization resolved (null only for the tenant-wide Suppliers workbook).
+export function runImportValidation(actor: ImportActor, workbook: AvailableWorkbookDef, propertyId: string | null, file: UploadedFile) {
+  if (workbook.scope === "PROPERTY" && !propertyId) {
+    // Defensive: checkWorkbookAccess guarantees a property for every
+    // property-scoped workbook. Fail closed, never guess.
+    throw new Error(`Property-scoped workbook ${workbook.id} reached validation without a bound property`);
+  }
+  return runValidation(
+    actor,
+    {
+      workbookType: workbook.id,
+      templateVersion: workbook.templateVersion,
+      businessUnitId: workbook.businessUnitId,
+      propertyId,
+      fallbackSections: [workbook],
+      async parse(buffer, rawFormulaDetected) {
+        const parsed = await parseWorkbook(buffer, workbook, rawFormulaDetected);
+        return { parsed, sections: [workbook], bindings: workbook.sheets.map((sheetDef) => ({ sheetDef, tabName: sheetDef.name })) };
+      },
+    },
+    file,
+  );
+}
+
+// The master onboarding workbook (importMaster.ts contract). `allowedSections`
+// are the workbooks the caller may use at `propertyId` RIGHT NOW (from
+// checkMasterAccess); the file's own section list must be a subset of them.
+export function runMasterValidation(actor: ImportActor, allowedSections: AvailableWorkbookDef[], propertyId: string, file: UploadedFile) {
+  return runValidation(
+    actor,
+    {
+      workbookType: MASTER_WORKBOOK_ID,
+      templateVersion: MASTER_TEMPLATE_VERSION,
+      businessUnitId: null,
+      propertyId,
+      preflightLimits: MASTER_PREFLIGHT_LIMITS,
+      fallbackSections: [],
+      async parse(buffer, rawFormulaDetected) {
+        const parsed = await parseMasterWorkbook(buffer, rawFormulaDetected, new Set(allowedSections.map((s) => s.id)));
+        return { parsed, sections: parsed.sections, bindings: parsed.bindings };
+      },
+    },
+    file,
+  );
+}
+
+// Re-authorization of an existing job against EVERY workbook type it
+// covers, at the job's own bound scope. An Import-I row has an empty
+// includedWorkbookTypes and covers just its own workbookType. A master job
+// whose section list is unknown (rejected before its marker could be read)
+// is visible only to someone who could use the master workbook at all —
+// checked as "may use at least one section here".
+async function canAccessJob(actor: ImportActor, job: { workbookType: string; includedWorkbookTypes: string[]; propertyId: string | null }): Promise<boolean> {
+  if (job.workbookType === MASTER_WORKBOOK_ID) {
+    if (job.includedWorkbookTypes.length > 0) return canAccessMasterSections(actor, job.includedWorkbookTypes, job.propertyId);
+    const access = await checkMasterAccess(actor, { forPropertyId: job.propertyId });
+    return access.allowed;
+  }
+  const covered = job.includedWorkbookTypes.length > 0 ? job.includedWorkbookTypes : [job.workbookType];
+  for (const type of covered) {
+    const access = await checkWorkbookAccess(actor, findWorkbook(type), { forPropertyId: job.propertyId, requireAvailable: false });
+    if (!access.allowed) return false;
+  }
+  return true;
+}
+
 // Lazy expiry (approval spec §8: "checked lazily on next read, no
 // sweeper"): a VALIDATED preview past expiresAt has its stored input
 // purged and becomes EXPIRED. Runs inside the caller's withTenant, so it
@@ -201,6 +284,7 @@ const JOB_SUMMARY_SELECT = {
   businessUnitId: true,
   workbookType: true,
   templateVersion: true,
+  includedWorkbookTypes: true,
   initiatedByUserId: true,
   status: true,
   fileName: true,
@@ -219,13 +303,14 @@ const JOB_SUMMARY_SELECT = {
 // Object-level authorization for an existing job, re-checked on every
 // request (never trusted from upload time): tenant (RLS — a foreign job is
 // simply invisible), property (assertPropertyContextMatch), and the
-// workbook's destination permission + business unit at the job's own
-// bound property. Every denial is a 404 so a job id never confirms its
-// own existence to someone not allowed to see it.
+// destination permission + business unit of EVERY workbook type the job
+// covers (all sections of a master job) at the job's own bound property.
+// Every denial is a 404 so a job id never confirms its own existence to
+// someone not allowed to see it.
 async function loadAuthorizedJob<T>(actor: ImportActor, jobId: string, run: (tx: Prisma.TransactionClient) => Promise<T>) {
   const job = await withTenant(actor.tenantId, async (tx) => {
     await expireStaleJobs(tx);
-    return tx.importJob.findUnique({ where: { id: jobId }, select: { id: true, propertyId: true, workbookType: true } });
+    return tx.importJob.findUnique({ where: { id: jobId }, select: { id: true, propertyId: true, workbookType: true, includedWorkbookTypes: true } });
   });
   if (!job) throw new ImportJobNotFoundError();
   try {
@@ -234,8 +319,7 @@ async function loadAuthorizedJob<T>(actor: ImportActor, jobId: string, run: (tx:
     if (error instanceof PropertyMismatchError) throw new ImportJobNotFoundError();
     throw error;
   }
-  const access = await checkWorkbookAccess(actor, findWorkbook(job.workbookType), { forPropertyId: job.propertyId, requireAvailable: false });
-  if (!access.allowed) throw new ImportJobNotFoundError();
+  if (!(await canAccessJob(actor, job))) throw new ImportJobNotFoundError();
   return withTenant(actor.tenantId, run);
 }
 
@@ -286,11 +370,8 @@ export async function listImportJobs(actor: ImportActor, limit = 50) {
   const decisions = new Map<string, boolean>();
   const visible = [];
   for (const job of jobs) {
-    const key = `${job.workbookType}:${job.propertyId ?? ""}`;
-    if (!decisions.has(key)) {
-      const access = await checkWorkbookAccess(actor, findWorkbook(job.workbookType), { forPropertyId: job.propertyId, requireAvailable: false });
-      decisions.set(key, access.allowed);
-    }
+    const key = `${job.workbookType}:${job.includedWorkbookTypes.join(",")}:${job.propertyId ?? ""}`;
+    if (!decisions.has(key)) decisions.set(key, await canAccessJob(actor, job));
     if (decisions.get(key)) visible.push(job);
   }
   return visible;

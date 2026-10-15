@@ -1,8 +1,9 @@
 import { api, API_URL, ApiError } from "./client";
 
-// Import-I — Excel template download + upload validation/preview. There is
-// intentionally no "confirm"/"import" call here: Import-I never creates
-// operational records (see backend/src/modules/imports/importRoutes.ts).
+// Import-I / Milestone A — Excel template download (13 workbooks + the
+// master onboarding workbook) and upload validation/preview. There is
+// intentionally no "confirm"/"import" call here: nothing creates
+// operational records yet (see backend/src/modules/imports/importRoutes.ts).
 
 export type ImportRowOutcome =
   | "WOULD_CREATE"
@@ -22,6 +23,7 @@ export interface ImportCatalogWorkbook {
   unavailableReason: string | null;
   worksheets: string[];
   templateVersion: string | null;
+  readiness: ImportReadiness;
   canUse: boolean;
   denialReason: string | null;
   denialMessage: string | null;
@@ -31,10 +33,29 @@ export interface ImportCatalogWorkbook {
   }[];
 }
 
+export interface ImportReadiness {
+  dataEntry: boolean;
+  validation: boolean;
+  execution: boolean;
+}
+
+export interface ImportCatalogMaster {
+  templateVersion: string;
+  readiness: ImportReadiness;
+  canUse: boolean;
+  sections: string[];
+  denialReason: string | null;
+  denialMessage: string | null;
+  limits: { maxUploadBytes: number; maxDataRows: number; maxDataRowsPerSheet: number };
+}
+
+export const MASTER_WORKBOOK_ID = "MASTER";
+
 export interface ImportCatalog {
   limits: { maxUploadBytes: number; maxDataRows: number; retentionDays: number };
   propertyId: string | null;
   workbooks: ImportCatalogWorkbook[];
+  master: ImportCatalogMaster;
 }
 
 export interface ImportIssue {
@@ -50,13 +71,17 @@ export interface ImportIssue {
 export interface ImportPreviewRow {
   rowNumber: number;
   outcome: ImportRowOutcome;
-  values: Record<string, string | number | null>;
+  values: Record<string, string | number | boolean | string[] | null>;
   resolution?: string;
 }
 
 export interface ImportPreviewSheet {
   sheetId: string;
   sheetName: string;
+  // Milestone A payloads (formatVersion 2) carry the owning workbook type
+  // and the column labels; Import-I payloads (formatVersion 1) do not.
+  workbookType?: string;
+  columns?: { key: string; header: string }[];
   rows: ImportPreviewRow[];
   counts: Record<ImportRowOutcome, number>;
 }
@@ -67,6 +92,7 @@ export interface ImportJobSummary {
   businessUnitId: string | null;
   workbookType: string;
   templateVersion: string;
+  includedWorkbookTypes: string[];
   initiatedByUserId: string;
   status: ImportJobStatus;
   fileName: string;
@@ -84,9 +110,10 @@ export interface ImportJobSummary {
 
 export interface ImportJobDetail extends ImportJobSummary {
   previewPayload: {
-    formatVersion: 1;
+    formatVersion: 1 | 2;
     workbookType: string;
     templateVersion: string;
+    sections?: { workbookType: string; templateVersion: string }[];
     validatedAt: string;
     sheets: ImportPreviewSheet[];
   } | null;
@@ -118,10 +145,11 @@ export function getImportJob(id: string, propertyId?: string) {
 export function validateImportFile(workbookType: string, file: File, propertyId?: string) {
   const formData = new FormData();
   formData.append("file", file);
-  return api.upload<ImportJobDetail>(
-    withProperty(`/imports/${encodeURIComponent(workbookType)}/validate`, propertyId),
-    formData,
-  );
+  const path =
+    workbookType === MASTER_WORKBOOK_ID
+      ? "/imports/master/validate"
+      : `/imports/${encodeURIComponent(workbookType)}/validate`;
+  return api.upload<ImportJobDetail>(withProperty(path, propertyId), formData);
 }
 
 async function downloadBinary(path: string, fallbackName: string): Promise<void> {
@@ -148,8 +176,12 @@ async function downloadBinary(path: string, fallbackName: string): Promise<void>
 }
 
 export function downloadImportTemplate(workbookType: string, propertyId?: string) {
+  const path =
+    workbookType === MASTER_WORKBOOK_ID
+      ? "/imports/master/template"
+      : `/imports/templates/${encodeURIComponent(workbookType)}`;
   return downloadBinary(
-    withProperty(`/imports/templates/${encodeURIComponent(workbookType)}`, propertyId),
+    withProperty(path, propertyId),
     `${workbookType.toLowerCase()}-template.xlsx`,
   );
 }

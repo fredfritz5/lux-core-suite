@@ -1,0 +1,25 @@
+-- Milestone A (Excel import — full template + validation + preview
+-- coverage, 2026-10-11).
+--
+-- Additive only: ONE new import-metadata column on import_jobs. No
+-- operational hospitality table is touched, no constraint/index/policy is
+-- altered, no uniqueness index is added anywhere.
+--
+-- includedWorkbookTypes records which workbook types a validation job
+-- covers: [workbookType] for an individual workbook, and every section of
+-- a master onboarding workbook. Authorization for an existing job is
+-- re-checked on every read against EVERY covered workbook type, so a
+-- master job stays visible only to someone who may still use all of its
+-- sections — and this must keep working after the preview payload is
+-- purged on expiry and for FAILED jobs (which have no payload at all),
+-- which is why it cannot live inside previewPayload.
+--
+-- Existing Import-I rows default to the empty array; the application
+-- treats an empty array as [workbookType], so no backfill is needed.
+-- import_jobs already has FORCE ROW LEVEL SECURITY and its
+-- tenant_isolation policy (20261009120000_import_i_preview_jobs); a new
+-- column inherits both, and app_user's existing table-level grants cover
+-- it.
+
+-- AlterTable
+ALTER TABLE "import_jobs" ADD COLUMN "includedWorkbookTypes" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];

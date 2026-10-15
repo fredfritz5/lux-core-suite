@@ -6,7 +6,7 @@ import {
   NoPropertySelectedError,
   resolveCreatePropertyId,
 } from "../../shared/http/propertyContext.js";
-import { isAvailableWorkbook, type ImportWorkbookDef } from "./importRegistry.js";
+import { IMPORT_WORKBOOKS, isAvailableWorkbook, type AvailableWorkbookDef, type ImportWorkbookDef } from "./importRegistry.js";
 
 // Import-I — one place that decides "may this caller use this workbook,
 // for which scope". No new authorization engine and no new *.import
@@ -115,4 +115,59 @@ export async function checkWorkbookAccess(
     }
   }
   return { allowed: true, propertyId };
+}
+
+// Milestone A — the master onboarding workbook has no permission of its
+// own. It is bound to one property (exactly like a property-scoped
+// workbook) and its sections are precisely the workbooks this caller
+// could use individually at that property — checkWorkbookAccess, per
+// section, on every request. Nothing about it can widen access.
+export type MasterAccess =
+  | { allowed: true; propertyId: string; sections: AvailableWorkbookDef[] }
+  | { allowed: false; reason: WorkbookAccessDenial; message: string; status: 403 | 404 | 400 };
+
+export async function checkMasterAccess(actor: ImportActor, options: { forPropertyId?: string | null } = {}): Promise<MasterAccess> {
+  let propertyId: string | null;
+  if (options.forPropertyId !== undefined) {
+    propertyId = options.forPropertyId;
+  } else {
+    try {
+      propertyId = await resolveCreatePropertyId(actor.tenantId, actor.contextPropertyId);
+    } catch (error) {
+      if (error instanceof NoPropertySelectedError || error instanceof AmbiguousPropertySelectionError) {
+        return { allowed: false, reason: "PROPERTY_REQUIRED", message: "Select a property before using the master onboarding workbook.", status: 400 };
+      }
+      throw error;
+    }
+  }
+  if (!propertyId) {
+    return { allowed: false, reason: "PROPERTY_REQUIRED", message: "Select a property before using the master onboarding workbook.", status: 400 };
+  }
+  const sections: AvailableWorkbookDef[] = [];
+  for (const workbook of IMPORT_WORKBOOKS) {
+    if (!isAvailableWorkbook(workbook)) continue;
+    const access = await checkWorkbookAccess(actor, workbook, { forPropertyId: workbook.scope === "PROPERTY" ? propertyId : null });
+    if (access.allowed) sections.push(workbook);
+  }
+  if (sections.length === 0) {
+    return {
+      allowed: false,
+      reason: "NO_PERMISSION",
+      message: "There is nothing you can import at this property. Your role needs to manage at least one business unit's data here.",
+      status: 403,
+    };
+  }
+  return { allowed: true, propertyId, sections };
+}
+
+// Re-check for an existing master job: the caller must still be able to
+// use EVERY section the job covers, at the job's own property.
+export async function canAccessMasterSections(actor: ImportActor, sectionIds: string[], propertyId: string | null): Promise<boolean> {
+  if (sectionIds.length === 0 || !propertyId) return false;
+  for (const id of sectionIds) {
+    const workbook = IMPORT_WORKBOOKS.find((w) => w.id === id);
+    const access = await checkWorkbookAccess(actor, workbook, { forPropertyId: workbook?.scope === "PROPERTY" ? propertyId : null, requireAvailable: false });
+    if (!access.allowed) return false;
+  }
+  return true;
 }

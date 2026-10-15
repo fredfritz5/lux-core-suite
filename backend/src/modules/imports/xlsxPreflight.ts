@@ -17,7 +17,19 @@ import { inflateRawSync } from "node:zlib";
 //
 // No new dependency: node:zlib is built in.
 
-export const PREFLIGHT_LIMITS = {
+export interface PreflightLimits {
+  maxEntries: number;
+  maxEntryUncompressedBytes: number;
+  maxTotalUncompressedBytes: number;
+  maxCompressionRatio: number;
+  ratioCheckMinBytes: number;
+  maxWorksheets: number;
+  maxCellElements: number;
+  maxRowElementsPerSheet: number;
+  maxSharedStrings: number;
+}
+
+export const PREFLIGHT_LIMITS: PreflightLimits = {
   maxEntries: 200,
   maxEntryUncompressedBytes: 15 * 1024 * 1024,
   maxTotalUncompressedBytes: 20 * 1024 * 1024,
@@ -29,7 +41,7 @@ export const PREFLIGHT_LIMITS = {
   maxCellElements: 60_000, // all worksheets combined (500 data rows x a few dozen columns, plus styled template cells)
   maxRowElementsPerSheet: 5_000,
   maxSharedStrings: 60_000,
-} as const;
+};
 
 export type PreflightErrorCode =
   | "NOT_XLSX_EXTENSION"
@@ -97,7 +109,7 @@ function findEndOfCentralDirectory(buf: Buffer): number {
   return -1;
 }
 
-export function preflightXlsx(buffer: Buffer, originalName: string): PreflightResult {
+export function preflightXlsx(buffer: Buffer, originalName: string, limits: PreflightLimits = PREFLIGHT_LIMITS): PreflightResult {
   if (!/\.xlsx$/i.test(originalName.trim())) {
     throw new XlsxPreflightError("NOT_XLSX_EXTENSION", "Only Excel .xlsx files are accepted (not .xls, .xlsm, or .csv).");
   }
@@ -128,7 +140,7 @@ export function preflightXlsx(buffer: Buffer, originalName: string): PreflightRe
   if (diskNumber !== 0 || cdDisk !== 0 || entriesOnDisk !== totalEntries) {
     throw new XlsxPreflightError("MALFORMED_ZIP", "This workbook file is damaged or uses an unsupported archive layout.");
   }
-  if (totalEntries > PREFLIGHT_LIMITS.maxEntries) {
+  if (totalEntries > limits.maxEntries) {
     throw new XlsxPreflightError("TOO_MANY_ENTRIES", "This workbook has an unusually complex internal structure and was rejected.");
   }
   if (cdOffset + cdSize > eocd || cdOffset + cdSize > buffer.length) {
@@ -176,15 +188,15 @@ export function preflightXlsx(buffer: Buffer, originalName: string): PreflightRe
       continue;
     }
 
-    if (uncompressedSize > PREFLIGHT_LIMITS.maxEntryUncompressedBytes) {
+    if (uncompressedSize > limits.maxEntryUncompressedBytes) {
       throw new XlsxPreflightError("DECOMPRESSION_LIMIT", "This workbook expands to more data than the import limit allows.");
     }
-    if (totalUncompressed + uncompressedSize > PREFLIGHT_LIMITS.maxTotalUncompressedBytes) {
+    if (totalUncompressed + uncompressedSize > limits.maxTotalUncompressedBytes) {
       throw new XlsxPreflightError("DECOMPRESSION_LIMIT", "This workbook expands to more data than the import limit allows.");
     }
     if (
-      uncompressedSize >= PREFLIGHT_LIMITS.ratioCheckMinBytes &&
-      uncompressedSize / Math.max(compressedSize, 1) > PREFLIGHT_LIMITS.maxCompressionRatio
+      uncompressedSize >= limits.ratioCheckMinBytes &&
+      uncompressedSize / Math.max(compressedSize, 1) > limits.maxCompressionRatio
     ) {
       throw new XlsxPreflightError("SUSPICIOUS_COMPRESSION_RATIO", "This workbook's internal compression looks abnormal and it was rejected for safety.");
     }
@@ -243,7 +255,7 @@ export function preflightXlsx(buffer: Buffer, originalName: string): PreflightRe
   }
 
   const worksheetXmlEntries = [...entries.keys()].filter((n) => /^xl\/worksheets\/[^/]+\.xml$/i.test(n));
-  if (worksheetXmlEntries.length > PREFLIGHT_LIMITS.maxWorksheets) {
+  if (worksheetXmlEntries.length > limits.maxWorksheets) {
     throw new XlsxPreflightError("TOO_MANY_WORKSHEETS", `This workbook has ${worksheetXmlEntries.length} worksheets; the template only uses a few. Remove extra worksheets.`);
   }
   // Chart sheets / dialog sheets are not data and not part of any template.
@@ -257,16 +269,16 @@ export function preflightXlsx(buffer: Buffer, originalName: string): PreflightRe
     const xml = entries.get(name)!.toString("utf8");
     cellCount += countMatches(xml, /<c[\s>]/g);
     const rowCount = countMatches(xml, /<row[\s>]/g);
-    if (rowCount > PREFLIGHT_LIMITS.maxRowElementsPerSheet) {
+    if (rowCount > limits.maxRowElementsPerSheet) {
       throw new XlsxPreflightError("TOO_MANY_ROWS", "A worksheet in this file has far more rows than the import limit allows (500 data rows per upload).");
     }
     if (/<f[\s>/]/.test(xml)) rawFormulaDetected = true;
   }
-  if (cellCount > PREFLIGHT_LIMITS.maxCellElements) {
+  if (cellCount > limits.maxCellElements) {
     throw new XlsxPreflightError("TOO_MANY_CELLS", "This workbook contains far more cells than the import limit allows.");
   }
   const sharedStrings = entries.get("xl/sharedStrings.xml")?.toString("utf8");
-  if (sharedStrings && countMatches(sharedStrings, /<si[\s>]/g) > PREFLIGHT_LIMITS.maxSharedStrings) {
+  if (sharedStrings && countMatches(sharedStrings, /<si[\s>]/g) > limits.maxSharedStrings) {
     throw new XlsxPreflightError("TOO_MANY_CELLS", "This workbook contains far more text than the import limit allows.");
   }
 
