@@ -17,6 +17,15 @@ const SELECTED_PROPERTY_KEY = "hc_selected_property_id";
 // (a brand-new or internally-created tenant) falls back to the existing
 // Properties page, unchanged from before branches existed as a concept.
 export async function routeAfterAuth(role: UserRole): Promise<string> {
+  // Ownership starts at organization scope. Branch selection is an action
+  // inside the portfolio, not a compulsory login step: the Owner needs to
+  // see collective performance and attention items before deciding whether
+  // to enter one property's operational workspace.
+  if (role === "OWNER") {
+    window.localStorage.setItem(SELECTED_PROPERTY_KEY, "ALL");
+    return roleHomePath(role);
+  }
+
   const properties = await listProperties();
 
   if (properties.length === 1) {
@@ -24,9 +33,8 @@ export async function routeAfterAuth(role: UserRole): Promise<string> {
     return roleHomePath(role);
   }
 
-  if (properties.length > 1) {
-    return "/dashboard/branches";
-  }
-
-  return "/dashboard/properties";
+  // A non-owner never chooses among branches. The server-filtered list
+  // must resolve to exactly one assignment; zero (or an unexpected many)
+  // fails closed without exposing a branch directory.
+  return "/dashboard/access-unavailable";
 }

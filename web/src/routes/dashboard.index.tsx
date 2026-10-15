@@ -63,7 +63,7 @@ function timeBasedGreeting(): string {
 function AdminPage() {
   const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "ACCOUNTING", "AI_SERVICE"]);
   const navItems = useNavForRole(user?.role ?? "OWNER");
-  const { filterPropertyId } = usePropertyContext();
+  const { filterPropertyId, properties } = usePropertyContext();
   const queryClient = useQueryClient();
 
   const report = useQuery({
@@ -82,6 +82,7 @@ function AdminPage() {
     enabled: isReady,
   });
   const tenant = useQuery({ queryKey: ["tenants", "me"], queryFn: getMyTenant, enabled: isReady });
+  const activeProperty = properties.find((property) => property.id === filterPropertyId);
 
   if (isLoading || !isReady) {
     return (
@@ -108,7 +109,13 @@ function AdminPage() {
     <OpsShell brand="Hospitality" role={`Branch Admin · ${user.email}`} items={navItems} propertySwitcher>
       <PageHeader
         title={timeBasedGreeting()}
-        subtitle={tenant.data ? `Here's what's happening across ${tenant.data.name}.` : undefined}
+        subtitle={
+          activeProperty
+            ? `Here's what's happening at ${activeProperty.name}.`
+            : tenant.data
+              ? `Here's what's happening across ${tenant.data.name}.`
+              : undefined
+        }
         actions={
           <Button onClick={handleRefresh} variant="outline" size="sm">
             <RefreshCw className="h-3.5 w-3.5" /> Refresh

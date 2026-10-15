@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useQuery } from "@tanstack/react-query";
 import { listProperties } from "@/lib/api/tenants";
 import type { Property } from "@/lib/api/types";
+import { useAuth } from "@/hooks/use-auth";
 
 const STORAGE_KEY = "hc_selected_property_id";
 
@@ -34,6 +35,7 @@ const PropertyContext = createContext<PropertyContextValue | undefined>(undefine
 // Property B's view, unless "All properties" is chosen. Persisted to
 // localStorage so it survives a refresh.
 export function PropertyProvider({ children }: { children: ReactNode }) {
+  const { data: auth } = useAuth();
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties });
   const [selectedPropertyId, setSelectedPropertyIdState] = useState<string | undefined>(() => {
     if (typeof window === "undefined") return undefined;
@@ -41,41 +43,49 @@ export function PropertyProvider({ children }: { children: ReactNode }) {
   });
 
   const list = properties.data ?? [];
+  const canUsePortfolioScope = auth?.user.role === "OWNER";
 
   useEffect(() => {
     if (list.length === 0) return;
     const stillValid =
-      selectedPropertyId === ALL_PROPERTIES || (selectedPropertyId && list.some((p) => p.id === selectedPropertyId));
+      (canUsePortfolioScope && selectedPropertyId === ALL_PROPERTIES) ||
+      (selectedPropertyId && list.some((p) => p.id === selectedPropertyId));
     if (!stillValid) {
       // Falls back to "All properties" rather than an arbitrary property —
       // this is also what happens the very first time (no saved
       // selection yet) and whenever a previously-selected property has
       // been deleted out from under the current selection.
-      setSelectedPropertyIdState(ALL_PROPERTIES);
-      window.localStorage.setItem(STORAGE_KEY, ALL_PROPERTIES);
+      const fallback = canUsePortfolioScope ? ALL_PROPERTIES : list[0].id;
+      setSelectedPropertyIdState(fallback);
+      window.localStorage.setItem(STORAGE_KEY, fallback);
     }
     // Only re-run when the property list itself changes shape — not on
     // every selectedPropertyId change, or picking a property would
     // immediately get overwritten by this same effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list.map((p) => p.id).join(",")]);
+  }, [list.map((p) => p.id).join(","), canUsePortfolioScope]);
 
   const setSelectedPropertyId = (id: string) => {
-    setSelectedPropertyIdState(id);
-    window.localStorage.setItem(STORAGE_KEY, id);
+    const next = !canUsePortfolioScope && id === ALL_PROPERTIES && list[0] ? list[0].id : id;
+    setSelectedPropertyIdState(next);
+    window.localStorage.setItem(STORAGE_KEY, next);
   };
 
-  const filterPropertyId = selectedPropertyId === ALL_PROPERTIES ? undefined : selectedPropertyId;
+  const effectiveSelectedPropertyId =
+    !canUsePortfolioScope && selectedPropertyId === ALL_PROPERTIES && list[0]
+      ? list[0].id
+      : selectedPropertyId;
+  const filterPropertyId = effectiveSelectedPropertyId === ALL_PROPERTIES ? undefined : effectiveSelectedPropertyId;
 
   const value = useMemo(
     () => ({
       properties: list,
-      selectedPropertyId,
+      selectedPropertyId: effectiveSelectedPropertyId,
       setSelectedPropertyId,
       filterPropertyId,
       isLoading: properties.isLoading,
     }),
-    [list, selectedPropertyId, filterPropertyId, properties.isLoading],
+    [list, effectiveSelectedPropertyId, filterPropertyId, properties.isLoading],
   );
 
   return <PropertyContext.Provider value={value}>{children}</PropertyContext.Provider>;

@@ -61,6 +61,7 @@ import { Route as DashboardBarRouteImport } from './routes/dashboard.bar'
 import { Route as DashboardAutomationRouteImport } from './routes/dashboard.automation'
 import { Route as DashboardAnalyticsRouteImport } from './routes/dashboard.analytics'
 import { Route as DashboardAccountingRouteImport } from './routes/dashboard.accounting'
+import { Route as DashboardAccessUnavailableRouteImport } from './routes/dashboard.access-unavailable'
 import { Route as AccountTransportationRouteImport } from './routes/account.transportation'
 import { Route as AccountSupportRouteImport } from './routes/account.support'
 import { Route as AccountSpaRouteImport } from './routes/account.spa'
@@ -468,6 +469,12 @@ const DashboardAccountingRoute = DashboardAccountingRouteImport.update({
   path: '/accounting',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardAccessUnavailableRoute =
+  DashboardAccessUnavailableRouteImport.update({
+    id: '/access-unavailable',
+    path: '/access-unavailable',
+    getParentRoute: () => DashboardRoute,
+  } as any)
 const AccountTransportationRoute = AccountTransportationRouteImport.update({
   id: '/transportation',
   path: '/transportation',
@@ -1294,6 +1301,7 @@ export interface FileRoutesByFullPath {
   '/account/spa': typeof AccountSpaRoute
   '/account/support': typeof AccountSupportRoute
   '/account/transportation': typeof AccountTransportationRoute
+  '/dashboard/access-unavailable': typeof DashboardAccessUnavailableRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
@@ -1488,6 +1496,7 @@ export interface FileRoutesByTo {
   '/account/spa': typeof AccountSpaRoute
   '/account/support': typeof AccountSupportRoute
   '/account/transportation': typeof AccountTransportationRoute
+  '/dashboard/access-unavailable': typeof DashboardAccessUnavailableRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
@@ -1677,6 +1686,7 @@ export interface FileRoutesById {
   '/account/spa': typeof AccountSpaRoute
   '/account/support': typeof AccountSupportRoute
   '/account/transportation': typeof AccountTransportationRoute
+  '/dashboard/access-unavailable': typeof DashboardAccessUnavailableRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
@@ -1877,6 +1887,7 @@ export interface FileRouteTypes {
     | '/account/spa'
     | '/account/support'
     | '/account/transportation'
+    | '/dashboard/access-unavailable'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
     | '/dashboard/automation'
@@ -2071,6 +2082,7 @@ export interface FileRouteTypes {
     | '/account/spa'
     | '/account/support'
     | '/account/transportation'
+    | '/dashboard/access-unavailable'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
     | '/dashboard/automation'
@@ -2259,6 +2271,7 @@ export interface FileRouteTypes {
     | '/account/spa'
     | '/account/support'
     | '/account/transportation'
+    | '/dashboard/access-unavailable'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
     | '/dashboard/automation'
@@ -2805,6 +2818,13 @@ declare module '@tanstack/react-router' {
       path: '/accounting'
       fullPath: '/dashboard/accounting'
       preLoaderRoute: typeof DashboardAccountingRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/access-unavailable': {
+      id: '/dashboard/access-unavailable'
+      path: '/access-unavailable'
+      fullPath: '/dashboard/access-unavailable'
+      preLoaderRoute: typeof DashboardAccessUnavailableRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/account/transportation': {
@@ -4218,6 +4238,7 @@ const DashboardTransportationRouteWithChildren =
   )
 
 interface DashboardRouteChildren {
+  DashboardAccessUnavailableRoute: typeof DashboardAccessUnavailableRoute
   DashboardAccountingRoute: typeof DashboardAccountingRoute
   DashboardAnalyticsRoute: typeof DashboardAnalyticsRoute
   DashboardAutomationRoute: typeof DashboardAutomationRoute
@@ -4266,6 +4287,7 @@ interface DashboardRouteChildren {
 }
 
 const DashboardRouteChildren: DashboardRouteChildren = {
+  DashboardAccessUnavailableRoute: DashboardAccessUnavailableRoute,
   DashboardAccountingRoute: DashboardAccountingRoute,
   DashboardAnalyticsRoute: DashboardAnalyticsRoute,
   DashboardAutomationRoute: DashboardAutomationRoute,
