@@ -44,8 +44,8 @@ const STATUS_VARIANT: Record<TableReservationStatus, "success" | "info" | "error
 };
 
 function ReservationsPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const queryClient = useQueryClient();
   const { filterPropertyId } = usePropertyContext();
 

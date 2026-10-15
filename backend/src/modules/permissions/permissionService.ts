@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
-import { RESOURCES, DEFAULT_ROLE_RESOURCES, expandEffectiveResources, type Resource } from "./permissionCatalog.js";
+import { RESOURCES, DEFAULT_ROLE_RESOURCES, LEGACY_IMPLIED_RESOURCES, expandEffectiveResources, type Resource } from "./permissionCatalog.js";
 import { getRole } from "../roles/roleService.js";
 
 // WP-8A1 — serializes every change to "who holds what authority" within
@@ -89,6 +89,52 @@ export async function hasPermission(tenantId: string, role: UserRole, resource: 
   if (roleRow?.bypassesPermissionChecks) return true;
   const grants = await getGrantedResources(tenantId, role);
   return grants.has(resource);
+}
+
+// WP-8A2 — read-only description of one role's authority, distinguishing
+// the three things the Owner's grid previously collapsed into one tick box:
+//   - explicit:  RolePermission rows actually stored for the role;
+//   - effective: what hasPermission/requirePermission will answer once the
+//                30 s gate cache refreshes (explicit + LEGACY_IMPLIED_RESOURCES,
+//                or every resource for a bypass role);
+//   - impliedBy: for each effective-but-not-explicit key, the requirement
+//                sets that currently imply it (so the UI can say "still
+//                effective because the role holds `reservations`").
+// Reads RolePermission directly (uncached) so a grid that was just saved
+// shows the stored truth, never a stale cache entry. Pure read: no lock,
+// no write, no change to the implication rules themselves.
+export interface RoleAuthorityDescription {
+  explicit: string[];
+  effective: string[];
+  impliedBy: Record<string, string[][]>;
+}
+
+export function describeAuthority(explicitGrants: Iterable<string>, bypassesPermissionChecks: boolean): RoleAuthorityDescription {
+  const explicit = [...new Set(explicitGrants)].filter((r) => (RESOURCES as readonly string[]).includes(r)).sort();
+  if (bypassesPermissionChecks) {
+    return { explicit, effective: [...RESOURCES], impliedBy: {} };
+  }
+  const effectiveSet = expandEffectiveResources(explicit);
+  const explicitSet = new Set(explicit);
+  const impliedBy: Record<string, string[][]> = {};
+  for (const [implied, requirementSets] of Object.entries(LEGACY_IMPLIED_RESOURCES) as [string, string[][]][]) {
+    if (explicitSet.has(implied) || !effectiveSet.has(implied)) continue;
+    impliedBy[implied] = requirementSets.filter((set) => set.every((key) => explicitSet.has(key)));
+  }
+  return { explicit, effective: [...effectiveSet].sort(), impliedBy };
+}
+
+export async function getExplicitResourcesByRole(tenantId: string): Promise<Map<string, string[]>> {
+  const rows = await withTenant(tenantId, (tx) =>
+    tx.rolePermission.findMany({ where: { tenantId }, select: { role: true, resource: true } }),
+  );
+  const byRole = new Map<string, string[]>();
+  for (const row of rows) {
+    const list = byRole.get(row.role) ?? [];
+    list.push(row.resource);
+    byRole.set(row.role, list);
+  }
+  return byRole;
 }
 
 // Returns the full grid: every configurable role x every resource,

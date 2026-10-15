@@ -17,8 +17,8 @@ export const Route = createFileRoute("/dashboard/gym/membership-plans")({
 });
 
 function MembershipPlansPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const queryClient = useQueryClient();
   const { filterPropertyId } = usePropertyContext();
   const plans = useQuery({

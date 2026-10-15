@@ -27,7 +27,8 @@ import {
   sweepExpiredBatches,
 } from "@/lib/api/inventory";
 import { listSuppliers, createPurchaseOrder } from "@/lib/api/suppliers";
-import { getMyPermissions } from "@/lib/api/permissions";
+import { useCapabilities } from "@/hooks/use-capabilities";
+import { canPerform } from "@/lib/capabilities/actions";
 import type { InventoryCategory, InventoryDepartment, InventoryItem, InventoryMovement, WastageType } from "@/lib/api/types";
 
 const WASTAGE_TYPE_LABELS: Record<WastageType, string> = {
@@ -106,8 +107,8 @@ export function BusinessUnitInventoryPanel({ businessUnitId, businessUnitLabel }
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 
-  const permissions = useQuery({ queryKey: ["my-permissions"], queryFn: getMyPermissions });
-  const canManage = (permissions.data?.resources ?? []).includes("inventory_manage");
+  // WP-8A2 — from the capability snapshot (effective keys; Owner holds all).
+  const canManage = canPerform(useCapabilities(), "inventory.manage");
 
   const items = useQuery({
     queryKey: ["inventory-items", filterPropertyId, businessUnitId],

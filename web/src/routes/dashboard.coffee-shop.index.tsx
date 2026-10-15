@@ -14,8 +14,8 @@ export const Route = createFileRoute("/dashboard/coffee-shop/")({
 });
 
 function CoffeeShopDashboardPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const { filterPropertyId } = usePropertyContext();
   const stats = useQuery({
     queryKey: ["coffee-shop", "dashboard", filterPropertyId],

@@ -25,8 +25,8 @@ const SOURCE_LABELS: Record<string, string> = {
 };
 
 function OwnerAnalyticsPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const report = useQuery({ queryKey: ["reports", "dashboard"], queryFn: () => getDashboardReport(), enabled: isReady });
 
   if (isLoading || !isReady) {

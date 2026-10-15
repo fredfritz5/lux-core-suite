@@ -12,8 +12,8 @@ export const Route = createFileRoute("/dashboard/pool-recreation/finance")({
 });
 
 function PoolRecreationFinancePage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "ACCOUNTING"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
 
   if (isLoading || !isReady) {
     return (

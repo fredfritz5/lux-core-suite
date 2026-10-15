@@ -8,6 +8,8 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { GuestCredentialsDialog } from "@/components/ops/GuestCredentialsDialog";
 import { useRequireAuth } from "@/hooks/use-auth";
+import { useCapabilities } from "@/hooks/use-capabilities";
+import { canPerform } from "@/lib/capabilities/actions";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import {
   Dialog,
@@ -75,8 +77,8 @@ const ROOM_TILE: Record<RoomStatus, string> = {
 };
 
 function FrontDeskPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const queryClient = useQueryClient();
   const { filterPropertyId } = usePropertyContext();
 
@@ -425,6 +427,11 @@ function CheckoutDialog({ reservation, onDone }: { reservation: Reservation; onD
   const [chargeAmount, setChargeAmount] = useState("");
   const [cashAmount, setCashAmount] = useState("");
   const [cardCheckoutUrl, setCardCheckoutUrl] = useState<string | null>(null);
+  // WP-8A2 — collecting payments and posting incidental charges are
+  // `payments` operations server-side (POST /reservations/:id/pay/*,
+  // POST /reservations/:id/charges); check-out itself is `reservations`.
+  // A role without `payments` is not shown controls the server refuses.
+  const canTakePayments = canPerform(useCapabilities(), "reservation.collectPayment");
 
   const folio = useQuery({
     queryKey: ["reservation-folio", reservation.id],
@@ -524,7 +531,7 @@ function CheckoutDialog({ reservation, onDone }: { reservation: Reservation; onD
               </p>
             )}
 
-            {folio.data.outstanding > 0 && (
+            {canTakePayments && folio.data.outstanding > 0 && (
               <div className="border-t border-hairline pt-3">
                 <Label className="text-[11px] uppercase tracking-wide text-subtle">Collect payment</Label>
                 <div className="mt-1.5 flex gap-2">
@@ -555,6 +562,13 @@ function CheckoutDialog({ reservation, onDone }: { reservation: Reservation; onD
               </div>
             )}
 
+            {!canTakePayments && folio.data.outstanding > 0 && (
+              <p className="border-t border-hairline pt-3 text-[11px] text-subtle">
+                Payments and extra charges are recorded by a cashier or manager: your role does not include taking payments.
+              </p>
+            )}
+
+            {canTakePayments && (
             <div className="border-t border-hairline pt-3">
               <Label className="text-[11px] uppercase tracking-wide text-subtle">Add a charge</Label>
               <div className="mt-1.5 flex gap-2">
@@ -581,6 +595,7 @@ function CheckoutDialog({ reservation, onDone }: { reservation: Reservation; onD
                 </button>
               </div>
             </div>
+            )}
           </div>
         ) : (
           <p className="text-sm text-subtle">Could not load the bill.</p>

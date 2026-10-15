@@ -18,8 +18,8 @@ export const Route = createFileRoute("/dashboard/subscription")({
 });
 
 function SubscriptionPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const { filterPropertyId, properties } = usePropertyContext();
   const queryClient = useQueryClient();
 

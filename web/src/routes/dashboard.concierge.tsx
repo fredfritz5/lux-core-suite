@@ -23,8 +23,8 @@ const CONCIERGE_TYPE_LABELS: Record<string, string> = {
 };
 
 function ConciergePage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
 
   if (isLoading || !isReady) {
     return (

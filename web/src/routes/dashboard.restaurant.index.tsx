@@ -42,8 +42,8 @@ const ORDER_STATUS_LABEL: Record<KitchenOrderStatusForDashboard, string> = {
 };
 
 function RestaurantDashboardPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const { filterPropertyId } = usePropertyContext();
   const stats = useQuery({
     queryKey: ["restaurant", "dashboard", filterPropertyId],

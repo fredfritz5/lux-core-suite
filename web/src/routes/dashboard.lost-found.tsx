@@ -24,7 +24,8 @@ import {
   listLostFoundItems,
 } from "@/lib/api/lostFound";
 import { listProperties, listRooms } from "@/lib/api/tenants";
-import { getMyPermissions } from "@/lib/api/permissions";
+import { useCapabilities } from "@/hooks/use-capabilities";
+import { canPerform } from "@/lib/capabilities/actions";
 import { useNavForRole } from "@/lib/role-nav";
 import type { LostFoundCategory, LostFoundItem, LostFoundStatus } from "@/lib/api/types";
 
@@ -50,13 +51,13 @@ const COLUMNS: { key: LostFoundStatus; label: string; tone: string }[] = [
 ];
 
 function LostFoundPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING", "SECURITY"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 
-  const permissions = useQuery({ queryKey: ["my-permissions"], queryFn: getMyPermissions, enabled: isReady });
-  const canManage = (permissions.data?.resources ?? []).includes("lost_found_manage") || user?.role === "OWNER";
+  // WP-8A2 — from the capability snapshot (effective keys; Owner holds all).
+  const canManage = canPerform(useCapabilities(), "lostFound.manage");
 
   const items = useQuery({
     queryKey: ["lost-found-items", filterPropertyId],

@@ -27,8 +27,8 @@ export const Route = createFileRoute("/dashboard/coffee-shop/reports")({
 });
 
 function ReportsPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "ACCOUNTING"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const [from, setFrom] = useState(daysAgoIso(7));
   const [to, setTo] = useState(todayIso());
   const [query, setQuery] = useState("");

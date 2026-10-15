@@ -14,8 +14,8 @@ export const Route = createFileRoute("/dashboard/coffee-shop/inventory")({
 });
 
 function CoffeeShopInventoryPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "ACCOUNTING"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
 
   if (isLoading || !isReady) {
     return (

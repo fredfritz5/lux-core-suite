@@ -17,8 +17,8 @@ export const Route = createFileRoute("/dashboard/owner/revenue")({
 });
 
 function OwnerRevenuePage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: isReady });
   const payments = useQuery({ queryKey: ["payments"], queryFn: () => listPayments(), enabled: isReady });
   const report = useQuery({ queryKey: ["reports", "dashboard"], queryFn: () => getDashboardReport(), enabled: isReady });

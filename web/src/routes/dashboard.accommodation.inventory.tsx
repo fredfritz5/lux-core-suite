@@ -14,8 +14,8 @@ export const Route = createFileRoute("/dashboard/accommodation/inventory")({
 });
 
 function AccommodationInventoryPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "HOUSEKEEPING", "FRONT_DESK", "ACCOUNTING"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
 
   if (isLoading || !isReady) {
     return (

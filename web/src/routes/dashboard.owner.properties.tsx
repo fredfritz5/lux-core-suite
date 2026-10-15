@@ -14,8 +14,8 @@ export const Route = createFileRoute("/dashboard/owner/properties")({
 });
 
 function OwnerPropertiesPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: isReady });
   // Room inventory is supplementary on this portfolio page. A restaurant-
   // only or not-yet-configured organization legitimately receives 403 from

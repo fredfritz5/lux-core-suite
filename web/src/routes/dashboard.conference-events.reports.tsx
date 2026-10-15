@@ -29,8 +29,8 @@ export const Route = createFileRoute("/dashboard/conference-events/reports")({
 });
 
 function ConferenceReportsPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "ACCOUNTING"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const [from, setFrom] = useState(daysAgoIso(30));
   const [to, setTo] = useState(todayIso());
   const [query, setQuery] = useState("");

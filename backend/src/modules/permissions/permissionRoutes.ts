@@ -2,9 +2,12 @@ import { Router } from "express";
 import { z } from "zod";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth, requireRole } from "../auth/authMiddleware.js";
-import { getMyResources, getPermissionGrid, setRoleResources } from "./permissionService.js";
-import { RESOURCES } from "./permissionCatalog.js";
-import { getRole } from "../roles/roleService.js";
+import { describeAuthority, getExplicitResourcesByRole, getMyResources, getPermissionGrid, setRoleResources } from "./permissionService.js";
+import { LEGACY_IMPLIED_RESOURCES, RESOURCES } from "./permissionCatalog.js";
+import { getRole, listRolesForTenant } from "../roles/roleService.js";
+import { getUserBranchScope } from "../../shared/http/propertyContext.js";
+import { isBusinessUnitActiveAnywhere, listCatalog } from "../businessUnits/businessUnitService.js";
+import { listEntitledBusinessUnitIds } from "../subscriptions/subscriptionService.js";
 
 const router = Router();
 
@@ -16,6 +19,82 @@ router.get(
   asyncHandler(async (req, res) => {
     const resources = await getMyResources(req.auth!.tenantId, req.auth!.role);
     res.json({ resources });
+  }),
+);
+
+// WP-8A2 — the read-only permission catalog the frontend's capability
+// layer and the Owner's grid read instead of a hand-copied key list.
+// Any signed-in staff member may read it, because it reveals nothing
+// beyond what /my-permissions already does: the platform's resource key
+// names and the code-defined legacy implication rules (both identical for
+// every tenant), plus the CALLER'S OWN role authority and branch-scope
+// kind. Nothing about any other user or role is returned here.
+// Read-only: no write, no cache mutation, no change to any rule.
+router.get(
+  "/permissions/catalog",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const { tenantId, role } = req.auth!;
+    const roleRow = await getRole(tenantId, role);
+    const bypassesPermissionChecks = Boolean(roleRow?.bypassesPermissionChecks);
+    const explicit = (await getExplicitResourcesByRole(tenantId)).get(role) ?? [];
+    const authority = describeAuthority(explicit, bypassesPermissionChecks);
+    const scope = await getUserBranchScope(req.auth!);
+    res.json({
+      resources: [...RESOURCES],
+      legacyImplications: LEGACY_IMPLIED_RESOURCES,
+      me: {
+        role,
+        roleName: roleRow?.name ?? role,
+        bypassesPermissionChecks,
+        branchScope: scope.kind,
+        ...authority,
+      },
+    });
+  }),
+);
+
+// WP-8A2 — Owner-only companion: every configurable role (system AND
+// custom — getPermissionGrid only ever listed the seeded system roles,
+// OPS-05) with its explicit, effective and legacy-implied grants, plus
+// whether each Business Unit is installed anywhere and entitled, so the
+// grid can mark keys that currently have no effect. Same requireRole
+// ("OWNER") guard as the grid it describes (GET/PUT /role-permissions),
+// for the same lock-out reason documented below. Read-only.
+router.get(
+  "/permissions/catalog/roles",
+  requireAuth,
+  requireRole("OWNER"),
+  asyncHandler(async (req, res) => {
+    const tenantId = req.auth!.tenantId;
+    const [roles, explicitByRole, entitled] = await Promise.all([
+      listRolesForTenant(tenantId),
+      getExplicitResourcesByRole(tenantId),
+      listEntitledBusinessUnitIds(tenantId),
+    ]);
+    const businessUnits = await Promise.all(
+      listCatalog().map(async (unit) => ({
+        id: unit.id,
+        name: unit.name,
+        installedAnywhere: await isBusinessUnitActiveAnywhere(tenantId, unit.id),
+        // null = no subscription row = grandfathered, every unit entitled
+        // (same rule requireBusinessUnit applies).
+        entitled: entitled === null ? true : entitled.has(unit.id),
+      })),
+    );
+    res.json({
+      roles: roles
+        .filter((r) => !r.bypassesPermissionChecks)
+        .map((r) => ({
+          key: r.key,
+          name: r.name,
+          isSystem: r.isSystem,
+          scope: r.scope,
+          businessUnitId: r.businessUnitId,
+          ...describeAuthority(explicitByRole.get(r.key) ?? [], false),
+        })),
+      businessUnits,
+    });
   }),
 );
 

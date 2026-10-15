@@ -54,6 +54,12 @@ const ACCOMMODATION_RESOURCES: Resource[] = [
   "lost_found_manage",
   "maintenance_report",
   "maintenance_manage",
+  // WP-8A1 action-level keys (WP-8A2: listed here so the Accommodation
+  // permissions panel shows them, including when they are only implied).
+  "accommodation.reservations.view",
+  "accommodation.payments.refund",
+  "guests.view",
+  "guests.manage",
 ];
 
 export function resourcesForBusinessUnit(businessUnitId: string): Resource[] {

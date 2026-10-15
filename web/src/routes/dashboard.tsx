@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { PropertyProvider } from "@/hooks/use-property-context";
+import { RouteAccessGate } from "@/components/ops/RouteAccessGate";
 
 // Pure layout route — every real /dashboard page (dashboard.index.tsx for
 // the bare "/dashboard" home, plus every dashboard.*.tsx sub-page, plus the
@@ -19,10 +20,17 @@ import { PropertyProvider } from "@/hooks/use-property-context";
 // without needing to know whether its particular route remembered to wrap
 // itself. dashboard.properties.tsx dropped its own now-redundant local
 // wrap for this same provider.
+//
+// WP-8A2 — RouteAccessGate sits inside the provider (it needs the current
+// branch to know which business units are active) and decides, from the
+// central route registry and the user's capabilities, whether the child
+// page mounts at all or a clear access-denied state renders instead.
 export const Route = createFileRoute("/dashboard")({
   component: () => (
     <PropertyProvider>
-      <Outlet />
+      <RouteAccessGate>
+        <Outlet />
+      </RouteAccessGate>
     </PropertyProvider>
   ),
 });

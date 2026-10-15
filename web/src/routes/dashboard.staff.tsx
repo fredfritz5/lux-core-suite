@@ -68,8 +68,8 @@ function addDays(iso: string, delta: number) {
 }
 
 function StaffPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
   const [date, setDate] = useState(todayIso());

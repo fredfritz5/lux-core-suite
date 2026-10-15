@@ -22,6 +22,7 @@ import { listWorkAssignments } from "@/lib/api/workAssignments";
 import { listProperties } from "@/lib/api/tenants";
 import { useNavForRole } from "@/lib/role-nav";
 import { roleLabel } from "@/lib/format";
+import { useAssignableRoles } from "@/hooks/use-assignable-roles";
 import type { EmploymentStatus, Staff, UserRole } from "@/lib/api/types";
 
 export const Route = createFileRoute("/dashboard/owner/staff")({
@@ -29,7 +30,6 @@ export const Route = createFileRoute("/dashboard/owner/staff")({
   component: OwnerStaffPage,
 });
 
-const ASSIGNABLE_ROLES: UserRole[] = ["GM", "FRONT_DESK", "HOUSEKEEPING", "KITCHEN", "LAUNDRY", "SECURITY", "ACCOUNTING"];
 
 const STATUS_LABEL: Record<EmploymentStatus, string> = { ACTIVE: "Active", ON_LEAVE: "On leave", TERMINATED: "Terminated" };
 const STATUS_VARIANT: Record<EmploymentStatus, "success" | "warning" | "error"> = {
@@ -39,8 +39,8 @@ const STATUS_VARIANT: Record<EmploymentStatus, "success" | "warning" | "error"> 
 };
 
 function OwnerStaffPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const queryClient = useQueryClient();
   const staff = useQuery({ queryKey: ["staff"], queryFn: () => listStaff(), enabled: isReady });
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: isReady });
@@ -294,7 +294,8 @@ function EditStaffDialog({ staff, onClose, onUpdated }: { staff: Staff; onClose:
 function GrantAccessDialog({ staff, onClose, onGranted }: { staff: Staff; onClose: () => void; onGranted: () => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<UserRole>("FRONT_DESK");
+  const [role, setRole] = useState<string>("FRONT_DESK");
+  const assignableRoles = useAssignableRoles();
 
   const grant = useMutation({
     mutationFn: () => grantStaffSystemAccess(staff.id, { email, password, role }),
@@ -337,14 +338,14 @@ function GrantAccessDialog({ staff, onClose, onGranted }: { staff: Staff; onClos
           </div>
           <div>
             <Label>Role</Label>
-            <Select value={role} onValueChange={(v) => setRole(v as UserRole)}>
+            <Select value={role} onValueChange={(v) => setRole(v)}>
               <SelectTrigger className="mt-1.5">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {ASSIGNABLE_ROLES.map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {roleLabel(r)}
+                {assignableRoles.map((r) => (
+                  <SelectItem key={r.key} value={r.key}>
+                    {r.label}
                   </SelectItem>
                 ))}
               </SelectContent>

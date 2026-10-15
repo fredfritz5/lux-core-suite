@@ -45,8 +45,8 @@ const TILE: Record<RoomStatus, string> = {
 };
 
 function RoomsPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 

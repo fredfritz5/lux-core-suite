@@ -53,8 +53,8 @@ function bookingTotal(booking: PoolBooking) {
 type CartLine = { kind: PoolBookingItemKind; id: string; name: string; unitPrice: number; quantity: number; scheduledTime?: string };
 
 function PoolBookingsPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const queryClient = useQueryClient();
   const { filterPropertyId } = usePropertyContext();
 

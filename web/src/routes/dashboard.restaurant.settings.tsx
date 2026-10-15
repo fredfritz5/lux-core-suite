@@ -26,8 +26,8 @@ interface RestaurantSettings {
 }
 
 function RestaurantSettingsPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const config = useQuery({
     queryKey: ["business-units", "restaurant", "config"],
     queryFn: () => getBusinessUnitConfig("restaurant"),

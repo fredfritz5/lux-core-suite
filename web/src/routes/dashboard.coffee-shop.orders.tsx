@@ -74,8 +74,8 @@ function orderTotal(order: CoffeeShopOrder) {
 type CartLine = { menuItemId: string; variantId?: string; quantity: number; modifierIds: string[] };
 
 function CoffeeShopOrdersPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const queryClient = useQueryClient();
   const { filterPropertyId } = usePropertyContext();
 

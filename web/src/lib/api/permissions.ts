@@ -1,4 +1,5 @@
 import { api } from "./client";
+import type { PermissionCatalogResponse } from "@/lib/capabilities/model";
 
 // Keep this list in sync with the backend's RESOURCES catalog
 // (backend/src/modules/permissions/permissionCatalog.ts) — it's the same
@@ -254,7 +255,16 @@ export const RESOURCE_LABELS: Record<Resource, string> = Object.fromEntries(
   RESOURCES.map((resource) => [resource, labelForResource(resource)]),
 ) as Record<Resource, string>;
 
-export type PermissionRole = "GM" | "FRONT_DESK" | "HOUSEKEEPING" | "KITCHEN" | "LAUNDRY" | "SECURITY" | "ACCOUNTING";
+// Labels for any key, including keys the backend catalog knows about but
+// this hand-maintained list does not (it falls back to the same
+// auto-labelling rules instead of showing nothing).
+export function resourceLabel(resource: string): string {
+  return (RESOURCE_LABELS as Record<string, string>)[resource] ?? labelForResource(resource);
+}
+
+// WP-8A2 — role keys are data (system AND custom roles), not a fixed
+// 7-value union: the grid lists whatever roles this organization has.
+export type PermissionRole = string;
 
 export interface RolePermissionGridEntry {
   role: PermissionRole;
@@ -265,10 +275,64 @@ export function getPermissionGrid() {
   return api.get<RolePermissionGridEntry[]>("/role-permissions");
 }
 
-export function setRoleResources(role: PermissionRole, resources: Resource[]) {
+export function setRoleResources(role: PermissionRole, resources: string[]) {
   return api.put<RolePermissionGridEntry[]>("/role-permissions", { role, resources });
 }
 
 export function getMyPermissions() {
   return api.get<{ resources: Resource[] }>("/my-permissions");
+}
+
+// WP-8A2 — the backend-served catalog (GET /permissions/catalog): the
+// resource list, the legacy implication rules and the caller's OWN
+// explicit / effective / implied authority. Drives the capability layer
+// (hooks/use-capabilities.ts); see lib/capabilities/model.ts.
+export type { PermissionCatalogResponse };
+
+export function getPermissionCatalog() {
+  return api.get<PermissionCatalogResponse>("/permissions/catalog");
+}
+
+// WP-8A2 — Owner-only (GET /permissions/catalog/roles): every configurable
+// role, system and custom, with explicit/effective/implied grants, plus
+// Business Unit availability for marking keys that currently do nothing.
+export interface RoleAuthorityEntry {
+  key: string;
+  name: string;
+  isSystem: boolean;
+  scope: "PLATFORM" | "ORGANIZATION" | "BUSINESS_UNIT";
+  businessUnitId: string | null;
+  explicit: string[];
+  effective: string[];
+  impliedBy: Record<string, string[][]>;
+}
+
+export interface BusinessUnitAvailability {
+  id: string;
+  name: string;
+  installedAnywhere: boolean;
+  entitled: boolean;
+}
+
+export interface RoleCatalogResponse {
+  roles: RoleAuthorityEntry[];
+  businessUnits: BusinessUnitAvailability[];
+}
+
+export function getRoleCatalog() {
+  return api.get<RoleCatalogResponse>("/permissions/catalog/roles");
+}
+
+// Every role in this organization (GET /roles — readable by any staff
+// member). Used to offer custom roles in the grant-access dialog; the
+// backend's grant ceiling still decides whether a grant is allowed.
+export interface TenantRole {
+  key: string;
+  name: string;
+  isSystem: boolean;
+  bypassesPermissionChecks: boolean;
+}
+
+export function listRoles() {
+  return api.get<TenantRole[]>("/roles");
 }

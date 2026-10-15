@@ -1,6 +1,8 @@
-import { roleHomePath } from "@/hooks/use-auth";
 import { listProperties } from "@/lib/api/tenants";
-import type { UserRole } from "@/lib/api/types";
+import { getPermissionCatalog } from "@/lib/api/permissions";
+import { getMyBusinessUnits } from "@/lib/api/businessUnits";
+import { hasDerived, snapshotFromCatalog } from "@/lib/capabilities/model";
+import { RESTRICTED_LANDING, resolveLanding } from "@/lib/capabilities/landing";
 
 // Same key use-property-context.tsx's PropertyProvider persists the
 // selected branch under (and the same one lib/api/client.ts reads for the
@@ -8,33 +10,59 @@ import type { UserRole } from "@/lib/api/types";
 // since this runs right after login/signup, before PropertyProvider has
 // mounted, exactly like client.ts's own reason for reading it directly.
 const SELECTED_PROPERTY_KEY = "hc_selected_property_id";
+const ALL_PROPERTIES = "ALL";
 
-// Decides where a just-authenticated user lands, per Phase D2.5's branch
-// routing rule (Section 12/13): a single-branch organization never sees an
-// unnecessary selection screen — its one branch becomes the context
-// automatically. A multi-branch organization sees "My Branches" first, so
-// switching branches is a deliberate choice, not a surprise. Zero branches
-// (a brand-new or internally-created tenant) falls back to the existing
-// Properties page, unchanged from before branches existed as a concept.
-export async function routeAfterAuth(role: UserRole): Promise<string> {
-  // Ownership starts at organization scope. Branch selection is an action
-  // inside the portfolio, not a compulsory login step: the Owner needs to
-  // see collective performance and attention items before deciding whether
-  // to enter one property's operational workspace.
-  if (role === "OWNER") {
-    window.localStorage.setItem(SELECTED_PROPERTY_KEY, "ALL");
-    return roleHomePath(role);
+// WP-8A2 — decides where a just-authenticated user lands from what the
+// SERVER says they can do (GET /permissions/catalog) and which business
+// units are active at the branch they will work in (GET
+// /my-business-units) — never from the role name. See
+// lib/capabilities/landing.ts for the priority order.
+//
+// Branch rules (unchanged from the owner/branch property-boundary work):
+//   - portfolio scope (the backend's UNRESTRICTED branch scope) starts at
+//     organization level ("All properties");
+//   - everyone else must resolve to exactly one branch; zero (no branch
+//     assignment in a multi-branch tenant) or an unexpected many fails
+//     closed to the access-unavailable screen without exposing a branch
+//     directory.
+// Any failure to load authority also fails closed to that screen.
+export async function routeAfterAuth(): Promise<string> {
+  try {
+    const catalog = await getPermissionCatalog();
+    const snapshot = snapshotFromCatalog(catalog);
+    const properties = await listProperties();
+
+    if (hasDerived(snapshot, "platform.portfolio")) {
+      window.localStorage.setItem(SELECTED_PROPERTY_KEY, ALL_PROPERTIES);
+      const units = await getMyBusinessUnits(undefined);
+      return resolveLanding(snapshot, {
+        activeUnits: new Set(units.map((u) => u.id)),
+        propertySelected: false,
+        canSelectBranch: properties.length > 1,
+      });
+    }
+
+    if (properties.length !== 1) return RESTRICTED_LANDING;
+
+    const propertyId = properties[0].id;
+    window.localStorage.setItem(SELECTED_PROPERTY_KEY, propertyId);
+    return await landingForBranch(propertyId, catalog);
+  } catch {
+    return RESTRICTED_LANDING;
   }
+}
 
-  const properties = await listProperties();
-
-  if (properties.length === 1) {
-    window.localStorage.setItem(SELECTED_PROPERTY_KEY, properties[0].id);
-    return roleHomePath(role);
+// Where to go after deliberately opening one branch (My Branches page).
+export async function landingForBranch(propertyId: string, catalog?: Awaited<ReturnType<typeof getPermissionCatalog>>): Promise<string> {
+  try {
+    const snapshot = snapshotFromCatalog(catalog ?? (await getPermissionCatalog()));
+    const units = await getMyBusinessUnits(propertyId);
+    return resolveLanding(snapshot, {
+      activeUnits: new Set(units.map((u) => u.id)),
+      propertySelected: true,
+      canSelectBranch: false,
+    });
+  } catch {
+    return RESTRICTED_LANDING;
   }
-
-  // A non-owner never chooses among branches. The server-filtered list
-  // must resolve to exactly one assignment; zero (or an unexpected many)
-  // fails closed without exposing a branch directory.
-  return "/dashboard/access-unavailable";
 }

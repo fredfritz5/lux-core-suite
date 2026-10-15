@@ -21,8 +21,8 @@ export const Route = createFileRoute("/dashboard/finance")({
 // supplier, the full revenue-by-department breakdown) still happens on
 // those modules' own pages, linked from here.
 function FinancePage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "ACCOUNTING"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const { filterPropertyId } = usePropertyContext();
 
   const summary = useQuery({

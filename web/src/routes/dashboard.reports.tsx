@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { Download, ListChecks, Loader2 } from "lucide-react";
 import { OpsShell } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
+import { useCapabilities } from "@/hooks/use-capabilities";
+import { can } from "@/lib/capabilities/model";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { listReservations } from "@/lib/api/reservations";
 import { listPayments } from "@/lib/api/payments";
@@ -28,24 +30,39 @@ function downloadCsv(filename: string, rows: (string | number)[][]) {
 }
 
 function ReportsPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "ACCOUNTING"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const { filterPropertyId } = usePropertyContext();
+  // WP-8A2 — the page opens with `reports`; each export reads an API with
+  // its own backend gate, so each is only offered (and fetched) when the
+  // user holds that capability, instead of failing with a 403.
+  const capabilities = useCapabilities();
+  const canReservations = can(capabilities, "accommodation.reservations.view");
+  const canPayments = can(capabilities, "payments");
+  const canGuests = can(capabilities, "guests.view");
+  const canRevenue = can(capabilities, "accounting");
 
   const reservations = useQuery({
     queryKey: ["reservations", filterPropertyId],
     queryFn: () => listReservations(filterPropertyId),
-    enabled: isReady,
+    enabled: isReady && canReservations,
   });
   const payments = useQuery({
     queryKey: ["payments", filterPropertyId],
     queryFn: () => listPayments(filterPropertyId),
-    enabled: isReady,
+    enabled: isReady && canPayments,
   });
   const guests = useQuery({
     queryKey: ["guests", filterPropertyId],
     queryFn: () => listGuests(filterPropertyId),
-    enabled: isReady,
+    enabled: isReady && canGuests,
+  });
+  // Declared before the loading early-return (it was after it, a
+  // rules-of-hooks violation that could throw "Rendered more hooks" on a
+  // cold load).
+  const exportRevenue = useMutation({
+    mutationFn: () => exportRevenueByDepartment(filterPropertyId),
+    onError: () => toast.error("Could not generate the report."),
   });
 
   if (isLoading || !isReady) {
@@ -101,16 +118,12 @@ function ReportsPage() {
       ...(guests.data ?? []).map((g) => [g.name, g.phone ?? "", g.email ?? "", g.createdAt]),
     ]);
 
-  const exportRevenue = useMutation({
-    mutationFn: () => exportRevenueByDepartment(filterPropertyId),
-    onError: () => toast.error("Could not generate the report."),
-  });
-
   const reports = [
-    { title: "Reservations", description: "Every booking with its guest, room and status.", count: reservations.data?.length ?? 0, onExport: exportReservations, format: "CSV" as const },
-    { title: "Payments", description: "Every cash and M-Pesa transaction recorded.", count: payments.data?.length ?? 0, onExport: exportPayments, format: "CSV" as const },
-    { title: "Guests", description: "Every guest profile on file.", count: guests.data?.length ?? 0, onExport: exportGuests, format: "CSV" as const },
+    { allowed: canReservations, title: "Reservations", description: "Every booking with its guest, room and status.", count: reservations.data?.length ?? 0, onExport: exportReservations, format: "CSV" as const },
+    { allowed: canPayments, title: "Payments", description: "Every cash and M-Pesa transaction recorded.", count: payments.data?.length ?? 0, onExport: exportPayments, format: "CSV" as const },
+    { allowed: canGuests, title: "Guests", description: "Every guest profile on file.", count: guests.data?.length ?? 0, onExport: exportGuests, format: "CSV" as const },
     {
+      allowed: canRevenue,
       title: "Revenue by Department",
       description: "What every Business Unit has billed: room, kitchen, laundry, facilities, bar, coffee shop, spa, conference & events, pool & recreation, transportation, and gym, in one workbook.",
       count: null,
@@ -118,7 +131,7 @@ function ReportsPage() {
       format: "XLSX" as const,
       isPending: exportRevenue.isPending,
     },
-  ];
+  ].filter((r) => r.allowed);
 
   return (
     <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={navItems} propertySwitcher>

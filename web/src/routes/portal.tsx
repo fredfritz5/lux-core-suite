@@ -113,7 +113,7 @@ function SignupPage() {
         {
           onSuccess: async (data) => {
             toast.success("Account created. Welcome in");
-            navigate({ to: await routeAfterAuth(data.user.role) });
+            navigate({ to: await routeAfterAuth() });
           },
           onError: () => {
             toast.success("Account created. Please sign in");

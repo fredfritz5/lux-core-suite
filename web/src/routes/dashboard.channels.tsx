@@ -43,8 +43,8 @@ async function copy(text: string, label: string) {
 }
 
 function ChannelsPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const { data: auth } = useAuth();
   const tenantId = auth?.user.tenantId;
   const queryClient = useQueryClient();

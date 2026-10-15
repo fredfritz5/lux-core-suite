@@ -5,6 +5,7 @@ import { BusinessUnitStaffPanel } from "@/components/ops/BusinessUnitStaffPanel"
 import { BusinessUnitLeavePanel } from "@/components/ops/BusinessUnitLeavePanel";
 import { BusinessUnitPermissionsPanel } from "@/components/ops/BusinessUnitPermissionsPanel";
 import { useRequireAuth } from "@/hooks/use-auth";
+import { useHasDerived } from "@/hooks/use-capabilities";
 import { useNavForRole } from "@/lib/role-nav";
 
 export const Route = createFileRoute("/dashboard/conference-events/staff")({
@@ -13,8 +14,11 @@ export const Route = createFileRoute("/dashboard/conference-events/staff")({
 });
 
 function ConferenceEventsStaffPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
+  // WP-8A2 — the grid API is requireRole("OWNER") server-side; mirrored by the
+  // derived capability, not a role-name check in this page.
+  const canAdministerPermissions = useHasDerived("platform.ownerAdministration");
 
   if (isLoading || !isReady) {
     return (
@@ -34,7 +38,7 @@ function ConferenceEventsStaffPage() {
 
       <BusinessUnitStaffPanel businessUnitId="conference_events" businessUnitLabel="Conference & Events" />
       <BusinessUnitLeavePanel businessUnitId="conference_events" businessUnitLabel="Conference & Events" />
-      {user!.role === "OWNER" && <BusinessUnitPermissionsPanel businessUnitId="conference_events" businessUnitLabel="Conference & Events" />}
+      {canAdministerPermissions && <BusinessUnitPermissionsPanel businessUnitId="conference_events" businessUnitLabel="Conference & Events" />}
     </OpsShell>
   );
 }

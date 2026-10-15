@@ -18,6 +18,7 @@ import { ApiError } from "@/lib/api/client";
 import { createStaff, listStaff, updateStaff, updateStaffStatus, grantStaffSystemAccess } from "@/lib/api/staff";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { roleLabel } from "@/lib/format";
+import { useAssignableRoles } from "@/hooks/use-assignable-roles";
 import type { EmploymentStatus, Staff, UserRole } from "@/lib/api/types";
 
 // EPIC1 gap-closure (user feedback, 2026-08-30) — "each business unit
@@ -41,7 +42,6 @@ const STATUS_VARIANT: Record<EmploymentStatus, "success" | "warning" | "error"> 
   TERMINATED: "error",
 };
 
-const ASSIGNABLE_ROLES: UserRole[] = ["GM", "FRONT_DESK", "HOUSEKEEPING", "KITCHEN", "LAUNDRY", "SECURITY", "ACCOUNTING"];
 
 export function BusinessUnitStaffPanel({ businessUnitId, businessUnitLabel }: { businessUnitId: string; businessUnitLabel: string }) {
   const { filterPropertyId } = usePropertyContext();
@@ -357,7 +357,8 @@ function EditStaffDialog({ staff, onClose, onUpdated }: { staff: Staff; onClose:
 function GrantAccessDialog({ staff, onClose, onGranted }: { staff: Staff; onClose: () => void; onGranted: () => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<UserRole>("FRONT_DESK");
+  const [role, setRole] = useState<string>("FRONT_DESK");
+  const assignableRoles = useAssignableRoles();
 
   const grant = useMutation({
     mutationFn: () => grantStaffSystemAccess(staff.id, { email, password, role }),
@@ -399,14 +400,14 @@ function GrantAccessDialog({ staff, onClose, onGranted }: { staff: Staff; onClos
           </div>
           <div>
             <Label>Role</Label>
-            <Select value={role} onValueChange={(v) => setRole(v as UserRole)}>
+            <Select value={role} onValueChange={(v) => setRole(v)}>
               <SelectTrigger className="mt-1.5">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {ASSIGNABLE_ROLES.map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {roleLabel(r)}
+                {assignableRoles.map((r) => (
+                  <SelectItem key={r.key} value={r.key}>
+                    {r.label}
                   </SelectItem>
                 ))}
               </SelectContent>

@@ -42,8 +42,8 @@ export const Route = createFileRoute("/dashboard/restaurant/recipes")({
 });
 
 function RecipesPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "KITCHEN"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const { filterPropertyId } = usePropertyContext();
   const [itemType, setItemType] = useState<RecipeItemType>("menu_item");
   const [selectedItemId, setSelectedItemId] = useState("");

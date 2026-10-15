@@ -28,7 +28,8 @@ import {
 } from "@/lib/api/inventory";
 import { listSuppliers, createPurchaseOrder } from "@/lib/api/suppliers";
 import { listProperties } from "@/lib/api/tenants";
-import { getMyPermissions } from "@/lib/api/permissions";
+import { useCapabilities } from "@/hooks/use-capabilities";
+import { canPerform } from "@/lib/capabilities/actions";
 import { useNavForRole } from "@/lib/role-nav";
 import type { InventoryCategory, InventoryDepartment, InventoryItem, InventoryMovement } from "@/lib/api/types";
 
@@ -106,14 +107,14 @@ function isLowStock(item: InventoryItem) {
 }
 
 function InventoryPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "HOUSEKEEPING", "KITCHEN", "LAUNDRY", "ACCOUNTING"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
   const [businessUnitFilter, setBusinessUnitFilter] = useState<string>("");
 
-  const permissions = useQuery({ queryKey: ["my-permissions"], queryFn: getMyPermissions, enabled: isReady });
-  const canManage = (permissions.data?.resources ?? []).includes("inventory_manage") || user?.role === "OWNER";
+  // WP-8A2 — from the capability snapshot (effective keys; Owner holds all).
+  const canManage = canPerform(useCapabilities(), "inventory.manage");
 
   const items = useQuery({
     queryKey: ["inventory-items", filterPropertyId, businessUnitFilter],

@@ -18,8 +18,8 @@ export const Route = createFileRoute("/dashboard/suppliers")({
 // SupplierItem roster every per-BU Finance page already has, instead
 // of silently falling behind them.
 function SuppliersPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "ACCOUNTING"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
 
   if (isLoading || !isReady) {
     return (

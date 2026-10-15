@@ -7,6 +7,8 @@ import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { MediaUploader } from "@/components/ops/MediaUploader";
 import { DomainModule } from "@/components/website-builder/DomainModule";
 import { useRequireAuth } from "@/hooks/use-auth";
+import { useCapabilities } from "@/hooks/use-capabilities";
+import { canPerform } from "@/lib/capabilities/actions";
 import {
   Dialog,
   DialogContent,
@@ -29,11 +31,17 @@ export const Route = createFileRoute("/dashboard/settings")({
 });
 
 function SettingsPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
+  // WP-8A2 — PATCH /tenants/me/domain and /facility-types require `settings`
+  // server-side (not the Owner role name); the staff list and "new staff"
+  // need `staff`. The page itself opens with either (route registry).
+  const capabilities = useCapabilities();
+  const canEditSettings = canPerform(capabilities, "settings.edit");
+  const canManageStaff = canPerform(capabilities, "staff.provision");
   const queryClient = useQueryClient();
 
-  const staff = useQuery({ queryKey: ["staff"], queryFn: () => listStaff(), enabled: isReady });
+  const staff = useQuery({ queryKey: ["staff"], queryFn: () => listStaff(), enabled: isReady && canManageStaff });
   const tenant = useQuery({ queryKey: ["tenants", "me"], queryFn: getMyTenant, enabled: isReady });
 
   if (isLoading || !isReady) {
@@ -51,7 +59,7 @@ function SettingsPage() {
           <Settings className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Settings</h1>
         </div>
-        <NewStaffDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["staff"] })} />
+        {canManageStaff && <NewStaffDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["staff"] })} />}
       </div>
       <p className="mt-2 text-sm text-subtle">Staff accounts and access across your branches.</p>
 
@@ -63,7 +71,7 @@ function SettingsPage() {
             </div>
           ) : tenant.data ? (
             <div className="p-6">
-              <DomainModule tenant={tenant.data} canEditDomain={user!.role === "OWNER"} />
+              <DomainModule tenant={tenant.data} canEditDomain={canEditSettings} />
             </div>
           ) : null}
         </Panel>
@@ -77,12 +85,13 @@ function SettingsPage() {
             </div>
           ) : tenant.data ? (
             <div className="p-6">
-              <FacilityTypesForm tenant={tenant.data} canEdit={user!.role === "OWNER"} />
+              <FacilityTypesForm tenant={tenant.data} canEdit={canEditSettings} />
             </div>
           ) : null}
         </Panel>
       </div>
 
+      {canManageStaff && (
       <div className="mt-8">
         <Panel title={`Staff · ${(staff.data ?? []).length}`}>
           {staff.isLoading ? (
@@ -127,6 +136,7 @@ function SettingsPage() {
           )}
         </Panel>
       </div>
+      )}
 
       <div className="mt-8">
         <Panel title="Photo gallery">

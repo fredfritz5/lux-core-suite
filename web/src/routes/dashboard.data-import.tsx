@@ -148,7 +148,7 @@ function errorMessage(error: unknown, fallback: string) {
 
 function DataImportPage() {
   const { user, isLoading, isReady } = useRequireAuth();
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const navItems = useNavForRole();
   const { properties, filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
   const [selectedWorkbookId, setSelectedWorkbookId] = useState<string | null>(null);

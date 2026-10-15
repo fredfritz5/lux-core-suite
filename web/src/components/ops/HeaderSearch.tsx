@@ -3,8 +3,25 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Loader2, Search } from "lucide-react";
 import { searchReservations } from "@/lib/api/reservations";
+import { useActiveBusinessUnits, useCapabilities } from "@/hooks/use-capabilities";
+import { can } from "@/lib/capabilities/model";
 
+// WP-8A2 — the header search reads GET /reservations/search, which the
+// backend gates with accommodation.reservations.view behind the
+// Accommodation installation gate (WP-8A1). It is only offered to users
+// who hold that capability at a branch where Accommodation is active;
+// everyone else (Kitchen, Laundry, Security, Housekeeping, a
+// Restaurant-only tenant) gets an empty spacer instead of a box that can
+// only ever answer 403.
 export function HeaderSearch({ dark }: { dark?: boolean }) {
+  const snapshot = useCapabilities();
+  const { units } = useActiveBusinessUnits();
+  const allowed = can(snapshot, "accommodation.reservations.view") && Boolean(units?.some((u) => u.id === "accommodation"));
+  if (!allowed) return <div className="flex-1" aria-hidden="true" />;
+  return <ReservationSearch dark={dark} />;
+}
+
+function ReservationSearch({ dark }: { dark?: boolean }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const trimmed = query.trim();

@@ -6,6 +6,8 @@ import { CalendarCheck, Loader2, MoreHorizontal, Plus } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
 import { GuestCredentialsDialog } from "@/components/ops/GuestCredentialsDialog";
 import { useRequireAuth } from "@/hooks/use-auth";
+import { useCapabilities } from "@/hooks/use-capabilities";
+import { canPerform } from "@/lib/capabilities/actions";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import {
   Dialog,
@@ -85,8 +87,13 @@ function matchesTab(r: Reservation, tab: Tab, today: string) {
 }
 
 function ReservationsPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
+  // WP-8A2 — the page opens with accommodation.reservations.view (read);
+  // every write below (create, check-in/out, cancel, no-show, restore,
+  // portal) is gated by `reservations` server-side, so a read-only role
+  // (e.g. Accounting) sees the list without controls it cannot use.
+  const canManageReservations = canPerform(useCapabilities(), "reservation.manage");
   const { filterPropertyId } = usePropertyContext();
   const [tab, setTab] = useState<Tab>("All");
   const [credentials, setCredentials] = useState<ActivateGuestPortalResult | null>(null);
@@ -165,7 +172,7 @@ function ReservationsPage() {
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Reservations</h1>
         </div>
         <div className="flex items-center gap-3">
-          <NewReservationDialog onCreated={invalidate} />
+          {canManageReservations && <NewReservationDialog onCreated={invalidate} />}
         </div>
       </div>
 
@@ -246,6 +253,7 @@ function ReservationsPage() {
                         </td>
                         <td className="px-6 py-3 text-right font-semibold tabular-nums">{currency(basePrice * n)}</td>
                         <td className="px-6 py-3">
+                          {canManageReservations && (
                           <DropdownMenu>
                             <DropdownMenuTrigger className="p-1.5 text-subtle hover:bg-stone hover:text-foreground">
                               <MoreHorizontal className="h-4 w-4" />
@@ -284,6 +292,7 @@ function ReservationsPage() {
                               )}
                             </DropdownMenuContent>
                           </DropdownMenu>
+                          )}
                         </td>
                       </tr>
                     );

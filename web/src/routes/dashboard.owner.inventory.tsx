@@ -33,8 +33,8 @@ function isOutOfStock(item: InventoryItem): boolean {
 }
 
 function OwnerInventoryPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   // Both called with no propertyId — an OWNER is unrestricted (see
   // getUserBranchScope), so these two calls return every branch's own
   // properties/items in one shot, same as dashboard.owner.revenue.tsx's

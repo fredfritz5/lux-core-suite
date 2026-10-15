@@ -2,7 +2,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { ArrowLeft, Building2 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ALL_PROPERTIES, usePropertyContext } from "@/hooks/use-property-context";
-import { useAuth } from "@/hooks/use-auth";
+import { useHasDerived } from "@/hooks/use-capabilities";
 
 // The one place a staff member actually changes which property's data
 // they're looking at — every page's queries already filter by
@@ -12,13 +12,15 @@ import { useAuth } from "@/hooks/use-auth";
 // since there's nothing to switch between.
 export function PropertySwitcher() {
   const { properties, selectedPropertyId, setSelectedPropertyId, isLoading } = usePropertyContext();
-  const { data: auth } = useAuth();
+  // WP-8A2 — "Portfolio overview" (All properties) is the backend's
+  // UNRESTRICTED branch scope; read from the server-reported capability,
+  // not the role name.
+  const isOwner = useHasDerived("platform.portfolio");
   const navigate = useNavigate();
   const path = useRouterState({ select: (state) => state.location.pathname });
 
   if (isLoading || properties.length <= 1) return null;
 
-  const isOwner = auth?.user.role === "OWNER";
   const isOwnerPortfolio = path.startsWith("/dashboard/owner");
   const changeProperty = (id: string) => {
     setSelectedPropertyId(id);

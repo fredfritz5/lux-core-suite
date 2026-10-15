@@ -34,8 +34,8 @@ export const Route = createFileRoute("/dashboard/automation")({
 const EVENT_LABELS: Record<string, string> = Object.fromEntries(AUTOMATION_EVENTS.map((e) => [e.type, e.label]));
 
 function AutomationPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const queryClient = useQueryClient();
 
   const rules = useQuery({ queryKey: ["automation-rules"], queryFn: listAutomationRules, enabled: isReady });

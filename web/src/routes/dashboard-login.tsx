@@ -31,7 +31,7 @@ function StaffLogin() {
     login.mutate(
       { email, password },
       {
-        onSuccess: async (data) => navigate({ to: await routeAfterAuth(data.user.role) }),
+        onSuccess: async (data) => navigate({ to: await routeAfterAuth() }),
         onError: (err) => setError(err instanceof ApiError ? err.message : "Could not sign in."),
       },
     );

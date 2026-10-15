@@ -99,8 +99,8 @@ const COLUMNS: { key: KitchenOrderStatus; label: string; tone: string }[] = [
 const PAID_COLUMN_LIMIT = 15;
 
 function KitchenPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "KITCHEN", "FRONT_DESK"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const { filterPropertyId } = usePropertyContext();
   const { tableId, reservationId } = Route.useSearch();
   const queryClient = useQueryClient();

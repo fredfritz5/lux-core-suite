@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { listProperties } from "@/lib/api/tenants";
 import type { Property } from "@/lib/api/types";
 import { useAuth } from "@/hooks/use-auth";
+import { useCapabilities } from "@/hooks/use-capabilities";
+import { hasDerived } from "@/lib/capabilities/model";
 
 const STORAGE_KEY = "hc_selected_property_id";
 
@@ -36,17 +38,27 @@ const PropertyContext = createContext<PropertyContextValue | undefined>(undefine
 // localStorage so it survives a refresh.
 export function PropertyProvider({ children }: { children: ReactNode }) {
   const { data: auth } = useAuth();
-  const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties });
+  const capabilities = useCapabilities();
+  const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: Boolean(auth?.user.id) });
   const [selectedPropertyId, setSelectedPropertyIdState] = useState<string | undefined>(() => {
     if (typeof window === "undefined") return undefined;
     return window.localStorage.getItem(STORAGE_KEY) ?? undefined;
   });
 
   const list = properties.data ?? [];
-  const canUsePortfolioScope = auth?.user.role === "OWNER";
+  // WP-8A2 — "All properties" is the backend's UNRESTRICTED branch scope,
+  // which getUserBranchScope grants only to roles that bypass permission
+  // checks. Read from the server-reported capability, not a role name.
+  // A stored "ALL" selection never grants anything: the backend ignores a
+  // restricted user's requested property and forces their own branch.
+  const capabilitiesReady = capabilities.status === "ready";
+  const canUsePortfolioScope = hasDerived(capabilities, "platform.portfolio");
 
   useEffect(() => {
-    if (list.length === 0) return;
+    // Wait for the capability snapshot: deciding "is ALL still valid?"
+    // before knowing whether this user has portfolio scope would overwrite
+    // an Owner's portfolio selection with the first branch.
+    if (list.length === 0 || !capabilitiesReady) return;
     const stillValid =
       (canUsePortfolioScope && selectedPropertyId === ALL_PROPERTIES) ||
       (selectedPropertyId && list.some((p) => p.id === selectedPropertyId));
@@ -63,7 +75,7 @@ export function PropertyProvider({ children }: { children: ReactNode }) {
     // every selectedPropertyId change, or picking a property would
     // immediately get overwritten by this same effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list.map((p) => p.id).join(","), canUsePortfolioScope]);
+  }, [list.map((p) => p.id).join(","), canUsePortfolioScope, capabilitiesReady]);
 
   const setSelectedPropertyId = (id: string) => {
     const next = !canUsePortfolioScope && id === ALL_PROPERTIES && list[0] ? list[0].id : id;
@@ -83,9 +95,11 @@ export function PropertyProvider({ children }: { children: ReactNode }) {
       selectedPropertyId: effectiveSelectedPropertyId,
       setSelectedPropertyId,
       filterPropertyId,
-      isLoading: properties.isLoading,
+      // Still resolving until the capability snapshot is known too — see
+      // the effect above.
+      isLoading: properties.isLoading || capabilities.status === "loading",
     }),
-    [list, effectiveSelectedPropertyId, filterPropertyId, properties.isLoading],
+    [list, effectiveSelectedPropertyId, filterPropertyId, properties.isLoading, capabilities.status],
   );
 
   return <PropertyContext.Provider value={value}>{children}</PropertyContext.Provider>;
@@ -95,4 +109,10 @@ export function usePropertyContext(): PropertyContextValue {
   const ctx = useContext(PropertyContext);
   if (!ctx) throw new Error("usePropertyContext must be used within a PropertyProvider");
   return ctx;
+}
+
+// For shared components that may render outside /dashboard (e.g. OpsShell
+// pieces reused by the Super Admin console): undefined instead of throwing.
+export function useOptionalPropertyContext(): PropertyContextValue | undefined {
+  return useContext(PropertyContext);
 }

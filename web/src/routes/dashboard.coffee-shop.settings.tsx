@@ -31,8 +31,8 @@ interface CoffeeShopSettings {
 }
 
 function CoffeeShopSettingsPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const config = useQuery({
     queryKey: ["business-units", "coffee_shop", "config"],
     queryFn: () => getBusinessUnitConfig("coffee_shop"),

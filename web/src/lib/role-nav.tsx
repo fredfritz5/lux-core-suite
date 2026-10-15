@@ -44,29 +44,24 @@ import {
   Wrench,
   Zap,
 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import type { UserRole } from "@/lib/api/types";
-import { getMyPermissions, type Resource } from "@/lib/api/permissions";
-import { getMyBusinessUnits, type BusinessUnitSummary, type NavContribution } from "@/lib/api/businessUnits";
-import { usePropertyContext } from "@/hooks/use-property-context";
+import type { Resource } from "@/lib/api/permissions";
+import type { BusinessUnitSummary, NavContribution } from "@/lib/api/businessUnits";
+import { useAccessContext, useActiveBusinessUnits, useCapabilities } from "@/hooks/use-capabilities";
+import { isNavEntryVisible } from "@/lib/capabilities/nav";
+import type { CapabilitySnapshot } from "@/lib/capabilities/model";
+import type { AccessContext } from "@/lib/capabilities/route-registry";
 
-// Single source of truth for every role-shell's sidebar. Previously each
-// dashboard (dashboard.*.tsx, dashboard.owner.*.tsx, dashboard.frontdesk.tsx,
-// etc.) hardcoded its own tiny nav array, so a role authorized on ten pages
-// only ever saw links to whichever one page it happened to be standing on —
-// the sidebar never reflected everything that role could actually reach.
-// Every entry here lists exactly the roles useRequireAuth() already allows on
-// that route; getNavForRole() filters and groups by section so a role only
-// ever sees links it's genuinely authorized to follow (a link the backend
-// would reject just bounces the user back to /dashboard-login, which reads
-// as "broken").
-// resource, when set, means this entry's real visibility is governed by
-// the Owner-configurable permission system (see lib/api/permissions.ts) —
-// roles becomes just the fallback for OWNER (who never needs a granted
-// resource, always sees everything) and for entries with no backend
-// permission of their own yet (Guests, Invoices, Analytics — those stay
-// purely role-gated, matching what they've always been). getNavForRole
-// checks resource first when present, falling back to roles otherwise.
+// Single source of truth for every dashboard's sidebar.
+//
+// WP-8A2 — visibility is capability-based (lib/capabilities/nav.ts): an
+// entry appears only when the route it links to is one the signed-in user
+// can open right now (the central route registry's decision: effective
+// permissions + business units active at the current branch), and, where
+// the entry carries its own nav-level `resource`, that key is effective
+// too. Role names no longer decide anything here — the `roles` arrays the
+// old static entries carried are gone, and the ones Business Units still
+// ship with their contributed nav are ignored. A custom role therefore
+// sees exactly the links its grants support.
 //
 // Front Desk, Reservations, Rooms, Properties, and OTA Channels used to
 // live in this static array — they've moved to the Accommodation Business
@@ -79,7 +74,6 @@ type NavEntry = {
   to: string;
   icon: React.ReactNode;
   section: string;
-  roles: UserRole[];
   // A single resource (must be one of the fixed platform-level
   // RESOURCES), or (EPIC1 Phase 5 gap-closure) any-of a list of
   // dynamic, per-Business-Unit resource keys — for a static entry whose
@@ -159,30 +153,18 @@ function sectionRank(section: string): number {
   return i === -1 ? SECTION_ORDER.length : i;
 }
 
-const ALL_STAFF: UserRole[] = [
-  "OWNER",
-  "GM",
-  "FRONT_DESK",
-  "HOUSEKEEPING",
-  "KITCHEN",
-  "LAUNDRY",
-  "SECURITY",
-  "ACCOUNTING",
-  "AI_SERVICE",
-];
-
-const NAV: NavEntry[] = [
+export const NAV: NavEntry[] = [
   // Portfolio — cross-property rollups, Owner only.
-  { label: "Portfolio", to: "/dashboard/owner", icon: <Gauge className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
-  { label: "Portfolio Branches", to: "/dashboard/owner/properties", icon: <Building2 className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
-  { label: "Revenue", to: "/dashboard/owner/revenue", icon: <BarChart3 className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
-  { label: "Forecast", to: "/dashboard/owner/forecast", icon: <PiggyBank className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
-  { label: "Owner Staff", to: "/dashboard/owner/staff", icon: <Users className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
+  { label: "Portfolio", to: "/dashboard/owner", icon: <Gauge className="h-4 w-4" />, section: "Portfolio" },
+  { label: "Portfolio Branches", to: "/dashboard/owner/properties", icon: <Building2 className="h-4 w-4" />, section: "Portfolio" },
+  { label: "Revenue", to: "/dashboard/owner/revenue", icon: <BarChart3 className="h-4 w-4" />, section: "Portfolio" },
+  { label: "Forecast", to: "/dashboard/owner/forecast", icon: <PiggyBank className="h-4 w-4" />, section: "Portfolio" },
+  { label: "Owner Staff", to: "/dashboard/owner/staff", icon: <Users className="h-4 w-4" />, section: "Portfolio" },
   // Phase 8 (2026-08-31) — mirrors Revenue/Staff's own pattern: a
   // read-only, cross-branch rollup an Owner reaches from Portfolio, not
   // a per-branch operational page (that's dashboard.inventory.tsx,
   // reached per-property under Operations below).
-  { label: "Portfolio Inventory", to: "/dashboard/owner/inventory", icon: <Boxes className="h-4 w-4" />, section: "Portfolio", roles: ["OWNER"] },
+  { label: "Portfolio Inventory", to: "/dashboard/owner/inventory", icon: <Boxes className="h-4 w-4" />, section: "Portfolio" },
 
   // Operations — the day-to-day, per-property work. Housekeeping,
   // Concierge, and Guests moved to Accommodation's own contributed nav
@@ -202,10 +184,10 @@ const NAV: NavEntry[] = [
   // actually discoverable from inside the Restaurant section, instead of
   // living here as a static platform-level entry with no connection to
   // whether Restaurant is even installed.
-  { label: "Security", to: "/dashboard/security", icon: <ShieldAlert className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "SECURITY"], resource: "security" },
-  { label: "Inventory", to: "/dashboard/inventory", icon: <Boxes className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM", "HOUSEKEEPING", "KITCHEN", "LAUNDRY", "ACCOUNTING"], resource: "inventory_report" },
-  { label: "Staff", to: "/dashboard/staff", icon: <CalendarClock className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM"], resource: "staff" },
-  { label: "Leave", to: "/dashboard/staff-leave", icon: <CalendarOff className="h-4 w-4" />, section: "Operations", roles: ["OWNER", "GM"], resource: "staff" },
+  { label: "Security", to: "/dashboard/security", icon: <ShieldAlert className="h-4 w-4" />, section: "Operations", resource: "security" },
+  { label: "Inventory", to: "/dashboard/inventory", icon: <Boxes className="h-4 w-4" />, section: "Operations", resource: "inventory_report" },
+  { label: "Staff", to: "/dashboard/staff", icon: <CalendarClock className="h-4 w-4" />, section: "Operations", resource: "staff" },
+  { label: "Leave", to: "/dashboard/staff-leave", icon: <CalendarOff className="h-4 w-4" />, section: "Operations", resource: "staff" },
 
   // Property — setup and inventory, Owner/GM only. Properties itself is
   // platform-level (a physical location, not an Accommodation-specific
@@ -224,21 +206,21 @@ const NAV: NavEntry[] = [
   // Facility/FacilityBooking data and dashboard.facilities.tsx itself are
   // untouched (still directly reachable by URL) — this only stops
   // promoting a now-superseded admin surface in the sidebar.
-  { label: "Branches", to: "/dashboard/properties", icon: <Building2 className="h-4 w-4" />, section: "Branch", roles: ["OWNER", "GM"], resource: "properties" },
+  { label: "Branches", to: "/dashboard/properties", icon: <Building2 className="h-4 w-4" />, section: "Branch", resource: "properties" },
 
   // Finance
-  { label: "Finance", to: "/dashboard/finance", icon: <Landmark className="h-4 w-4" />, section: "Finance", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "finance" },
-  { label: "Master POS", to: "/dashboard/payments", icon: <CreditCard className="h-4 w-4" />, section: "Finance", roles: ["OWNER", "GM", "FRONT_DESK", "ACCOUNTING"], resource: "payments" },
-  { label: "Suppliers", to: "/dashboard/suppliers", icon: <Truck className="h-4 w-4" />, section: "Finance", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "suppliers" },
-  { label: "Accounting", to: "/dashboard/accounting", icon: <Wallet className="h-4 w-4" />, section: "Finance", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "accounting" },
-  { label: "Invoices", to: "/dashboard/invoices", icon: <Receipt className="h-4 w-4" />, section: "Finance", roles: ["OWNER", "GM", "ACCOUNTING"] },
-  { label: "Reports", to: "/dashboard/reports", icon: <ListChecks className="h-4 w-4" />, section: "Finance", roles: ["OWNER", "GM", "ACCOUNTING"], resource: "reports" },
+  { label: "Finance", to: "/dashboard/finance", icon: <Landmark className="h-4 w-4" />, section: "Finance", resource: "finance" },
+  { label: "Master POS", to: "/dashboard/payments", icon: <CreditCard className="h-4 w-4" />, section: "Finance", resource: "payments" },
+  { label: "Suppliers", to: "/dashboard/suppliers", icon: <Truck className="h-4 w-4" />, section: "Finance", resource: "suppliers" },
+  { label: "Accounting", to: "/dashboard/accounting", icon: <Wallet className="h-4 w-4" />, section: "Finance", resource: "accounting" },
+  { label: "Invoices", to: "/dashboard/invoices", icon: <Receipt className="h-4 w-4" />, section: "Finance" },
+  { label: "Reports", to: "/dashboard/reports", icon: <ListChecks className="h-4 w-4" />, section: "Finance", resource: "reports" },
 
   // Management
-  { label: "Subscription & Business Units", to: "/dashboard/subscription", icon: <Boxes className="h-4 w-4" />, section: "Management", roles: ["OWNER"] },
-  { label: "Automation", to: "/dashboard/automation", icon: <Zap className="h-4 w-4" />, section: "Management", roles: ["OWNER", "GM"], resource: "automation" },
-  { label: "Settings", to: "/dashboard/settings", icon: <Settings className="h-4 w-4" />, section: "Management", roles: ["OWNER", "GM"], resource: "settings" },
-  { label: "Staff Permissions", to: "/dashboard/permissions", icon: <ShieldAlert className="h-4 w-4" />, section: "Management", roles: ["OWNER"] },
+  { label: "Subscription & Business Units", to: "/dashboard/subscription", icon: <Boxes className="h-4 w-4" />, section: "Management" },
+  { label: "Automation", to: "/dashboard/automation", icon: <Zap className="h-4 w-4" />, section: "Management", resource: "automation" },
+  { label: "Settings", to: "/dashboard/settings", icon: <Settings className="h-4 w-4" />, section: "Management", resource: "settings" },
+  { label: "Staff Permissions", to: "/dashboard/permissions", icon: <ShieldAlert className="h-4 w-4" />, section: "Management" },
   // Import-I — Excel template download + upload validation/preview (no
   // records are created). Visibility follows the destination permission of
   // the only workbook available today (Accommodation -> "properties"); the
@@ -248,7 +230,6 @@ const NAV: NavEntry[] = [
     to: "/dashboard/data-import",
     icon: <FileSpreadsheet className="h-4 w-4" />,
     section: "Management",
-    roles: ["OWNER", "GM"],
     resource: "properties",
   },
 ];
@@ -260,39 +241,30 @@ const NAV: NavEntry[] = [
 export type NavGroup = { id: string; label: string; icon: React.ReactNode };
 export type RenderedNavItem = { label: string; to: string; icon: React.ReactNode; section: string; group?: NavGroup };
 
-// grantedResources comes from GET /my-permissions — for OWNER and
-// AI_SERVICE that's every resource (they're never actually checked
-// against the permission table), for everyone else it's whatever the
-// Owner has currently configured. An entry with a resource key is shown
-// only if that resource is granted; an entry with none falls back to the
-// old static role check (Guests, Invoices, Analytics — pages with no
-// backend permission of their own yet).
-//
-// units is every installed+enabled Business Unit (from GET
-// /my-business-units) with its own contributed nav still attached — each
-// unit's entries are filtered by the exact same resource-then-roles rule
-// as the static NAV, then tagged with that unit's id/name/icon as a
-// `group` so OpsShell can render them as one collapsible dropdown instead
-// of flattening every unit's pages into one long list (Restaurant alone
-// contributes 6 entries; a tenant with several units installed would
-// otherwise bury "Operations" under dozens of flat links). An organization
-// with no Accommodation installed simply never has its entries pass this
-// filter, since it has no BusinessUnitInstallation row for "accommodation"
-// to have contributed them from in the first place.
+// units is every installed+enabled Business Unit for the current property
+// context (from GET /my-business-units) with its own contributed nav still
+// attached — each unit's entries pass the same capability filter as the
+// static NAV, then are tagged with that unit's id/name/icon as a `group`
+// so OpsShell can render them as one collapsible dropdown instead of
+// flattening every unit's pages into one long list. An organization with
+// no Accommodation installed simply never has its entries listed, since it
+// has no BusinessUnitInstallation row for "accommodation" to contribute
+// them in the first place.
 type RankedNavItem = RenderedNavItem & { order: number; index: number };
 
-export function getNavForRole(
-  role: UserRole,
-  grantedResources: ReadonlySet<string> = new Set(),
+export function getNav(
+  snapshot: CapabilitySnapshot,
+  context: AccessContext,
   units: Pick<BusinessUnitSummary, "id" | "name" | "icon" | "navigation" | "order">[] = [],
 ): RenderedNavItem[] {
-  const staticEntries: RankedNavItem[] = NAV.filter((entry) =>
-    entry.resource
-      ? Array.isArray(entry.resource)
-        ? entry.resource.some((r) => grantedResources.has(r))
-        : grantedResources.has(entry.resource)
-      : entry.roles.includes(role),
-  ).map((entry, index) => ({ label: entry.label, to: entry.to, icon: entry.icon, section: entry.section, order: entry.order ?? 0, index }));
+  const staticEntries: RankedNavItem[] = NAV.filter((entry) => isNavEntryVisible(entry, snapshot, context)).map((entry, index) => ({
+    label: entry.label,
+    to: entry.to,
+    icon: entry.icon,
+    section: entry.section,
+    order: entry.order ?? 0,
+    index,
+  }));
 
   // Installed units are flattened in their own deliberate order (§ 20 —
   // Accommodation, Restaurant, Bar & Lounge, ...), not registry/install
@@ -304,7 +276,7 @@ export function getNavForRole(
   const unitEntries: RankedNavItem[] = sortedUnits.flatMap((unit) => {
     const group: NavGroup = { id: unit.id, label: unit.name, icon: ICON_MAP[unit.icon] ?? null };
     return unit.navigation
-      .filter((entry: NavContribution) => (entry.resource ? grantedResources.has(entry.resource) : entry.roles.includes(role)))
+      .filter((entry: NavContribution) => isNavEntryVisible({ to: entry.to, resource: entry.resource }, snapshot, context))
       .map((entry) => ({
         label: entry.label,
         to: entry.to,
@@ -324,30 +296,15 @@ export function getNavForRole(
     .map(({ label, to, icon, section, group }) => ({ label, to, icon, section, group }));
 }
 
-// The hook every page actually uses — fetches the signed-in user's own
-// currently-granted resources and installed Business Units once each
-// (react-query caches both) and folds them into getNavForRole. Replaces
-// the old plain getNavForRole(role) call everywhere: nav visibility is
-// live/configurable now, not a hardcoded mapping baked into the frontend
-// bundle.
-//
-// Reads the current Current Property Context (usePropertyContext, set by
-// PropertyProvider wrapping /dashboard) so a multi-property org's sidebar
-// reflects only what's installed at the property currently selected — "All
-// properties" (filterPropertyId undefined) keeps today's tenant-wide-only
-// behavior. Requires this hook to only be called from within the /dashboard
-// tree, same as every other page already assumes.
-export function useNavForRole(role: UserRole) {
-  const { filterPropertyId } = usePropertyContext();
-  const { data: permissionsData } = useQuery({ queryKey: ["my-permissions"], queryFn: getMyPermissions });
-  const { data: businessUnitsData } = useQuery({
-    queryKey: ["my-business-units", filterPropertyId ?? "all"],
-    queryFn: () => getMyBusinessUnits(filterPropertyId),
-  });
-  const granted = new Set<string>(permissionsData?.resources ?? []);
-  return getNavForRole(role, granted, businessUnitsData ?? []);
+// The hook every dashboard page uses for its sidebar. Reads the signed-in
+// user's capability snapshot (hooks/use-capabilities.ts) and the Business
+// Units active at the CURRENT property context, so a multi-property org's
+// sidebar reflects only what is installed at the branch currently
+// selected. Takes no role: what the user may see is not a function of a
+// role label. Must be called inside the /dashboard tree.
+export function useNavForRole(): RenderedNavItem[] {
+  const snapshot = useCapabilities();
+  const context = useAccessContext();
+  const { units } = useActiveBusinessUnits();
+  return getNav(snapshot, context, units ?? []);
 }
-
-// Kept for anywhere that genuinely needs "every role that can sign in as
-// staff" rather than one specific role's view.
-export const ALL_STAFF_ROLES = ALL_STAFF;

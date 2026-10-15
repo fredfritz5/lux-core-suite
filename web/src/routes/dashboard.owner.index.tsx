@@ -12,6 +12,7 @@ import { listPayments } from "@/lib/api/payments";
 import { getDashboardReport } from "@/lib/api/reports";
 import { useNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
+import { landingForBranch } from "@/lib/post-auth-routing";
 
 gsap.registerPlugin(useGSAP);
 
@@ -21,8 +22,8 @@ export const Route = createFileRoute("/dashboard/owner/")({
 });
 
 function OwnerPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const navigate = useNavigate();
   const { setSelectedPropertyId } = usePropertyContext();
   const pageRef = useRef<HTMLDivElement>(null);
@@ -90,9 +91,9 @@ function OwnerPage() {
   const totalRevenue = rows.reduce((sum, row) => sum + row.revenue, 0);
   const occupancy = totalRooms > 0 ? (occupiedRooms / totalRooms) * 100 : report.data?.occupancy ?? 0;
 
-  const openBranch = (propertyId: string) => {
+  const openBranch = async (propertyId: string) => {
     setSelectedPropertyId(propertyId);
-    navigate({ to: "/dashboard" });
+    navigate({ to: await landingForBranch(propertyId) });
   };
 
   return (
@@ -148,7 +149,7 @@ function OwnerPage() {
               ) : (
                 <div className="mt-4 grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
                   {rows.map((row) => (
-                    <button key={row.property.id} type="button" onClick={() => openBranch(row.property.id)} className="group overflow-hidden rounded-xl border border-hairline bg-card text-left shadow-[var(--shadow-sm)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[var(--shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+                    <button key={row.property.id} type="button" onClick={() => void openBranch(row.property.id)} className="group overflow-hidden rounded-xl border border-hairline bg-card text-left shadow-[var(--shadow-sm)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[var(--shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
                       <div className="flex items-start justify-between gap-4 border-b border-hairline p-5">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${row.property.status === "ACTIVE" ? "bg-success" : "bg-destructive"}`} /><span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-subtle">{row.property.status}</span></div>

@@ -34,8 +34,8 @@ const TYPE_TONE: Record<SecurityLogType, string> = {
 };
 
 function SecurityPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "SECURITY"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 

@@ -10,8 +10,8 @@ export const Route = createFileRoute("/dashboard/owner/forecast")({
 });
 
 function ForecastPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
 
   if (isLoading || !isReady) {
     return <div className="grid min-h-screen place-items-center bg-background" />;

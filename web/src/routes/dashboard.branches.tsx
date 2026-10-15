@@ -1,7 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, ChevronRight, Loader2, MapPin } from "lucide-react";
-import { useRequireAuth, roleHomePath } from "@/hooks/use-auth";
+import { useRequireAuth } from "@/hooks/use-auth";
+import { landingForBranch } from "@/lib/post-auth-routing";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { listProperties } from "@/lib/api/tenants";
 import { getMyBusinessUnits } from "@/lib/api/businessUnits";
@@ -36,9 +37,10 @@ function BranchesPage() {
 
   const rows = properties.data ?? [];
 
-  const openBranch = (property: Property) => {
+  const openBranch = async (property: Property) => {
     setSelectedPropertyId(property.id);
-    navigate({ to: roleHomePath(user!.role) });
+    // WP-8A2 — capability-based landing for the branch just chosen.
+    navigate({ to: await landingForBranch(property.id) });
   };
 
   return (

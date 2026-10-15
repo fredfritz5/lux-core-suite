@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { Loader2, Plus, Search, Users } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
+import { useCapabilities } from "@/hooks/use-capabilities";
+import { canPerform } from "@/lib/capabilities/actions";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import {
   Dialog,
@@ -25,8 +27,11 @@ export const Route = createFileRoute("/dashboard/guests")({
 });
 
 function GuestsPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
+  // WP-8A2 — viewing needs guests.view (route registry); creating and
+  // editing need guests.manage server-side (POST/PATCH /guests).
+  const canManageGuests = canPerform(useCapabilities(), "guest.manage");
   const { filterPropertyId } = usePropertyContext();
   const [query, setQuery] = useState("");
   const [returningOnly, setReturningOnly] = useState(false);
@@ -72,7 +77,7 @@ function GuestsPage() {
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Guests</h1>
         </div>
         <div className="flex items-center gap-3">
-          <NewGuestDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["guests"] })} />
+          {canManageGuests && <NewGuestDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["guests"] })} />}
         </div>
       </div>
 
@@ -164,6 +169,7 @@ function GuestDetailDialog({ guestId, onClose }: { guestId: string; onClose: () 
   const queryClient = useQueryClient();
   const guest = useQuery({ queryKey: ["guests", "detail", guestId], queryFn: () => getGuest(guestId) });
   const [editing, setEditing] = useState(false);
+  const canManageGuests = canPerform(useCapabilities(), "guest.manage");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -231,9 +237,11 @@ function GuestDetailDialog({ guestId, onClose }: { guestId: string; onClose: () 
               <div className="text-sm text-subtle">
                 {guest.data.phone ?? "No phone on file"} · {guest.data.email ?? "No email on file"}
               </div>
+              {canManageGuests && (
               <button onClick={() => startEditing(guest.data!)} className="btn-ghost text-xs">
                 Edit
               </button>
+              )}
             </div>
 
             <div className="mt-4">

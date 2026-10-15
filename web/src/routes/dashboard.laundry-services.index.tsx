@@ -13,8 +13,8 @@ export const Route = createFileRoute("/dashboard/laundry-services/")({
 });
 
 function LaundryServicesDashboardPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const { filterPropertyId } = usePropertyContext();
   const stats = useQuery({
     queryKey: ["laundry-services", "dashboard", filterPropertyId],

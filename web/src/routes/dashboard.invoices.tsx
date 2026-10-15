@@ -21,8 +21,8 @@ function nights(checkIn: string, checkOut: string) {
 }
 
 function InvoicesPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "ACCOUNTING"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const { filterPropertyId } = usePropertyContext();
 
   const reservations = useQuery({

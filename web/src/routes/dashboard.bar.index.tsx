@@ -14,8 +14,8 @@ export const Route = createFileRoute("/dashboard/bar/")({
 });
 
 function BarDashboardPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const { filterPropertyId } = usePropertyContext();
   const stats = useQuery({ queryKey: ["bar", "dashboard", filterPropertyId], queryFn: getBarDashboard, enabled: isReady, refetchInterval: 30_000 });
 

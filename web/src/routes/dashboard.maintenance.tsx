@@ -29,7 +29,9 @@ import {
 } from "@/lib/api/maintenance";
 import { listProperties, listRooms } from "@/lib/api/tenants";
 import { listStaff } from "@/lib/api/staff";
-import { getMyPermissions } from "@/lib/api/permissions";
+import { useCapabilities } from "@/hooks/use-capabilities";
+import { can } from "@/lib/capabilities/model";
+import { canPerform } from "@/lib/capabilities/actions";
 import { useNavForRole } from "@/lib/role-nav";
 import type { MaintenanceCategory, MaintenancePriority, MaintenanceStatus, MaintenanceTask } from "@/lib/api/types";
 
@@ -65,20 +67,22 @@ const COLUMNS: { key: MaintenanceStatus; label: string; variant: "neutral" | "in
 ];
 
 function MaintenancePage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING", "SECURITY"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 
-  const permissions = useQuery({ queryKey: ["my-permissions"], queryFn: getMyPermissions, enabled: isReady });
-  const canManage = (permissions.data?.resources ?? []).includes("maintenance_manage") || user?.role === "OWNER";
+  // WP-8A2 — from the capability snapshot (effective keys; Owner holds all).
+  const canManage = canPerform(useCapabilities(), "maintenance.manage");
+  // The assignee picker reads GET /staff, which the backend gates with `staff`.
+  const canListStaff = can(useCapabilities(), "staff");
 
   const tasks = useQuery({
     queryKey: ["maintenance-tasks", filterPropertyId],
     queryFn: () => listMaintenanceTasks({ propertyId: filterPropertyId }),
     enabled: isReady,
   });
-  const staff = useQuery({ queryKey: ["staff"], queryFn: () => listStaff(), enabled: isReady && canManage });
+  const staff = useQuery({ queryKey: ["staff"], queryFn: () => listStaff(), enabled: isReady && canManage && canListStaff });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["maintenance-tasks"] });
   const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "That action failed. Please try again.");

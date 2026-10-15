@@ -52,8 +52,8 @@ function requestStatusVariant(status: string, isOpen: boolean): "success" | "war
 // duplicate each department's own status-management UI. Actioning an item
 // still happens on its home dashboard.
 function GuestRequestsPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "FRONT_DESK"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const { filterPropertyId } = usePropertyContext();
   const [sourceFilter, setSourceFilter] = useState<GuestRequestSource | "ALL">("ALL");
   const [openOnly, setOpenOnly] = useState(true);

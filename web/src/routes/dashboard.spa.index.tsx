@@ -13,8 +13,8 @@ export const Route = createFileRoute("/dashboard/spa/")({
 });
 
 function SpaDashboardPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
   const { filterPropertyId } = usePropertyContext();
   const stats = useQuery({ queryKey: ["spa", "dashboard", filterPropertyId], queryFn: getSpaDashboard, enabled: isReady });
 

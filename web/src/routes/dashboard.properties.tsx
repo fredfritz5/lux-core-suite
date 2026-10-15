@@ -17,6 +17,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useRequireAuth } from "@/hooks/use-auth";
+import { useCapabilities, useHasDerived } from "@/hooks/use-capabilities";
+import { canPerform } from "@/lib/capabilities/actions";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { ApiError } from "@/lib/api/client";
 import { createProperty, deleteProperty, listProperties, updateProperty } from "@/lib/api/tenants";
@@ -146,6 +148,9 @@ function BranchBusinessUnits({
   entitledIds: Set<string> | null;
 }) {
   const queryClient = useQueryClient();
+  // WP-8A2 — activation is POST /business-units/:id/install ->
+  // business_units_manage; without it, available units are listed, not offered.
+  const canInstallUnits = canPerform(useCapabilities(), "businessUnits.install");
   const activeUnits = useQuery({
     queryKey: ["my-business-units", propertyId],
     queryFn: () => getMyBusinessUnits(propertyId),
@@ -185,7 +190,7 @@ function BranchBusinessUnits({
           {u.name}
         </span>
       ))}
-      {available.map((u) => (
+      {canInstallUnits && available.map((u) => (
         <button
           key={u.id}
           onClick={() => activate.mutate(u.id)}
@@ -224,6 +229,8 @@ function PropertyCard({
   const propertyName = property.name;
   const queryClient = useQueryClient();
   const { setSelectedPropertyId } = usePropertyContext();
+  // WP-8A2 — branch deletion is requireRole("OWNER") server-side.
+  const canAdministerBranches = useHasDerived("platform.ownerAdministration");
 
   // This branch's OWN installs — replaces the old tenant-wide
   // accommodationActive that was (incorrectly) shared across every card;
@@ -255,7 +262,7 @@ function PropertyCard({
           >
             {property.status === "ACTIVE" ? "Active" : "Inactive"}
           </button>
-          <DeletePropertyButton propertyId={propertyId} propertyName={propertyName} onDeleted={onDeleted} />
+          {canAdministerBranches && <DeletePropertyButton propertyId={propertyId} propertyName={propertyName} onDeleted={onDeleted} />}
         </div>
       }
     >
@@ -283,8 +290,12 @@ function PropertyCard({
 }
 
 function PropertiesPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
+  // WP-8A2 — creating a branch is requireRole("OWNER") server-side
+  // (portfolio/subscription decision); a GM with `properties` manages
+  // existing branches only.
+  const canAdministerBranches = useHasDerived("platform.ownerAdministration");
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: isReady });
   // Tenant-wide catalog + entitlements — the same two facts
   // dashboard.subscription.tsx uses, computed once here and handed to
@@ -306,13 +317,15 @@ function PropertiesPage() {
     <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={navItems} propertySwitcher>
       <PageHeader title="Branches" subtitle="Manage your branches, their facilities, and which Business Units are active at each one." />
 
-      <div className="mt-8">
-        <Panel title="Add a branch">
-          <div className="p-6">
-            <NewPropertyForm onCreated={() => queryClient.invalidateQueries({ queryKey: ["properties"] })} />
-          </div>
-        </Panel>
-      </div>
+      {canAdministerBranches && (
+        <div className="mt-8">
+          <Panel title="Add a branch">
+            <div className="p-6">
+              <NewPropertyForm onCreated={() => queryClient.invalidateQueries({ queryKey: ["properties"] })} />
+            </div>
+          </Panel>
+        </div>
+      )}
 
       {properties.isLoading ? (
         <div className="mt-8 grid h-40 place-items-center">

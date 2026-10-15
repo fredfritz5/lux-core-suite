@@ -14,8 +14,8 @@ export const Route = createFileRoute("/dashboard/laundry-services/inventory")({
 });
 
 function LaundryServicesInventoryPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "LAUNDRY", "ACCOUNTING"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
 
   if (isLoading || !isReady) {
     return (

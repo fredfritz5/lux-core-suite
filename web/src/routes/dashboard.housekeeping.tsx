@@ -5,7 +5,10 @@ import { toast } from "sonner";
 import { ClipboardList, Loader2, Sparkles, UserCircle2 } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { GuestServiceRequestsPanel } from "@/components/ops/GuestServiceRequestsPanel";
-import { useAuth, useRequireAuth } from "@/hooks/use-auth";
+import { useRequireAuth } from "@/hooks/use-auth";
+import { useCapabilities } from "@/hooks/use-capabilities";
+import { can } from "@/lib/capabilities/model";
+import { canPerform } from "@/lib/capabilities/actions";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -72,10 +75,16 @@ const HOUSEKEEPING_TYPE_LABELS: Record<string, string> = {
 };
 
 function HousekeepingPage() {
-  const { user, isLoading, isReady } = useRequireAuth(["OWNER", "GM", "HOUSEKEEPING"]);
-  const navItems = useNavForRole(user?.role ?? "OWNER");
-  const { data: auth } = useAuth();
-  const canAssign = auth?.user.role === "OWNER" || auth?.user.role === "GM";
+  const { user, isLoading, isReady } = useRequireAuth();
+  const navItems = useNavForRole();
+  // WP-8A2 — capability-based action controls (were OWNER/GM role checks).
+  // Assignment = housekeeping_assign (PATCH /rooms/:id/assign); the
+  // attendant picker needs the staff list (GET /staff -> staff); the
+  // activity feed needs staff_activity. The backend enforces all three.
+  const capabilities = useCapabilities();
+  const canAssign = canPerform(capabilities, "housekeeping.assign");
+  const canListStaff = can(capabilities, "staff");
+  const canSeeActivity = can(capabilities, "staff_activity");
   const queryClient = useQueryClient();
   const { filterPropertyId } = usePropertyContext();
 
@@ -99,13 +108,13 @@ function HousekeepingPage() {
   const staff = useQuery({
     queryKey: ["staff", filterPropertyId, "accommodation"],
     queryFn: () => listStaff(filterPropertyId, "accommodation"),
-    enabled: isReady && canAssign,
+    enabled: isReady && canAssign && canListStaff,
   });
   const housekeepers = (staff.data ?? []).map((s) => ({ id: s.id, label: s.fullName }));
   const activity = useQuery({
     queryKey: ["staff-activity", filterPropertyId],
     queryFn: () => listStaffActivity(filterPropertyId),
-    enabled: isReady && canAssign,
+    enabled: isReady && canSeeActivity,
   });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["rooms"] });
@@ -277,7 +286,7 @@ function HousekeepingPage() {
         <GuestServiceRequestsPanel category="HOUSEKEEPING" typeLabels={HOUSEKEEPING_TYPE_LABELS} />
       </div>
 
-      {canAssign && (
+      {canSeeActivity && (
         <div className="mt-8">
           <Panel title="Recent activity">
             <p className="px-6 pt-4 text-xs text-subtle">
