@@ -1,7 +1,32 @@
 // Exported so callers can build URLs the API serves but doesn't return data
 // for directly — e.g. the public .ics calendar export link shown for
 // copying into an OTA's "connect your calendar" field.
-export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:4001";
+// In local development, `localhost` and `127.0.0.1` reach the same machine
+// but browsers treat them as different cookie sites. If the page is opened
+// through one while VITE_API_URL names the other, login can return 200 yet
+// subsequent credentialed requests omit the httpOnly session cookie and the
+// UI appears to log the user out. Keep the configured API port, but use the
+// page's own loopback hostname. Production hosts are returned unchanged.
+function resolveApiUrl(): string {
+  const configured = import.meta.env.VITE_API_URL ?? "http://localhost:4001";
+  if (typeof window === "undefined") return configured;
+
+  try {
+    const apiUrl = new URL(configured);
+    const loopbackNames = new Set(["localhost", "127.0.0.1", "::1"]);
+    if (loopbackNames.has(apiUrl.hostname) && loopbackNames.has(window.location.hostname)) {
+      apiUrl.hostname = window.location.hostname;
+      return apiUrl.origin;
+    }
+  } catch {
+    // Preserve the configured value so fetch reports the configuration
+    // problem through the application's normal API error path.
+  }
+
+  return configured;
+}
+
+export const API_URL = resolveApiUrl();
 
 const PREVIEW_SLUG_KEY = "hc_preview_tenant_slug";
 

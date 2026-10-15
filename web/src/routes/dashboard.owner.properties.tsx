@@ -1,12 +1,14 @@
 import { useMemo } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, Building2, Loader2, Plus, RefreshCw } from "lucide-react";
+import { AlertCircle, ArrowRight, Building2, Loader2, MapPin, Plus, RefreshCw } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import { listProperties, listRoomTypes, listRooms } from "@/lib/api/tenants";
 import { useNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
+import { landingForBranch } from "@/lib/post-auth-routing";
 
 export const Route = createFileRoute("/dashboard/owner/properties")({
   head: () => ({ meta: [{ title: "Branches | Owner" }, { name: "robots", content: "noindex" }] }),
@@ -16,6 +18,8 @@ export const Route = createFileRoute("/dashboard/owner/properties")({
 function OwnerPropertiesPage() {
   const { user, isLoading, isReady } = useRequireAuth();
   const navItems = useNavForRole();
+  const navigate = useNavigate();
+  const { setSelectedPropertyId } = usePropertyContext();
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: isReady });
   // Room inventory is supplementary on this portfolio page. A restaurant-
   // only or not-yet-configured organization legitimately receives 403 from
@@ -44,6 +48,11 @@ function OwnerPropertiesPage() {
 
   const busy = properties.isLoading;
 
+  const openBranch = async (propertyId: string) => {
+    setSelectedPropertyId(propertyId);
+    navigate({ to: await landingForBranch(propertyId) });
+  };
+
   return (
     <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
@@ -51,8 +60,8 @@ function OwnerPropertiesPage() {
         <h1 className="font-sans text-2xl font-semibold tracking-tight">Branches</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Every branch in your portfolio, its room types and current inventory. Add or edit inventory from
-        Operations → Branches.
+        Choose a branch to enter its isolated workspace. Once inside, every operational page is scoped to that
+        branch until you return to the portfolio.
       </p>
 
       {busy ? (
@@ -95,6 +104,10 @@ function OwnerPropertiesPage() {
         <div className="mt-8 grid gap-6 md:grid-cols-2">
           {byProperty.map(({ property, roomTypes: types, rooms: propertyRooms }) => (
             <Panel key={property.id} title={property.name} action={<span className="text-[10px] uppercase tracking-widest text-subtle">{propertyRooms.length} rooms</span>}>
+              <div className="flex items-center gap-2 border-b border-hairline px-6 py-3 text-xs text-subtle">
+                <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{property.address || "Address not added"}</span>
+              </div>
               {types.length === 0 ? (
                 <p className="p-6 text-sm text-subtle">No room types set up yet.</p>
               ) : (
@@ -112,6 +125,19 @@ function OwnerPropertiesPage() {
                   })}
                 </ul>
               )}
+              <div className="border-t border-hairline bg-stone/40 p-4">
+                <button
+                  type="button"
+                  onClick={() => void openBranch(property.id)}
+                  className="btn-primary flex w-full items-center justify-center gap-2"
+                >
+                  Enter {property.name}
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <p className="mt-2 text-center text-[11px] text-subtle">
+                  Open this branch's operations, staff, finance, and active Business Units.
+                </p>
+              </div>
             </Panel>
           ))}
         </div>

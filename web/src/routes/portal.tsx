@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -47,19 +47,63 @@ function makeBranchDraft(defaultUnitIds: string[], name = ""): BranchDraft {
 const STEPS = ["units", "plan", "branches", "account", "review"] as const;
 type Step = (typeof STEPS)[number];
 
+interface SignupDraft {
+  step: Step;
+  selectedUnitIds: string[];
+  planId: string;
+  branches: BranchDraft[];
+  orgName: string;
+  email: string;
+}
+
+const SIGNUP_DRAFT_KEY = "razzo-stay-signup-draft";
+
+function readSignupDraft(): SignupDraft | null {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const value = window.sessionStorage.getItem(SIGNUP_DRAFT_KEY);
+    if (!value) return null;
+
+    const draft = JSON.parse(value) as Partial<SignupDraft>;
+    if (!draft.step || !STEPS.includes(draft.step)) return null;
+
+    return {
+      // Passwords are deliberately never persisted. A reload from the
+      // review screen therefore returns to account details to collect them.
+      step: draft.step === "review" ? "account" : draft.step,
+      selectedUnitIds: Array.isArray(draft.selectedUnitIds) ? draft.selectedUnitIds : [],
+      planId: typeof draft.planId === "string" ? draft.planId : "",
+      branches: Array.isArray(draft.branches) ? draft.branches : [],
+      orgName: typeof draft.orgName === "string" ? draft.orgName : "",
+      email: typeof draft.email === "string" ? draft.email : "",
+    };
+  } catch {
+    window.sessionStorage.removeItem(SIGNUP_DRAFT_KEY);
+    return null;
+  }
+}
+
 function SignupPage() {
   const navigate = useNavigate();
   const login = useLogin();
 
-  const [step, setStep] = useState<Step>("units");
-  const [selectedUnitIds, setSelectedUnitIds] = useState<string[]>([]);
-  const [planId, setPlanId] = useState<string>("");
-  const [branches, setBranches] = useState<BranchDraft[]>([]);
-  const [orgName, setOrgName] = useState("");
-  const [email, setEmail] = useState("");
+  const [restoredDraft] = useState(readSignupDraft);
+
+  const [step, setStep] = useState<Step>(restoredDraft?.step ?? "units");
+  const [selectedUnitIds, setSelectedUnitIds] = useState<string[]>(restoredDraft?.selectedUnitIds ?? []);
+  const [planId, setPlanId] = useState<string>(restoredDraft?.planId ?? "");
+  const [branches, setBranches] = useState<BranchDraft[]>(restoredDraft?.branches ?? []);
+  const [orgName, setOrgName] = useState(restoredDraft?.orgName ?? "");
+  const [email, setEmail] = useState(restoredDraft?.email ?? "");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const draft: SignupDraft = { step, selectedUnitIds, planId, branches, orgName, email };
+    window.sessionStorage.setItem(SIGNUP_DRAFT_KEY, JSON.stringify(draft));
+  }, [step, selectedUnitIds, planId, branches, orgName, email]);
 
   const catalog = useQuery({ queryKey: ["business-units", "catalog"], queryFn: getBusinessUnitCatalog });
   const plans = useQuery({ queryKey: ["subscription-plans"], queryFn: listSubscriptionPlans });
@@ -106,6 +150,7 @@ function SignupPage() {
         ),
       }),
     onSuccess: () => {
+      window.sessionStorage.removeItem(SIGNUP_DRAFT_KEY);
       // Sign them straight in rather than making them retype what they just
       // typed on a separate login screen.
       login.mutate(

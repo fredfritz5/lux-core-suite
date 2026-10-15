@@ -47,8 +47,9 @@ import {
 import type { Resource } from "@/lib/api/permissions";
 import type { BusinessUnitSummary, NavContribution } from "@/lib/api/businessUnits";
 import { useAccessContext, useActiveBusinessUnits, useCapabilities } from "@/hooks/use-capabilities";
+import { useRouterState } from "@tanstack/react-router";
 import { isNavEntryVisible } from "@/lib/capabilities/nav";
-import type { CapabilitySnapshot } from "@/lib/capabilities/model";
+import { hasDerived, type CapabilitySnapshot } from "@/lib/capabilities/model";
 import type { AccessContext } from "@/lib/capabilities/route-registry";
 
 // Single source of truth for every dashboard's sidebar.
@@ -306,5 +307,42 @@ export function useNavForRole(): RenderedNavItem[] {
   const snapshot = useCapabilities();
   const context = useAccessContext();
   const { units } = useActiveBusinessUnits();
-  return getNav(snapshot, context, units ?? []);
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const items = getNav(snapshot, context, units ?? []);
+
+  // Portfolio is a governance workspace. Business Unit and branch-operation
+  // navigation must never leak into it, even if a branch was selected before
+  // the Owner returned here. Conversely, once an Owner enters a branch, the
+  // Portfolio section is replaced by the persistent Return to Portfolio
+  // control in PropertySwitcher.
+  const isPortfolioMode =
+    pathname.startsWith("/dashboard/owner") ||
+    (hasDerived(snapshot, "platform.portfolio") && !context.propertySelected);
+  if (isPortfolioMode) {
+    const portfolioPaths = new Set([
+      "/dashboard/owner",
+      "/dashboard/owner/properties",
+      "/dashboard/owner/revenue",
+      "/dashboard/owner/forecast",
+      "/dashboard/owner/staff",
+      "/dashboard/owner/inventory",
+      "/dashboard/subscription",
+      "/dashboard/permissions",
+      "/dashboard/settings",
+    ]);
+    const portfolioLabels: Record<string, string> = {
+      "/dashboard/subscription": "Subscription & Billing",
+      "/dashboard/permissions": "Staff Permissions",
+      "/dashboard/settings": "Organization Settings",
+    };
+    return items
+      .filter((item) => portfolioPaths.has(item.to))
+      .map((item) => ({
+        ...item,
+        label: portfolioLabels[item.to] ?? item.label,
+        section: item.to.startsWith("/dashboard/owner") ? "Portfolio" : "Organization",
+      }));
+  }
+
+  return items.filter((item) => item.section !== "Portfolio");
 }
