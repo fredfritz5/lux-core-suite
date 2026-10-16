@@ -17,6 +17,11 @@ describe("capability-based landing (replaces ROLE_HOME)", () => {
     expect(resolveLanding(owner(), context([], { propertySelected: false, canSelectBranch: true }))).toBe("/dashboard/owner");
   });
 
+  test("Owner enters operations after explicitly selecting a branch", () => {
+    expect(resolveLanding(owner(), context(["accommodation"], { propertySelected: true, canSelectBranch: false }))).toBe("/dashboard");
+    expect(resolveLanding(owner(), context(["restaurant"], { propertySelected: true, canSelectBranch: false }))).toBe("/dashboard/restaurant");
+  });
+
   test("built-in roles in a full hotel land on their department workspace", () => {
     expect(resolveLanding(systemRole("GM"), hotel)).toBe("/dashboard");
     expect(resolveLanding(systemRole("FRONT_DESK"), hotel)).toBe("/dashboard/frontdesk");
