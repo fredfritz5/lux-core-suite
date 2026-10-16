@@ -79,12 +79,14 @@ export const RESTRICTED_LANDING = "/dashboard/access-unavailable";
 export function resolveLanding(snapshot: CapabilitySnapshot, context: AccessContext): string {
   if (snapshot.status !== "ready") return RESTRICTED_LANDING;
   for (const path of LANDING_PRIORITY) {
+    if (context.propertySelected && path.startsWith("/dashboard/owner")) continue;
     if (evaluateRouteAccess(path, snapshot, context).state === "allowed") return path;
   }
   // A custom role whose grants match none of the named workspaces still
   // lands somewhere it can work, rather than on a generic page that denies it.
   for (const rule of ROUTE_RULES) {
     if (NOT_A_LANDING.has(rule.path)) continue;
+    if (context.propertySelected && rule.path.startsWith("/dashboard/owner")) continue;
     if (evaluateRouteAccess(rule.path, snapshot, context).state === "allowed") return rule.path;
   }
   return RESTRICTED_LANDING;
