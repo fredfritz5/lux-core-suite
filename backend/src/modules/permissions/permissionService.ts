@@ -31,6 +31,30 @@ export async function getEffectiveResourcesUncached(tx: Prisma.TransactionClient
 
 type UserRole = string;
 
+const RESOURCE_UNIT_PREFIXES: Record<string, string> = {
+  accommodation: "accommodation",
+  restaurant: "restaurant",
+  spa: "spa",
+  gym: "gym",
+  bar: "bar",
+  coffeeShop: "coffee_shop",
+  conferenceEvents: "conference_events",
+  laundryServices: "laundry_services",
+  poolRecreation: "pool_recreation",
+  transportation: "transportation",
+};
+
+export function businessUnitForPermissionResource(resource: string): string | null {
+  const prefix = resource.split(".", 1)[0];
+  return resource.includes(".") ? (RESOURCE_UNIT_PREFIXES[prefix] ?? null) : null;
+}
+
+function resourceFitsRoleScope(role: Awaited<ReturnType<typeof getRole>>, resource: string): boolean {
+  if (!role || role.scope !== "BUSINESS_UNIT") return true;
+  const resourceUnit = businessUnitForPermissionResource(resource);
+  return resourceUnit === null || resourceUnit === role.businessUnitId;
+}
+
 // A short-lived in-memory cache so requirePermission (which runs on every
 // gated request) isn't a database round-trip every single time — the
 // alternative (checking the table on every request with no cache) would
@@ -76,7 +100,7 @@ async function getGrantedResources(tenantId: string, role: UserRole): Promise<Se
 export async function getMyResources(tenantId: string, role: UserRole): Promise<Resource[]> {
   const roleRow = await getRole(tenantId, role);
   if (roleRow?.bypassesPermissionChecks) return [...RESOURCES];
-  return [...(await getGrantedResources(tenantId, role))] as Resource[];
+  return [...(await getGrantedResources(tenantId, role))].filter((resource) => resourceFitsRoleScope(roleRow, resource)) as Resource[];
 }
 
 export async function hasPermission(tenantId: string, role: UserRole, resource: Resource): Promise<boolean> {
@@ -87,6 +111,7 @@ export async function hasPermission(tenantId: string, role: UserRole, resource: 
   // grid entirely.
   const roleRow = await getRole(tenantId, role);
   if (roleRow?.bypassesPermissionChecks) return true;
+  if (!resourceFitsRoleScope(roleRow, resource)) return false;
   const grants = await getGrantedResources(tenantId, role);
   return grants.has(resource);
 }
@@ -155,6 +180,9 @@ export async function getPermissionGrid(tenantId: string) {
 // for the Owner's UI (a full grid of checkboxes submitted together) than
 // toggling individual rows one request at a time.
 export async function setRoleResources(tenantId: string, role: UserRole, resources: Resource[]): Promise<void> {
+  const roleRow = await getRole(tenantId, role);
+  const invalid = resources.filter((resource) => !resourceFitsRoleScope(roleRow, resource));
+  if (invalid.length > 0) throw new Error(`Role scope does not allow: ${invalid.join(", ")}`);
   await withTenant(tenantId, async (tx) => {
     // WP-8A1 — same lock grantSystemAccess's ceiling check holds; see
     // lockTenantAuthorization above.

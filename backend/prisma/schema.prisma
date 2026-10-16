@@ -157,6 +157,9 @@ model Tenant {
   subscription                     Subscription?
   subscriptionEntitlements         SubscriptionEntitlement[]
   subscriptionEvents               SubscriptionEvent[]
+  subscriptionInvoices             SubscriptionInvoice[]
+  subscriptionPaymentAttempts      SubscriptionPaymentAttempt[]
+  subscriptionWebhookEvents        SubscriptionWebhookEvent[]
   supplierItems                    SupplierItem[]
   purchaseOrderLines               PurchaseOrderLine[]
   spaTreatmentConsumptions         SpaTreatmentConsumption[]
@@ -5866,6 +5869,21 @@ enum SubscriptionStatus {
   EXPIRED
 }
 
+enum SubscriptionInvoiceStatus {
+  OPEN
+  PAYMENT_PENDING
+  PAID
+  PAST_DUE
+  VOID
+}
+
+enum SubscriptionPaymentAttemptStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
 // Database/configuration-driven plan catalog â€” never hardcoded in
 // frontend code. maxBusinessUnits null = unlimited (Enterprise); 1 =
 // Single Unit's "exactly one, your choice" rule; a small number =
@@ -5915,9 +5933,78 @@ model Subscription {
   plan         SubscriptionPlan          @relation(fields: [planId], references: [id])
   entitlements SubscriptionEntitlement[]
   events       SubscriptionEvent[]
+  invoices     SubscriptionInvoice[]
 
   @@index([tenantId])
   @@map("subscriptions")
+}
+
+model SubscriptionInvoice {
+  id               String                    @id @default(cuid())
+  tenantId         String
+  subscriptionId   String
+  planId            String
+  planName          String
+  billingInterval   String
+  periodStart       DateTime
+  periodEnd         DateTime
+  subtotal          Decimal                   @db.Decimal(12, 2)
+  taxAmount         Decimal                   @default(0) @db.Decimal(12, 2)
+  totalAmount       Decimal                   @db.Decimal(12, 2)
+  currency          String
+  status            SubscriptionInvoiceStatus @default(OPEN)
+  dueAt             DateTime
+  paidAt            DateTime?
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
+
+  tenant            Tenant                       @relation(fields: [tenantId], references: [id])
+  subscription      Subscription                 @relation(fields: [subscriptionId], references: [id])
+  paymentAttempts   SubscriptionPaymentAttempt[]
+
+  @@unique([subscriptionId, periodStart, periodEnd])
+  @@index([tenantId, status])
+  @@map("subscription_invoices")
+}
+
+model SubscriptionPaymentAttempt {
+  id                String                           @id @default(cuid())
+  tenantId          String
+  invoiceId         String
+  provider          String
+  providerReference String?                          @unique
+  amount            Decimal                          @db.Decimal(12, 2)
+  currency          String
+  status            SubscriptionPaymentAttemptStatus @default(PENDING)
+  checkoutUrl       String?
+  failureReason     String?
+  createdAt         DateTime                         @default(now())
+  updatedAt         DateTime                         @updatedAt
+  completedAt       DateTime?
+
+  tenant            Tenant              @relation(fields: [tenantId], references: [id])
+  invoice           SubscriptionInvoice @relation(fields: [invoiceId], references: [id])
+
+  @@index([tenantId, invoiceId])
+  @@map("subscription_payment_attempts")
+}
+
+model SubscriptionWebhookEvent {
+  id              String   @id @default(cuid())
+  tenantId        String
+  provider        String
+  providerEventId String
+  payloadHash     String
+  payload         Json
+  outcome         String?
+  receivedAt      DateTime @default(now())
+  processedAt     DateTime?
+
+  tenant          Tenant   @relation(fields: [tenantId], references: [id])
+
+  @@unique([provider, providerEventId])
+  @@index([tenantId, receivedAt])
+  @@map("subscription_webhook_events")
 }
 
 // The literal answer to "is this organization entitled to use Business

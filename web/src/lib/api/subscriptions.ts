@@ -57,3 +57,46 @@ export function changeMySubscriptionPlan(planId: string) {
 export function grantMyEntitlement(businessUnitId: string) {
   return api.post<{ granted: true }>(`/subscriptions/me/entitlements/${businessUnitId}`);
 }
+
+export type SubscriptionInvoiceStatus = "OPEN" | "PAYMENT_PENDING" | "PAID" | "PAST_DUE" | "VOID";
+export type SubscriptionPaymentAttemptStatus = "PENDING" | "SUCCEEDED" | "FAILED" | "CANCELLED";
+
+export interface SubscriptionPaymentAttempt {
+  id: string;
+  provider: string;
+  providerReference: string | null;
+  amount: string;
+  currency: string;
+  status: SubscriptionPaymentAttemptStatus;
+  checkoutUrl: string | null;
+  failureReason: string | null;
+  createdAt: string;
+}
+
+export interface SubscriptionInvoice {
+  id: string;
+  planName: string;
+  billingInterval: string;
+  periodStart: string;
+  periodEnd: string;
+  subtotal: string;
+  taxAmount: string;
+  totalAmount: string;
+  currency: string;
+  status: SubscriptionInvoiceStatus;
+  dueAt: string;
+  paidAt: string | null;
+  paymentAttempts: SubscriptionPaymentAttempt[];
+}
+
+export function listMySubscriptionInvoices() {
+  return api.get<SubscriptionInvoice[]>("/subscriptions/me/invoices");
+}
+
+export function createMySubscriptionInvoice(planId?: string) {
+  return api.post<SubscriptionInvoice>("/subscriptions/me/invoices", { planId });
+}
+
+export function startMySubscriptionCheckout(invoiceId: string, input: { method: "MPESA" | "CARD"; customerName?: string; customerEmail?: string; customerPhone?: string }) {
+  return api.post<SubscriptionPaymentAttempt & { checkoutUrl: string | null }>(`/subscriptions/me/invoices/${invoiceId}/checkout`, input);
+}
