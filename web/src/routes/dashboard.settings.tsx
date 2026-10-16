@@ -7,7 +7,8 @@ import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { MediaUploader } from "@/components/ops/MediaUploader";
 import { DomainModule } from "@/components/website-builder/DomainModule";
 import { useRequireAuth } from "@/hooks/use-auth";
-import { useCapabilities } from "@/hooks/use-capabilities";
+import { useCapabilities, useHasDerived } from "@/hooks/use-capabilities";
+import { usePropertyContext } from "@/hooks/use-property-context";
 import { canPerform } from "@/lib/capabilities/actions";
 import {
   Dialog,
@@ -33,6 +34,8 @@ export const Route = createFileRoute("/dashboard/settings")({
 function SettingsPage() {
   const { user, isLoading, isReady } = useRequireAuth();
   const navItems = useNavForRole();
+  const { filterPropertyId } = usePropertyContext();
+  const portfolioMode = useHasDerived("platform.portfolio") && filterPropertyId === undefined;
   // WP-8A2 — PATCH /tenants/me/domain and /facility-types require `settings`
   // server-side (not the Owner role name); the staff list and "new staff"
   // need `staff`. The page itself opens with either (route registry).
@@ -53,11 +56,11 @@ function SettingsPage() {
   }
 
   return (
-    <OpsShell brand="Hospitality" role={`Branch Admin · ${user!.email}`} items={navItems} propertySwitcher>
+    <OpsShell brand={portfolioMode ? "Portfolio" : "Hospitality"} role={`${portfolioMode ? "Ownership" : "Branch Admin"} · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-baseline justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <Settings className="h-5 w-5 text-primary" />
-          <h1 className="font-sans text-2xl font-semibold tracking-tight">Settings</h1>
+          <h1 className="font-sans text-2xl font-semibold tracking-tight">{portfolioMode ? "Organization Settings" : "Branch Settings"}</h1>
         </div>
         {canManageStaff && <NewStaffDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["staff"] })} />}
       </div>

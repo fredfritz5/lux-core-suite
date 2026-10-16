@@ -6,6 +6,7 @@ import { Boxes, Loader2, Lock, Sparkles } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
+import { useHasDerived } from "@/hooks/use-capabilities";
 import { ApiError } from "@/lib/api/client";
 import { getMySubscription } from "@/lib/api/subscriptions";
 import { getBusinessUnitCatalog, getMyBusinessUnits, installBusinessUnit, type BusinessUnitSummary } from "@/lib/api/businessUnits";
@@ -21,6 +22,7 @@ function SubscriptionPage() {
   const { user, isLoading, isReady } = useRequireAuth();
   const navItems = useNavForRole();
   const { filterPropertyId, properties } = usePropertyContext();
+  const portfolioMode = useHasDerived("platform.portfolio") && filterPropertyId === undefined;
   const queryClient = useQueryClient();
 
   const subscription = useQuery({ queryKey: ["my-subscription"], queryFn: getMySubscription, enabled: isReady });
@@ -74,10 +76,10 @@ function SubscriptionPage() {
     filterPropertyId === undefined ? "All properties" : (properties.find((p) => p.id === filterPropertyId)?.name ?? "–");
 
   return (
-    <OpsShell brand="Hospitality" role={`Subscription · ${user!.email}`} items={navItems} propertySwitcher>
+    <OpsShell brand={portfolioMode ? "Portfolio" : "Hospitality"} role={`${portfolioMode ? "Ownership" : "Branch Admin"} · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <Boxes className="h-5 w-5 text-primary" />
-        <h1 className="font-sans text-2xl font-semibold tracking-tight">Subscription & Business Units</h1>
+        <h1 className="font-sans text-2xl font-semibold tracking-tight">Subscription & Billing</h1>
       </div>
       <p className="mt-2 max-w-2xl text-sm text-subtle">
         A Business Unit is an operational service your organization runs (Accommodation, Restaurant, Spa, ...). What
