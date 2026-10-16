@@ -166,6 +166,8 @@ export const RESOURCES = [
   "guests.view",
   "guests.manage",
   "payments.refund",
+  // WP-8B — read the audit log (server-scoped to the holder's branch).
+  "audit.view",
 ] as const;
 
 export type Resource = (typeof RESOURCES)[number];
@@ -241,6 +243,8 @@ const WP8A1_RESOURCE_LABELS: Record<string, string> = {
   "guests.view": "Guests: view profiles",
   "guests.manage": "Guests: create & edit profiles",
   "payments.refund": "Payments: execute refunds (all business units)",
+  // WP-8B
+  "audit.view": "Audit log: view (own branch; Owner sees all)",
 };
 
 function labelForResource(resource: string): string {

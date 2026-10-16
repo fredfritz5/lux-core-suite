@@ -59,6 +59,7 @@ import { Route as DashboardChannelsRouteImport } from './routes/dashboard.channe
 import { Route as DashboardBranchesRouteImport } from './routes/dashboard.branches'
 import { Route as DashboardBarRouteImport } from './routes/dashboard.bar'
 import { Route as DashboardAutomationRouteImport } from './routes/dashboard.automation'
+import { Route as DashboardAuditRouteImport } from './routes/dashboard.audit'
 import { Route as DashboardAnalyticsRouteImport } from './routes/dashboard.analytics'
 import { Route as DashboardAccountingRouteImport } from './routes/dashboard.accounting'
 import { Route as DashboardAccessUnavailableRouteImport } from './routes/dashboard.access-unavailable'
@@ -457,6 +458,11 @@ const DashboardBarRoute = DashboardBarRouteImport.update({
 const DashboardAutomationRoute = DashboardAutomationRouteImport.update({
   id: '/automation',
   path: '/automation',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardAuditRoute = DashboardAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardAnalyticsRoute = DashboardAnalyticsRouteImport.update({
@@ -1304,6 +1310,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/access-unavailable': typeof DashboardAccessUnavailableRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
+  '/dashboard/audit': typeof DashboardAuditRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
   '/dashboard/bar': typeof DashboardBarRouteWithChildren
   '/dashboard/branches': typeof DashboardBranchesRoute
@@ -1499,6 +1506,7 @@ export interface FileRoutesByTo {
   '/dashboard/access-unavailable': typeof DashboardAccessUnavailableRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
+  '/dashboard/audit': typeof DashboardAuditRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
   '/dashboard/branches': typeof DashboardBranchesRoute
   '/dashboard/channels': typeof DashboardChannelsRoute
@@ -1689,6 +1697,7 @@ export interface FileRoutesById {
   '/dashboard/access-unavailable': typeof DashboardAccessUnavailableRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
+  '/dashboard/audit': typeof DashboardAuditRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
   '/dashboard/bar': typeof DashboardBarRouteWithChildren
   '/dashboard/branches': typeof DashboardBranchesRoute
@@ -1890,6 +1899,7 @@ export interface FileRouteTypes {
     | '/dashboard/access-unavailable'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
+    | '/dashboard/audit'
     | '/dashboard/automation'
     | '/dashboard/bar'
     | '/dashboard/branches'
@@ -2085,6 +2095,7 @@ export interface FileRouteTypes {
     | '/dashboard/access-unavailable'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
+    | '/dashboard/audit'
     | '/dashboard/automation'
     | '/dashboard/branches'
     | '/dashboard/channels'
@@ -2274,6 +2285,7 @@ export interface FileRouteTypes {
     | '/dashboard/access-unavailable'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
+    | '/dashboard/audit'
     | '/dashboard/automation'
     | '/dashboard/bar'
     | '/dashboard/branches'
@@ -2804,6 +2816,13 @@ declare module '@tanstack/react-router' {
       path: '/automation'
       fullPath: '/dashboard/automation'
       preLoaderRoute: typeof DashboardAutomationRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/audit': {
+      id: '/dashboard/audit'
+      path: '/audit'
+      fullPath: '/dashboard/audit'
+      preLoaderRoute: typeof DashboardAuditRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/analytics': {
@@ -4241,6 +4260,7 @@ interface DashboardRouteChildren {
   DashboardAccessUnavailableRoute: typeof DashboardAccessUnavailableRoute
   DashboardAccountingRoute: typeof DashboardAccountingRoute
   DashboardAnalyticsRoute: typeof DashboardAnalyticsRoute
+  DashboardAuditRoute: typeof DashboardAuditRoute
   DashboardAutomationRoute: typeof DashboardAutomationRoute
   DashboardBarRoute: typeof DashboardBarRouteWithChildren
   DashboardBranchesRoute: typeof DashboardBranchesRoute
@@ -4290,6 +4310,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardAccessUnavailableRoute: DashboardAccessUnavailableRoute,
   DashboardAccountingRoute: DashboardAccountingRoute,
   DashboardAnalyticsRoute: DashboardAnalyticsRoute,
+  DashboardAuditRoute: DashboardAuditRoute,
   DashboardAutomationRoute: DashboardAutomationRoute,
   DashboardBarRoute: DashboardBarRouteWithChildren,
   DashboardBranchesRoute: DashboardBranchesRoute,

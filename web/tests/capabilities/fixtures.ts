@@ -57,9 +57,12 @@ export const systemRole = (role: string) => snapshotFor(role, DEFAULT_ROLE_RESOU
 // The explicit grants an EXISTING (pre-WP-8A1) tenant's roles still hold:
 // the defaults minus the five WP-8A1 keys, which such tenants only receive
 // through LEGACY_IMPLIED_RESOURCES.
+// WP-8B: `audit.view` is likewise absent from existing tenants' stored grants
+// and, unlike the WP-8A1 keys, has NO legacy implication.
 const WP8A1_KEYS = new Set(["accommodation.reservations.view", "accommodation.payments.refund", "guests.view", "guests.manage", "payments.refund"]);
+const WP8B_KEYS = new Set(["audit.view"]);
 export const legacyTenantRole = (role: string) =>
-  snapshotFor(role, (DEFAULT_ROLE_RESOURCES[role] ?? []).filter((k) => !WP8A1_KEYS.has(k)));
+  snapshotFor(role, (DEFAULT_ROLE_RESOURCES[role] ?? []).filter((k) => !WP8A1_KEYS.has(k) && !WP8B_KEYS.has(k)));
 
 export function context(units: readonly string[], opts: Partial<AccessContext> = {}): AccessContext {
   return {

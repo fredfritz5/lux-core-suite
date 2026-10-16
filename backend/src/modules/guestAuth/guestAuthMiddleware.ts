@@ -2,6 +2,7 @@ import jwt from "jsonwebtoken";
 import type { Request, Response, NextFunction } from "express";
 import { env } from "../../config/env.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
+import { resolveRequestId, runWithRequestContext } from "../../shared/audit/requestContext.js";
 
 // A distinct cookie name from both the staff session (hc_session) and the
 // super-admin session (hc_super_session) — a guest, a staff member, and a
@@ -57,7 +58,9 @@ export async function requireGuestAuth(req: Request, res: Response, next: NextFu
     }
 
     req.guestAuth = { guestId: payload.sub, tenantId: payload.tenantId };
-    next();
+    // WP-8B — guest self-service actions are audited as GUEST (never as a
+    // staff member); see shared/audit/requestContext.ts.
+    runWithRequestContext({ requestId: resolveRequestId(req), guest: { guestId: payload.sub, tenantId: payload.tenantId } }, () => next());
   } catch {
     res.status(401).json({ error: "Invalid or expired session" });
   }

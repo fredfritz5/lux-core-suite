@@ -12,6 +12,7 @@ import {
   ReservationNotPayableError,
   PaymentExceedsOutstandingError,
   InvalidPaymentAmountError,
+  PaymentReceiverNotAttributableError,
 } from "./paymentService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
@@ -209,9 +210,17 @@ router.post(
     }
 
     try {
-      const payment = await recordCashPayment(req.auth!.tenantId, req.params.id, parsed.data.amount, req.propertyContext?.propertyId);
+      // WP-8B — the receiver is the signed-in staff member (verified session),
+      // never a client-supplied id.
+      const payment = await recordCashPayment(req.auth!.tenantId, req.params.id, parsed.data.amount, req.propertyContext?.propertyId, {
+        userId: req.auth!.userId,
+      });
       res.status(201).json(payment);
     } catch (error) {
+      if (error instanceof PaymentReceiverNotAttributableError) {
+        res.status(403).json({ error: error.message });
+        return;
+      }
       if (respondToReservationPaymentError(error, res)) return;
       throw error;
     }

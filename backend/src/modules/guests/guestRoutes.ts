@@ -6,6 +6,12 @@ import { requireAuth } from "../auth/authMiddleware.js";
 import { attachPropertyContext } from "../../shared/http/propertyContext.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { searchGuests, toSafeGuest } from "./guestService.js";
+import { recordAuditEvent, summarizeChanges, type FieldTreatment } from "../../shared/audit/auditLog.js";
+
+// WP-8B — guest audit payloads never hold complete contact details: phone
+// and email are masked, the name is recorded only as "changed". (Guest ID
+// numbers are not editable through these routes and never enter the log.)
+const GUEST_AUDIT_FIELDS: Record<string, FieldTreatment> = { name: "redact", phone: "phone", email: "email" };
 
 // WP-8A1 (PF-09b, PF-10d) — every route here used to check only "is
 // logged in": any staff role (Kitchen, Laundry, Security, Housekeeping)
@@ -149,11 +155,23 @@ router.patch(
     const tenantId = req.auth!.tenantId;
     const propertyId = req.propertyContext?.propertyId;
     const guest = await withTenant(tenantId, async (tx) => {
-      if (propertyId) {
-        const owns = await tx.guest.findFirst({ where: { id: req.params.id, reservations: { some: { propertyId } } }, select: { id: true } });
-        if (!owns) return null;
+      const existing = await tx.guest.findFirst({
+        where: { id: req.params.id, ...(propertyId ? { reservations: { some: { propertyId } } } : {}) },
+      });
+      if (!existing) return null;
+      const updated = await tx.guest.update({ where: { id: req.params.id }, data: parsed.data });
+      // WP-8B — same transaction as the edit; values redacted/masked.
+      const changes = summarizeChanges(existing as unknown as Record<string, unknown>, parsed.data, GUEST_AUDIT_FIELDS);
+      if (changes.length > 0) {
+        await recordAuditEvent(tx, tenantId, {
+          action: "guest.updated",
+          resourceType: "guest",
+          resourceId: updated.id,
+          propertyId: propertyId ?? null,
+          changes,
+        });
       }
-      return tx.guest.update({ where: { id: req.params.id }, data: parsed.data }).catch(() => null);
+      return updated;
     });
     if (!guest) {
       res.status(404).json({ error: "Guest not found" });
@@ -182,9 +200,17 @@ router.post(
     }
 
     const tenantId = req.auth!.tenantId;
-    const guest = await withTenant(tenantId, (tx) =>
-      tx.guest.create({ data: { tenantId, ...parsed.data } }),
-    );
+    const guest = await withTenant(tenantId, async (tx) => {
+      const created = await tx.guest.create({ data: { tenantId, ...parsed.data } });
+      await recordAuditEvent(tx, tenantId, {
+        action: "guest.created",
+        resourceType: "guest",
+        resourceId: created.id,
+        propertyId: req.propertyContext?.propertyId ?? null,
+        changes: summarizeChanges(null, parsed.data, GUEST_AUDIT_FIELDS),
+      });
+      return created;
+    });
     res.status(201).json(toSafeGuest(guest));
   }),
 );

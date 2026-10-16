@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { SYSTEM_ROLES } from "./roleCatalog.js";
+import { recordAuditEvent } from "../../shared/audit/auditLog.js";
 
 // Same short-lived in-memory cache shape as permissionService's — getRole
 // runs on every permission check now (to look up bypassesPermissionChecks),
@@ -87,6 +88,19 @@ export async function createCustomRole(
         isSystem: false,
         bypassesPermissionChecks: false,
       },
+    });
+    // WP-8B — tenant-level administrative event (Owner-only visibility).
+    await recordAuditEvent(tx, tenantId, {
+      action: "role.created",
+      resourceType: "role",
+      resourceId: role.key,
+      propertyId: null,
+      businessUnitId: role.businessUnitId,
+      changes: [
+        { field: "key", to: role.key },
+        { field: "name", to: role.name },
+        { field: "scope", to: role.scope },
+      ],
     });
     invalidateRoleCache(tenantId);
     return role;

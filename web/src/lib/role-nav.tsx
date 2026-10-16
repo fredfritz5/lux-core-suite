@@ -42,6 +42,7 @@ import {
   Waves,
   Wallet,
   Wrench,
+  ScrollText,
   Zap,
 } from "lucide-react";
 import type { Resource } from "@/lib/api/permissions";
@@ -222,6 +223,8 @@ export const NAV: NavEntry[] = [
   { label: "Automation", to: "/dashboard/automation", icon: <Zap className="h-4 w-4" />, section: "Management", resource: "automation" },
   { label: "Settings", to: "/dashboard/settings", icon: <Settings className="h-4 w-4" />, section: "Management", resource: "settings" },
   { label: "Staff Permissions", to: "/dashboard/permissions", icon: <ShieldAlert className="h-4 w-4" />, section: "Management" },
+  // WP-8B — read-only audit log; shown only to holders of `audit.view`.
+  { label: "Audit Log", to: "/dashboard/audit", icon: <ScrollText className="h-4 w-4" />, section: "Management", resource: "audit.view" },
   // Import-I — Excel template download + upload validation/preview (no
   // records are created). Visibility follows the destination permission of
   // the only workbook available today (Accommodation -> "properties"); the

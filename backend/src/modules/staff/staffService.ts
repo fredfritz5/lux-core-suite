@@ -5,6 +5,24 @@ import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 import { revokeAllSessionsForUser } from "../auth/authService.js";
 import { getEffectiveResourcesUncached, lockTenantAuthorization } from "../permissions/permissionService.js";
+import { maskEmail, recordAuditEvent, summarizeChanges, type FieldTreatment } from "../../shared/audit/auditLog.js";
+
+// WP-8B — how each Staff field appears in an audit change summary.
+// Authorization/organization-relevant fields (branch, business unit,
+// manager, job title, responsibilities) are recorded as values; personal
+// contact details are masked and the full name is recorded only as changed.
+const STAFF_AUDIT_FIELDS: Record<string, FieldTreatment> = {
+  primaryPropertyId: "plain",
+  primaryBusinessUnitId: "plain",
+  managerId: "plain",
+  jobTitle: "plain",
+  responsibilities: "plain",
+  employeeNumber: "plain",
+  hireDate: "plain",
+  fullName: "redact",
+  phone: "phone",
+  email: "email",
+};
 
 // Phase D3.1 (Business Unit Operational Completeness Program) — Staff is
 // the real workforce entity; User is login access, now optional and
@@ -144,7 +162,18 @@ export function createStaff(tenantId: string, input: CreateStaffInput, contextPr
     }
     input = { ...input, primaryPropertyId: contextPropertyId };
   }
-  return withTenant(tenantId, (tx) => tx.staff.create({ data: { tenantId, ...input }, include: staffInclude }));
+  return withTenant(tenantId, async (tx) => {
+    const created = await tx.staff.create({ data: { tenantId, ...input }, include: staffInclude });
+    await recordAuditEvent(tx, tenantId, {
+      action: "staff.created",
+      resourceType: "staff",
+      resourceId: created.id,
+      propertyId: created.primaryPropertyId,
+      businessUnitId: created.primaryBusinessUnitId,
+      changes: summarizeChanges(null, { ...input }, STAFF_AUDIT_FIELDS),
+    });
+    return created;
+  });
 }
 
 interface UpdateStaffInput {
@@ -178,14 +207,29 @@ export async function updateStaff(
   actorUnrestricted: boolean,
 ) {
   return withTenant(tenantId, async (tx) => {
-    const existing = await tx.staff.findFirstOrThrow({ where: { id, tenantId }, select: { primaryPropertyId: true } });
+    const existing = await tx.staff.findFirstOrThrow({ where: { id, tenantId } });
     assertPropertyContextMatch(existing.primaryPropertyId, contextPropertyId);
 
     if (!actorUnrestricted && input.primaryPropertyId !== undefined && input.primaryPropertyId !== contextPropertyId) {
       throw new BranchReassignmentDeniedError();
     }
 
-    return tx.staff.update({ where: { id }, data: input, include: staffInclude });
+    const updated = await tx.staff.update({ where: { id }, data: input, include: staffInclude });
+    // WP-8B — only fields that actually changed; a no-op edit writes nothing.
+    const changes = summarizeChanges(existing as unknown as Record<string, unknown>, input as Record<string, unknown>, STAFF_AUDIT_FIELDS);
+    if (changes.length > 0) {
+      await recordAuditEvent(tx, tenantId, {
+        action: "staff.updated",
+        resourceType: "staff",
+        resourceId: id,
+        // Recorded against the branch the record belonged to; a branch move
+        // is visible in `changes` (primaryPropertyId from → to).
+        propertyId: existing.primaryPropertyId ?? updated.primaryPropertyId,
+        businessUnitId: updated.primaryBusinessUnitId,
+        changes,
+      });
+    }
+    return updated;
   });
 }
 
@@ -206,11 +250,29 @@ export async function updateStaffStatus(
   contextPropertyId?: string,
 ) {
   return withTenant(tenantId, async (tx) => {
-    const existing = await tx.staff.findUniqueOrThrow({ where: { id }, select: { primaryPropertyId: true, userId: true } });
+    const existing = await tx.staff.findUniqueOrThrow({
+      where: { id },
+      select: { primaryPropertyId: true, primaryBusinessUnitId: true, userId: true, employmentStatus: true },
+    });
     assertPropertyContextMatch(existing.primaryPropertyId, contextPropertyId);
     const updated = await tx.staff.update({ where: { id }, data: { employmentStatus }, include: staffInclude });
-    if (employmentStatus === "TERMINATED" && existing.userId) {
-      await revokeAllSessionsForUser(tx, existing.userId, "employment_status_terminated");
+    const revokesAccess = employmentStatus === "TERMINATED" && Boolean(existing.userId);
+    if (revokesAccess) {
+      await revokeAllSessionsForUser(tx, existing.userId!, "employment_status_terminated");
+    }
+    // WP-8B — the only existing access-revocation path (TERMINATED revokes
+    // every live session). Same transaction as the status write and the
+    // revocation itself.
+    if (existing.employmentStatus !== employmentStatus) {
+      await recordAuditEvent(tx, tenantId, {
+        action: "staff.employment_status.changed",
+        resourceType: "staff",
+        resourceId: id,
+        propertyId: existing.primaryPropertyId,
+        businessUnitId: existing.primaryBusinessUnitId,
+        changes: [{ field: "employmentStatus", from: existing.employmentStatus, to: employmentStatus }],
+        metadata: { sessionsRevoked: revokesAccess, linkedUserId: existing.userId },
+      });
     }
     return updated;
   });
@@ -382,6 +444,28 @@ export async function grantSystemAccess(
       tx,
     );
     if (linked.count === 0) throw new StaffAlreadyHasAccountError();
+
+    // WP-8B — the grant and its audit record commit together (any failure
+    // above or here rolls back the User, the link and the audit row). The
+    // login email is masked; the password is never recorded in any form.
+    await withTenant(
+      tenantId,
+      (scoped) =>
+        recordAuditEvent(scoped, tenantId, {
+          action: "staff.access.granted",
+          resourceType: "staff",
+          resourceId: staff.id,
+          propertyId: staff.primaryPropertyId ?? contextPropertyId ?? null,
+          actor: { type: "STAFF_USER", userId: actor.userId, staffId: actorStaff?.id, role: actor.role },
+          changes: [
+            { field: "userId", from: null, to: user.id },
+            { field: "role", from: null, to: role.key },
+            { field: "loginEmail", from: null, to: maskEmail(user.email) },
+          ],
+          metadata: { grantorBypassesCeiling: actorBypasses, roleName: role.name },
+        }),
+      tx,
+    );
 
     return user;
   });

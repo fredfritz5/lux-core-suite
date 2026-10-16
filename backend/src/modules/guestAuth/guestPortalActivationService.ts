@@ -6,6 +6,7 @@ import { sendEmail } from "../../shared/email/email.js";
 import { generateTemporaryPassword } from "../../shared/security/tempPassword.js";
 import { renderTemporaryPasswordEmail } from "./temporaryPasswordEmailTemplate.js";
 import { renderPasswordResetEmail } from "./passwordResetEmailTemplate.js";
+import { maskEmail, recordAuditEvent } from "../../shared/audit/auditLog.js";
 
 export class ReservationNotFoundError extends Error {
   constructor() {
@@ -65,6 +66,17 @@ export async function activateGuestPortal(tenantId: string, reservationId: strin
         passwordResetToken: null,
         passwordResetExpiresAt: null,
       },
+    });
+
+    // WP-8B — same transaction as the credential write. The temporary
+    // password (and its hash) never enter the audit record.
+    await recordAuditEvent(tx, tenantId, {
+      action: "guest.portal.activated",
+      resourceType: "guest",
+      resourceId: reservation.guestId,
+      propertyId: reservation.propertyId,
+      businessUnitId: "accommodation",
+      metadata: { reservationId: reservation.id, reactivation: isReactivation, loginEmail: maskEmail(reservation.guest.email) },
     });
 
     return { reservation, tenant, isReactivation, temporaryPassword };
@@ -133,6 +145,14 @@ export async function deactivateGuestPortal(tenantId: string, reservationId: str
     await tx.guest.update({
       where: { id: reservation.guestId },
       data: { passwordHash: null, passwordIsTemporary: false },
+    });
+    await recordAuditEvent(tx, tenantId, {
+      action: "guest.portal.deactivated",
+      resourceType: "guest",
+      resourceId: reservation.guestId,
+      propertyId: reservation.propertyId,
+      businessUnitId: "accommodation",
+      metadata: { reservationId: reservation.id },
     });
     return { guestId: reservation.guestId };
   });

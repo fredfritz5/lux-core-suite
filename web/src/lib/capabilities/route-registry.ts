@@ -159,6 +159,8 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: "/dashboard/suppliers", label: "Suppliers", requirement: any("suppliers") },
   { path: "/dashboard/accounting", label: "Accounting", requirement: any("accounting"), workspace: "finance" },
   { path: "/dashboard/reports", label: "Reports", requirement: any("reports"), workspace: "finance" },
+  // WP-8B — GET /audit-logs requires `audit.view` (scope decided server-side).
+  { path: "/dashboard/audit", label: "Audit Log", requirement: any("audit.view") },
 
   // ---------------- Restaurant ----------------
   ...unitPages("restaurant", "/dashboard/restaurant", "Restaurant", [

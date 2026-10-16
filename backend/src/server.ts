@@ -28,6 +28,7 @@ import mediaRoutes from "./modules/media/mediaRoutes.js";
 import cmsRoutes from "./modules/cms/cmsRoutes.js";
 import guestServicesRoutes from "./modules/guestServices/guestServicesRoutes.js";
 import permissionRoutes from "./modules/permissions/permissionRoutes.js";
+import auditRoutes from "./modules/audit/auditRoutes.js";
 import maintenanceRoutes from "./modules/maintenance/maintenanceRoutes.js";
 import guestRequestsRoutes from "./modules/guestRequests/guestRequestsRoutes.js";
 import lostFoundRoutes from "./modules/lostFound/lostFoundRoutes.js";
@@ -185,6 +186,8 @@ async function main() {
   app.use(cmsRoutes);
   app.use(guestServicesRoutes);
   app.use(permissionRoutes);
+  // WP-8B — read-only audit log (GET only; `audit.view` + server-side scope).
+  app.use(auditRoutes);
   app.use(maintenanceRoutes);
   app.use(guestRequestsRoutes);
   app.use(lostFoundRoutes);

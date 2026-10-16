@@ -8,6 +8,48 @@ import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js
 import { hasPermission } from "../permissions/permissionService.js";
 import type { Resource } from "../permissions/permissionCatalog.js";
 import { getReservationFolio } from "../reservations/folioService.js";
+import { recordAuditEvent, recordDeniedAuditEvent, type AuditActorInput } from "../../shared/audit/auditLog.js";
+import { getRequestContext } from "../../shared/audit/requestContext.js";
+
+// WP-8B — receiver attribution for staff-collected CASH.
+//
+// The receiver is the staff record linked to the AUTHENTICATED user who
+// recorded the cash: either passed explicitly by the staff route (from the
+// verified session, never the request body) or taken from the verified
+// request context. It is resolved inside the payment's own tenant-scoped
+// transaction, so RLS guarantees it belongs to the payment's tenant (and the
+// payments_receiver_guard trigger re-checks that in the database). Property
+// authority is the caller's: the route has already run attachPropertyContext
+// (a restricted user is pinned to their own branch) and the payment checks
+// match the record's property against it.
+//
+// Never set for card/M-Pesa (the person who starts a checkout did not
+// receive money), for guest self-service or public payments, or by any
+// provider callback. Historical rows stay null — no backfill.
+export class PaymentReceiverNotAttributableError extends Error {
+  constructor() {
+    super("Cash can only be recorded by a staff member with a linked, active staff record.");
+  }
+}
+
+function currentStaffUserId(tenantId: string): string | undefined {
+  const staff = getRequestContext()?.staff;
+  return staff && staff.tenantId === tenantId ? staff.userId : undefined;
+}
+
+async function resolveCashReceiver(
+  tx: Prisma.TransactionClient,
+  userId: string | undefined,
+  required: boolean,
+): Promise<string | null> {
+  if (!userId) return null;
+  const staff = await tx.staff.findFirst({ where: { userId }, select: { id: true, employmentStatus: true } });
+  if (!staff || staff.employmentStatus === "TERMINATED") {
+    if (required) throw new PaymentReceiverNotAttributableError();
+    return null;
+  }
+  return staff.id;
+}
 
 // WP-2 (refund Business-Unit scope, 2026-09-24) — closes R6. Before this,
 // the refund *route* (paymentRoutes.ts) gated on
@@ -186,17 +228,37 @@ async function assertReservationPayable(
 // across processes as well as within one. The gateway reference fields
 // are still stamped (they are facts about the attempt, never a status
 // decision), but only when the row has no gateway id yet or the same one.
+// WP-8B — status changes decided by the initiation call itself are audited
+// as SYSTEM ("gateway_initiation"): no person decided them. Only a write
+// this call actually applied (compare-and-swap count 1) is recorded.
+const GATEWAY_INITIATION_ACTOR: AuditActorInput = { type: "SYSTEM", label: "gateway_initiation" };
+
+async function auditInitiationStatus(tx: Prisma.TransactionClient, tenantId: string, paymentId: string, to: PaymentStatus, failureReason?: string) {
+  const row = await tx.payment.findUniqueOrThrow({ where: { id: paymentId }, select: { propertyId: true, businessUnitId: true } });
+  await recordAuditEvent(tx, tenantId, {
+    action: "payment.status_changed",
+    resourceType: "payment",
+    resourceId: paymentId,
+    propertyId: row.propertyId,
+    businessUnitId: row.businessUnitId,
+    actor: GATEWAY_INITIATION_ACTOR,
+    changes: [{ field: "status", from: "PENDING", to }],
+    metadata: failureReason ? { failureReason: failureReason.slice(0, 200) } : undefined,
+  });
+}
+
 async function stampGatewayResultOrFail(tenantId: string, paymentId: string, callRazzoPay: () => Promise<RazzoPayPayment>) {
   let result: RazzoPayPayment;
   try {
     result = await callRazzoPay();
   } catch (error) {
-    await withTenant(tenantId, (tx) =>
-      tx.payment.updateMany({
+    await withTenant(tenantId, async (tx) => {
+      const failed = await tx.payment.updateMany({
         where: { id: paymentId, tenantId, status: "PENDING" },
         data: { status: "FAILED", failureReason: (error as Error).message },
-      }),
-    );
+      });
+      if (failed.count === 1) await auditInitiationStatus(tx, tenantId, paymentId, "FAILED", (error as Error).message);
+    });
     throw error;
   }
   return withTenant(tenantId, async (tx) => {
@@ -211,10 +273,11 @@ async function stampGatewayResultOrFail(tenantId: string, paymentId: string, cal
     });
     const createStatus = toLocalPaymentStatus(result.status);
     if (createStatus !== "PENDING") {
-      await tx.payment.updateMany({
+      const moved = await tx.payment.updateMany({
         where: { id: paymentId, tenantId, status: "PENDING" },
         data: { status: createStatus },
       });
+      if (moved.count === 1) await auditInitiationStatus(tx, tenantId, paymentId, createStatus);
     }
     // The row as it actually stands — possibly already COMPLETED by a
     // webhook that won the race, which is exactly what the caller should see.
@@ -236,6 +299,11 @@ interface InitiateMpesaPaymentInput {
   // the guest portal/public callers, which prove ownership themselves, and
   // for an unrestricted Owner viewing all properties).
   contextPropertyId?: string;
+  // WP-8B — who started this checkout, for the audit record only. Omitted by
+  // the staff route and the guest portal (the verified request context
+  // supplies STAFF_USER / GUEST); the unauthenticated public booking route
+  // passes { type: "PUBLIC" }. Never used as a payment receiver.
+  initiatedBy?: AuditActorInput;
 }
 
 // Reservation-based payments (room charges) keep their original, simpler
@@ -255,7 +323,7 @@ export async function initiateMpesaPayment(input: InitiateMpesaPaymentInput) {
 
   const payment = await withTenant(input.tenantId, async (tx) => {
     const { propertyId } = await assertReservationPayable(tx, input.tenantId, input.reservationId, input.amount, input.contextPropertyId);
-    return tx.payment.create({
+    const created = await tx.payment.create({
       data: {
         tenantId: input.tenantId,
         propertyId,
@@ -266,6 +334,16 @@ export async function initiateMpesaPayment(input: InitiateMpesaPaymentInput) {
         phoneNumber: input.phoneNumber,
       },
     });
+    await recordAuditEvent(tx, input.tenantId, {
+      action: "payment.gateway_initiated",
+      resourceType: "payment",
+      resourceId: created.id,
+      propertyId,
+      businessUnitId: "accommodation",
+      actor: input.initiatedBy,
+      metadata: { amount: created.amount.toString(), method, reservationId: input.reservationId },
+    });
+    return created;
   });
 
   return stampGatewayResultOrFail(input.tenantId, payment.id, () =>
@@ -284,9 +362,26 @@ export async function initiateMpesaPayment(input: InitiateMpesaPaymentInput) {
 // caller is the staff route, which always passes its resolved property
 // context (undefined only for an unrestricted Owner). State, amount and
 // balance are checked inside the same transaction as the insert.
-export async function recordCashPayment(tenantId: string, reservationId: string, amount: number, contextPropertyId: string | undefined) {
+//
+// WP-8B — `receiver` is the authenticated staff user recording the cash (the
+// staff route passes req.auth.userId from the verified session). When it is
+// omitted, the verified request context's staff user is used. Whenever a
+// human user is known, a linked, non-terminated Staff record is REQUIRED
+// (PaymentReceiverNotAttributableError → 403), matching the WP-8A1 rule that
+// refunds must be attributable. Only an internal call with no human identity
+// at all (no session, e.g. a script) records a null receiver, audited as
+// SYSTEM. The receiver write, the payment and its audit row commit together.
+export async function recordCashPayment(
+  tenantId: string,
+  reservationId: string,
+  amount: number,
+  contextPropertyId: string | undefined,
+  receiver?: { userId: string },
+) {
   return withTenant(tenantId, async (tx) => {
     const reservation = await assertReservationPayable(tx, tenantId, reservationId, amount, contextPropertyId);
+    const receiverUserId = receiver?.userId ?? currentStaffUserId(tenantId);
+    const receivedByStaffId = await resolveCashReceiver(tx, receiverUserId, true);
 
     const payment = await tx.payment.create({
       data: {
@@ -297,7 +392,18 @@ export async function recordCashPayment(tenantId: string, reservationId: string,
         amount,
         method: "CASH",
         status: "COMPLETED",
+        receivedByStaffId,
       },
+    });
+
+    await recordAuditEvent(tx, tenantId, {
+      action: "payment.cash_recorded",
+      resourceType: "payment",
+      resourceId: payment.id,
+      propertyId: reservation.propertyId,
+      businessUnitId: "accommodation",
+      actor: receiverUserId ? { type: "STAFF_USER", userId: receiverUserId, staffId: receivedByStaffId ?? undefined } : undefined,
+      metadata: { amount: payment.amount.toString(), method: "CASH", reservationId, receivedByStaffId },
     });
 
     await publishEvent(tx, tenantId, "payment.completed", {
@@ -341,8 +447,18 @@ interface RecordGenericPaymentInput {
 // CARD, an STK push for MPESA) rather than something recordable
 // instantly. Only CASH has no gateway at all and settles the moment
 // this is called.
+//
+// WP-8B — every caller is a staff-authenticated Business Unit route (Kitchen,
+// Bar, Coffee Shop, Spa, Gym, Pool, Laundry, Transport, Conference), so the
+// receiver is the verified request context's staff user, resolved inside
+// this transaction. Unlike the reservation cash route, a user with no linked
+// staff record is not refused here (that would be a new denial across nine
+// Business Units, outside WP-8B's scope); the payment is recorded with a null
+// receiver and the audit row says so explicitly (receiverUnattributed).
 export async function recordGenericPayment(tenantId: string, input: RecordGenericPaymentInput) {
   return withTenant(tenantId, async (tx) => {
+    const receiverUserId = currentStaffUserId(tenantId);
+    const receivedByStaffId = await resolveCashReceiver(tx, receiverUserId, false);
     const payment = await tx.payment.create({
       data: {
         tenantId,
@@ -359,6 +475,23 @@ export async function recordGenericPayment(tenantId: string, input: RecordGeneri
         discountedByStaffId: input.discountedByStaffId,
         taxAmount: input.taxAmount ?? 0,
         serviceChargeAmount: input.serviceChargeAmount ?? 0,
+        receivedByStaffId,
+      },
+    });
+
+    await recordAuditEvent(tx, tenantId, {
+      action: "payment.cash_recorded",
+      resourceType: "payment",
+      resourceId: payment.id,
+      propertyId: input.propertyId,
+      businessUnitId: input.businessUnitId,
+      metadata: {
+        amount: payment.amount.toString(),
+        method: input.method,
+        referenceType: input.referenceType ?? null,
+        referenceId: input.referenceId ?? null,
+        receivedByStaffId,
+        ...(receiverUserId && !receivedByStaffId ? { receiverUnattributed: true } : {}),
       },
     });
 
@@ -410,8 +543,8 @@ interface InitiateGatewayPaymentInput {
 // treat the order as unsettled until the webhook (or a /verify poll)
 // confirms COMPLETED, exactly like MPESA already worked.
 export async function initiateGatewayPayment(input: InitiateGatewayPaymentInput) {
-  const payment = await withTenant(input.tenantId, (tx) =>
-    tx.payment.create({
+  const payment = await withTenant(input.tenantId, async (tx) => {
+    const created = await tx.payment.create({
       data: {
         tenantId: input.tenantId,
         propertyId: input.propertyId,
@@ -428,8 +561,19 @@ export async function initiateGatewayPayment(input: InitiateGatewayPaymentInput)
         taxAmount: input.taxAmount ?? 0,
         serviceChargeAmount: input.serviceChargeAmount ?? 0,
       },
-    }),
-  );
+    });
+    // WP-8B — who started the checkout (verified request context), not a
+    // receiver: receivedByStaffId stays null for every gateway payment.
+    await recordAuditEvent(tx, input.tenantId, {
+      action: "payment.gateway_initiated",
+      resourceType: "payment",
+      resourceId: created.id,
+      propertyId: input.propertyId,
+      businessUnitId: input.businessUnitId,
+      metadata: { amount: created.amount.toString(), method: input.method, referenceType: input.referenceType, referenceId: input.referenceId },
+    });
+    return created;
+  });
 
   return stampGatewayResultOrFail(input.tenantId, payment.id, () =>
     createRazzoPayPayment({
@@ -484,7 +628,23 @@ export async function refundPayment(
   // point that could have an external side effect (the Razzo Pay refund
   // call immediately following). A denial here throws before either the
   // gateway call or the local status/audit write happens.
-  await assertRefundAuthorized(tenantId, actorRole, payment.businessUnitId);
+  try {
+    await assertRefundAuthorized(tenantId, actorRole, payment.businessUnitId);
+  } catch (error) {
+    // WP-8B — a refused refund never commits anything, so the refusal is
+    // recorded in its own write (recordDeniedAuditEvent) before the 403.
+    if (error instanceof RefundNotAuthorizedError) {
+      await recordDeniedAuditEvent(tenantId, {
+        action: "payment.refund_denied",
+        resourceType: "payment",
+        resourceId: payment.id,
+        propertyId: payment.propertyId,
+        businessUnitId: payment.businessUnitId,
+        metadata: { amount: payment.amount.toString(), method: payment.method, actorRole },
+      });
+    }
+    throw error;
+  }
 
   // CASH never touched a gateway — nothing to reverse upstream, only
   // the local record. MPESA/CARD are real Razzo Pay payments now
@@ -510,6 +670,26 @@ export async function refundPayment(
     });
     if (flipped.count === 0) throw new PaymentNotRefundableError();
     const refunded = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
+
+    // WP-8B — same transaction as the compare-and-swap: a losing concurrent
+    // refund (count 0 above) throws first and writes no audit row; the
+    // original receiver (receivedByStaffId) is untouched by a refund.
+    await recordAuditEvent(tx, tenantId, {
+      action: "payment.refunded",
+      resourceType: "payment",
+      resourceId: refunded.id,
+      propertyId: refunded.propertyId,
+      businessUnitId: refunded.businessUnitId,
+      changes: [{ field: "status", from: "COMPLETED", to: "REFUNDED" }],
+      reason: input.reason ?? null,
+      metadata: {
+        amount: refunded.amount.toString(),
+        method: refunded.method,
+        refundedByStaffId: input.refundedByStaffId ?? null,
+        gatewayRefund: Boolean(refunded.gatewayPaymentId),
+        receivedByStaffId: refunded.receivedByStaffId,
+      },
+    });
 
     await publishEvent(tx, tenantId, "payment.refunded", {
       paymentId: refunded.id,
@@ -777,6 +957,20 @@ export async function handleRazzoPayPaymentUpdate(gatewayPaymentId: string): Pro
     // A concurrent writer (another webhook delivery, another app process)
     // moved the row first — it already did the settlement/event work.
     if (applied.count !== 1) return;
+
+    // WP-8B — attributed to the payment provider (the status comes from the
+    // authenticated re-fetch), never to a person. A provider update never
+    // touches receivedByStaffId (and the database forbids changing it).
+    await recordAuditEvent(tx, tenantId, {
+      action: "payment.status_changed",
+      resourceType: "payment",
+      resourceId: paymentId,
+      propertyId: payment.propertyId,
+      businessUnitId: payment.businessUnitId,
+      actor: { type: "PAYMENT_PROVIDER", label: "razzo_pay" },
+      changes: [{ field: "status", from: payment.status, to: status }],
+      metadata: { gatewayPaymentId: gatewayPayment.id, method: payment.method, amount: payment.amount.toString() },
+    });
 
     if (status !== "COMPLETED") return;
 

@@ -186,6 +186,12 @@ export const RESOURCES = [
   "guests.view",
   "guests.manage",
   "payments.refund",
+  // WP-8B — read the audit log (GET /audit-logs). Scope is still decided
+  // server-side: a branch-restricted holder sees only their own branch's
+  // records; tenant-wide history is the Owner's (bypass). Deliberately NOT
+  // in LEGACY_IMPLIED_RESOURCES: no existing role gains it silently — an
+  // existing tenant's Owner grants it explicitly.
+  "audit.view",
 ] as const;
 
 export type Resource = (typeof RESOURCES)[number];
@@ -419,6 +425,9 @@ export const DEFAULT_ROLE_RESOURCES: Record<string, Resource[]> = {
     "guests.view",
     "guests.manage",
     "payments.refund",
+    // WP-8B — new tenants only (seeded defaults); existing tenants' GMs need
+    // an explicit Owner grant (no legacy implication).
+    "audit.view",
   ],
   // WP-8A1 — FRONT_DESK keeps `payments` (receive payments, post
   // incidental charges) but receives NO refund key: refunds are executed

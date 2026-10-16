@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { RESOURCES, DEFAULT_ROLE_RESOURCES, LEGACY_IMPLIED_RESOURCES, expandEffectiveResources, type Resource } from "./permissionCatalog.js";
 import { getRole } from "../roles/roleService.js";
+import { recordAuditEvent } from "../../shared/audit/auditLog.js";
 
 // WP-8A1 — serializes every change to "who holds what authority" within
 // one tenant: setRoleResources (the Owner's permission grid) and
@@ -159,10 +160,28 @@ export async function setRoleResources(tenantId: string, role: UserRole, resourc
     // WP-8A1 — same lock grantSystemAccess's ceiling check holds; see
     // lockTenantAuthorization above.
     await lockTenantAuthorization(tx, tenantId);
+    // WP-8B — read the explicit grants under the lock, so the audit diff is
+    // exactly what this transaction replaced.
+    const previous = await tx.rolePermission.findMany({ where: { tenantId, role }, select: { resource: true } });
     await tx.rolePermission.deleteMany({ where: { tenantId, role } });
     if (resources.length > 0) {
       await tx.rolePermission.createMany({
         data: resources.map((resource) => ({ tenantId, role, resource })),
+      });
+    }
+    const before = new Set(previous.map((p) => p.resource));
+    const after = new Set<string>(resources);
+    const added = [...after].filter((r) => !before.has(r)).sort();
+    const removed = [...before].filter((r) => !after.has(r)).sort();
+    if (added.length > 0 || removed.length > 0) {
+      // Tenant-level event (no property): visible to the Owner only.
+      await recordAuditEvent(tx, tenantId, {
+        action: "role.permissions.updated",
+        resourceType: "role",
+        resourceId: role,
+        propertyId: null,
+        changes: [{ field: "explicitGrants", from: before.size, to: after.size }],
+        metadata: { role, added, removed },
       });
     }
   });
