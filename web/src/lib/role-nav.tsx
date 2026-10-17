@@ -212,6 +212,8 @@ export const NAV: NavEntry[] = [
   // Facility/FacilityBooking data and dashboard.facilities.tsx itself are
   // untouched (still directly reachable by URL) — this only stops
   // promoting a now-superseded admin surface in the sidebar.
+  // P1-C — property-oriented overview of the current branch.
+  { label: "Property Overview", to: "/dashboard/property", icon: <MapPin className="h-4 w-4" />, section: "Branch" },
   { label: "Branches", to: "/dashboard/properties", icon: <Building2 className="h-4 w-4" />, section: "Branch", resource: "properties" },
 
   // Finance

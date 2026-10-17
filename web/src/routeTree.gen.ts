@@ -33,6 +33,7 @@ import { Route as DashboardRoomsRouteImport } from './routes/dashboard.rooms'
 import { Route as DashboardRestaurantRouteImport } from './routes/dashboard.restaurant'
 import { Route as DashboardReservationsRouteImport } from './routes/dashboard.reservations'
 import { Route as DashboardReportsRouteImport } from './routes/dashboard.reports'
+import { Route as DashboardPropertyRouteImport } from './routes/dashboard.property'
 import { Route as DashboardPropertiesRouteImport } from './routes/dashboard.properties'
 import { Route as DashboardPoolRecreationRouteImport } from './routes/dashboard.pool-recreation'
 import { Route as DashboardPermissionsRouteImport } from './routes/dashboard.permissions'
@@ -327,6 +328,11 @@ const DashboardReservationsRoute = DashboardReservationsRouteImport.update({
 const DashboardReportsRoute = DashboardReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardPropertyRoute = DashboardPropertyRouteImport.update({
+  id: '/property',
+  path: '/property',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardPropertiesRoute = DashboardPropertiesRouteImport.update({
@@ -1344,6 +1350,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/permissions': typeof DashboardPermissionsRoute
   '/dashboard/pool-recreation': typeof DashboardPoolRecreationRouteWithChildren
   '/dashboard/properties': typeof DashboardPropertiesRoute
+  '/dashboard/property': typeof DashboardPropertyRoute
   '/dashboard/reports': typeof DashboardReportsRoute
   '/dashboard/reservations': typeof DashboardReservationsRoute
   '/dashboard/restaurant': typeof DashboardRestaurantRouteWithChildren
@@ -1534,6 +1541,7 @@ export interface FileRoutesByTo {
   '/dashboard/payments': typeof DashboardPaymentsRoute
   '/dashboard/permissions': typeof DashboardPermissionsRoute
   '/dashboard/properties': typeof DashboardPropertiesRoute
+  '/dashboard/property': typeof DashboardPropertyRoute
   '/dashboard/reports': typeof DashboardReportsRoute
   '/dashboard/reservations': typeof DashboardReservationsRoute
   '/dashboard/rooms': typeof DashboardRoomsRoute
@@ -1733,6 +1741,7 @@ export interface FileRoutesById {
   '/dashboard/permissions': typeof DashboardPermissionsRoute
   '/dashboard/pool-recreation': typeof DashboardPoolRecreationRouteWithChildren
   '/dashboard/properties': typeof DashboardPropertiesRoute
+  '/dashboard/property': typeof DashboardPropertyRoute
   '/dashboard/reports': typeof DashboardReportsRoute
   '/dashboard/reservations': typeof DashboardReservationsRoute
   '/dashboard/restaurant': typeof DashboardRestaurantRouteWithChildren
@@ -1936,6 +1945,7 @@ export interface FileRouteTypes {
     | '/dashboard/permissions'
     | '/dashboard/pool-recreation'
     | '/dashboard/properties'
+    | '/dashboard/property'
     | '/dashboard/reports'
     | '/dashboard/reservations'
     | '/dashboard/restaurant'
@@ -2126,6 +2136,7 @@ export interface FileRouteTypes {
     | '/dashboard/payments'
     | '/dashboard/permissions'
     | '/dashboard/properties'
+    | '/dashboard/property'
     | '/dashboard/reports'
     | '/dashboard/reservations'
     | '/dashboard/rooms'
@@ -2324,6 +2335,7 @@ export interface FileRouteTypes {
     | '/dashboard/permissions'
     | '/dashboard/pool-recreation'
     | '/dashboard/properties'
+    | '/dashboard/property'
     | '/dashboard/reports'
     | '/dashboard/reservations'
     | '/dashboard/restaurant'
@@ -2646,6 +2658,13 @@ declare module '@tanstack/react-router' {
       path: '/reports'
       fullPath: '/dashboard/reports'
       preLoaderRoute: typeof DashboardReportsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/property': {
+      id: '/dashboard/property'
+      path: '/property'
+      fullPath: '/dashboard/property'
+      preLoaderRoute: typeof DashboardPropertyRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/properties': {
@@ -4307,6 +4326,7 @@ interface DashboardRouteChildren {
   DashboardPermissionsRoute: typeof DashboardPermissionsRoute
   DashboardPoolRecreationRoute: typeof DashboardPoolRecreationRouteWithChildren
   DashboardPropertiesRoute: typeof DashboardPropertiesRoute
+  DashboardPropertyRoute: typeof DashboardPropertyRoute
   DashboardReportsRoute: typeof DashboardReportsRoute
   DashboardReservationsRoute: typeof DashboardReservationsRoute
   DashboardRestaurantRoute: typeof DashboardRestaurantRouteWithChildren
@@ -4358,6 +4378,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardPermissionsRoute: DashboardPermissionsRoute,
   DashboardPoolRecreationRoute: DashboardPoolRecreationRouteWithChildren,
   DashboardPropertiesRoute: DashboardPropertiesRoute,
+  DashboardPropertyRoute: DashboardPropertyRoute,
   DashboardReportsRoute: DashboardReportsRoute,
   DashboardReservationsRoute: DashboardReservationsRoute,
   DashboardRestaurantRoute: DashboardRestaurantRouteWithChildren,

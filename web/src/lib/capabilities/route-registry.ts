@@ -104,6 +104,11 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   // reads (`staff`); neither is unit-gated, so a Restaurant-only or
   // Spa-only branch gets it too. Sections inside check their own keys.
   { path: "/dashboard/manage", label: "Management Overview", requirement: all("reports", "staff"), workspace: "management" },
+  // P1-C — the property-oriented Branch Manager workspace. Every section
+  // checks its own key (staff / reports / properties / maintenance_report
+  // / security); the page is useful with any one of the first three.
+  // Branch scope is the server's (attachPropertyContext), never this page's.
+  { path: "/dashboard/property", label: "Property Overview", requirement: any("staff", "reports", "properties") },
 
   // ---------------- Owner administration (backend requireRole("OWNER")) ----------------
   { path: "/dashboard/permissions", label: "Staff Permissions", requirement: { derived: "platform.ownerAdministration" } },
