@@ -42,6 +42,15 @@ export const AUDIT_ACTIONS = {
   "staff.access.grant_denied": { category: "staff_access", label: "System access grant refused" },
   "role.created": { category: "staff_access", label: "Custom role created" },
   "role.permissions.updated": { category: "staff_access", label: "Role permissions changed" },
+  // P1 — Owner role administration (rename / delete an unused custom role).
+  "role.updated": { category: "staff_access", label: "Custom role renamed" },
+  "role.deleted": { category: "staff_access", label: "Custom role deleted" },
+  // P1 — branch (property) and Business Unit administration.
+  "property.created": { category: "organization", label: "Branch created" },
+  "property.updated": { category: "organization", label: "Branch details changed" },
+  "property.deleted": { category: "organization", label: "Branch deleted" },
+  "business_unit.installed": { category: "organization", label: "Business Unit activated" },
+  "business_unit.status_changed": { category: "organization", label: "Business Unit status changed" },
   "payment.cash_recorded": { category: "payments", label: "Cash payment recorded" },
   "payment.gateway_initiated": { category: "payments", label: "Card / M-Pesa payment started" },
   "payment.status_changed": { category: "payments", label: "Payment status changed" },
@@ -55,7 +64,7 @@ export const AUDIT_ACTIONS = {
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;
 
-export const AUDIT_RESOURCE_TYPES = ["staff", "role", "payment", "guest"] as const;
+export const AUDIT_RESOURCE_TYPES = ["staff", "role", "payment", "guest", "property", "business_unit"] as const;
 export type AuditResourceType = (typeof AUDIT_RESOURCE_TYPES)[number];
 
 export interface AuditActorInput {

@@ -5,7 +5,7 @@ import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, resolvePropertyOrRespond, PropertyMismatchError } from "../../shared/http/propertyContext.js";
-import { listLeaveRequests, createLeaveRequest, decideLeaveRequest, LeaveRequestAlreadyDecidedError } from "./leaveService.js";
+import { listLeaveRequests, createLeaveRequest, decideLeaveRequest, LeaveRequestAlreadyDecidedError, LeaveSelfDecisionError } from "./leaveService.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
 
 const router = Router();
@@ -81,6 +81,10 @@ router.patch(
       );
       res.json(request);
     } catch (error) {
+      if (error instanceof LeaveSelfDecisionError) {
+        res.status(403).json({ error: error.message });
+        return;
+      }
       if (error instanceof LeaveRequestAlreadyDecidedError) {
         res.status(409).json({ error: error.message });
         return;

@@ -133,9 +133,9 @@ function AdminPage() {
         <>
           <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Occupancy" value={`${report.data?.occupancy ?? 0}%`} tone="primary" />
-            <StatCard label="ADR" value={currency(report.data?.adr ?? 0)} />
-            <StatCard label="RevPAR" value={currency(report.data?.revpar ?? 0)} />
-            <StatCard label="Today's revenue" value={currency(report.data?.revenueToday ?? 0, { compact: true })} tone="dark" />
+            <StatCard label="ADR (unreconciled)" value={currency(report.data?.adr ?? 0)} sub="Uses every unit's payments, not room revenue" />
+            <StatCard label="RevPAR (unreconciled)" value={currency(report.data?.revpar ?? 0)} sub="Uses every unit's payments, not room revenue" />
+            <StatCard label="Collected today (all units)" value={currency(report.data?.revenueToday ?? 0, { compact: true })} sub="Completed payments, UTC day" tone="dark" />
           </div>
 
           <div className="mt-5">

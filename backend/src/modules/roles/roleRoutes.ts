@@ -2,7 +2,16 @@ import { Router } from "express";
 import { z } from "zod";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth, requireRole } from "../auth/authMiddleware.js";
-import { listRolesForTenant, createCustomRole, RoleAlreadyExistsError } from "./roleService.js";
+import {
+  listRolesForTenant,
+  createCustomRole,
+  renameCustomRole,
+  deleteCustomRole,
+  RoleAlreadyExistsError,
+  RoleNotFoundError,
+  SystemRoleImmutableError,
+  RoleInUseError,
+} from "./roleService.js";
 
 const router = Router();
 
@@ -44,6 +53,66 @@ router.post(
     } catch (error) {
       if (error instanceof RoleAlreadyExistsError) {
         res.status(409).json({ error: `A role with key "${parsed.data.key}" already exists` });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+// P1 (Owner workspace) — rename / delete a CUSTOM role. Same Owner-only
+// guard as creation (requireRole, not a permission key, for the lock-out
+// reason above). System roles are refused (400); a role still held by any
+// login cannot be deleted (409). Both actions are audited inside the same
+// transaction as the change (role.updated / role.deleted).
+const renameRoleSchema = z.object({ name: z.string().trim().min(1).max(80) }).strict();
+
+router.patch(
+  "/roles/:key",
+  requireAuth,
+  requireRole("OWNER"),
+  asyncHandler(async (req, res) => {
+    const parsed = renameRoleSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const role = await renameCustomRole(req.auth!.tenantId, req.params.key, parsed.data.name);
+      res.json(role);
+    } catch (error) {
+      if (error instanceof RoleNotFoundError) {
+        res.status(404).json({ error: "Role not found" });
+        return;
+      }
+      if (error instanceof SystemRoleImmutableError) {
+        res.status(400).json({ error: "Built-in roles can't be renamed or deleted." });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.delete(
+  "/roles/:key",
+  requireAuth,
+  requireRole("OWNER"),
+  asyncHandler(async (req, res) => {
+    try {
+      await deleteCustomRole(req.auth!.tenantId, req.params.key);
+      res.status(204).end();
+    } catch (error) {
+      if (error instanceof RoleNotFoundError) {
+        res.status(404).json({ error: "Role not found" });
+        return;
+      }
+      if (error instanceof SystemRoleImmutableError) {
+        res.status(400).json({ error: "Built-in roles can't be renamed or deleted." });
+        return;
+      }
+      if (error instanceof RoleInUseError) {
+        res.status(409).json({ error: error.message, holders: error.holders });
         return;
       }
       throw error;

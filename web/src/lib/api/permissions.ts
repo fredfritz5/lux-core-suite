@@ -306,6 +306,8 @@ export interface RoleAuthorityEntry {
   isSystem: boolean;
   scope: "PLATFORM" | "ORGANIZATION" | "BUSINESS_UNIT";
   businessUnitId: string | null;
+  // P1 — logins currently holding this role (server-counted).
+  assignedUsers?: number;
   explicit: string[];
   effective: string[];
   impliedBy: Record<string, string[][]>;
@@ -339,4 +341,22 @@ export interface TenantRole {
 
 export function listRoles() {
   return api.get<TenantRole[]>("/roles");
+}
+
+// P1 (Owner workspace) — custom-role administration. All Owner-only on
+// the server (requireRole("OWNER")); these calls are offered only to the
+// Owner in the UI, and the server's refusal message is always shown.
+// Only ORGANIZATION scope is offered: Role.scope / businessUnitId are
+// stored but NOT enforced (PF-03), so the UI must not promise unit-only
+// isolation it cannot deliver.
+export function createRole(input: { key: string; name: string }) {
+  return api.post<TenantRole>("/roles", { ...input, scope: "ORGANIZATION" });
+}
+
+export function renameRole(key: string, name: string) {
+  return api.patch<TenantRole>(`/roles/${encodeURIComponent(key)}`, { name });
+}
+
+export function deleteRole(key: string) {
+  return api.delete<void>(`/roles/${encodeURIComponent(key)}`);
 }

@@ -1,6 +1,16 @@
 import { Router } from "express";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
+import { recordAuditEvent, summarizeChanges, type FieldTreatment } from "../../shared/audit/auditLog.js";
+
+const PROPERTY_AUDIT_FIELDS: Record<string, FieldTreatment> = {
+  name: "plain",
+  address: "plain",
+  phone: "phone",
+  email: "email",
+  status: "plain",
+};
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth, requireRole } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
@@ -54,7 +64,16 @@ router.post(
     try {
       const property = await withTenant(tenantId, async (tx) => {
         await assertBranchLimit(tenantId, 1, tx);
-        return tx.property.create({ data: { tenantId, ...parsed.data } });
+        const created = await tx.property.create({ data: { tenantId, ...parsed.data } });
+        // P1 — audited in the same transaction (rolls back together).
+        await recordAuditEvent(tx, tenantId, {
+          action: "property.created",
+          resourceType: "property",
+          resourceId: created.id,
+          propertyId: created.id,
+          changes: summarizeChanges(null, created, PROPERTY_AUDIT_FIELDS),
+        });
+        return created;
       });
       res.status(201).json(property);
     } catch (error) {
@@ -119,11 +138,29 @@ router.patch(
       // guessing its id. An Owner in portfolio scope has no property
       // context and may deliberately administer any branch.
       assertPropertyContextMatch(req.params.id, req.propertyContext?.propertyId);
-      const property = await withTenant(tenantId, (tx) =>
-        tx.property.update({ where: { id: req.params.id }, data: parsed.data }),
-      );
+      const property = await withTenant(tenantId, async (tx) => {
+        const before = await tx.property.findUniqueOrThrow({ where: { id: req.params.id } });
+        const updated = await tx.property.update({ where: { id: req.params.id }, data: parsed.data });
+        // P1 — only fields that actually changed are recorded; contact
+        // details are masked by summarizeChanges.
+        const changes = summarizeChanges(before, parsed.data, PROPERTY_AUDIT_FIELDS);
+        if (changes.length > 0) {
+          await recordAuditEvent(tx, tenantId, {
+            action: "property.updated",
+            resourceType: "property",
+            resourceId: updated.id,
+            propertyId: updated.id,
+            changes,
+          });
+        }
+        return updated;
+      });
       res.json(property);
     } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+        res.status(404).json({ error: "Property not found" });
+        return;
+      }
       if (error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Property not found" });
         return;
@@ -146,6 +183,20 @@ router.delete(
     } catch (error) {
       if (error instanceof PropertyHasHistoryError) {
         res.status(409).json({ error: error.message });
+        return;
+      }
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+        res.status(404).json({ error: "Property not found" });
+        return;
+      }
+      // P1 — a branch that still has staff, payments, shifts or other
+      // records referencing it is protected by ON DELETE RESTRICT foreign
+      // keys. That used to surface as a raw 500; it is a normal, expected
+      // refusal, so say so. Nothing was deleted (the transaction rolled back).
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+        res.status(409).json({
+          error: "This branch still has staff, payments or other records attached to it, so it can't be deleted. Deactivate it instead.",
+        });
         return;
       }
       throw error;

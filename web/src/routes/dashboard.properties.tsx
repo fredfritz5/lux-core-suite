@@ -2,7 +2,10 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Lock, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Loader2, Lock, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { PageHeader } from "@/components/shared/PageHeader";
 import {
@@ -50,7 +53,8 @@ function NewPropertyForm({ onCreated }: { onCreated: () => void }) {
       setEmail("");
       onCreated();
     },
-    onError: () => toast.error("Could not create the property."),
+    // Shows the server's reason (e.g. the plan's branch limit) instead of a generic failure.
+    onError: (error: unknown) => toast.error(error instanceof ApiError ? error.message : "Could not create the branch."),
   });
 
   return (
@@ -97,6 +101,69 @@ function NewPropertyForm({ onCreated }: { onCreated: () => void }) {
   );
 }
 
+// P1-A — edit a branch's details (PATCH /properties/:id, `properties`;
+// own branch only for restricted users, server-enforced; audited as
+// property.updated with masked contact details).
+function EditPropertyButton({ property }: { property: Property }) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(property.name);
+  const [address, setAddress] = useState(property.address ?? "");
+  const [phone, setPhone] = useState(property.phone ?? "");
+  const [email, setEmail] = useState(property.email ?? "");
+  const save = useMutation({
+    mutationFn: () =>
+      updateProperty(property.id, {
+        name: name.trim(),
+        address: address.trim(),
+        phone: phone.trim(),
+        ...(email.trim() ? { email: email.trim() } : {}),
+      }),
+    onSuccess: () => {
+      toast.success("Branch details saved");
+      queryClient.invalidateQueries({ queryKey: ["properties"] });
+      setOpen(false);
+    },
+    onError: (error: unknown) => toast.error(error instanceof ApiError ? error.message : "Could not save the branch details."),
+  });
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="text-subtle hover:text-foreground" aria-label={`Edit ${property.name}`}>
+        <Pencil className="h-4 w-4" />
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="font-sans">Edit branch</DialogTitle>
+            <DialogDescription>Changes are recorded in the audit log.</DialogDescription>
+          </DialogHeader>
+          <form
+            className="grid gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!name.trim()) return void toast.error("A branch needs a name.");
+              if (email.trim() && !/.+@.+\..+/.test(email.trim())) return void toast.error("Enter a valid email.");
+              save.mutate();
+            }}
+          >
+            <Label htmlFor={`pn-${property.id}`}>Name</Label>
+            <Input id={`pn-${property.id}`} value={name} onChange={(e) => setName(e.target.value)} />
+            <Label htmlFor={`pa-${property.id}`}>Address</Label>
+            <Input id={`pa-${property.id}`} value={address} onChange={(e) => setAddress(e.target.value)} />
+            <Label htmlFor={`pp-${property.id}`}>Phone</Label>
+            <Input id={`pp-${property.id}`} value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <Label htmlFor={`pe-${property.id}`}>Email</Label>
+            <Input id={`pe-${property.id}`} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <button type="submit" disabled={save.isPending} className="btn-primary mt-2 justify-center">
+              {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
+            </button>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 function DeletePropertyButton({ propertyId, propertyName, onDeleted }: { propertyId: string; propertyName: string; onDeleted: () => void }) {
   const remove = useMutation({
     mutationFn: () => deleteProperty(propertyId),
@@ -117,8 +184,8 @@ function DeletePropertyButton({ propertyId, propertyName, onDeleted }: { propert
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {propertyName}?</AlertDialogTitle>
           <AlertDialogDescription>
-            This can only succeed if the property has never had a reservation, order, or other real activity; if it
-            has, deletion will be blocked rather than destroying that history. This can't be undone.
+            This only succeeds if the branch has never had reservations, orders, payments, staff or other real records; otherwise
+            deletion is refused and nothing changes (deactivate it instead). This can't be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -168,7 +235,7 @@ function BranchBusinessUnits({
         toast.error("Your current plan doesn't include this Business Unit. Upgrade to activate it.");
         return;
       }
-      toast.error("Could not activate this Business Unit.");
+      toast.error(error instanceof ApiError ? error.message : "Could not activate this Business Unit.");
     },
   });
 
@@ -245,7 +312,7 @@ function PropertyCard({
       toast.success(property.status === "ACTIVE" ? "Branch marked inactive" : "Branch reactivated");
       queryClient.invalidateQueries({ queryKey: ["properties"] });
     },
-    onError: () => toast.error("Could not update the property's status."),
+    onError: (error: unknown) => toast.error(error instanceof ApiError ? error.message : "Could not update the branch's status."),
   });
 
   return (
@@ -262,6 +329,7 @@ function PropertyCard({
           >
             {property.status === "ACTIVE" ? "Active" : "Inactive"}
           </button>
+          <EditPropertyButton property={property} />
           {canAdministerBranches && <DeletePropertyButton propertyId={propertyId} propertyName={propertyName} onDeleted={onDeleted} />}
         </div>
       }
@@ -321,6 +389,12 @@ function PropertiesPage() {
         <div className="mt-8">
           <Panel title="Add a branch">
             <div className="p-6">
+              {subscription.data?.plan.maxProperties != null && (
+                <p className="mb-4 text-xs text-subtle">
+                  {(properties.data ?? []).length} of {subscription.data.plan.maxProperties} branch
+                  {subscription.data.plan.maxProperties === 1 ? "" : "es"} used on the “{subscription.data.plan.name}” plan. The server refuses a branch beyond the limit.
+                </p>
+              )}
               <NewPropertyForm onCreated={() => queryClient.invalidateQueries({ queryKey: ["properties"] })} />
             </div>
           </Panel>

@@ -48,7 +48,12 @@ export function updateProperty(
   propertyId: string,
   input: Partial<{ name: string; address: string; phone: string; email: string; status: "ACTIVE" | "INACTIVE" }>,
 ) {
-  return api.patch<Property>(`/properties/${propertyId}`, input);
+  // P1-A — the target branch is also sent as the explicit property context
+  // (?propertyId=), so an Owner editing branch B while branch A is selected
+  // in the switcher is not refused by the x-property-id header. A
+  // branch-restricted user gains nothing: attachPropertyContext still 403s
+  // any branch other than their own.
+  return api.patch<Property>(`/properties/${propertyId}?propertyId=${encodeURIComponent(propertyId)}`, input);
 }
 
 export function deleteProperty(propertyId: string) {

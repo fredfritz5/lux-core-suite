@@ -211,20 +211,31 @@ export async function setStatus(
   businessUnitId: string,
   status: BusinessUnitInstallationStatus,
   propertyId?: string,
-): Promise<void> {
+  existingTx?: Prisma.TransactionClient,
+): Promise<{ previousStatus: BusinessUnitInstallationStatus | null; updated: number }> {
   if (!findDefinition(businessUnitId)) throw new BusinessUnitNotFoundError(businessUnitId);
 
   // updateMany + a plain equality filter, not update with the compound
   // key — see isBusinessUnitActive's comment on why findUnique/update
   // can't take a null propertyId directly. The unique indexes still
   // guarantee this matches at most one row.
-  await withTenant(tenantId, (tx) =>
-    tx.businessUnitInstallation.updateMany({
-      where: { tenantId, businessUnitId, propertyId: propertyId ?? null },
-      data: { status },
-    }),
+  const result = await withTenant(
+    tenantId,
+    async (tx) => {
+      const before = await tx.businessUnitInstallation.findFirst({
+        where: { tenantId, businessUnitId, propertyId: propertyId ?? null },
+        select: { status: true },
+      });
+      const { count } = await tx.businessUnitInstallation.updateMany({
+        where: { tenantId, businessUnitId, propertyId: propertyId ?? null },
+        data: { status },
+      });
+      return { previousStatus: before?.status ?? null, updated: count };
+    },
+    existingTx,
   );
   invalidateBusinessUnitCache(tenantId);
+  return result;
 }
 
 // The settings Json bag — a generic config store per (tenant, business

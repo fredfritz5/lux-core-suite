@@ -146,6 +146,10 @@ export async function destroyTestTenant(tenantId: string): Promise<void> {
     await tx.position.deleteMany({ where: { tenantId } });
     await tx.department.updateMany({ where: { tenantId }, data: { headStaffId: null } });
     await tx.department.deleteMany({ where: { tenantId } });
+    // P1 — leave requests and shifts reference Staff and Property.
+    await tx.leaveRequest.deleteMany({ where: { tenantId } });
+    await tx.staffShift.deleteMany({ where: { tenantId } });
+    await tx.businessUnitInstallation.deleteMany({ where: { tenantId } });
     await tx.staff.deleteMany({ where: { tenantId } });
     await tx.property.deleteMany({ where: { tenantId } });
     await tx.rolePermission.deleteMany({ where: { tenantId } });

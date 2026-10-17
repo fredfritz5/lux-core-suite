@@ -4,7 +4,7 @@ import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth, requireRole } from "../auth/authMiddleware.js";
 import { describeAuthority, getExplicitResourcesByRole, getMyResources, getPermissionGrid, setRoleResources } from "./permissionService.js";
 import { LEGACY_IMPLIED_RESOURCES, RESOURCES } from "./permissionCatalog.js";
-import { getRole, listRolesForTenant } from "../roles/roleService.js";
+import { countRoleHolders, getRole, listRolesForTenant } from "../roles/roleService.js";
 import { getUserBranchScope } from "../../shared/http/propertyContext.js";
 import { isBusinessUnitActiveAnywhere, listCatalog } from "../businessUnits/businessUnitService.js";
 import { listEntitledBusinessUnitIds } from "../subscriptions/subscriptionService.js";
@@ -67,10 +67,11 @@ router.get(
   requireRole("OWNER"),
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
-    const [roles, explicitByRole, entitled] = await Promise.all([
+    const [roles, explicitByRole, entitled, holders] = await Promise.all([
       listRolesForTenant(tenantId),
       getExplicitResourcesByRole(tenantId),
       listEntitledBusinessUnitIds(tenantId),
+      countRoleHolders(tenantId),
     ]);
     const businessUnits = await Promise.all(
       listCatalog().map(async (unit) => ({
@@ -91,6 +92,9 @@ router.get(
           isSystem: r.isSystem,
           scope: r.scope,
           businessUnitId: r.businessUnitId,
+          // P1 — how many logins hold this role (drives "can this custom
+          // role be deleted?" and the role list in the Owner workspace).
+          assignedUsers: holders.get(r.key) ?? 0,
           ...describeAuthority(explicitByRole.get(r.key) ?? [], false),
         })),
       businessUnits,

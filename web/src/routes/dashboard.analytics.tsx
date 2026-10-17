@@ -80,8 +80,8 @@ function AnalyticsBody({ data }: { data: DashboardReport }) {
     <>
       <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Occupancy" value={`${occupancy}%`} tone="primary" />
-        <StatCard label="Avg daily rate" value={currency(adr)} />
-        <StatCard label="RevPAR" value={currency(revpar)} />
+        <StatCard label="Avg daily rate (unreconciled)" value={currency(adr)} sub="Uses every unit's payments, not room revenue" />
+        <StatCard label="RevPAR (unreconciled)" value={currency(revpar)} sub="Uses every unit's payments, not room revenue" />
         <StatCard label="Today's revenue" value={currency(revenueToday, { compact: true })} tone="dark" />
       </div>
 

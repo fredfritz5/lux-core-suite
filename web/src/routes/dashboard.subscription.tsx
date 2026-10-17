@@ -50,7 +50,7 @@ function SubscriptionPage() {
         toast.error("Your current plan doesn't include this Business Unit. Upgrade to activate it.");
         return;
       }
-      toast.error("Could not activate this Business Unit.");
+      toast.error(error instanceof ApiError ? error.message : "Could not activate this Business Unit.");
     },
   });
 
@@ -92,6 +92,26 @@ function SubscriptionPage() {
         <StatCard label="Current plan" value={sub?.plan.name ?? "Unrestricted"} sub={sub ? sub.status : "No subscription on file"} />
         <StatCard label="Business Units included" value={String(sub ? sub.entitlements.length : allUnits.length)} />
         <StatCard label="Current property" value={currentPropertyLabel} />
+      </div>
+
+      {/* P1-A — entitlement and limit visibility. Read-only by design: the
+          tenant self-service plan change (PATCH /subscriptions/me/plan) has
+          no payment step, so it is NOT offered here (it would be a free,
+          unpaid upgrade). Paid plan changes and invoicing are deferred to the
+          subscription-billing phase (DEC-16 / GAP-P01, GAP-P03). */}
+      <div className="mt-6">
+        <Panel title="Plan, limits and billing">
+          <dl className="grid gap-4 p-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div><dt className="text-[10px] uppercase tracking-widest text-subtle">Status</dt><dd className="mt-1 font-medium">{sub ? sub.status.toLowerCase().replace("_", " ") : "No subscription on file"}</dd></div>
+            <div><dt className="text-[10px] uppercase tracking-widest text-subtle">Branches</dt><dd className="mt-1 font-medium">{properties.length}{sub?.plan.maxProperties != null ? ` of ${sub.plan.maxProperties}` : " (no limit)"}</dd></div>
+            <div><dt className="text-[10px] uppercase tracking-widest text-subtle">Business Units in plan</dt><dd className="mt-1 font-medium">{sub ? sub.entitlements.filter((e) => !e.revokedAt).length : allUnits.length}{sub?.plan.maxBusinessUnits != null ? ` of ${sub.plan.maxBusinessUnits}` : ""}</dd></div>
+            <div><dt className="text-[10px] uppercase tracking-widest text-subtle">{sub?.trialEndsAt ? "Trial ends" : "Current period ends"}</dt><dd className="mt-1 font-medium">{sub?.trialEndsAt ? new Date(sub.trialEndsAt).toLocaleDateString() : sub?.currentPeriodEnd ? new Date(sub.currentPeriodEnd).toLocaleDateString() : "–"}</dd></div>
+          </dl>
+          <p className="border-t border-hairline px-5 py-3 text-xs text-subtle">
+            Plan changes, invoices and payment of your subscription are not available in self-service yet. Contact the platform team to change
+            plan. Activating a Business Unit is limited to the units your plan includes.
+          </p>
+        </Panel>
       </div>
 
       <div className="mt-8 grid gap-6">

@@ -1,17 +1,32 @@
 import { useMemo, useRef } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
-import { AlertTriangle, ArrowRight, BedDouble, Building2, CircleDollarSign, DoorOpen, Loader2, MapPin, ShieldCheck } from "lucide-react";
-import { OpsShell } from "@/components/ops/OpsShell";
+import { ArrowRight, Building2, CircleDollarSign, Layers, Loader2, MapPin, ShieldCheck, Users } from "lucide-react";
+import { OpsShell, Panel } from "@/components/ops/OpsShell";
+import {
+  AttentionList,
+  CollectedBasisNote,
+  GuardedLink,
+  ManagementSection,
+  RecentAuditPanel,
+  RecentNotificationsPanel,
+  RevenueByUnitTable,
+  moneyLabel,
+  type AttentionItem,
+} from "@/components/management/ManagementKit";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
-import { listProperties, listRooms } from "@/lib/api/tenants";
-import { listPayments } from "@/lib/api/payments";
-import { getDashboardReport } from "@/lib/api/reports";
+import { getMyTenant, listProperties, listRooms } from "@/lib/api/tenants";
+import { getManagementSummary, type ManagementSummaryUnitRow } from "@/lib/api/reports";
+import { getMySubscription } from "@/lib/api/subscriptions";
+import { getMyBusinessUnits } from "@/lib/api/businessUnits";
+import { listStaff } from "@/lib/api/staff";
+import { listLeaveRequests } from "@/lib/api/leave";
+import { listWorkAssignments } from "@/lib/api/workAssignments";
 import { useNavForRole } from "@/lib/role-nav";
-import { currency } from "@/lib/format";
+import { businessUnitName } from "@/lib/business-unit-names";
 import { landingForBranch } from "@/lib/post-auth-routing";
 
 gsap.registerPlugin(useGSAP);
@@ -21,6 +36,12 @@ export const Route = createFileRoute("/dashboard/owner/")({
   component: OwnerPage,
 });
 
+// P1-A — the Owner's organization overview. Everything here is
+// organization-wide by design (the route is only reachable with the
+// server-reported portfolio capability, and the layout guarantees no
+// branch header is attached). Business-Unit-neutral: room metrics appear
+// only for branches where Accommodation is actually active, so a
+// Restaurant-only or Spa-only organization sees no hotel widgets.
 function OwnerPage() {
   const { user, isLoading, isReady } = useRequireAuth();
   const navItems = useNavForRole();
@@ -28,50 +49,105 @@ function OwnerPage() {
   const { setSelectedPropertyId } = usePropertyContext();
   const pageRef = useRef<HTMLDivElement>(null);
 
-  // These requests are intentionally organization-wide. They power the
-  // Owner's portfolio and are never used by a branch-assigned role.
+  const tenant = useQuery({ queryKey: ["tenants", "me"], queryFn: getMyTenant, enabled: isReady });
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: isReady });
-  const rooms = useQuery({ queryKey: ["rooms", "owner-portfolio"], queryFn: () => listRooms(), enabled: isReady });
-  const payments = useQuery({ queryKey: ["payments", "owner-portfolio"], queryFn: () => listPayments(), enabled: isReady });
-  const report = useQuery({ queryKey: ["reports", "dashboard", "owner-portfolio"], queryFn: () => getDashboardReport(), enabled: isReady });
+  const subscription = useQuery({ queryKey: ["my-subscription"], queryFn: getMySubscription, enabled: isReady });
+  const summary = useQuery({ queryKey: ["management-summary", "portfolio"], queryFn: () => getManagementSummary(), enabled: isReady });
+  const staff = useQuery({ queryKey: ["staff", "portfolio"], queryFn: () => listStaff(), enabled: isReady });
+  const pendingLeave = useQuery({ queryKey: ["leave-requests", "portfolio", "PENDING"], queryFn: () => listLeaveRequests({ status: "PENDING" }), enabled: isReady });
+  const workAssignments = useQuery({ queryKey: ["work-assignments", "owner-rollup"], queryFn: () => listWorkAssignments(), enabled: isReady });
 
-  const rows = useMemo(() => {
-    return (properties.data ?? []).map((property) => {
-      const propertyRooms = (rooms.data ?? []).filter((room) => room.propertyId === property.id);
-      const occupied = propertyRooms.filter((room) => room.status === "OCCUPIED").length;
-      const unavailable = propertyRooms.filter((room) => room.status === "OUT_OF_SERVICE" || room.status === "OUT_OF_ORDER").length;
-      const maintenance = propertyRooms.filter((room) => room.maintenanceNeeded).length;
-      const revenue = (payments.data ?? [])
-        .filter((payment) => {
-          const directPropertyId = (payment as { propertyId?: string }).propertyId;
-          return payment.status === "COMPLETED" && (directPropertyId === property.id || payment.reservation?.propertyId === property.id);
-        })
-        .reduce((sum, payment) => sum + Number(payment.amount), 0);
+  const propertyList = properties.data ?? [];
+  const unitsByProperty = useQueries({
+    queries: propertyList.map((p) => ({
+      queryKey: ["my-business-units", p.id],
+      queryFn: () => getMyBusinessUnits(p.id),
+      enabled: isReady,
+    })),
+  });
+  const unitIdsFor = (index: number) => (unitsByProperty[index]?.data ?? []).map((u) => u.id);
+  const anyAccommodation = unitsByProperty.some((q) => (q.data ?? []).some((u) => u.id === "accommodation"));
+  // Rooms are an Accommodation concept: only asked for when a branch runs it.
+  const rooms = useQuery({ queryKey: ["rooms", "owner-portfolio"], queryFn: () => listRooms(), enabled: isReady && anyAccommodation });
 
-      return {
-        property,
-        rooms: propertyRooms.length,
-        occupied,
-        occupancy: propertyRooms.length > 0 ? (occupied / propertyRooms.length) * 100 : 0,
-        unavailable,
-        maintenance,
-        revenue,
-      };
-    });
-  }, [properties.data, rooms.data, payments.data]);
-
-  const attentionItems = useMemo(
+  const rows = useMemo(
     () =>
-      rows.flatMap((row) => {
-        const items: { branch: string; message: string; tone: "warning" | "critical" }[] = [];
-        if (row.property.status === "INACTIVE") items.push({ branch: row.property.name, message: "Branch is inactive", tone: "critical" });
-        if (row.rooms === 0) items.push({ branch: row.property.name, message: "No rooms are configured", tone: "warning" });
-        if (row.unavailable > 0) items.push({ branch: row.property.name, message: `${row.unavailable} room${row.unavailable === 1 ? " is" : "s are"} unavailable`, tone: "critical" });
-        if (row.maintenance > 0) items.push({ branch: row.property.name, message: `${row.maintenance} room${row.maintenance === 1 ? " needs" : "s need"} maintenance`, tone: "warning" });
-        return items;
+      propertyList.map((property, index) => {
+        const unitIds = unitIdsFor(index);
+        const hasAccommodation = unitIds.includes("accommodation");
+        const propertyRooms = hasAccommodation ? (rooms.data ?? []).filter((r) => r.propertyId === property.id) : [];
+        const occupied = propertyRooms.filter((r) => r.status === "OCCUPIED").length;
+        const money = summary.data?.byProperty.find((r) => r.propertyId === property.id);
+        const staffHere = (staff.data ?? []).filter((s) => s.primaryPropertyId === property.id && s.employmentStatus !== "TERMINATED");
+        return {
+          property,
+          unitIds,
+          unitsLoaded: Boolean(unitsByProperty[index]?.data),
+          hasAccommodation,
+          rooms: propertyRooms.length,
+          occupancy: propertyRooms.length > 0 ? (occupied / propertyRooms.length) * 100 : null,
+          unavailableRooms: propertyRooms.filter((r) => r.status === "OUT_OF_SERVICE" || r.status === "OUT_OF_ORDER").length,
+          collectedToday: money?.today ?? { total: 0, count: 0 },
+          collected30: money?.last30Days ?? { total: 0, count: 0 },
+          pendingPayments: money?.pendingPayments ?? 0,
+          staff: staffHere.length,
+          logins: staffHere.filter((s) => s.user).length,
+          pendingLeave: (pendingLeave.data ?? []).filter((l) => l.propertyId === property.id).length,
+        };
       }),
-    [rows],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [propertyList, unitsByProperty.map((q) => q.dataUpdatedAt).join(","), rooms.data, summary.data, staff.data, pendingLeave.data],
   );
+
+  // Portfolio-wide revenue by Business Unit, from the same server summary.
+  const unitTotals = useMemo<ManagementSummaryUnitRow[]>(() => {
+    const map = new Map<string, ManagementSummaryUnitRow>();
+    for (const p of summary.data?.byProperty ?? []) {
+      for (const u of p.byBusinessUnit) {
+        const acc = map.get(u.businessUnitId) ?? { businessUnitId: u.businessUnitId, today: { total: 0, count: 0 }, last7Days: { total: 0, count: 0 }, last30Days: { total: 0, count: 0 } };
+        for (const k of ["today", "last7Days", "last30Days"] as const) {
+          acc[k] = { total: acc[k].total + u[k].total, count: acc[k].count + u[k].count };
+        }
+        map.set(u.businessUnitId, acc);
+      }
+    }
+    return [...map.values()].sort((a, b) => b.last30Days.total - a.last30Days.total);
+  }, [summary.data]);
+
+  const sub = subscription.data ?? null;
+  const activeStaff = (staff.data ?? []).filter((s) => s.employmentStatus !== "TERMINATED");
+  const unassigned = activeStaff.filter((s) => !s.primaryPropertyId);
+
+  const attention = useMemo<AttentionItem[]>(() => {
+    const items: AttentionItem[] = [];
+    if (sub && ["PAST_DUE", "SUSPENDED", "CANCELLED", "EXPIRED"].includes(sub.status)) {
+      items.push({ key: "sub", tone: "critical", title: `Subscription is ${sub.status.toLowerCase().replace("_", " ")}`, detail: "Plan changes and billing are handled by the platform team.", to: "/dashboard/subscription", linkLabel: "Subscription" });
+    }
+    if (propertyList.length > 1 && unassigned.length > 0) {
+      const withLogin = unassigned.filter((s) => s.user).length;
+      items.push({
+        key: "unassigned",
+        tone: withLogin > 0 ? "critical" : "warning",
+        title: `${unassigned.length} staff member${unassigned.length === 1 ? " has" : "s have"} no branch assigned`,
+        detail: withLogin > 0 ? `${withLogin} of them can sign in but will be refused everywhere until a branch is assigned.` : "Assign each person to the branch they work at.",
+        to: "/dashboard/owner/staff",
+        linkLabel: "Assign",
+      });
+    }
+    for (const row of rows) {
+      if (row.property.status === "INACTIVE") items.push({ key: `inactive-${row.property.id}`, tone: "warning", title: `${row.property.name} is inactive`, to: "/dashboard/properties", linkLabel: "Branches" });
+      if (row.unitsLoaded && row.unitIds.length === 0)
+        items.push({ key: `units-${row.property.id}`, tone: "warning", title: `${row.property.name} has no active Business Unit`, detail: "Activate what this branch operates from Subscription & Business Units after entering the branch." });
+      if (row.pendingLeave > 0) items.push({ key: `leave-${row.property.id}`, tone: "info", title: `${row.pendingLeave} leave request${row.pendingLeave === 1 ? "" : "s"} awaiting a decision`, detail: row.property.name });
+      if (row.unavailableRooms > 0) items.push({ key: `rooms-${row.property.id}`, tone: "warning", title: `${row.unavailableRooms} room${row.unavailableRooms === 1 ? "" : "s"} out of service or out of order`, detail: row.property.name });
+      if (row.pendingPayments > 0) items.push({ key: `pay-${row.property.id}`, tone: "info", title: `${row.pendingPayments} card / M-Pesa payment${row.pendingPayments === 1 ? "" : "s"} still pending`, detail: `${row.property.name} · not counted as collected until settled` });
+    }
+    const overdue = (workAssignments.data ?? []).filter((a) => (a.status === "PENDING" || a.status === "IN_PROGRESS") && a.dueAt && new Date(a.dueAt) < new Date()).length;
+    if (overdue > 0) items.push({ key: "overdue", tone: "warning", title: `${overdue} overdue work assignment${overdue === 1 ? "" : "s"}`, to: "/dashboard/owner/staff", linkLabel: "Workforce" });
+    const maxProps = sub?.plan.maxProperties ?? null;
+    if (maxProps !== null && propertyList.length >= maxProps) items.push({ key: "limit", tone: "info", title: `Branch limit reached (${propertyList.length} of ${maxProps})`, detail: `Your "${sub!.plan.name}" plan allows ${maxProps} branch${maxProps === 1 ? "" : "es"}.` });
+    return items;
+  }, [rows, sub, propertyList.length, unassigned, workAssignments.data]);
 
   useGSAP(
     () => {
@@ -85,106 +161,127 @@ function OwnerPage() {
     return <div className="grid min-h-screen place-items-center bg-background"><Loader2 className="h-6 w-6 animate-spin text-subtle" /></div>;
   }
 
-  const busy = properties.isLoading || rooms.isLoading || payments.isLoading || report.isLoading;
-  const totalRooms = rooms.data?.length ?? 0;
-  const occupiedRooms = (rooms.data ?? []).filter((room) => room.status === "OCCUPIED").length;
-  const totalRevenue = rows.reduce((sum, row) => sum + row.revenue, 0);
-  const occupancy = totalRooms > 0 ? (occupiedRooms / totalRooms) * 100 : report.data?.occupancy ?? 0;
-
   const openBranch = async (propertyId: string) => {
     setSelectedPropertyId(propertyId);
     navigate({ to: await landingForBranch(propertyId) });
   };
 
+  const entitledCount = sub ? sub.entitlements.filter((e) => !e.revokedAt).length : null;
+  const activeUnitIds = new Set(rows.flatMap((r) => r.unitIds));
+
   return (
     <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={navItems}>
       <div ref={pageRef}>
-        <section data-owner-reveal className="relative overflow-hidden rounded-xl bg-[#123D32] px-6 py-7 text-[#F7F2E8] shadow-[var(--shadow-lg)] sm:px-8 sm:py-9">
+        <section data-owner-reveal className="relative overflow-hidden rounded-xl bg-[#123D32] px-6 py-6 text-[#F7F2E8] shadow-[var(--shadow-lg)] sm:px-8 sm:py-7">
           <div className="absolute -right-16 -top-20 h-64 w-64 rounded-full border border-[#D5AA5A]/20" aria-hidden="true" />
-          <div className="absolute -right-3 -top-5 h-36 w-36 rounded-full border border-[#D5AA5A]/20" aria-hidden="true" />
           <div className="relative max-w-3xl">
             <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#E2C182]"><ShieldCheck className="h-4 w-4" /> Organization command center</div>
-            <h1 className="mt-4 font-display text-4xl uppercase leading-none tracking-wide sm:text-5xl">Your portfolio, clearly.</h1>
-            <p className="mt-4 max-w-2xl text-sm leading-6 text-[#DCE7E0] sm:text-base">Review the whole organization here. Open a branch only when you are ready to work inside its operations.</p>
+            <h1 className="mt-3 font-display text-3xl uppercase leading-none tracking-wide sm:text-4xl">{tenant.data?.name ?? "Your portfolio"}</h1>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-[#DCE7E0]">
+              {sub ? `${sub.plan.name} plan · ${sub.status.toLowerCase().replace("_", " ")}` : "No subscription on file (grandfathered: every Business Unit available)"}
+              {" · "}Review the organization here; open a branch to work inside its operations.
+            </p>
           </div>
         </section>
 
-        {busy ? (
-          <div className="mt-16 grid h-64 place-items-center"><Loader2 className="h-6 w-6 animate-spin text-subtle" /></div>
-        ) : (
-          <>
-            <section data-owner-reveal aria-label="Portfolio totals" className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <PortfolioStat icon={Building2} label="Active branches" value={`${rows.filter((row) => row.property.status === "ACTIVE").length} / ${rows.length}`} />
-              <PortfolioStat icon={BedDouble} label="Rooms in inventory" value={String(totalRooms)} detail={`${occupiedRooms} occupied now`} />
-              <PortfolioStat icon={DoorOpen} label="Portfolio occupancy" value={`${occupancy.toFixed(1)}%`} />
-              <PortfolioStat icon={CircleDollarSign} label="Revenue collected" value={currency(totalRevenue, { compact: true })} dark />
-            </section>
+        <section data-owner-reveal aria-label="Organization totals" className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Stat icon={Building2} label="Branches" loading={properties.isLoading}
+            value={`${rows.filter((r) => r.property.status === "ACTIVE").length} active / ${rows.length}`}
+            detail={sub?.plan.maxProperties != null ? `Plan allows ${sub.plan.maxProperties}` : "No branch limit"} />
+          <Stat icon={Layers} label="Business Units" loading={unitsByProperty.some((q) => q.isLoading)}
+            value={`${activeUnitIds.size} active`}
+            detail={entitledCount !== null ? `${entitledCount} in plan${sub?.plan.maxBusinessUnits != null ? ` (max ${sub.plan.maxBusinessUnits})` : ""}` : "All units available"} />
+          <Stat icon={Users} label="Staff" loading={staff.isLoading} error={staff.isError}
+            value={String(activeStaff.length)}
+            detail={`${activeStaff.filter((s) => s.user).length} with a login · ${activeStaff.filter((s) => s.employmentStatus === "ON_LEAVE").length} on leave`} />
+          <Stat icon={CircleDollarSign} label="Collected · 30 days" loading={summary.isLoading} error={summary.isError} dark
+            value={summary.data ? moneyLabel(summary.data.totals.last30Days, true) : "–"}
+            detail={summary.data ? `Today ${moneyLabel(summary.data.totals.today, true)} · completed payments` : undefined} />
+        </section>
 
-            <section data-owner-reveal className="mt-5 rounded-xl border border-hairline bg-card shadow-[var(--shadow-sm)]">
-              <div className="flex items-center justify-between gap-4 border-b border-hairline px-5 py-4 sm:px-6">
-                <div><div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-dark">Management attention</div><h2 className="mt-1 font-sans text-lg font-semibold">Across every branch</h2></div>
-                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${attentionItems.length > 0 ? "bg-warning-bg text-warning" : "bg-success-bg text-success"}`}>{attentionItems.length > 0 ? `${attentionItems.length} to review` : "All clear"}</span>
-              </div>
-              {attentionItems.length === 0 ? (
-                <div className="flex items-center gap-3 px-5 py-5 text-sm text-subtle sm:px-6"><ShieldCheck className="h-5 w-5 text-success" /> No branch-level room or activation issues need attention.</div>
-              ) : (
-                <ul className="grid divide-y divide-hairline md:grid-cols-2 md:divide-y-0">
-                  {attentionItems.slice(0, 6).map((item) => (
-                    <li key={`${item.branch}-${item.message}`} className="flex items-start gap-3 px-5 py-4 sm:px-6">
-                      <AlertTriangle className={`mt-0.5 h-4 w-4 shrink-0 ${item.tone === "critical" ? "text-destructive" : "text-warning"}`} />
-                      <div><div className="text-sm font-medium">{item.branch}</div><div className="mt-0.5 text-xs text-subtle">{item.message}</div></div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+        <section data-owner-reveal className="mt-5">
+          <Panel title={`Needs your attention${attention.length ? ` · ${attention.length}` : ""}`}>
+            <AttentionList items={attention} emptyText="No organization-level issues need attention." />
+          </Panel>
+        </section>
 
-            <section data-owner-reveal className="mt-8">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div><div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-dark">Branch directory</div><h2 className="mt-1 font-sans text-2xl font-semibold tracking-tight">Choose where to work</h2></div>
-                <p className="text-xs text-subtle">Opening a branch scopes every operational screen to it.</p>
-              </div>
-              {rows.length === 0 ? (
-                <div className="mt-4 rounded-xl border border-dashed border-hairline bg-card p-10 text-center text-sm text-subtle">No branches have been created yet.</div>
-              ) : (
-                <div className="mt-4 grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-                  {rows.map((row) => (
-                    <button key={row.property.id} type="button" onClick={() => void openBranch(row.property.id)} className="group overflow-hidden rounded-xl border border-hairline bg-card text-left shadow-[var(--shadow-sm)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[var(--shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
-                      <div className="flex items-start justify-between gap-4 border-b border-hairline p-5">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${row.property.status === "ACTIVE" ? "bg-success" : "bg-destructive"}`} /><span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-subtle">{row.property.status}</span></div>
-                          <h3 className="mt-3 truncate font-sans text-xl font-semibold">{row.property.name}</h3>
-                          <div className="mt-1 flex items-center gap-1.5 truncate text-xs text-subtle"><MapPin className="h-3.5 w-3.5 shrink-0" /> {row.property.address || "Address not added"}</div>
-                        </div>
-                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-soft text-primary transition-transform duration-200 group-hover:translate-x-0.5"><ArrowRight className="h-4 w-4" /></span>
-                      </div>
-                      <div className="grid grid-cols-3 divide-x divide-hairline px-2 py-4">
-                        <BranchMetric label="Occupancy" value={`${row.occupancy.toFixed(0)}%`} />
-                        <BranchMetric label="Rooms" value={String(row.rooms)} />
-                        <BranchMetric label="Revenue" value={currency(row.revenue, { compact: true })} />
-                      </div>
-                      <div className="flex items-center justify-between bg-stone/45 px-5 py-3 text-xs">
-                        <span className={row.unavailable + row.maintenance > 0 ? "font-medium text-warning" : "text-subtle"}>{row.unavailable + row.maintenance > 0 ? `${row.unavailable + row.maintenance} operational item${row.unavailable + row.maintenance === 1 ? "" : "s"} to review` : "Operations clear"}</span>
-                        <span className="font-semibold text-primary">Open branch</span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </section>
-          </>
-        )}
+        <section data-owner-reveal className="mt-8">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div><div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-dark">Branch directory</div><h2 className="mt-1 font-sans text-2xl font-semibold tracking-tight">Choose where to work</h2></div>
+            <GuardedLink to="/dashboard/properties">Manage branches <ArrowRight className="h-3 w-3" /></GuardedLink>
+          </div>
+          {properties.isLoading ? (
+            <div className="mt-4 grid h-40 place-items-center"><Loader2 className="h-5 w-5 animate-spin text-subtle" /></div>
+          ) : rows.length === 0 ? (
+            <div className="mt-4 rounded-xl border border-dashed border-hairline bg-card p-10 text-center text-sm text-subtle">No branches have been created yet.</div>
+          ) : (
+            <div className="mt-4 grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+              {rows.map((row) => (
+                <button key={row.property.id} type="button" onClick={() => void openBranch(row.property.id)} className="group overflow-hidden rounded-xl border border-hairline bg-card text-left shadow-[var(--shadow-sm)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[var(--shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+                  <div className="flex items-start justify-between gap-4 border-b border-hairline p-5">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${row.property.status === "ACTIVE" ? "bg-success" : "bg-destructive"}`} /><span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-subtle">{row.property.status}</span></div>
+                      <h3 className="mt-3 truncate font-sans text-xl font-semibold">{row.property.name}</h3>
+                      <div className="mt-1 flex items-center gap-1.5 truncate text-xs text-subtle"><MapPin className="h-3.5 w-3.5 shrink-0" /> {row.property.address || "Address not added"}</div>
+                    </div>
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-soft text-primary transition-transform duration-200 group-hover:translate-x-0.5"><ArrowRight className="h-4 w-4" /></span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 px-5 pt-4">
+                    {!row.unitsLoaded ? (
+                      <span className="text-xs text-subtle">Loading units…</span>
+                    ) : row.unitIds.length === 0 ? (
+                      <span className="text-xs font-medium text-warning">No active Business Unit</span>
+                    ) : (
+                      row.unitIds.map((id) => <span key={id} className="rounded-full bg-stone px-2 py-0.5 text-[11px] font-medium">{businessUnitName(id)}</span>)
+                    )}
+                  </div>
+                  <div className="grid grid-cols-3 divide-x divide-hairline px-2 py-4">
+                    <BranchMetric label="Collected today" value={moneyLabel(row.collectedToday, true)} />
+                    <BranchMetric label="30 days" value={moneyLabel(row.collected30, true)} />
+                    {row.hasAccommodation && row.occupancy !== null ? (
+                      <BranchMetric label="Occupancy" value={`${row.occupancy.toFixed(0)}%`} />
+                    ) : (
+                      <BranchMetric label="Staff" value={String(row.staff)} />
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between bg-stone/45 px-5 py-3 text-xs">
+                    <span className="text-subtle">{row.staff} staff · {row.logins} with login{row.pendingLeave > 0 ? ` · ${row.pendingLeave} leave pending` : ""}</span>
+                    <span className="font-semibold text-primary">Open branch</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section data-owner-reveal className="mt-8 grid gap-5 xl:grid-cols-[1.4fr_1fr]">
+          <ManagementSection
+            title="Collected by Business Unit"
+            query={summary}
+            isEmpty={unitTotals.length === 0}
+            emptyTitle="No completed payments in the last 30 days"
+            action={<GuardedLink to="/dashboard/owner/revenue">Revenue <ArrowRight className="h-3 w-3" /></GuardedLink>}
+          >
+            <RevenueByUnitTable rows={unitTotals} />
+          </ManagementSection>
+          <CollectedBasisNote summary={summary.data} />
+        </section>
+
+        <section data-owner-reveal className="mt-5 grid gap-5 xl:grid-cols-2">
+          <RecentNotificationsPanel />
+          <RecentAuditPanel />
+        </section>
       </div>
     </OpsShell>
   );
 }
 
-function PortfolioStat({ icon: Icon, label, value, detail, dark = false }: { icon: typeof Building2; label: string; value: string; detail?: string; dark?: boolean }) {
+function Stat({ icon: Icon, label, value, detail, loading, error, dark = false }: { icon: typeof Building2; label: string; value: string; detail?: string; loading?: boolean; error?: boolean; dark?: boolean }) {
   return (
     <div className={`rounded-xl border p-5 shadow-[var(--shadow-sm)] ${dark ? "border-[#123D32] bg-[#123D32] text-white" : "border-hairline bg-card"}`}>
-      <div className="flex items-center justify-between gap-3"><div className={`text-[10px] font-semibold uppercase tracking-[0.18em] ${dark ? "text-[#DCE7E0]" : "text-subtle"}`}>{label}</div><Icon className={`h-4 w-4 ${dark ? "text-[#E2C182]" : "text-primary"}`} /></div>
-      <div className="mt-4 font-sans text-3xl font-semibold tracking-tight">{value}</div>
-      {detail && <div className={`mt-1 text-xs ${dark ? "text-[#DCE7E0]" : "text-subtle"}`}>{detail}</div>}
+      <div className="flex items-center justify-between gap-3"><div className={`text-[10px] font-semibold uppercase tracking-[0.18em] ${dark ? "text-[#DCE7E0]" : "text-subtle"}`}>{label}</div><Icon className={`h-4 w-4 ${dark ? "text-[#E2C182]" : "text-primary"}`} aria-hidden="true" /></div>
+      <div className="mt-4 font-sans text-2xl font-semibold tracking-tight sm:text-3xl">{loading ? <Loader2 className="h-5 w-5 animate-spin" aria-label="Loading" /> : error ? "Unavailable" : value}</div>
+      {detail && !loading && !error && <div className={`mt-1 text-xs ${dark ? "text-[#DCE7E0]" : "text-subtle"}`}>{detail}</div>}
     </div>
   );
 }
