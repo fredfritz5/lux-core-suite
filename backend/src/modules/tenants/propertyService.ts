@@ -1,4 +1,5 @@
 import { withTenant } from "../../shared/db/tenantContext.js";
+import { recordAuditEvent } from "../../shared/audit/auditLog.js";
 
 export class PropertyHasHistoryError extends Error {}
 
@@ -50,6 +51,18 @@ export async function deleteProperty(tenantId: string, propertyId: string) {
       );
     }
 
+    // P1-A — Staff.primaryPropertyId is an optional relation whose database
+    // default is ON DELETE SET NULL, so deleting a branch used to silently
+    // un-assign everyone working there. In a multi-branch organization an
+    // un-assigned login is refused everywhere (NO_ACCESS), so this quietly
+    // locked people out. Refuse instead; the Owner moves or removes them first.
+    const assignedStaff = await tx.staff.count({ where: { primaryPropertyId: propertyId } });
+    if (assignedStaff > 0) {
+      throw new PropertyHasHistoryError(
+        `${assignedStaff} staff member${assignedStaff === 1 ? " is" : "s are"} assigned to this branch. Move them to another branch (or remove them) before deleting it.`,
+      );
+    }
+
     // Nothing but setup/config data exists at this point — safe to remove
     // in dependency order (children before the rows they reference).
     //
@@ -69,6 +82,16 @@ export async function deleteProperty(tenantId: string, propertyId: string) {
     await tx.facility.deleteMany({ where: { propertyId } });
     await tx.room.deleteMany({ where: { propertyId } });
     await tx.roomType.deleteMany({ where: { propertyId } });
-    await tx.property.delete({ where: { id: propertyId } });
+    const deleted = await tx.property.delete({ where: { id: propertyId } });
+    // P1 — branch removal is an organization-level event. propertyId is
+    // null on the row (the branch no longer exists, and tenant-level rows
+    // are Owner-only in the audit viewer); the id is kept as resourceId.
+    await recordAuditEvent(tx, tenantId, {
+      action: "property.deleted",
+      resourceType: "property",
+      resourceId: deleted.id,
+      propertyId: null,
+      changes: [{ field: "name", from: deleted.name }],
+    });
   });
 }

@@ -42,6 +42,7 @@ import {
   Waves,
   Wallet,
   Wrench,
+  ScrollText,
   Zap,
 } from "lucide-react";
 import type { Resource } from "@/lib/api/permissions";
@@ -159,13 +160,17 @@ export const NAV: NavEntry[] = [
   { label: "Portfolio", to: "/dashboard/owner", icon: <Gauge className="h-4 w-4" />, section: "Portfolio" },
   { label: "Portfolio Branches", to: "/dashboard/owner/properties", icon: <Building2 className="h-4 w-4" />, section: "Portfolio" },
   { label: "Revenue", to: "/dashboard/owner/revenue", icon: <BarChart3 className="h-4 w-4" />, section: "Portfolio" },
-  { label: "Forecast", to: "/dashboard/owner/forecast", icon: <PiggyBank className="h-4 w-4" />, section: "Portfolio" },
+  // P1-A (DEF-12) — "Forecast" is removed from navigation: the page is a static "Not built yet" placeholder with no data. The route stays registered (direct URL shows the placeholder honestly) until a real forecast exists (Phase 9).
   { label: "Owner Staff", to: "/dashboard/owner/staff", icon: <Users className="h-4 w-4" />, section: "Portfolio" },
   // Phase 8 (2026-08-31) — mirrors Revenue/Staff's own pattern: a
   // read-only, cross-branch rollup an Owner reaches from Portfolio, not
   // a per-branch operational page (that's dashboard.inventory.tsx,
   // reached per-property under Operations below).
   { label: "Portfolio Inventory", to: "/dashboard/owner/inventory", icon: <Boxes className="h-4 w-4" />, section: "Portfolio" },
+
+  // P1-B — the branch management overview (every active unit). Shown only
+  // when the registry allows /dashboard/manage (reports + staff).
+  { label: "Management Overview", to: "/dashboard/manage", icon: <Gauge className="h-4 w-4" />, section: "Overview" },
 
   // Operations — the day-to-day, per-property work. Housekeeping,
   // Concierge, and Guests moved to Accommodation's own contributed nav
@@ -222,6 +227,8 @@ export const NAV: NavEntry[] = [
   { label: "Automation", to: "/dashboard/automation", icon: <Zap className="h-4 w-4" />, section: "Management", resource: "automation" },
   { label: "Settings", to: "/dashboard/settings", icon: <Settings className="h-4 w-4" />, section: "Management", resource: "settings" },
   { label: "Staff Permissions", to: "/dashboard/permissions", icon: <ShieldAlert className="h-4 w-4" />, section: "Management" },
+  // WP-8B — read-only audit log; shown only to holders of `audit.view`.
+  { label: "Audit Log", to: "/dashboard/audit", icon: <ScrollText className="h-4 w-4" />, section: "Management", resource: "audit.view" },
   // Import-I — Excel template download + upload validation/preview (no
   // records are created). Visibility follows the destination permission of
   // the only workbook available today (Accommodation -> "properties"); the
@@ -323,7 +330,6 @@ export function useNavForRole(): RenderedNavItem[] {
       "/dashboard/owner",
       "/dashboard/owner/properties",
       "/dashboard/owner/revenue",
-      "/dashboard/owner/forecast",
       "/dashboard/owner/staff",
       "/dashboard/owner/inventory",
       "/dashboard/subscription",

@@ -31,6 +31,7 @@ import {
   addStaffAvailability,
   removeStaffAvailability,
 } from "./staffService.js";
+import { recordDeniedAuditEvent } from "../../shared/audit/auditLog.js";
 
 const router = Router();
 
@@ -197,6 +198,33 @@ router.post(
       });
       res.status(201).json(user);
     } catch (error) {
+      // WP-8B — refused grant attempts are security events. The grant's own
+      // transaction rolled back, so the refusal is recorded separately
+      // (recordDeniedAuditEvent) before answering. Not-found/validation
+      // errors are not recorded (nothing was attempted against a real target).
+      const deniedReason =
+        error instanceof RoleGrantExceedsAuthorityError
+          ? "exceeds_grantor_authority"
+          : error instanceof SelfGrantNotAllowedError
+            ? "self_grant"
+            : error instanceof GrantorAuthorityChangedError
+              ? "grantor_authority_changed"
+              : error instanceof RoleNotAssignableError
+                ? "role_not_assignable"
+                : undefined;
+      if (deniedReason) {
+        await recordDeniedAuditEvent(req.auth!.tenantId, {
+          action: "staff.access.grant_denied",
+          resourceType: "staff",
+          resourceId: req.params.id,
+          propertyId: req.propertyContext?.propertyId ?? scope.ownPropertyId ?? null,
+          metadata: {
+            reason: deniedReason,
+            requestedRole: parsed.data.role,
+            ...(error instanceof RoleGrantExceedsAuthorityError ? { missingPermissions: error.missing } : {}),
+          },
+        });
+      }
       if (
         error instanceof RoleGrantExceedsAuthorityError ||
         error instanceof SelfGrantNotAllowedError ||

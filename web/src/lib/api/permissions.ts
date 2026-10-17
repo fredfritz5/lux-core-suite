@@ -166,6 +166,8 @@ export const RESOURCES = [
   "guests.view",
   "guests.manage",
   "payments.refund",
+  // WP-8B — read the audit log (server-scoped to the holder's branch).
+  "audit.view",
 ] as const;
 
 export type Resource = (typeof RESOURCES)[number];
@@ -241,6 +243,8 @@ const WP8A1_RESOURCE_LABELS: Record<string, string> = {
   "guests.view": "Guests: view profiles",
   "guests.manage": "Guests: create & edit profiles",
   "payments.refund": "Payments: execute refunds (all business units)",
+  // WP-8B
+  "audit.view": "Audit log: view (own branch; Owner sees all)",
 };
 
 function labelForResource(resource: string): string {
@@ -302,6 +306,8 @@ export interface RoleAuthorityEntry {
   isSystem: boolean;
   scope: "PLATFORM" | "ORGANIZATION" | "BUSINESS_UNIT";
   businessUnitId: string | null;
+  // P1 — logins currently holding this role (server-counted).
+  assignedUsers?: number;
   explicit: string[];
   effective: string[];
   impliedBy: Record<string, string[][]>;
@@ -335,4 +341,22 @@ export interface TenantRole {
 
 export function listRoles() {
   return api.get<TenantRole[]>("/roles");
+}
+
+// P1 (Owner workspace) — custom-role administration. All Owner-only on
+// the server (requireRole("OWNER")); these calls are offered only to the
+// Owner in the UI, and the server's refusal message is always shown.
+// Only ORGANIZATION scope is offered: Role.scope / businessUnitId are
+// stored but NOT enforced (PF-03), so the UI must not promise unit-only
+// isolation it cannot deliver.
+export function createRole(input: { key: string; name: string }) {
+  return api.post<TenantRole>("/roles", { ...input, scope: "ORGANIZATION" });
+}
+
+export function renameRole(key: string, name: string) {
+  return api.patch<TenantRole>(`/roles/${encodeURIComponent(key)}`, { name });
+}
+
+export function deleteRole(key: string) {
+  return api.delete<void>(`/roles/${encodeURIComponent(key)}`);
 }

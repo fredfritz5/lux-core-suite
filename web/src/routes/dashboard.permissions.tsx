@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Loader2, ShieldCheck } from "lucide-react";
 import { OpsShell } from "@/components/ops/OpsShell";
 import { PermissionGrid } from "@/components/ops/PermissionGrid";
+import { RoleManager } from "@/components/management/RoleManager";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { useNavForRole } from "@/lib/role-nav";
 
@@ -39,6 +40,15 @@ function PermissionsPage() {
       </p>
 
       <div className="mt-8">
+        <RoleManager />
+      </div>
+
+      <h2 className="mt-10 font-sans text-lg font-semibold tracking-tight">Permissions by role</h2>
+      <p className="mt-1 text-sm text-subtle">
+        Open a role to grant or remove permissions. Ticked = granted directly; “Effective (implied)” = still held through an older,
+        broader permission.
+      </p>
+      <div className="mt-4">
         <PermissionGrid />
       </div>
     </OpsShell>

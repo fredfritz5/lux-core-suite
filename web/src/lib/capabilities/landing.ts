@@ -20,6 +20,10 @@ import { ROUTE_RULES, evaluateRouteAccess, type AccessContext } from "./route-re
 export const LANDING_PRIORITY: readonly string[] = [
   // Portfolio (Owner-level cross-property scope)
   "/dashboard/owner",
+  // P1-B — branch management overview across every active unit (reports +
+  // staff; not unit-gated). Before the Accommodation dashboard so a GM of
+  // any branch shape lands on the same management workspace.
+  "/dashboard/manage",
   // Property management overview (reports + Accommodation)
   "/dashboard",
   // Front office

@@ -23,6 +23,12 @@ export class LeaveRequestAlreadyDecidedError extends Error {
 // the staff relation (LeaveRequest has no businessUnitId of its own —
 // it belongs to whichever Business Unit the requesting Staff row is
 // assigned to via Staff.primaryBusinessUnitId).
+export class LeaveSelfDecisionError extends Error {
+  constructor() {
+    super("You can't approve or reject your own leave request. Another manager must decide it.");
+  }
+}
+
 export function listLeaveRequests(
   tenantId: string,
   filters: { propertyId?: string; staffId?: string; status?: LeaveStatus; businessUnitId?: string },
@@ -79,6 +85,11 @@ export async function decideLeaveRequest(
     const existing = await tx.leaveRequest.findUniqueOrThrow({ where: { id: leaveRequestId } });
     assertPropertyContextMatch(existing.propertyId, contextPropertyId);
     if (existing.status !== "PENDING") throw new LeaveRequestAlreadyDecidedError();
+    // P1 (DEF-13 / PF-20) — maker is not checker: nobody decides their own
+    // leave request, whatever their role (Owner included). Enforced here,
+    // server-side, because the management workspaces now surface leave
+    // approvals directly; a hidden button would not be a control.
+    if (existing.staffId === input.approvedByStaffId) throw new LeaveSelfDecisionError();
 
     return tx.leaveRequest.update({
       where: { id: leaveRequestId },

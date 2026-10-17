@@ -38,6 +38,7 @@ import { Route as DashboardPoolRecreationRouteImport } from './routes/dashboard.
 import { Route as DashboardPermissionsRouteImport } from './routes/dashboard.permissions'
 import { Route as DashboardPaymentsRouteImport } from './routes/dashboard.payments'
 import { Route as DashboardOwnerRouteImport } from './routes/dashboard.owner'
+import { Route as DashboardManageRouteImport } from './routes/dashboard.manage'
 import { Route as DashboardMaintenanceRouteImport } from './routes/dashboard.maintenance'
 import { Route as DashboardLostFoundRouteImport } from './routes/dashboard.lost-found'
 import { Route as DashboardLaundryServicesRouteImport } from './routes/dashboard.laundry-services'
@@ -59,6 +60,7 @@ import { Route as DashboardChannelsRouteImport } from './routes/dashboard.channe
 import { Route as DashboardBranchesRouteImport } from './routes/dashboard.branches'
 import { Route as DashboardBarRouteImport } from './routes/dashboard.bar'
 import { Route as DashboardAutomationRouteImport } from './routes/dashboard.automation'
+import { Route as DashboardAuditRouteImport } from './routes/dashboard.audit'
 import { Route as DashboardAnalyticsRouteImport } from './routes/dashboard.analytics'
 import { Route as DashboardAccountingRouteImport } from './routes/dashboard.accounting'
 import { Route as DashboardAccessUnavailableRouteImport } from './routes/dashboard.access-unavailable'
@@ -352,6 +354,11 @@ const DashboardOwnerRoute = DashboardOwnerRouteImport.update({
   path: '/owner',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardManageRoute = DashboardManageRouteImport.update({
+  id: '/manage',
+  path: '/manage',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardMaintenanceRoute = DashboardMaintenanceRouteImport.update({
   id: '/maintenance',
   path: '/maintenance',
@@ -457,6 +464,11 @@ const DashboardBarRoute = DashboardBarRouteImport.update({
 const DashboardAutomationRoute = DashboardAutomationRouteImport.update({
   id: '/automation',
   path: '/automation',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardAuditRoute = DashboardAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardAnalyticsRoute = DashboardAnalyticsRouteImport.update({
@@ -1304,6 +1316,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/access-unavailable': typeof DashboardAccessUnavailableRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
+  '/dashboard/audit': typeof DashboardAuditRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
   '/dashboard/bar': typeof DashboardBarRouteWithChildren
   '/dashboard/branches': typeof DashboardBranchesRoute
@@ -1325,6 +1338,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/laundry-services': typeof DashboardLaundryServicesRouteWithChildren
   '/dashboard/lost-found': typeof DashboardLostFoundRoute
   '/dashboard/maintenance': typeof DashboardMaintenanceRoute
+  '/dashboard/manage': typeof DashboardManageRoute
   '/dashboard/owner': typeof DashboardOwnerRouteWithChildren
   '/dashboard/payments': typeof DashboardPaymentsRoute
   '/dashboard/permissions': typeof DashboardPermissionsRoute
@@ -1499,6 +1513,7 @@ export interface FileRoutesByTo {
   '/dashboard/access-unavailable': typeof DashboardAccessUnavailableRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
+  '/dashboard/audit': typeof DashboardAuditRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
   '/dashboard/branches': typeof DashboardBranchesRoute
   '/dashboard/channels': typeof DashboardChannelsRoute
@@ -1515,6 +1530,7 @@ export interface FileRoutesByTo {
   '/dashboard/kitchen': typeof DashboardKitchenRoute
   '/dashboard/lost-found': typeof DashboardLostFoundRoute
   '/dashboard/maintenance': typeof DashboardMaintenanceRoute
+  '/dashboard/manage': typeof DashboardManageRoute
   '/dashboard/payments': typeof DashboardPaymentsRoute
   '/dashboard/permissions': typeof DashboardPermissionsRoute
   '/dashboard/properties': typeof DashboardPropertiesRoute
@@ -1689,6 +1705,7 @@ export interface FileRoutesById {
   '/dashboard/access-unavailable': typeof DashboardAccessUnavailableRoute
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
+  '/dashboard/audit': typeof DashboardAuditRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
   '/dashboard/bar': typeof DashboardBarRouteWithChildren
   '/dashboard/branches': typeof DashboardBranchesRoute
@@ -1710,6 +1727,7 @@ export interface FileRoutesById {
   '/dashboard/laundry-services': typeof DashboardLaundryServicesRouteWithChildren
   '/dashboard/lost-found': typeof DashboardLostFoundRoute
   '/dashboard/maintenance': typeof DashboardMaintenanceRoute
+  '/dashboard/manage': typeof DashboardManageRoute
   '/dashboard/owner': typeof DashboardOwnerRouteWithChildren
   '/dashboard/payments': typeof DashboardPaymentsRoute
   '/dashboard/permissions': typeof DashboardPermissionsRoute
@@ -1890,6 +1908,7 @@ export interface FileRouteTypes {
     | '/dashboard/access-unavailable'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
+    | '/dashboard/audit'
     | '/dashboard/automation'
     | '/dashboard/bar'
     | '/dashboard/branches'
@@ -1911,6 +1930,7 @@ export interface FileRouteTypes {
     | '/dashboard/laundry-services'
     | '/dashboard/lost-found'
     | '/dashboard/maintenance'
+    | '/dashboard/manage'
     | '/dashboard/owner'
     | '/dashboard/payments'
     | '/dashboard/permissions'
@@ -2085,6 +2105,7 @@ export interface FileRouteTypes {
     | '/dashboard/access-unavailable'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
+    | '/dashboard/audit'
     | '/dashboard/automation'
     | '/dashboard/branches'
     | '/dashboard/channels'
@@ -2101,6 +2122,7 @@ export interface FileRouteTypes {
     | '/dashboard/kitchen'
     | '/dashboard/lost-found'
     | '/dashboard/maintenance'
+    | '/dashboard/manage'
     | '/dashboard/payments'
     | '/dashboard/permissions'
     | '/dashboard/properties'
@@ -2274,6 +2296,7 @@ export interface FileRouteTypes {
     | '/dashboard/access-unavailable'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
+    | '/dashboard/audit'
     | '/dashboard/automation'
     | '/dashboard/bar'
     | '/dashboard/branches'
@@ -2295,6 +2318,7 @@ export interface FileRouteTypes {
     | '/dashboard/laundry-services'
     | '/dashboard/lost-found'
     | '/dashboard/maintenance'
+    | '/dashboard/manage'
     | '/dashboard/owner'
     | '/dashboard/payments'
     | '/dashboard/permissions'
@@ -2659,6 +2683,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardOwnerRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/manage': {
+      id: '/dashboard/manage'
+      path: '/manage'
+      fullPath: '/dashboard/manage'
+      preLoaderRoute: typeof DashboardManageRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/maintenance': {
       id: '/dashboard/maintenance'
       path: '/maintenance'
@@ -2804,6 +2835,13 @@ declare module '@tanstack/react-router' {
       path: '/automation'
       fullPath: '/dashboard/automation'
       preLoaderRoute: typeof DashboardAutomationRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/audit': {
+      id: '/dashboard/audit'
+      path: '/audit'
+      fullPath: '/dashboard/audit'
+      preLoaderRoute: typeof DashboardAuditRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/analytics': {
@@ -4241,6 +4279,7 @@ interface DashboardRouteChildren {
   DashboardAccessUnavailableRoute: typeof DashboardAccessUnavailableRoute
   DashboardAccountingRoute: typeof DashboardAccountingRoute
   DashboardAnalyticsRoute: typeof DashboardAnalyticsRoute
+  DashboardAuditRoute: typeof DashboardAuditRoute
   DashboardAutomationRoute: typeof DashboardAutomationRoute
   DashboardBarRoute: typeof DashboardBarRouteWithChildren
   DashboardBranchesRoute: typeof DashboardBranchesRoute
@@ -4262,6 +4301,7 @@ interface DashboardRouteChildren {
   DashboardLaundryServicesRoute: typeof DashboardLaundryServicesRouteWithChildren
   DashboardLostFoundRoute: typeof DashboardLostFoundRoute
   DashboardMaintenanceRoute: typeof DashboardMaintenanceRoute
+  DashboardManageRoute: typeof DashboardManageRoute
   DashboardOwnerRoute: typeof DashboardOwnerRouteWithChildren
   DashboardPaymentsRoute: typeof DashboardPaymentsRoute
   DashboardPermissionsRoute: typeof DashboardPermissionsRoute
@@ -4290,6 +4330,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardAccessUnavailableRoute: DashboardAccessUnavailableRoute,
   DashboardAccountingRoute: DashboardAccountingRoute,
   DashboardAnalyticsRoute: DashboardAnalyticsRoute,
+  DashboardAuditRoute: DashboardAuditRoute,
   DashboardAutomationRoute: DashboardAutomationRoute,
   DashboardBarRoute: DashboardBarRouteWithChildren,
   DashboardBranchesRoute: DashboardBranchesRoute,
@@ -4311,6 +4352,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardLaundryServicesRoute: DashboardLaundryServicesRouteWithChildren,
   DashboardLostFoundRoute: DashboardLostFoundRoute,
   DashboardMaintenanceRoute: DashboardMaintenanceRoute,
+  DashboardManageRoute: DashboardManageRoute,
   DashboardOwnerRoute: DashboardOwnerRouteWithChildren,
   DashboardPaymentsRoute: DashboardPaymentsRoute,
   DashboardPermissionsRoute: DashboardPermissionsRoute,

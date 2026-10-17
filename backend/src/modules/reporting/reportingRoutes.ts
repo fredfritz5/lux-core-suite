@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { getDashboardReport, getOtaChannelReport, getAccommodationSalesReport, getRestaurantSalesReport, getBarSalesReport, getCoffeeShopSalesReport, getSpaSalesReport, getConferenceEventsReport, getGymSalesReport, getTransportationSalesReport, getPoolRecreationSalesReport, getLaundryServicesSalesReport } from "./reportingService.js";
+import { getDashboardReport, getManagementSummary, getOtaChannelReport, getAccommodationSalesReport, getRestaurantSalesReport, getBarSalesReport, getCoffeeShopSalesReport, getSpaSalesReport, getConferenceEventsReport, getGymSalesReport, getTransportationSalesReport, getPoolRecreationSalesReport, getLaundryServicesSalesReport } from "./reportingService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
@@ -159,6 +159,23 @@ router.get(
   asyncHandler(async (req, res) => {
     const report = await getDashboardReport(req.auth!.tenantId, req.propertyContext?.propertyId);
     res.json(report);
+  }),
+);
+
+// P1 — the management workspaces' authoritative "collected" figure (see
+// getManagementSummary for the exact, labelled basis). Same chain and the
+// same `reports` key as /reports/dashboard, which already exposes all-unit
+// collections to report holders: no new authority. Property scope comes
+// only from attachPropertyContext (restricted users: own branch; another
+// branch → 403; Owner: one branch or the whole tenant).
+router.get(
+  "/reports/management-summary",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("reports"),
+  asyncHandler(async (req, res) => {
+    const summary = await getManagementSummary(req.auth!.tenantId, req.propertyContext?.propertyId);
+    res.json(summary);
   }),
 );
 

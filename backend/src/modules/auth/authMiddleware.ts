@@ -2,6 +2,7 @@ import jwt from "jsonwebtoken";
 import type { Request, Response, NextFunction } from "express";
 import { env } from "../../config/env.js";
 import { validateSession } from "./authService.js";
+import { resolveRequestId, runWithRequestContext } from "../../shared/audit/requestContext.js";
 
 export const SESSION_COOKIE_NAME = "hc_session";
 
@@ -15,6 +16,11 @@ export interface AuthContext {
   // (role changes take effect on next login, a pre-existing property of
   // this system, not new risk from this change).
   role: string;
+  // WP-8B — the verified Session row id (the JWT's `sid`), recorded on audit
+  // entries so an action can be tied to the exact login session. Optional so
+  // every existing construction of an AuthContext (tests, internal callers)
+  // stays valid.
+  sessionId?: string;
 }
 
 // WP-1 (session/token revocation) — the JWT's own payload shape. `sid`
@@ -94,8 +100,19 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
         res.status(401).json({ error: "Session no longer valid" });
         return;
       }
-      req.auth = { userId: payload.sub, tenantId: payload.tenantId, role: payload.role };
-      next();
+      req.auth = { userId: payload.sub, tenantId: payload.tenantId, role: payload.role, sessionId: payload.sid };
+      // WP-8B — the rest of this request (every later middleware and the
+      // handler, including their async continuations) runs inside a request
+      // context carrying this VERIFIED identity, so audit entries written
+      // deep inside services are attributed to it without trusting anything
+      // the client sent.
+      runWithRequestContext(
+        {
+          requestId: resolveRequestId(req),
+          staff: { userId: payload.sub, tenantId: payload.tenantId, role: payload.role, sessionId: payload.sid },
+        },
+        () => next(),
+      );
     })
     .catch(next);
 }

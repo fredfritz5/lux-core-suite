@@ -487,6 +487,7 @@ model Staff {
   kitchenOrderItemsVoided      KitchenOrderItem[]     @relation("KitchenOrderItemVoidedBy")
   paymentsDiscounted           Payment[]              @relation("PaymentDiscountedBy")
   paymentsRefunded             Payment[]              @relation("PaymentRefundedBy")
+  paymentsReceived             Payment[]              @relation("PaymentReceivedBy")
   reservationChargesAdded      ReservationCharge[]    @relation("ReservationChargeAddedBy")
   maintenanceTasksReported     MaintenanceTask[]      @relation("MaintenanceReporter")
   maintenanceTasksAssigned     MaintenanceTask[]      @relation("MaintenanceAssignee")
@@ -1585,15 +1586,31 @@ model Payment {
   refundReason        String?
   refundedByStaffId   String?
   refundedAt          DateTime?
+  // WP-8B — the staff member who physically received the money, set ONLY
+  // when a signed-in staff member records a CASH collection (reservation
+  // cash at the front desk, or any Business Unit's cash sale). Null for
+  // gateway payments (card / M-Pesa — the person who started a checkout is
+  // not a receiver; that initiation is recorded in audit_logs instead), for
+  // guest self-service and public payments, and for every payment created
+  // before WP-8B (no historical backfill: an unknown receiver stays unknown
+  // rather than being guessed). Database-enforced: the staff row must belong
+  // to the payment's tenant, and once set the value can never be changed or
+  // cleared (payments_receiver_guard trigger), so a later provider callback
+  // or status change cannot replace the original receiver. ON DELETE
+  // RESTRICT: a staff record that received money cannot be deleted out from
+  // under its attribution.
+  receivedByStaffId   String?
   createdAt           DateTime      @default(now())
 
   property          Property     @relation(fields: [propertyId], references: [id])
   reservation       Reservation? @relation(fields: [reservationId], references: [id])
   discountedByStaff Staff?       @relation("PaymentDiscountedBy", fields: [discountedByStaffId], references: [id])
   refundedByStaff   Staff?       @relation("PaymentRefundedBy", fields: [refundedByStaffId], references: [id])
+  receivedByStaff   Staff?       @relation("PaymentReceivedBy", fields: [receivedByStaffId], references: [id], onDelete: Restrict)
 
   @@index([tenantId, propertyId])
   @@index([tenantId, businessUnitId])
+  @@index([tenantId, receivedByStaffId])
   @@map("payments")
 }
 
@@ -3438,6 +3455,73 @@ model StaffActivityLog {
 
   @@index([tenantId, propertyId, createdAt])
   @@map("staff_activity_logs")
+}
+
+// WP-8B (accountability) — who did what to which record, in which tenant
+// and property, when, and with what outcome. See shared/audit/auditLog.ts
+// for the writer and the transaction/failure policy, and migration
+// 20261016120000_wp8b_audit_log_and_payment_receiver for the database
+// guarantees:
+//   * FORCE ROW LEVEL SECURITY: SELECT and INSERT are confined to the tenant
+//     set by withTenant; there is no UPDATE or DELETE policy.
+//   * app_user holds SELECT and INSERT only. A trigger rejects UPDATE,
+//     DELETE and TRUNCATE, and stamps createdAt at insert (no backdating).
+//   * CHECK audit_logs_actor_shape_check: only STAFF_USER rows carry a
+//     user/staff identity, only GUEST rows carry a guest id, and SYSTEM /
+//     PUBLIC / PAYMENT_PROVIDER rows carry no person identity — an automated
+//     action can never be recorded as a fabricated staff member.
+// Deliberately NO foreign keys: an audit record must outlive the rows it
+// describes (a foreign key would either block deleting them or require
+// rewriting history, which the append-only trigger forbids). Identifiers are
+// recorded as plain values, the same soft-reference tradeoff Payment's
+// referenceType/referenceId already makes.
+enum AuditActorType {
+  STAFF_USER
+  GUEST
+  PUBLIC
+  SYSTEM
+  PAYMENT_PROVIDER
+}
+
+enum AuditOutcome {
+  SUCCESS
+  DENIED
+  FAILED
+}
+
+model AuditLog {
+  id             String         @id @default(cuid())
+  tenantId       String
+  // Where the affected record lives; null for tenant-level events (role and
+  // permission administration), which only the Owner can read.
+  propertyId     String?
+  businessUnitId String?
+  actorType      AuditActorType
+  actorUserId    String?
+  actorStaffId   String?
+  actorGuestId   String?
+  // The actor's role key at the time of the action (roles can change later).
+  actorRole      String?
+  // Non-identity description of a non-human actor, e.g. "razzo_pay".
+  actorLabel     String?
+  action         String
+  resourceType   String
+  resourceId     String?
+  outcome        AuditOutcome   @default(SUCCESS)
+  // Redacted field-level summary: [{ field, from?, to?, redacted? }].
+  changes        Json?
+  metadata       Json?
+  reason         String?
+  requestId      String?
+  sessionId      String?
+  createdAt      DateTime       @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, propertyId, createdAt])
+  @@index([tenantId, resourceType, resourceId])
+  @@index([tenantId, action, createdAt])
+  @@index([tenantId, actorUserId, createdAt])
+  @@map("audit_logs")
 }
 
 enum MediaCategory {

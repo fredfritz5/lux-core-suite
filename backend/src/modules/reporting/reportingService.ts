@@ -971,3 +971,164 @@ export async function getAccommodationSalesReport(
     };
   });
 }
+
+// ---------------------------------------------------------------------
+// P1 — Management summary (Owner portfolio, GM and Branch Manager
+// workspaces).
+//
+// THE AUTHORITATIVE MANAGEMENT REVENUE FIGURE for P1 workspaces, chosen
+// deliberately and labelled as such in every UI that shows it:
+//
+//   "Collected" = SUM(Payment.amount) WHERE status = COMPLETED, grouped by
+//   Payment.propertyId and Payment.businessUnitId (both NOT NULL since the
+//   D3 payment generalization), windowed by Payment.createdAt in UTC.
+//
+// Why this one: it is the only basis that (a) covers every Business Unit
+// through one table, (b) is already what Master POS totals and the unit
+// "totals by business unit" endpoint use, and (c) cannot double count.
+// What it is NOT (and the UI says so):
+//   - not accrual revenue (a room night is counted when paid, not when
+//     stayed; unpaid folio balances are absent);
+//   - not net of later refunds by date (a refunded payment leaves
+//     COMPLETED status and disappears from every window; refunds are shown
+//     separately);
+//   - "today" is the UTC calendar day of the payment record (no business
+//     date exists yet — GAP-RP01), and a gateway payment is dated when it
+//     was initiated, not when it settled.
+// Known unreconciled figures elsewhere in the product (not fixed here,
+// still registered as DEF-04 / GAP-F10): the Accommodation dashboard's
+// ADR/RevPAR divide ALL units' collections by rooms, and the Accommodation
+// sales report uses a different (stay-based) basis.
+//
+// Scope comes only from the validated property context: a restricted user
+// is forced to their own branch by attachPropertyContext; undefined (all
+// branches) is reachable only by a bypass role (Owner).
+export interface MoneyWindow {
+  total: number;
+  count: number;
+}
+
+export interface ManagementSummaryUnitRow {
+  businessUnitId: string;
+  today: MoneyWindow;
+  last7Days: MoneyWindow;
+  last30Days: MoneyWindow;
+}
+
+export interface ManagementSummaryPropertyRow {
+  propertyId: string;
+  today: MoneyWindow;
+  last7Days: MoneyWindow;
+  last30Days: MoneyWindow;
+  pendingPayments: number;
+  refundedLast30Days: MoneyWindow;
+  byBusinessUnit: ManagementSummaryUnitRow[];
+}
+
+const EMPTY_WINDOW = (): MoneyWindow => ({ total: 0, count: 0 });
+
+export async function getManagementSummary(tenantId: string, propertyId?: string) {
+  const now = new Date();
+  const startOfToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const sevenDaysAgo = new Date(startOfToday.getTime() - 6 * 24 * 60 * 60 * 1000);
+  const thirtyDaysAgo = new Date(startOfToday.getTime() - 29 * 24 * 60 * 60 * 1000);
+  const scope = propertyId ? { propertyId } : {};
+
+  return withTenant(tenantId, async (tx) => {
+    const group = (from: Date) =>
+      tx.payment.groupBy({
+        by: ["propertyId", "businessUnitId"],
+        where: { ...scope, status: "COMPLETED", createdAt: { gte: from, lte: now } },
+        _sum: { amount: true },
+        _count: { _all: true },
+      });
+    const [today, last7, last30, pending, refunded] = await Promise.all([
+      group(startOfToday),
+      group(sevenDaysAgo),
+      group(thirtyDaysAgo),
+      tx.payment.groupBy({ by: ["propertyId"], where: { ...scope, status: "PENDING" }, _count: { _all: true } }),
+      tx.payment.groupBy({
+        by: ["propertyId"],
+        where: { ...scope, status: "REFUNDED", createdAt: { gte: thirtyDaysAgo, lte: now } },
+        _sum: { amount: true },
+        _count: { _all: true },
+      }),
+    ]);
+
+    const properties = new Map<string, ManagementSummaryPropertyRow>();
+    const propertyRow = (id: string) => {
+      let row = properties.get(id);
+      if (!row) {
+        row = {
+          propertyId: id,
+          today: EMPTY_WINDOW(),
+          last7Days: EMPTY_WINDOW(),
+          last30Days: EMPTY_WINDOW(),
+          pendingPayments: 0,
+          refundedLast30Days: EMPTY_WINDOW(),
+          byBusinessUnit: [],
+        };
+        properties.set(id, row);
+      }
+      return row;
+    };
+    const unitRow = (row: ManagementSummaryPropertyRow, unitId: string) => {
+      let unit = row.byBusinessUnit.find((u) => u.businessUnitId === unitId);
+      if (!unit) {
+        unit = { businessUnitId: unitId, today: EMPTY_WINDOW(), last7Days: EMPTY_WINDOW(), last30Days: EMPTY_WINDOW() };
+        row.byBusinessUnit.push(unit);
+      }
+      return unit;
+    };
+    const apply = (rows: typeof today, key: "today" | "last7Days" | "last30Days") => {
+      for (const g of rows) {
+        const amount = Number(g._sum.amount ?? 0);
+        const count = g._count._all;
+        const row = propertyRow(g.propertyId);
+        row[key].total += amount;
+        row[key].count += count;
+        const unit = unitRow(row, g.businessUnitId);
+        unit[key].total += amount;
+        unit[key].count += count;
+      }
+    };
+    apply(today, "today");
+    apply(last7, "last7Days");
+    apply(last30, "last30Days");
+    for (const g of pending) propertyRow(g.propertyId).pendingPayments = g._count._all;
+    for (const g of refunded) {
+      const row = propertyRow(g.propertyId);
+      row.refundedLast30Days = { total: Number(g._sum.amount ?? 0), count: g._count._all };
+    }
+
+    const rows = [...properties.values()];
+    for (const row of rows) row.byBusinessUnit.sort((a, b) => b.last30Days.total - a.last30Days.total);
+    const sum = (key: "today" | "last7Days" | "last30Days" | "refundedLast30Days"): MoneyWindow =>
+      rows.reduce((acc, r) => ({ total: acc.total + r[key].total, count: acc.count + r[key].count }), EMPTY_WINDOW());
+
+    return {
+      basis: {
+        metric: "completed_payments" as const,
+        label: "Collected (completed payments)",
+        description:
+          "Sum of completed payments recorded at the branch, all Business Units, by payment record date (UTC). Cash basis: not accrual revenue; refunded payments are excluded and listed separately; card/M-Pesa payments are dated when started, not when settled.",
+        timezone: "UTC",
+      },
+      generatedAt: now.toISOString(),
+      scope: { propertyId: propertyId ?? null },
+      windows: {
+        today: { from: startOfToday.toISOString(), to: now.toISOString() },
+        last7Days: { from: sevenDaysAgo.toISOString(), to: now.toISOString() },
+        last30Days: { from: thirtyDaysAgo.toISOString(), to: now.toISOString() },
+      },
+      totals: {
+        today: sum("today"),
+        last7Days: sum("last7Days"),
+        last30Days: sum("last30Days"),
+        refundedLast30Days: sum("refundedLast30Days"),
+        pendingPayments: rows.reduce((acc, r) => acc + r.pendingPayments, 0),
+      },
+      byProperty: rows,
+    };
+  });
+}

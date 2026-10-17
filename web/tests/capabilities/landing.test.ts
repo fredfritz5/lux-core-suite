@@ -17,13 +17,17 @@ describe("capability-based landing (replaces ROLE_HOME)", () => {
     expect(resolveLanding(owner(), context([], { propertySelected: false, canSelectBranch: true }))).toBe("/dashboard/owner");
   });
 
-  test("Owner enters operations after explicitly selecting a branch", () => {
-    expect(resolveLanding(owner(), context(["accommodation"], { propertySelected: true, canSelectBranch: false }))).toBe("/dashboard");
-    expect(resolveLanding(owner(), context(["restaurant"], { propertySelected: true, canSelectBranch: false }))).toBe("/dashboard/restaurant");
+  // P1-B — entering a branch opens its cross-unit management overview,
+  // whatever units the branch runs (previously /dashboard for
+  // Accommodation, /dashboard/restaurant for Restaurant-only).
+  test("Owner enters the branch management overview after explicitly selecting a branch", () => {
+    expect(resolveLanding(owner(), context(["accommodation"], { propertySelected: true, canSelectBranch: false }))).toBe("/dashboard/manage");
+    expect(resolveLanding(owner(), context(["restaurant"], { propertySelected: true, canSelectBranch: false }))).toBe("/dashboard/manage");
+    expect(resolveLanding(owner(), context([], { propertySelected: true, canSelectBranch: false }))).toBe("/dashboard/manage");
   });
 
   test("built-in roles in a full hotel land on their department workspace", () => {
-    expect(resolveLanding(systemRole("GM"), hotel)).toBe("/dashboard");
+    expect(resolveLanding(systemRole("GM"), hotel)).toBe("/dashboard/manage"); // P1-B
     expect(resolveLanding(systemRole("FRONT_DESK"), hotel)).toBe("/dashboard/frontdesk");
     expect(resolveLanding(systemRole("HOUSEKEEPING"), hotel)).toBe("/dashboard/housekeeping");
     expect(resolveLanding(systemRole("KITCHEN"), hotel)).toBe("/dashboard/kitchen");
@@ -39,8 +43,8 @@ describe("capability-based landing (replaces ROLE_HOME)", () => {
     }
   });
 
-  test("Restaurant-only tenant: GM lands in Restaurant operations, Accountant in Finance, Kitchen on the POS", () => {
-    expect(resolveLanding(systemRole("GM"), restaurantOnly)).toBe("/dashboard/restaurant");
+  test("Restaurant-only tenant: GM lands on the (unit-neutral) management overview, Accountant in Finance, Kitchen on the POS", () => {
+    expect(resolveLanding(systemRole("GM"), restaurantOnly)).toBe("/dashboard/manage");
     expect(resolveLanding(systemRole("ACCOUNTING"), restaurantOnly)).toBe("/dashboard/finance");
     expect(resolveLanding(systemRole("KITCHEN"), restaurantOnly)).toBe("/dashboard/kitchen");
   });
@@ -64,6 +68,13 @@ describe("capability-based landing (replaces ROLE_HOME)", () => {
   test("a role whose unit is not installed at this branch is not sent into that unit", () => {
     const therapist = snapshotFor("SPA_THERAPIST", ["spa.appointments.view"]);
     expect(resolveLanding(therapist, accommodationOnly)).toBe(RESTRICTED_LANDING);
+  });
+
+  test("P1-B — the management overview needs reports AND staff; Accountant (reports only) is unaffected", () => {
+    expect(resolveLanding(snapshotFor("BRANCH_MANAGER", ["reports", "staff"]), restaurantOnly)).toBe("/dashboard/manage");
+    expect(resolveLanding(snapshotFor("REPORTER", ["reports"]), restaurantOnly)).not.toBe("/dashboard/manage");
+    expect(evaluateRouteAccess("/dashboard/manage", systemRole("FRONT_DESK"), hotel).state).toBe("denied");
+    expect(findRouteRule("/dashboard/manage")?.businessUnits).toBeUndefined();
   });
 
   test("no usable permissions -> the restricted-access screen (never a denying page, never a loop)", () => {

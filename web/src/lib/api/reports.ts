@@ -218,3 +218,51 @@ export function getLaundryServicesSalesReport(input: { from: string; to: string 
   const params = new URLSearchParams({ from: input.from, to: input.to });
   return api.get<LaundryServicesSalesReport>(`/reports/laundry-services/sales?${params.toString()}`);
 }
+
+// P1 — the management workspaces' single, labelled "collected" figure
+// (GET /reports/management-summary, `reports`). Completed payments only,
+// all Business Units, by payment record date (UTC). It is NOT accrual
+// revenue and is deliberately not mixed with the Accommodation dashboard's
+// ADR/RevPAR (DEF-04) or the stay-based Accommodation sales report — the
+// UI labels the basis wherever it is shown. Scope is decided by the server
+// (a branch-restricted user always gets their own branch only).
+export interface MoneyWindow {
+  total: number;
+  count: number;
+}
+
+export interface ManagementSummaryUnitRow {
+  businessUnitId: string;
+  today: MoneyWindow;
+  last7Days: MoneyWindow;
+  last30Days: MoneyWindow;
+}
+
+export interface ManagementSummaryPropertyRow {
+  propertyId: string;
+  today: MoneyWindow;
+  last7Days: MoneyWindow;
+  last30Days: MoneyWindow;
+  pendingPayments: number;
+  refundedLast30Days: MoneyWindow;
+  byBusinessUnit: ManagementSummaryUnitRow[];
+}
+
+export interface ManagementSummary {
+  basis: { metric: "completed_payments"; label: string; description: string; timezone: string };
+  generatedAt: string;
+  scope: { propertyId: string | null };
+  windows: Record<"today" | "last7Days" | "last30Days", { from: string; to: string }>;
+  totals: {
+    today: MoneyWindow;
+    last7Days: MoneyWindow;
+    last30Days: MoneyWindow;
+    refundedLast30Days: MoneyWindow;
+    pendingPayments: number;
+  };
+  byProperty: ManagementSummaryPropertyRow[];
+}
+
+export function getManagementSummary(propertyId?: string) {
+  return api.get<ManagementSummary>(propertyId ? `/reports/management-summary?propertyId=${encodeURIComponent(propertyId)}` : "/reports/management-summary");
+}

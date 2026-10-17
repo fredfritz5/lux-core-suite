@@ -206,6 +206,8 @@ router.post(
         reservationId: req.params.id,
         phoneNumber: parsed.data.phoneNumber,
         amount: parsed.data.amount,
+        // WP-8B — unauthenticated booking site: audited as PUBLIC, no person.
+        initiatedBy: { type: "PUBLIC", label: "public_booking_site" },
       });
 
       res.status(202).json(payment);
@@ -244,6 +246,7 @@ router.post(
         reservationId: req.params.id,
         amount: parsed.data.amount,
         method: "CARD",
+        initiatedBy: { type: "PUBLIC", label: "public_booking_site" },
       });
 
       res.status(202).json(payment);
