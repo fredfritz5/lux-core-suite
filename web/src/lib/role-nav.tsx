@@ -168,6 +168,10 @@ export const NAV: NavEntry[] = [
   // reached per-property under Operations below).
   { label: "Portfolio Inventory", to: "/dashboard/owner/inventory", icon: <Boxes className="h-4 w-4" />, section: "Portfolio" },
 
+  // P1-B — the branch management overview (every active unit). Shown only
+  // when the registry allows /dashboard/manage (reports + staff).
+  { label: "Management Overview", to: "/dashboard/manage", icon: <Gauge className="h-4 w-4" />, section: "Overview" },
+
   // Operations — the day-to-day, per-property work. Housekeeping,
   // Concierge, and Guests moved to Accommodation's own contributed nav
   // (accommodation.ts) — all three only mean something for an
