@@ -130,7 +130,8 @@ export async function handleSubscriptionGatewayUpdate(gatewayPaymentId: string, 
         await tx.subscriptionEvent.create({ data: { tenantId, subscriptionId: subscription.id, type: "invoice_paid", toStatus: "ACTIVE", note: `Invoice ${attempt.invoiceId} paid through Razzo Pay` } });
       }
     } else if (["FAILED", "CANCELLED"].includes(payment.status)) {
-      await tx.subscriptionPaymentAttempt.update({ where: { id: attempt.id }, data: { status: payment.status, failureReason: `Razzo Pay status: ${payment.status}`, completedAt: new Date() } });
+      const terminalStatus = payment.status === "CANCELLED" ? "CANCELLED" : "FAILED";
+      await tx.subscriptionPaymentAttempt.update({ where: { id: attempt.id }, data: { status: terminalStatus, failureReason: `Razzo Pay status: ${payment.status}`, completedAt: new Date() } });
       await tx.subscriptionInvoice.update({ where: { id: attempt.invoiceId }, data: { status: "OPEN" } });
     }
     await tx.subscriptionWebhookEvent.update({ where: { provider_providerEventId: { provider: "RAZZO_PAY", providerEventId: eventId } }, data: { outcome: payment.status, processedAt: new Date() } });
