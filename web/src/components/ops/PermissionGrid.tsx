@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Info, Loader2 } from "lucide-react";
@@ -66,13 +66,31 @@ interface PendingRevoke {
   plan: TogglePlan;
 }
 
-export function PermissionGrid({ resourceFilter, emptyMessage }: { resourceFilter?: (key: string) => boolean; emptyMessage?: string }) {
+// `focusRole` (optional): open that role's permissions and scroll to it —
+// used by the Staff & Permissions workspace's "Edit this role's
+// permissions" link from a staff member's profile.
+export function PermissionGrid({
+  resourceFilter,
+  emptyMessage,
+  focusRole,
+}: {
+  resourceFilter?: (key: string) => boolean;
+  emptyMessage?: string;
+  focusRole?: string;
+}) {
   const queryClient = useQueryClient();
   const snapshot = useCapabilities();
-  const [openRole, setOpenRole] = useState<string | null>(null);
+  const [openRole, setOpenRole] = useState<string | null>(focusRole ?? null);
   const [pending, setPending] = useState<PendingRevoke | null>(null);
 
   const catalog = useQuery({ queryKey: ["role-catalog"], queryFn: getRoleCatalog });
+  const catalogReady = Boolean(catalog.data);
+  useEffect(() => {
+    if (!focusRole || !catalogReady) return;
+    setOpenRole(focusRole);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(`perm-role-${focusRole}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }, [focusRole, catalogReady]);
   const implications = snapshot.legacyImplications;
   const allKeys = snapshot.catalog.length > 0 ? [...snapshot.catalog] : [];
   const keys = resourceFilter ? allKeys.filter(resourceFilter) : allKeys;
@@ -161,8 +179,8 @@ export function PermissionGrid({ resourceFilter, emptyMessage }: { resourceFilte
           const impliedCount = scoped.filter((k) => !role.explicit.includes(k) && role.effective.includes(k)).length;
           const isOpen = openRole === role.key;
           return (
+            <div key={role.key} id={`perm-role-${role.key}`} className="scroll-mt-24">
             <Panel
-              key={role.key}
               title={`${role.name}${role.isSystem ? "" : " (custom)"} · ${explicitCount} granted${impliedCount ? ` · ${impliedCount} implied` : ""}`}
             >
               <div className="p-4">
@@ -210,6 +228,7 @@ export function PermissionGrid({ resourceFilter, emptyMessage }: { resourceFilte
                   ))}
               </div>
             </Panel>
+            </div>
           );
         })}
       </div>

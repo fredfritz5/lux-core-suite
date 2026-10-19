@@ -60,7 +60,7 @@ function BranchAccessUnavailable() {
             <>
               <h1 className="mt-5 font-sans text-2xl font-semibold tracking-tight">No workspace is available to you yet</h1>
               <p className="mt-3 text-sm leading-6 text-subtle">
-                Your account is active, but your role ({snapshot.roleName ?? "unassigned"}) has not been granted access to any workspace at this branch, or the business units it covers are not installed here. Ask the Owner to review your role in Staff Permissions.
+                Your account is active, but your role ({snapshot.roleName ?? "unassigned"}) has not been granted access to any workspace at this branch, or the business units it covers are not installed here. Ask the Owner to review your role in Staff & Permissions.
               </p>
               {hasWorkspace && (
                 <Button asChild className="mt-6 w-full">

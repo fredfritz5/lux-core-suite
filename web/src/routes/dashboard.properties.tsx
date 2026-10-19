@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Lock, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { DoorOpen, Loader2, Lock, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,6 +30,7 @@ import { getMySubscription } from "@/lib/api/subscriptions";
 import { bucketBusinessUnits } from "@/lib/business-unit-buckets";
 import type { Property } from "@/lib/api/types";
 import { useNavForRole } from "@/lib/role-nav";
+import { landingForBranch } from "@/lib/post-auth-routing";
 
 export const Route = createFileRoute("/dashboard/properties")({
   head: () => ({ meta: [{ title: "Branches | Admin" }, { name: "robots", content: "noindex" }] }),
@@ -295,9 +296,17 @@ function PropertyCard({
   const propertyId = property.id;
   const propertyName = property.name;
   const queryClient = useQueryClient();
-  const { setSelectedPropertyId } = usePropertyContext();
+  const { setSelectedPropertyId, selectedPropertyId } = usePropertyContext();
+  const navigate = useNavigate();
   // WP-8A2 — branch deletion is requireRole("OWNER") server-side.
   const canAdministerBranches = useHasDerived("platform.ownerAdministration");
+  // Only a user with cross-branch scope (Owner) can switch into another
+  // branch; everyone else is confined to their own by the server.
+  const canEnterBranch = useHasDerived("platform.portfolio") && selectedPropertyId !== propertyId;
+  const enterBranch = async () => {
+    setSelectedPropertyId(propertyId);
+    navigate({ to: await landingForBranch(propertyId) });
+  };
 
   // This branch's OWN installs — replaces the old tenant-wide
   // accommodationActive that was (incorrectly) shared across every card;
@@ -319,7 +328,12 @@ function PropertyCard({
     <Panel
       title={propertyName}
       action={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {canEnterBranch && (
+            <button type="button" onClick={() => void enterBranch()} className="btn-primary px-2.5 py-1 text-[11px]" aria-label={`Enter ${propertyName} operations`}>
+              <DoorOpen className="h-3.5 w-3.5" aria-hidden="true" /> Enter branch
+            </button>
+          )}
           <button
             onClick={() => toggleStatus.mutate()}
             disabled={toggleStatus.isPending}

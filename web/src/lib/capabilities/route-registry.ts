@@ -96,7 +96,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: "/dashboard/owner/inventory", label: "Portfolio Inventory", requirement: { derived: "platform.portfolio" } },
   { path: "/dashboard/owner/properties", label: "Portfolio Branches", requirement: { derived: "platform.portfolio" } },
   { path: "/dashboard/owner/revenue", label: "Revenue", requirement: { derived: "platform.portfolio" } },
-  { path: "/dashboard/owner/staff", label: "Owner Staff", requirement: { derived: "platform.portfolio" } },
+  { path: "/dashboard/owner/staff", label: "Staff & Permissions", requirement: { derived: "platform.portfolio" } },
 
   // ---------------- Branch management (P1) — NOT Business-Unit-gated ----------------
   // P1-B — the cross-unit management overview for one branch. Its primary
@@ -111,7 +111,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: "/dashboard/property", label: "Property Overview", requirement: any("staff", "reports", "properties") },
 
   // ---------------- Owner administration (backend requireRole("OWNER")) ----------------
-  { path: "/dashboard/permissions", label: "Staff Permissions", requirement: { derived: "platform.ownerAdministration" } },
+  { path: "/dashboard/permissions", label: "Staff & Permissions (roles)", requirement: { derived: "platform.ownerAdministration" } },
 
   // ---------------- Accommodation (backend gateRouter("accommodation")) ----------------
   // GET /reports/dashboard (reports) + rooms/reservations behind the Accommodation gate.

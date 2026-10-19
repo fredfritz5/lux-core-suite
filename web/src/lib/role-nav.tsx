@@ -158,10 +158,12 @@ function sectionRank(section: string): number {
 export const NAV: NavEntry[] = [
   // Portfolio — cross-property rollups, Owner only.
   { label: "Portfolio", to: "/dashboard/owner", icon: <Gauge className="h-4 w-4" />, section: "Portfolio" },
-  { label: "Portfolio Branches", to: "/dashboard/owner/properties", icon: <Building2 className="h-4 w-4" />, section: "Portfolio" },
+  // Labelled for what it is used for: switching into one branch's day-to-day operations.
+  { label: "Enter a Branch", to: "/dashboard/owner/properties", icon: <Building2 className="h-4 w-4" />, section: "Portfolio" },
   { label: "Revenue", to: "/dashboard/owner/revenue", icon: <BarChart3 className="h-4 w-4" />, section: "Portfolio" },
   // P1-A (DEF-12) — "Forecast" is removed from navigation: the page is a static "Not built yet" placeholder with no data. The route stays registered (direct URL shows the placeholder honestly) until a real forecast exists (Phase 9).
-  { label: "Owner Staff", to: "/dashboard/owner/staff", icon: <Users className="h-4 w-4" />, section: "Portfolio" },
+  // The single Staff & Permissions workspace (staff, logins, roles, permission grid).
+  { label: "Staff & Permissions", to: "/dashboard/owner/staff", icon: <Users className="h-4 w-4" />, section: "Portfolio" },
   // Phase 8 (2026-08-31) — mirrors Revenue/Staff's own pattern: a
   // read-only, cross-branch rollup an Owner reaches from Portfolio, not
   // a per-branch operational page (that's dashboard.inventory.tsx,
@@ -228,7 +230,8 @@ export const NAV: NavEntry[] = [
   { label: "Subscription & Business Units", to: "/dashboard/subscription", icon: <Boxes className="h-4 w-4" />, section: "Management" },
   { label: "Automation", to: "/dashboard/automation", icon: <Zap className="h-4 w-4" />, section: "Management", resource: "automation" },
   { label: "Settings", to: "/dashboard/settings", icon: <Settings className="h-4 w-4" />, section: "Management", resource: "settings" },
-  { label: "Staff Permissions", to: "/dashboard/permissions", icon: <ShieldAlert className="h-4 w-4" />, section: "Management" },
+  // Forwards to the Roles tab of Staff & Permissions (organization-wide).
+  { label: "Staff & Permissions", to: "/dashboard/permissions", icon: <ShieldAlert className="h-4 w-4" />, section: "Management" },
   // WP-8B — read-only audit log; shown only to holders of `audit.view`.
   { label: "Audit Log", to: "/dashboard/audit", icon: <ScrollText className="h-4 w-4" />, section: "Management", resource: "audit.view" },
   // Import-I — Excel template download + upload validation/preview (no
@@ -335,12 +338,12 @@ export function useNavForRole(): RenderedNavItem[] {
       "/dashboard/owner/staff",
       "/dashboard/owner/inventory",
       "/dashboard/subscription",
-      "/dashboard/permissions",
+      // "/dashboard/permissions" is not listed: in the portfolio it is the
+      // Roles tab of Staff & Permissions, already in the Portfolio section.
       "/dashboard/settings",
     ]);
     const portfolioLabels: Record<string, string> = {
       "/dashboard/subscription": "Subscription & Billing",
-      "/dashboard/permissions": "Staff Permissions",
       "/dashboard/settings": "Organization Settings",
     };
     return items

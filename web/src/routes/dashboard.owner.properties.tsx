@@ -11,7 +11,7 @@ import { currency } from "@/lib/format";
 import { landingForBranch } from "@/lib/post-auth-routing";
 
 export const Route = createFileRoute("/dashboard/owner/properties")({
-  head: () => ({ meta: [{ title: "Branches | Owner" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Enter a Branch | Owner" }, { name: "robots", content: "noindex" }] }),
   component: OwnerPropertiesPage,
 });
 
@@ -57,7 +57,7 @@ function OwnerPropertiesPage() {
     <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3">
         <Building2 className="h-5 w-5 text-primary" />
-        <h1 className="font-sans text-2xl font-semibold tracking-tight">Branches</h1>
+        <h1 className="font-sans text-2xl font-semibold tracking-tight">Enter a Branch</h1>
       </div>
       <p className="mt-2 text-sm text-subtle">
         Choose a branch to enter its isolated workspace. Once inside, every operational page is scoped to that

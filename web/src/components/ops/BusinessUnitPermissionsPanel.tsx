@@ -27,9 +27,9 @@ export function BusinessUnitPermissionsPanel({ businessUnitId, businessUnitLabel
         What each staff role can see and do in {businessUnitLabel}. For staff accounts, finance, inventory, suppliers, and
         reports (shared across every unit), see the full{" "}
         <a href="/dashboard/permissions" className="underline underline-offset-2">
-          Staff Permissions
+          Staff &amp; Permissions
         </a>{" "}
-        page.
+        workspace (Roles &amp; permissions tab).
       </p>
       <div className="mt-4">
         <PermissionGrid resourceFilter={(key) => buResources.has(key)} />

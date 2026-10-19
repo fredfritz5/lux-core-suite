@@ -243,7 +243,7 @@ function NewStaffDialog({ onCreated }: { onCreated: () => void }) {
         </DialogHeader>
         <p className="text-sm text-subtle -mt-2">
           Most staff never need a login. Manage profiles and grant system access from{" "}
-          <span className="font-medium">Portfolio → Owner Staff</span>.
+          <span className="font-medium">Portfolio → Staff &amp; Permissions</span>.
         </p>
         <div className="grid gap-4">
           <div>

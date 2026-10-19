@@ -43,7 +43,7 @@ function describe(access: Extract<RouteAccess, { state: "denied" }> | { state: "
         title: `You don't have access to ${access.rule.label}`,
         body: derived
           ? DERIVED_EXPLANATIONS[derived]
-          : "Your role hasn't been granted the permission this page needs. If you need it for your work, ask the Owner to grant it in Staff Permissions.",
+          : "Your role hasn't been granted the permission this page needs. If you need it for your work, ask the Owner to grant it in Staff & Permissions.",
         detail: derived ? undefined : `Needs: ${access.missing.map(resourceLabel).join(" or ")}`,
       };
     }
