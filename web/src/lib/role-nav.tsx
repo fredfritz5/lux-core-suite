@@ -217,6 +217,10 @@ export const NAV: NavEntry[] = [
   // P1-C — property-oriented overview of the current branch.
   { label: "Property Overview", to: "/dashboard/property", icon: <MapPin className="h-4 w-4" />, section: "Branch" },
   { label: "Branches", to: "/dashboard/properties", icon: <Building2 className="h-4 w-4" />, section: "Branch", resource: "properties" },
+  // P2 UI-1 (D-04) — setup is branch configuration, so it sits with the
+  // branch entries. Visible only when the registry allows the route
+  // (`properties` + Accommodation active at the selected branch).
+  { label: "Accommodation Setup", to: "/dashboard/accommodation/setup", icon: <ClipboardList className="h-4 w-4" />, section: "Branch" },
 
   // Finance
   { label: "Finance", to: "/dashboard/finance", icon: <Landmark className="h-4 w-4" />, section: "Finance", resource: "finance" },

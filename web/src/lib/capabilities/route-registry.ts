@@ -137,6 +137,10 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: "/dashboard/accommodation/inventory", label: "Accommodation · Inventory", requirement: any("inventory_report"), businessUnits: ["accommodation"] },
   { path: "/dashboard/accommodation/reports", label: "Accommodation · Reports", requirement: any("reports"), businessUnits: ["accommodation"] },
   { path: "/dashboard/accommodation/staff", label: "Accommodation · Staff", requirement: any("staff"), businessUnits: ["accommodation"] },
+  // P2 UI-1 — Accommodation Setup checklist. Primary API GET
+  // /accommodation/setup-status -> `properties` (F6). Row actions check
+  // their own keys (models.configure, inventory.manage) via ACTIONS.
+  { path: "/dashboard/accommodation/setup", label: "Accommodation Setup", requirement: any("properties"), businessUnits: ["accommodation"] },
 
   // ---------------- Platform-level guest-facing operations (backend NOT BU-gated) ----------------
   { path: "/dashboard/guests", label: "Guests", requirement: any("guests.view"), workspace: "service" },

@@ -1,0 +1,96 @@
+import { api, ApiError } from "./client";
+import type {
+  AccommodationModelConfiguration,
+  AccommodationModelScope,
+  AccommodationOperatingModel,
+  ConflictCommitment,
+  PropertySetupStatus,
+  SetAccommodationModelsResult,
+  SetupStatusResponse,
+} from "./types";
+
+// P2 Accommodation Setup (UI-1) — typed client for the EXISTING
+// accommodation configuration routes (backend/src/modules/accommodation/
+// accommodationSetupRoutes.ts, mounted behind gateRouter("accommodation")).
+// Every call names its branch explicitly (?propertyId=) on top of the
+// x-property-id header client.ts already sends, so the server's enforced
+// property context is unambiguous. The server decides everything (scope,
+// permissions, conflicts); nothing here pre-judges an answer.
+//
+// Building, unit-eligibility, availability and block clients are added by
+// the packages that first use them (UI-2 … UI-6), not here, so no untested
+// call path ships ahead of its screen.
+
+// ---------------------------------------------------------------- query keys
+//
+// Invalidation map:
+//   PUT /accommodation/models  -> accommodationKeys.models(p), accommodationKeys.setupStatus(p)
+//                                 (TENANT_DEFAULT scope: every branch -> accommodationKeys.all)
+//   room-type edits            -> ["room-types", p] (RoomTypeFormDialog) and setupStatus(p)
+export const accommodationKeys = {
+  all: ["accommodation"] as const,
+  models: (propertyId: string) => ["accommodation", "models", propertyId] as const,
+  setupStatus: (propertyId: string) => ["accommodation", "setup-status", propertyId] as const,
+};
+
+const q = (propertyId: string) => `?propertyId=${encodeURIComponent(propertyId)}`;
+
+// GET /accommodation/models — any authenticated member behind the BU gate.
+export function getAccommodationModels(propertyId: string) {
+  return api.get<AccommodationModelConfiguration>(`/accommodation/models${q(propertyId)}`);
+}
+
+// PUT /accommodation/models — `accommodation.models.configure`; the
+// TENANT_DEFAULT scope additionally needs UNRESTRICTED branch scope (else
+// 403). Saving IS activation: the server writes ACTIVE rows immediately.
+// A removal that would strand a future commitment answers 409
+// MODEL_HAS_FUTURE_COMMITMENTS with the commitments (see conflictFrom).
+export function setAccommodationModels(
+  propertyId: string,
+  input: { scope: AccommodationModelScope; activeModels: AccommodationOperatingModel[] },
+) {
+  return api.put<SetAccommodationModelsResult>(`/accommodation/models${q(propertyId)}`, input);
+}
+
+// GET /accommodation/setup-status — `properties`. With a property in
+// context the server returns exactly that branch.
+export async function getAccommodationSetupStatus(
+  propertyId: string,
+): Promise<PropertySetupStatus | null> {
+  const response = await api.get<SetupStatusResponse>(
+    `/accommodation/setup-status${q(propertyId)}`,
+  );
+  return (
+    response.properties.find((p) => p.propertyId === propertyId) ?? response.properties[0] ?? null
+  );
+}
+
+// ---------------------------------------------------------------- 409 bodies
+
+export interface InventoryConflict {
+  message: string;
+  code?: string;
+  commitments: ConflictCommitment[];
+}
+
+// A 409 carrying a commitment list (MODEL_HAS_FUTURE_COMMITMENTS,
+// BUILDING_HAS_FUTURE_COMMITMENTS) or a conflict list (UNIT_NOT_AVAILABLE)
+// — null for any other error, which callers show as a plain message.
+export function conflictFrom(error: unknown): InventoryConflict | null {
+  if (!(error instanceof ApiError) || error.status !== 409) return null;
+  const details = error.details as { commitments?: unknown; conflicts?: unknown } | undefined;
+  const list = Array.isArray(details?.commitments)
+    ? details.commitments
+    : Array.isArray(details?.conflicts)
+      ? details.conflicts
+      : null;
+  if (!list) return null;
+  const commitments = list.filter(
+    (c): c is ConflictCommitment =>
+      Boolean(c) &&
+      typeof c === "object" &&
+      typeof (c as ConflictCommitment).kind === "string" &&
+      typeof (c as ConflictCommitment).startDate === "string",
+  );
+  return { message: error.message, code: error.code, commitments };
+}

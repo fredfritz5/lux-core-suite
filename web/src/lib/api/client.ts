@@ -77,28 +77,55 @@ export function getPreviewTenantSlug(): string | null {
   return window.sessionStorage.getItem(PREVIEW_SLUG_KEY);
 }
 
+// `code` and `details` (P2 UI-0, additive): the parsed error body is kept
+// so a page can show what the server actually said beyond one sentence —
+// e.g. a 409 MODEL_HAS_FUTURE_COMMITMENTS carries the list of commitments
+// that block the change. Existing callers that only read `status` and
+// `message` behave exactly as before.
 export class ApiError extends Error {
   status: number;
+  // The body's machine-readable `code`, when the server sent one.
+  code?: string;
+  // The whole parsed JSON body (undefined when the body was not JSON).
+  details?: unknown;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, details?: unknown) {
     super(message);
     this.status = status;
+    this.details = details;
+    const code = details && typeof details === "object" ? (details as { code?: unknown }).code : undefined;
+    if (typeof code === "string") this.code = code;
   }
 }
 
-async function parseErrorMessage(res: Response): Promise<string> {
-  try {
-    const body = await res.json();
-    if (typeof body.error === "string") return body.error;
-    if (body.error?.formErrors || body.error?.fieldErrors) {
-      // zod's .flatten() shape
-      const fieldMessages = Object.values(body.error.fieldErrors ?? {}).flat();
-      return [...(body.error.formErrors ?? []), ...fieldMessages].join(", ") || res.statusText;
-    }
-    return res.statusText;
-  } catch {
-    return res.statusText;
+// The human-readable message for an error body — unchanged rules:
+// `error` as a string wins; zod's .flatten() shape is joined; anything
+// else falls back to the HTTP status text.
+function messageFromBody(body: unknown, statusText: string): string {
+  if (!body || typeof body !== "object") return statusText;
+  const error = (body as { error?: unknown }).error;
+  if (typeof error === "string") return error;
+  if (error && typeof error === "object" && ("formErrors" in error || "fieldErrors" in error)) {
+    const flat = error as { formErrors?: string[]; fieldErrors?: Record<string, string[]> };
+    const fieldMessages = Object.values(flat.fieldErrors ?? {}).flat();
+    return [...(flat.formErrors ?? []), ...fieldMessages].join(", ") || statusText;
   }
+  return statusText;
+}
+
+// Pure, so the parsing rules are unit-tested (tests/accommodation/api-error.test.ts).
+export function buildApiError(status: number, statusText: string, body: unknown): ApiError {
+  return new ApiError(status, messageFromBody(body, statusText), body);
+}
+
+async function errorFromResponse(res: Response): Promise<ApiError> {
+  let body: unknown;
+  try {
+    body = await res.json();
+  } catch {
+    body = undefined;
+  }
+  return buildApiError(res.status, res.statusText, body);
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -124,7 +151,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   });
 
   if (!res.ok) {
-    throw new ApiError(res.status, await parseErrorMessage(res));
+    throw await errorFromResponse(res);
   }
 
   if (res.status === 204) {
@@ -144,7 +171,7 @@ async function requestFormData<T>(path: string, formData: FormData): Promise<T> 
   });
 
   if (!res.ok) {
-    throw new ApiError(res.status, await parseErrorMessage(res));
+    throw await errorFromResponse(res);
   }
 
   return (await res.json()) as T;
