@@ -4,6 +4,9 @@ import { Prisma, ReservationSource, type Guest } from "@prisma/client";
 import {
   createReservation,
   RoomNotAvailableError,
+  UnitNotAvailableError,
+  UnitNotSellableError,
+  InvalidStayDatesError,
   RoomPropertyMismatchError,
   RoomNotReadyForCheckInError,
   OutstandingBalanceError,
@@ -98,6 +101,22 @@ router.post(
       });
       res.status(201).json(sanitizeReservation(reservation));
     } catch (error) {
+      // P2 Package 1 — INV-03: a zero-night or inverted range is a
+      // validation error (it used to reach Postgres: 500 or a silent
+      // zero-night booking).
+      if (error instanceof InvalidStayDatesError) {
+        res.status(400).json({ error: error.message, code: "INVALID_DATE_RANGE" });
+        return;
+      }
+      if (error instanceof UnitNotSellableError) {
+        res.status(400).json({ error: error.message, code: "UNIT_NOT_SELLABLE" });
+        return;
+      }
+      // Staff see what is in the way (kinds/dates only; no guest data).
+      if (error instanceof UnitNotAvailableError) {
+        res.status(409).json({ error: error.message, code: "UNIT_NOT_AVAILABLE", conflicts: error.conflicts });
+        return;
+      }
       if (error instanceof RoomNotAvailableError || error instanceof RoomLockError) {
         res.status(409).json({ error: error.message });
         return;

@@ -170,6 +170,11 @@ model Tenant {
   accommodationModelActivations    AccommodationModelActivation[]
   buildings                        Building[]
   unitModelEligibility             UnitModelEligibility[]
+  // P2 Package 1 (A3a).
+  reservationStaySegments          ReservationStaySegment[]
+  inventoryHolds                   InventoryHold[]
+  inventoryBlocks                  InventoryBlock[]
+  unitOccupancy                    UnitOccupancy[]
 
   @@map("tenants")
 }
@@ -1100,6 +1105,11 @@ model Property {
   accommodationModelActivations    AccommodationModelActivation[]
   buildings                        Building[]
   unitModelEligibility             UnitModelEligibility[]
+  // P2 Package 1 (A3a).
+  reservationStaySegments          ReservationStaySegment[]
+  inventoryHolds                   InventoryHold[]
+  inventoryBlocks                  InventoryBlock[]
+  unitOccupancy                    UnitOccupancy[]
 
   @@index([tenantId])
   @@map("properties")
@@ -1367,6 +1377,10 @@ model Room {
   parentUnit                      Room?                            @relation("RoomComposite", fields: [parentUnitId], references: [id], onDelete: NoAction)
   childUnits                      Room[]                           @relation("RoomComposite")
   modelEligibility                UnitModelEligibility[]
+  staySegments                    ReservationStaySegment[]
+  inventoryHolds                  InventoryHold[]
+  inventoryBlocks                 InventoryBlock[]
+  occupancy                       UnitOccupancy[]
   reservations                    Reservation[]
   kitchenOrders                   KitchenOrder[]
   barOrders                       BarOrder[]
@@ -1535,6 +1549,195 @@ model UnitModelEligibility {
   @@map("unit_model_eligibility")
 }
 
+// ---------------------------------------------------------------------
+// P2 Package 1 — A3a unified occupancy foundation. See
+// HOSPITALITY_CORE_ACCOMMODATION_DATA_MODEL_AND_WORKFLOWS.md §3.6–3.9.
+// ---------------------------------------------------------------------
+
+enum OccupancyKind {
+  RESERVATION_STAY
+  TENANCY
+  HOLD
+  MAINTENANCE_BLOCK
+  OWNER_BLOCK
+}
+
+// Which owning table a ledger row belongs to. RESIDENTIAL_TENANCY has no
+// owning table yet (A5); the ledger already accepts and enforces such rows.
+enum OccupancySourceType {
+  RESERVATION_STAY_SEGMENT
+  INVENTORY_HOLD
+  INVENTORY_BLOCK
+  RESIDENTIAL_TENANCY
+}
+
+enum StaySegmentReason {
+  BOOKED
+  MOVED
+  EXTENDED
+  SHORTENED
+}
+
+enum InventoryHoldSource {
+  DIRECT
+  WALK_IN
+  EXTERNAL_CHANNEL
+  STAFF_QUOTE
+}
+
+enum InventoryHoldStatus {
+  ACTIVE
+  CONVERTED
+  RELEASED
+  EXPIRED
+}
+
+enum InventoryBlockKind {
+  MAINTENANCE
+  OUT_OF_ORDER
+  OWNER_USE
+  SEASONAL_CLOSURE
+}
+
+enum InventoryBlockStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+// The room-and-dates part of a reservation. In this package every
+// reservation has exactly one segment (sequence 1), created and kept in
+// step with Reservation.roomId/checkIn/checkOut by the database trigger
+// reservations_sync_stay_segment, so every writer (staff, public, OTA,
+// imports, test fixtures) is covered. Multi-segment stays (room moves,
+// amendments) arrive with A4. [startDate, endDate) — endDate exclusive.
+model ReservationStaySegment {
+  id               String            @id @default(dbgenerated("(gen_random_uuid())::text"))
+  tenantId         String
+  propertyId       String
+  reservationId    String
+  roomId           String
+  startDate        DateTime          @db.Date
+  endDate          DateTime          @db.Date
+  sequence         Int               @default(1)
+  reason           StaySegmentReason @default(BOOKED)
+  createdByStaffId String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @default(now()) @updatedAt
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  property    Property    @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  // Cascade: a segment is part of its reservation (reservations are never
+  // deleted by the application; only test fixtures delete them).
+  reservation Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  room        Room        @relation(fields: [roomId], references: [id], onDelete: Restrict)
+
+  @@unique([reservationId, sequence])
+  @@index([tenantId])
+  @@index([roomId])
+  @@map("reservation_stay_segments")
+}
+
+// A time-limited claim on a unit (staff quote, pending payment). Blocks the
+// unit until expiresAt; an expired hold never blocks a booking: the ledger
+// releases expired holds on the target units inside the very transaction
+// that claims them (hc_occupancy_apply), and a sweeper job releases the
+// rest. [startDate, endDate) — endDate exclusive.
+model InventoryHold {
+  id                     String                       @id @default(cuid())
+  tenantId               String
+  propertyId             String
+  roomId                 String
+  startDate              DateTime                     @db.Date
+  endDate                DateTime                     @db.Date
+  source                 InventoryHoldSource
+  operatingModel         AccommodationOperatingModel?
+  status                 InventoryHoldStatus          @default(ACTIVE)
+  expiresAt              DateTime
+  note                   String?
+  convertedReservationId String?
+  createdByStaffId       String?
+  createdAt              DateTime                     @default(now())
+  updatedAt              DateTime                     @default(now()) @updatedAt
+  releasedAt             DateTime?
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  room     Room     @relation(fields: [roomId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId])
+  @@index([roomId, status])
+  @@index([status, expiresAt])
+  @@map("inventory_holds")
+}
+
+// Date-ranged unavailability (planned maintenance, renovation, owner use,
+// seasonal closure). endDate null = open-ended. Independent of Room.status,
+// which stays the current housekeeping state.
+model InventoryBlock {
+  id                String               @id @default(cuid())
+  tenantId          String
+  propertyId        String
+  roomId            String
+  kind              InventoryBlockKind
+  startDate         DateTime             @db.Date
+  endDate           DateTime?            @db.Date
+  reason            String
+  maintenanceTaskId String?
+  status            InventoryBlockStatus @default(ACTIVE)
+  createdByStaffId  String?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @default(now()) @updatedAt
+  releasedAt        DateTime?
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id])
+  property        Property         @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  room            Room             @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  maintenanceTask MaintenanceTask? @relation(fields: [maintenanceTaskId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId])
+  @@index([roomId, status])
+  @@map("inventory_blocks")
+}
+
+// THE unified occupancy ledger: one row per (commitment, unit). A unit-
+// night can be held by at most one blocking row, whatever produced it —
+// enforced by the exclusion constraint unit_occupancy_no_overlap
+// (roomId =, daterange(startDate, endDate, '[)') &&) WHERE blocking.
+// Rows are written ONLY by database triggers on the owning tables, inside
+// the owning write's transaction. A commitment on a composite parent is
+// expanded to the parent and every component (componentOf = the parent
+// the commitment was made on), so whole-vs-part conflicts are ordinary
+// overlaps while independent components never conflict with each other.
+// endDate null = open-ended (future periodic tenancy, open block).
+model UnitOccupancy {
+  id             String                       @id @default(dbgenerated("(gen_random_uuid())::text"))
+  tenantId       String
+  propertyId     String
+  roomId         String
+  startDate      DateTime                     @db.Date
+  endDate        DateTime?                    @db.Date
+  kind           OccupancyKind
+  operatingModel AccommodationOperatingModel?
+  sourceType     OccupancySourceType
+  sourceId       String
+  componentOf    String?
+  blocking       Boolean                      @default(true)
+  createdAt      DateTime                     @default(now())
+  updatedAt      DateTime                     @default(now()) @updatedAt
+  releasedAt     DateTime?
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  room     Room     @relation(fields: [roomId], references: [id], onDelete: Restrict)
+
+  @@unique([sourceType, sourceId, roomId])
+  @@index([tenantId])
+  @@index([roomId, startDate])
+  @@index([propertyId, startDate])
+  @@map("unit_occupancy")
+}
+
 enum ReservationStatus {
   CONFIRMED
   // Reception is actively processing this guest right now â€” a real, visible
@@ -1638,6 +1841,9 @@ model Reservation {
   conferenceBookings              ConferenceBooking[]
   poolBookings                    PoolBooking[]
   incidentalCharges               ReservationCharge[]
+  // P2 Package 1 (A3a) — exactly one segment per reservation in this
+  // package, maintained by trigger.
+  staySegments                    ReservationStaySegment[]
 
   @@index([tenantId])
   @@map("reservations")
@@ -2614,6 +2820,8 @@ model MaintenanceTask {
   reportedBy Staff?     @relation("MaintenanceReporter", fields: [reportedByStaffId], references: [id])
   assignedTo Staff?     @relation("MaintenanceAssignee", fields: [assignedToStaffId], references: [id])
   equipment  Equipment? @relation(fields: [equipmentId], references: [id])
+  // P2 Package 1 (A3a) — date-ranged blocks raised for this task.
+  inventoryBlocks InventoryBlock[]
 
   @@index([tenantId])
   @@index([equipmentId])

@@ -133,7 +133,14 @@ export async function destroyTestTenant(tenantId: string): Promise<void> {
     // Guest; Room references RoomType; both Room/RoomType/Guest
     // reference Property, deleted further below.
     await tx.reservationCharge.deleteMany({ where: { tenantId } });
+    // P2 Package 1 (A3a) — holds and blocks first (their ledger rows go with
+    // them via trigger); reservation deletion cascades its stay segments,
+    // whose trigger removes their ledger rows; any remaining ledger rows
+    // (e.g. tenancy fixtures with no owning table) are removed explicitly.
+    await tx.inventoryHold.deleteMany({ where: { tenantId } });
+    await tx.inventoryBlock.deleteMany({ where: { tenantId } });
     await tx.reservation.deleteMany({ where: { tenantId } });
+    await tx.unitOccupancy.deleteMany({ where: { tenantId } });
     // P2 Package 1 — unit eligibility cascades with its room; composite
     // parent/child rooms go in one statement (the self-reference is checked
     // at end of statement); buildings and model activations are config.

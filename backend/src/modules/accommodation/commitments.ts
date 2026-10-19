@@ -5,45 +5,50 @@ import { todayUtcDate } from "./stayDates.js";
 // onward?" Used to refuse configuration changes that would strand an
 // existing commitment (disabling a model, deactivating a building).
 //
-// Commit 1 (before the unified occupancy ledger exists): the only
-// commitment record is the Reservation, so this reads reservations in the
-// statuses the existing no_overlapping_reservations constraint treats as
-// occupying (CONFIRMED / CHECKING_IN / CHECKED_IN) whose stay has not ended.
+// Since commit 2 (A3a) this reads the canonical occupancy source, the
+// unified ledger (unit_occupancy): reservation stays, holds, blocks and
+// (from A5) tenancies alike. Before A3a it read reservations directly; the
+// ledger contains a blocking row for every blocking reservation (verified by
+// the backfill check and hc_occupancy_consistency_report), so the answer for
+// reservations is unchanged.
 
 export interface FutureCommitment {
   kind: string;
   roomId: string;
   startDate: Date;
   endDate: Date | null;
-  // Model the commitment was sold under. Reservations carry no model yet
-  // (Reservation.operatingModel arrives with rate plans in A3b/A4), so
-  // reservation stays are reported as null = "hospitality stay, model not
-  // recorded".
+  // Model the commitment was sold under. Reservation stays carry no model
+  // yet (Reservation.operatingModel arrives with rate plans in A3b/A4) and
+  // are reported as null = "hospitality stay, model not recorded".
   operatingModel: AccommodationOperatingModel | null;
 }
-
-const BLOCKING_RESERVATION_STATUSES = ["CONFIRMED", "CHECKING_IN", "CHECKED_IN"] as const;
 
 export async function findFutureCommitments(
   tx: Prisma.TransactionClient,
   where: { propertyId?: string; roomIds?: string[] },
   from: Date = todayUtcDate(),
 ): Promise<FutureCommitment[]> {
-  const reservations = await tx.reservation.findMany({
+  const rows = await tx.unitOccupancy.findMany({
     where: {
       ...(where.propertyId ? { propertyId: where.propertyId } : {}),
-      ...(where.roomIds ? { roomId: { in: where.roomIds } } : {}),
-      status: { in: [...BLOCKING_RESERVATION_STATUSES] },
-      checkOut: { gt: from },
+      // Unit-level questions include component rows (a whole-parent stay
+      // occupies its components); property-level questions count each
+      // commitment once (its direct row).
+      ...(where.roomIds ? { roomId: { in: where.roomIds } } : { componentOf: null }),
+      blocking: true,
+      OR: [{ endDate: null }, { endDate: { gt: from } }],
     },
-    select: { roomId: true, checkIn: true, checkOut: true },
-    orderBy: { checkIn: "asc" },
+    orderBy: { startDate: "asc" },
   });
-  return reservations.map((r) => ({
-    kind: "RESERVATION_STAY",
-    roomId: r.roomId,
-    startDate: r.checkIn,
-    endDate: r.checkOut,
-    operatingModel: null,
-  }));
+  // A hold past its expiry no longer commits anything (it is released by
+  // the next writer or the sweeper); do not let it block configuration.
+  const holdIds = rows.filter((r) => r.kind === "HOLD").map((r) => r.sourceId);
+  const expired = new Set(
+    holdIds.length
+      ? (await tx.inventoryHold.findMany({ where: { id: { in: holdIds }, expiresAt: { lte: new Date() } }, select: { id: true } })).map((h) => h.id)
+      : [],
+  );
+  return rows
+    .filter((r) => !(r.kind === "HOLD" && expired.has(r.sourceId)))
+    .map((r) => ({ kind: r.kind, roomId: r.roomId, startDate: r.startDate, endDate: r.endDate, operatingModel: r.operatingModel }));
 }

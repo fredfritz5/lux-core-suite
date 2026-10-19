@@ -71,11 +71,30 @@ export const AUDIT_ACTIONS = {
   "unit.created": { category: "accommodation", label: "Unit created" },
   "unit.updated": { category: "accommodation", label: "Unit changed" },
   "unit.eligibility_changed": { category: "accommodation", label: "Unit eligible models changed" },
+  // P2 Package 1 (A3a) — occupancy holds and blocks.
+  "inventory_hold.created": { category: "accommodation", label: "Unit hold placed" },
+  "inventory_hold.released": { category: "accommodation", label: "Unit hold released" },
+  "inventory_hold.converted": { category: "accommodation", label: "Unit hold converted to reservation" },
+  "inventory_block.created": { category: "accommodation", label: "Unit block created" },
+  "inventory_block.released": { category: "accommodation", label: "Unit block completed" },
+  "inventory_block.cancelled": { category: "accommodation", label: "Unit block cancelled" },
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;
 
-export const AUDIT_RESOURCE_TYPES = ["staff", "role", "payment", "guest", "property", "business_unit", "accommodation_model", "building", "unit"] as const;
+export const AUDIT_RESOURCE_TYPES = [
+  "staff",
+  "role",
+  "payment",
+  "guest",
+  "property",
+  "business_unit",
+  "accommodation_model",
+  "building",
+  "unit",
+  "inventory_hold",
+  "inventory_block",
+] as const;
 export type AuditResourceType = (typeof AUDIT_RESOURCE_TYPES)[number];
 
 export interface AuditActorInput {

@@ -1,7 +1,7 @@
 import ical from "node-ical";
 import { prisma } from "../../shared/db/prisma.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
-import { createReservation, RoomNotAvailableError } from "../reservations/reservationService.js";
+import { createReservation, InvalidStayDatesError, RoomNotAvailableError } from "../reservations/reservationService.js";
 import { RoomLockError } from "../../shared/redis/roomLock.js";
 
 const POLL_INTERVAL_MS = 15 * 60 * 1000;
@@ -53,10 +53,19 @@ export async function syncAllChannels(): Promise<void> {
             });
             console.log(`[ota-sync] imported ${externalUid} for room ${channel.room.label}`);
           } catch (error) {
+            // P2 Package 1 (INV-03) — a feed event with a zero-night or
+            // inverted range is skipped (and reported) rather than aborting
+            // the whole channel's sync or creating a zero-night stay.
+            if (error instanceof InvalidStayDatesError) {
+              console.warn(`[ota-sync] skipped ${externalUid} for room ${channel.room.label}: ${error.message}`);
+              continue;
+            }
             // Already imported (externalUid unique constraint) or the
             // dates are already blocked by something else — both are
             // completely expected on every poll after the first; only a
             // genuinely new event should ever create a new reservation.
+            // (UnitNotAvailableError — a hold, block or other ledger
+            // commitment in the way — is a RoomNotAvailableError subclass.)
             if (
               error instanceof RoomNotAvailableError ||
               error instanceof RoomLockError ||
