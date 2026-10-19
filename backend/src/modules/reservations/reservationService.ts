@@ -8,8 +8,19 @@ import { findOrCreateGuest, type GuestInput } from "../guests/guestService.js";
 import { markOccupied, markDirty } from "../housekeeping/roomStatusService.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { getReservationFolio } from "./folioService.js";
+import { assertValidStayDates } from "../accommodation/stayDates.js";
+import {
+  describeConflicts,
+  isExclusionViolation,
+  lockUnitFamily,
+  UnitNotSellableError,
+  UnitUnavailableForCommitmentError,
+  type OccupancyConflict,
+} from "../accommodation/occupancy.js";
+import { getUnitAvailability } from "../accommodation/availabilityService.js";
 
-const EXCLUSION_VIOLATION_SQLSTATE = "23P01";
+export { InvalidStayDatesError } from "../accommodation/stayDates.js";
+export { UnitNotSellableError } from "../accommodation/occupancy.js";
 
 // WP-5 (2026-09-27) — R11-A. A room must be READY (the state machine's
 // only valid predecessor of OCCUPIED — see roomStatusStateMachine.ts) for
@@ -42,8 +53,22 @@ export class OutstandingBalanceError extends Error {
 const BALANCE_TOLERANCE = 0.01;
 
 export class RoomNotAvailableError extends Error {
-  constructor(roomLabel: string) {
-    super(`Room ${roomLabel} is already booked for the requested dates`);
+  constructor(roomLabel: string, message?: string) {
+    super(message ?? `Room ${roomLabel} is already booked for the requested dates`);
+  }
+}
+
+// P2 Package 1 (A3a) — the refusal now also names WHAT is in the way when
+// the unified occupancy ledger refused the stay (a hold, a maintenance
+// block, a component booked separately...). Subclass of
+// RoomNotAvailableError so every existing caller (routes → 409, the public
+// candidate loop, the OTA poller) keeps handling it unchanged.
+export class UnitNotAvailableError extends RoomNotAvailableError {
+  constructor(
+    roomLabel: string,
+    public readonly conflicts: OccupancyConflict[],
+  ) {
+    super(roomLabel, new UnitUnavailableForCommitmentError(roomLabel, conflicts).message);
   }
 }
 
@@ -86,100 +111,137 @@ interface CreateReservationInput {
   channelId?: string;
 }
 
-export async function createReservation(input: CreateReservationInput) {
-  return withRoomLock(input.roomId, () =>
-    withTenant(input.tenantId, async (tx) => {
-      const room = await tx.room.findUniqueOrThrow({
-        where: { id: input.roomId },
-        select: { propertyId: true, label: true, roomType: { select: { basePrice: true } } },
-      });
-      if (room.propertyId !== input.propertyId) {
-        throw new RoomPropertyMismatchError(input.roomId, input.propertyId);
-      }
-
-      const guestRecord = await findOrCreateGuest(tx, input.tenantId, input.guest);
-
-      try {
-        const reservation = await tx.reservation.create({
-          data: {
-            tenantId: input.tenantId,
-            propertyId: input.propertyId,
-            roomId: input.roomId,
-            guestId: guestRecord.id,
-            checkIn: input.checkIn,
-            checkOut: input.checkOut,
-            source: input.source,
-            externalUid: input.externalUid,
-            channelId: input.channelId,
-            // WP-7 — the room type's current catalog price, captured
-            // once, here, from trusted server-side data (never
-            // request.body — CreateReservationInput has no price field
-            // at all, for any of the three real booking paths that call
-            // this function). This becomes the reservation's own
-            // historical financial fact, immune to any later catalog
-            // price edit — see roomRate.ts's getEffectiveRoomRate,
-            // which every downstream calculation must read instead of
-            // RoomType.basePrice directly.
-            bookedRoomRate: room.roomType.basePrice,
-          },
-          include: { guest: true, room: true },
-        });
-
-        await publishEvent(tx, input.tenantId, "reservation.created", {
-          reservationId: reservation.id,
-          roomId: reservation.roomId,
-          roomLabel: reservation.room.label,
-          guestId: guestRecord.id,
-          guestName: guestRecord.name,
-          guestPhone: guestRecord.phone,
-          guestEmail: guestRecord.email,
-          checkIn: reservation.checkIn.toISOString(),
-          checkOut: reservation.checkOut.toISOString(),
-        });
-
-        return reservation;
-      } catch (error) {
-        if (
-          error instanceof Prisma.PrismaClientUnknownRequestError &&
-          error.message.includes(EXCLUSION_VIOLATION_SQLSTATE)
-        ) {
-          throw new RoomNotAvailableError(room.label);
-        }
-        throw error;
-      }
-    }),
-  );
+// Marker thrown inside the transaction when Postgres refuses the stay with
+// an exclusion violation; translated (after rollback) into
+// UnitNotAvailableError with a description of the conflict.
+class StayConflictMarker extends Error {
+  constructor(public readonly roomLabel: string) {
+    super("stay conflict");
+  }
 }
 
-// Rooms of the given type that have no CONFIRMED/CHECKED_IN reservation
-// overlapping the requested date range. Used by the public booking widget,
-// where a guest picks a room TYPE (not a specific room) and the system
-// assigns one — this is what makes that possible.
+// The single reservation writer (staff, public and OTA paths all call it).
+// P2 Package 1 (A3a):
+//   - INV-03: the date range is validated first (checkOut at least one night
+//     after checkIn); the database CHECK reservations_stay_dates_valid backs
+//     it up.
+//   - the reservation INSERT fires reservations_sync_stay_segment, which
+//     writes the stay segment and its unified-ledger row IN THIS SAME
+//     TRANSACTION; if the ledger (or the original no_overlapping_reservations
+//     guard) refuses, the whole reservation is rolled back and the caller
+//     gets a clear 409-class error, never a 500.
+//   - transaction-scoped advisory locks on the unit and its composite family
+//     (ascending order) serialise competing writers; the Redis mutex is kept
+//     for the existing public pool loop.
+export async function createReservation(input: CreateReservationInput) {
+  const dates = assertValidStayDates(input.checkIn, input.checkOut);
+  try {
+    return await withRoomLock(input.roomId, () =>
+      withTenant(input.tenantId, (tx) => createReservationInTx(tx, { ...input, checkIn: dates.checkIn, checkOut: dates.checkOut })),
+    );
+  } catch (error) {
+    if (error instanceof StayConflictMarker) {
+      throw new UnitNotAvailableError(error.roomLabel, await describeConflicts(input.tenantId, input.roomId, dates.checkIn, dates.checkOut));
+    }
+    throw error;
+  }
+}
+
+// Same writer, inside a caller's transaction (hold conversion needs the
+// hold release and the reservation insert to commit together). The caller
+// must translate StayConflictMarker via createReservation's pattern — use
+// isStayConflict()/stayConflictRoomLabel() below.
+export function isStayConflict(error: unknown): error is Error & { roomLabel: string } {
+  return error instanceof StayConflictMarker;
+}
+
+export async function createReservationInTx(tx: Prisma.TransactionClient, input: CreateReservationInput) {
+  const dates = assertValidStayDates(input.checkIn, input.checkOut);
+  const room = await tx.room.findUniqueOrThrow({
+    where: { id: input.roomId },
+    select: { propertyId: true, label: true, isSellable: true, roomType: { select: { basePrice: true } } },
+  });
+  if (room.propertyId !== input.propertyId) {
+    throw new RoomPropertyMismatchError(input.roomId, input.propertyId);
+  }
+  if (!room.isSellable) throw new UnitNotSellableError(room.label);
+  await lockUnitFamily(tx, input.roomId);
+
+  const guestRecord = await findOrCreateGuest(tx, input.tenantId, input.guest);
+
+  try {
+    const reservation = await tx.reservation.create({
+      data: {
+        tenantId: input.tenantId,
+        propertyId: input.propertyId,
+        roomId: input.roomId,
+        guestId: guestRecord.id,
+        checkIn: dates.checkIn,
+        checkOut: dates.checkOut,
+        source: input.source,
+        externalUid: input.externalUid,
+        channelId: input.channelId,
+        // WP-7 — the room type's current catalog price, captured
+        // once, here, from trusted server-side data (never
+        // request.body — CreateReservationInput has no price field
+        // at all, for any of the three real booking paths that call
+        // this function). This becomes the reservation's own
+        // historical financial fact, immune to any later catalog
+        // price edit — see roomRate.ts's getEffectiveRoomRate,
+        // which every downstream calculation must read instead of
+        // RoomType.basePrice directly.
+        bookedRoomRate: room.roomType.basePrice,
+      },
+      include: { guest: true, room: true },
+    });
+
+    await publishEvent(tx, input.tenantId, "reservation.created", {
+      reservationId: reservation.id,
+      roomId: reservation.roomId,
+      roomLabel: reservation.room.label,
+      guestId: guestRecord.id,
+      guestName: guestRecord.name,
+      guestPhone: guestRecord.phone,
+      guestEmail: guestRecord.email,
+      checkIn: reservation.checkIn.toISOString(),
+      checkOut: reservation.checkOut.toISOString(),
+    });
+
+    return reservation;
+  } catch (error) {
+    if (isExclusionViolation(error)) {
+      throw new StayConflictMarker(room.label);
+    }
+    throw error;
+  }
+}
+
+// INV-04 — rooms of the given type that can actually be booked for the
+// range. Used by the public booking widget, where a guest picks a room TYPE
+// and the system assigns a unit. Now answered by the availability service,
+// which reads the SAME source the booking constraint enforces (the unified
+// ledger: CONFIRMED / CHECKING_IN / CHECKED_IN stays, active holds, blocks,
+// future commitments, composite components) and also excludes units that
+// are out of service or out of order right now, non-sellable parents, and
+// units not eligible for any active hospitality model. Previously it
+// omitted CHECKING_IN and OUT_OF_ORDER (DEF-10), so a unit could be shown
+// as available and then refused.
 export async function findAvailableRoomIds(
   tenantId: string,
   roomTypeId: string,
   checkIn: Date,
   checkOut: Date,
 ): Promise<string[]> {
-  return withTenant(tenantId, async (tx) => {
-    const rooms = await tx.room.findMany({
-      where: { roomTypeId, status: { not: "OUT_OF_SERVICE" } },
-    });
-    if (rooms.length === 0) return [];
-
-    const overlapping = await tx.reservation.findMany({
-      where: {
-        roomId: { in: rooms.map((r) => r.id) },
-        status: { in: ["CONFIRMED", "CHECKED_IN"] },
-        checkIn: { lt: checkOut },
-        checkOut: { gt: checkIn },
-      },
-      select: { roomId: true },
-    });
-
-    const bookedRoomIds = new Set(overlapping.map((r) => r.roomId));
-    return rooms.filter((r) => !bookedRoomIds.has(r.id)).map((r) => r.id);
+  const dates = assertValidStayDates(checkIn, checkOut);
+  const units = await getUnitAvailability({
+    tenantId,
+    roomTypeId,
+    from: dates.checkIn,
+    to: dates.checkOut,
+    sellableOnly: true,
+    hospitalityOnly: true,
   });
+  return units.filter((u) => u.available).map((u) => u.roomId);
 }
 
 interface CreatePublicReservationInput {
@@ -319,11 +381,10 @@ async function transitionReservation(
       // and another guest may have legitimately booked it since this one
       // was cancelled — same room-not-available error createReservation
       // throws for a brand-new conflicting booking.
-      if (
-        to === "CONFIRMED" &&
-        error instanceof Prisma.PrismaClientUnknownRequestError &&
-        error.message.includes(EXCLUSION_VIOLATION_SQLSTATE)
-      ) {
+      // P2 Package 1 — the refusal can now also come from the unified
+      // ledger (e.g. a maintenance block or hold placed since the
+      // cancellation), raised by the reservation's own trigger.
+      if (to === "CONFIRMED" && isExclusionViolation(error)) {
         throw new RoomNotAvailableError(reservation.room.label);
       }
       throw error;

@@ -1,11 +1,21 @@
 import { Router } from "express";
 import { z } from "zod";
-import { RoomCategory, BedType, RoomAmenity, RoomStatus, Prisma } from "@prisma/client";
+import { RoomCategory, BedType, RoomAmenity, RoomStatus, Prisma, AccommodationUnitKind, UnitFurnishing, AccommodationOperatingModel } from "@prisma/client";
 import { withTenant } from "../../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../../shared/http/asyncHandler.js";
 import { requireAuth } from "../../auth/authMiddleware.js";
 import { requirePermission } from "../../permissions/permissionMiddleware.js";
+import { hasPermission } from "../../permissions/permissionService.js";
 import { assertPropertyContextMatch, attachPropertyContext, PropertyMismatchError } from "../../../shared/http/propertyContext.js";
+import { resolveStaffIdForUser } from "../../staff/staffService.js";
+import {
+  createUnits,
+  decorateUnitsWithEligibility,
+  presentUnit,
+  updateUnit,
+  type UnitAttributes,
+} from "../../accommodation/unitService.js";
+import { InventoryValidationError, RoomStatusNotEditableError } from "../../accommodation/inventoryErrors.js";
 
 function isNotFoundError(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
@@ -183,21 +193,57 @@ router.patch(
   }),
 );
 
-const roomDetailSchema = z.object({
+// P2 Package 1 (A2) — the unit attributes every room writer accepts. All
+// optional; nullable ones can be cleared with null. propertyId is never
+// taken from here: it is the enforced req.propertyContext.propertyId.
+const unitDetailSchema = z.object({
   name: z.string().optional(),
   floor: z.string().optional(),
   wing: z.string().optional(),
+  buildingId: z.string().min(1).nullable().optional(),
+  unitKind: z.nativeEnum(AccommodationUnitKind).optional(),
+  furnishing: z.nativeEnum(UnitFurnishing).nullable().optional(),
+  bedrooms: z.coerce.number().int().min(0).max(50).nullable().optional(),
+  bathrooms: z.coerce.number().min(0).max(50).multipleOf(0.5).nullable().optional(),
+  sizeSqm: z.coerce.number().positive().max(100000).nullable().optional(),
+  parentUnitId: z.string().min(1).nullable().optional(),
+  isSellable: z.boolean().optional(),
+  accessInstructions: z.string().max(2000).nullable().optional(),
 });
+const eligibleModelsSchema = z.array(z.nativeEnum(AccommodationOperatingModel)).max(5).optional();
+
+function unitAttributes(data: z.infer<typeof unitDetailSchema>): UnitAttributes {
+  const { name, floor, wing, buildingId, unitKind, furnishing, bedrooms, bathrooms, sizeSqm, parentUnitId, isSellable, accessInstructions } = data;
+  return { name, floor, wing, buildingId, unitKind, furnishing, bedrooms, bathrooms, sizeSqm, parentUnitId, isSellable, accessInstructions };
+}
+
+// Shared refusal mapping for every unit writer (INV-01 / INV-02 / composite
+// and building consistency) — a 400/409 the operator can act on, never a 500.
+function respondInventoryError(res: import("express").Response, error: unknown): boolean {
+  if (error instanceof InventoryValidationError) {
+    res.status(400).json({ error: error.message, code: error.code });
+    return true;
+  }
+  if (error instanceof RoomStatusNotEditableError) {
+    res.status(409).json({ error: error.message, code: "ROOM_STATUS_USE_STATE_MACHINE" });
+    return true;
+  }
+  return false;
+}
+
+async function canSeeAccessInstructions(req: import("express").Request): Promise<boolean> {
+  return hasPermission(req.auth!.tenantId, req.auth!.role, "accommodation.inventory.manage");
+}
 
 router.post(
   "/rooms",
   requireAuth,
   attachPropertyContext,
-  requirePermission("properties"),
+  requirePermission("accommodation.inventory.manage"),
   asyncHandler(async (req, res) => {
     const parsed = z
-      .object({ propertyId: z.string(), roomTypeId: z.string(), label: z.string().min(1) })
-      .and(roomDetailSchema)
+      .object({ propertyId: z.string(), roomTypeId: z.string(), label: z.string().min(1), eligibleModels: eligibleModelsSchema })
+      .and(unitDetailSchema)
       .safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.flatten() });
@@ -210,11 +256,18 @@ router.post(
 
     const tenantId = req.auth!.tenantId;
     try {
-      const room = await withTenant(tenantId, (tx) =>
-        tx.room.create({ data: { tenantId, ...parsed.data, propertyId: req.propertyContext!.propertyId! } }),
-      );
-      res.status(201).json(room);
+      const [room] = await createUnits({
+        tenantId,
+        propertyId: req.propertyContext.propertyId,
+        roomTypeId: parsed.data.roomTypeId,
+        labels: [parsed.data.label],
+        attributes: unitAttributes(parsed.data),
+        eligibleModels: parsed.data.eligibleModels,
+        actorStaffId: await resolveStaffIdForUser(tenantId, req.auth!.userId),
+      });
+      res.status(201).json(presentUnit(room, await canSeeAccessInstructions(req)));
     } catch (error) {
+      if (respondInventoryError(res, error)) return;
       if (isUniqueConstraintError(error)) {
         res.status(409).json({ error: `A room labeled "${parsed.data.label}" already exists at this property.` });
         return;
@@ -234,15 +287,16 @@ router.post(
   "/rooms/bulk",
   requireAuth,
   attachPropertyContext,
-  requirePermission("properties"),
+  requirePermission("accommodation.inventory.manage"),
   asyncHandler(async (req, res) => {
     const parsed = z
       .object({
         propertyId: z.string(),
         roomTypeId: z.string(),
         labels: z.array(z.string().min(1)).min(1).max(200),
+        eligibleModels: eligibleModelsSchema,
       })
-      .and(roomDetailSchema)
+      .and(unitDetailSchema)
       .safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.flatten() });
@@ -253,7 +307,7 @@ router.post(
       return;
     }
 
-    const { propertyId: _ignoredBodyPropertyId, roomTypeId, labels, ...shared } = parsed.data;
+    const { roomTypeId, labels, eligibleModels } = parsed.data;
     const propertyId = req.propertyContext.propertyId;
     const tenantId = req.auth!.tenantId;
     // Duplicates within the pasted/generated batch itself (e.g. the
@@ -266,13 +320,19 @@ router.post(
       return;
     }
     try {
-      const rooms = await withTenant(tenantId, (tx) =>
-        tx.room.createManyAndReturn({
-          data: labels.map((label) => ({ tenantId, propertyId, roomTypeId, label, ...shared })),
-        }),
-      );
-      res.status(201).json(rooms);
+      const rooms = await createUnits({
+        tenantId,
+        propertyId,
+        roomTypeId,
+        labels,
+        attributes: unitAttributes(parsed.data),
+        eligibleModels,
+        actorStaffId: await resolveStaffIdForUser(tenantId, req.auth!.userId),
+      });
+      const canSee = await canSeeAccessInstructions(req);
+      res.status(201).json(rooms.map((room) => presentUnit(room, canSee)));
     } catch (error) {
+      if (respondInventoryError(res, error)) return;
       if (isUniqueConstraintError(error)) {
         res.status(409).json({ error: "One or more of these room labels already exist at this property." });
         return;
@@ -289,19 +349,25 @@ router.get(
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
     const propertyId = req.propertyContext?.propertyId;
-    const rooms = await withTenant(tenantId, (tx) =>
-      tx.room.findMany({
+    const decorated = await withTenant(tenantId, async (tx) => {
+      const rooms = await tx.room.findMany({
         where: propertyId ? { propertyId } : undefined,
         include: {
           roomType: true,
           property: true,
+          building: true,
           assignedTo: { select: { id: true, email: true } },
           assignedToStaff: { select: { id: true, fullName: true } },
         },
         orderBy: { label: "asc" },
-      }),
-    );
-    res.json([...rooms].sort((a, b) => naturalCompare(a.label, b.label)));
+      });
+      return decorateUnitsWithEligibility(tx, rooms);
+    });
+    const canSee = await canSeeAccessInstructions(req);
+    // Response shape is the existing room shape plus additive fields
+    // (building, unit attributes, eligibleModels) — no existing field changes.
+    const sorted = [...decorated].sort((a, b) => naturalCompare(a.room.label, b.room.label));
+    res.json(sorted.map(({ room, eligibleModels }) => ({ ...presentUnit(room, canSee), eligibleModels })));
   }),
 );
 
@@ -309,15 +375,19 @@ router.patch(
   "/rooms/:id",
   requireAuth,
   attachPropertyContext,
-  requirePermission("properties"),
+  requirePermission("accommodation.inventory.manage"),
   asyncHandler(async (req, res) => {
     const parsed = z
       .object({
         roomTypeId: z.string().optional(),
         label: z.string().min(1).optional(),
+        // INV-02 — kept in the schema only so the existing room editor,
+        // which resubmits the current status, keeps working; any real status
+        // change is refused by updateUnit (409). Status transitions go
+        // through roomStatusRoutes (state machine) only.
         status: z.nativeEnum(RoomStatus).optional(),
       })
-      .and(roomDetailSchema)
+      .and(unitDetailSchema)
       .safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.flatten() });
@@ -326,17 +396,22 @@ router.patch(
 
     const tenantId = req.auth!.tenantId;
     try {
-      const room = await withTenant(tenantId, async (tx) => {
-        const existing = await tx.room.findUniqueOrThrow({ where: { id: req.params.id }, select: { propertyId: true } });
-        assertPropertyContextMatch(existing.propertyId, req.propertyContext?.propertyId);
-        return tx.room.update({ where: { id: req.params.id }, data: parsed.data });
+      const room = await updateUnit({
+        tenantId,
+        roomId: req.params.id,
+        contextPropertyId: req.propertyContext?.propertyId,
+        roomTypeId: parsed.data.roomTypeId,
+        label: parsed.data.label,
+        status: parsed.data.status,
+        attributes: unitAttributes(parsed.data),
       });
-      res.json(room);
+      res.json(presentUnit(room, await canSeeAccessInstructions(req)));
     } catch (error) {
       if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Room not found" });
         return;
       }
+      if (respondInventoryError(res, error)) return;
       if (isUniqueConstraintError(error)) {
         res.status(409).json({ error: `A room labeled "${parsed.data.label}" already exists at this property.` });
         return;
@@ -346,17 +421,21 @@ router.patch(
   }),
 );
 
+class RoomHasComponentsError extends Error {}
+
 router.delete(
   "/rooms/:id",
   requireAuth,
   attachPropertyContext,
-  requirePermission("properties"),
+  requirePermission("accommodation.inventory.manage"),
   asyncHandler(async (req, res) => {
     const tenantId = req.auth!.tenantId;
     try {
       await withTenant(tenantId, async (tx) => {
         const existing = await tx.room.findUniqueOrThrow({ where: { id: req.params.id }, select: { propertyId: true } });
         assertPropertyContextMatch(existing.propertyId, req.propertyContext?.propertyId);
+        // A composite parent cannot be removed out from under its components.
+        if ((await tx.room.count({ where: { parentUnitId: req.params.id } })) > 0) throw new RoomHasComponentsError();
         await tx.room.delete({ where: { id: req.params.id } });
       });
       res.status(204).end();
@@ -365,11 +444,16 @@ router.delete(
         res.status(404).json({ error: "Room not found" });
         return;
       }
+      if (error instanceof RoomHasComponentsError) {
+        res.status(409).json({ error: "This unit has component units. Detach or delete its components first." });
+        return;
+      }
       // A room with real history (reservations, folio charges, ...) can't
       // be hard-deleted without orphaning that history — same "archive,
       // don't destroy" principle as everywhere else records have real
       // transactions behind them. Mark it OUT_OF_SERVICE/OUT_OF_ORDER via
-      // the PATCH route above instead.
+      // the housekeeping/maintenance status actions instead (the generic
+      // PATCH above no longer changes status — INV-02).
       if (isForeignKeyError(error)) {
         res.status(409).json({ error: "This room has reservation history and can't be deleted. Mark it Out of Service instead." });
         return;

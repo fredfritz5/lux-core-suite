@@ -80,8 +80,13 @@ export async function deleteProperty(tenantId: string, propertyId: string) {
     await tx.menuItem.deleteMany({ where: { propertyId } });
     await tx.facilityBooking.deleteMany({ where: { facility: { propertyId } } });
     await tx.facility.deleteMany({ where: { propertyId } });
+    // Room deletion cascades its unit_model_eligibility rows (configuration).
     await tx.room.deleteMany({ where: { propertyId } });
     await tx.roomType.deleteMany({ where: { propertyId } });
+    // P2 Package 1 — buildings and the property's model activations are
+    // configuration, same category as rooms/room types above.
+    await tx.building.deleteMany({ where: { propertyId } });
+    await tx.accommodationModelActivation.deleteMany({ where: { propertyId } });
     const deleted = await tx.property.delete({ where: { id: propertyId } });
     // P1 — branch removal is an organization-level event. propertyId is
     // null on the row (the branch no longer exists, and tenant-level rows

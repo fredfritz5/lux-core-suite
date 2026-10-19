@@ -96,7 +96,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: "/dashboard/owner/inventory", label: "Portfolio Inventory", requirement: { derived: "platform.portfolio" } },
   { path: "/dashboard/owner/properties", label: "Portfolio Branches", requirement: { derived: "platform.portfolio" } },
   { path: "/dashboard/owner/revenue", label: "Revenue", requirement: { derived: "platform.portfolio" } },
-  { path: "/dashboard/owner/staff", label: "Owner Staff", requirement: { derived: "platform.portfolio" } },
+  { path: "/dashboard/owner/staff", label: "Staff & Permissions", requirement: { derived: "platform.portfolio" } },
 
   // ---------------- Branch management (P1) — NOT Business-Unit-gated ----------------
   // P1-B — the cross-unit management overview for one branch. Its primary
@@ -104,9 +104,14 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   // reads (`staff`); neither is unit-gated, so a Restaurant-only or
   // Spa-only branch gets it too. Sections inside check their own keys.
   { path: "/dashboard/manage", label: "Management Overview", requirement: all("reports", "staff"), workspace: "management" },
+  // P1-C — the property-oriented Branch Manager workspace. Every section
+  // checks its own key (staff / reports / properties / maintenance_report
+  // / security); the page is useful with any one of the first three.
+  // Branch scope is the server's (attachPropertyContext), never this page's.
+  { path: "/dashboard/property", label: "Property Overview", requirement: any("staff", "reports", "properties") },
 
   // ---------------- Owner administration (backend requireRole("OWNER")) ----------------
-  { path: "/dashboard/permissions", label: "Staff Permissions", requirement: { derived: "platform.ownerAdministration" } },
+  { path: "/dashboard/permissions", label: "Staff & Permissions (roles)", requirement: { derived: "platform.ownerAdministration" } },
 
   // ---------------- Accommodation (backend gateRouter("accommodation")) ----------------
   // GET /reports/dashboard (reports) + rooms/reservations behind the Accommodation gate.
@@ -132,6 +137,10 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: "/dashboard/accommodation/inventory", label: "Accommodation · Inventory", requirement: any("inventory_report"), businessUnits: ["accommodation"] },
   { path: "/dashboard/accommodation/reports", label: "Accommodation · Reports", requirement: any("reports"), businessUnits: ["accommodation"] },
   { path: "/dashboard/accommodation/staff", label: "Accommodation · Staff", requirement: any("staff"), businessUnits: ["accommodation"] },
+  // P2 UI-1 — Accommodation Setup checklist. Primary API GET
+  // /accommodation/setup-status -> `properties` (F6). Row actions check
+  // their own keys (models.configure, inventory.manage) via ACTIONS.
+  { path: "/dashboard/accommodation/setup", label: "Accommodation Setup", requirement: any("properties"), businessUnits: ["accommodation"] },
 
   // ---------------- Platform-level guest-facing operations (backend NOT BU-gated) ----------------
   { path: "/dashboard/guests", label: "Guests", requirement: any("guests.view"), workspace: "service" },

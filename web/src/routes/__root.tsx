@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { Toaster } from "../components/ui/sonner";
 
 function NotFoundComponent() {
   return (
@@ -128,6 +129,11 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      {/* Every toast.success()/toast.error() call across the app (staff
+          actions, payments, forms, ...) renders here. Without this, every
+          one of those calls is a silent no-op — the action still runs, but
+          the user never sees whether it succeeded or failed. */}
+      <Toaster richColors closeButton position="top-right" />
     </QueryClientProvider>
   );
 }

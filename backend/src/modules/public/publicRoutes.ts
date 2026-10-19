@@ -9,6 +9,7 @@ import {
   createPublicReservation,
   findAvailableRoomIds,
   NoRoomsAvailableError,
+  InvalidStayDatesError,
 } from "../reservations/reservationService.js";
 import { RoomLockError, FacilityLockError } from "../../shared/redis/roomLock.js";
 import { initiateMpesaPayment, classifyReservationPaymentError } from "../payments/paymentService.js";
@@ -82,13 +83,23 @@ router.get(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const availableRoomIds = await findAvailableRoomIds(
-      req.publicTenantId!,
-      parsed.data.roomTypeId,
-      parsed.data.checkIn,
-      parsed.data.checkOut,
-    );
-    res.json({ available: availableRoomIds.length > 0, roomsAvailable: availableRoomIds.length });
+    try {
+      // INV-04 — answered from the same ledger the booking constraint
+      // enforces (see reservationService.findAvailableRoomIds).
+      const availableRoomIds = await findAvailableRoomIds(
+        req.publicTenantId!,
+        parsed.data.roomTypeId,
+        parsed.data.checkIn,
+        parsed.data.checkOut,
+      );
+      res.json({ available: availableRoomIds.length > 0, roomsAvailable: availableRoomIds.length });
+    } catch (error) {
+      if (error instanceof InvalidStayDatesError) {
+        res.status(400).json({ error: error.message, code: "INVALID_DATE_RANGE" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -123,6 +134,12 @@ router.post(
       });
       res.status(201).json(sanitizeReservation(reservation));
     } catch (error) {
+      // INV-03 — invalid ranges are a 400 here too (never a 500 or a
+      // zero-night booking).
+      if (error instanceof InvalidStayDatesError) {
+        res.status(400).json({ error: error.message, code: "INVALID_DATE_RANGE" });
+        return;
+      }
       if (error instanceof NoRoomsAvailableError || error instanceof RoomLockError) {
         res.status(409).json({ error: error.message });
         return;

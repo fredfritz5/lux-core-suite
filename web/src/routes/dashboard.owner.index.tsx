@@ -1,9 +1,10 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
-import { ArrowRight, Building2, CircleDollarSign, Layers, Loader2, MapPin, ShieldCheck, Users } from "lucide-react";
+import { ArrowRight, Building2, CircleDollarSign, DoorOpen, Layers, Loader2, MapPin, ShieldCheck, Users } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import {
   AttentionList,
@@ -48,6 +49,8 @@ function OwnerPage() {
   const navigate = useNavigate();
   const { setSelectedPropertyId } = usePropertyContext();
   const pageRef = useRef<HTMLDivElement>(null);
+  const [enterId, setEnterId] = useState<string>("");
+  const [entering, setEntering] = useState(false);
 
   const tenant = useQuery({ queryKey: ["tenants", "me"], queryFn: getMyTenant, enabled: isReady });
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: isReady });
@@ -161,26 +164,42 @@ function OwnerPage() {
     return <div className="grid min-h-screen place-items-center bg-background"><Loader2 className="h-6 w-6 animate-spin text-subtle" /></div>;
   }
 
+  // Entering a branch = selecting it as the current property context and
+  // landing on the first page this user can use there (same as the header
+  // switcher and the "Enter a Branch" page). Every request afterwards is
+  // scoped to that branch by the server.
   const openBranch = async (propertyId: string) => {
+    setEntering(true);
     setSelectedPropertyId(propertyId);
     navigate({ to: await landingForBranch(propertyId) });
   };
+  const enterTarget = enterId || rows.find((r) => r.property.status === "ACTIVE")?.property.id || rows[0]?.property.id || "";
 
   const entitledCount = sub ? sub.entitlements.filter((e) => !e.revokedAt).length : null;
   const activeUnitIds = new Set(rows.flatMap((r) => r.unitIds));
 
   return (
-    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={navItems}>
+    <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={navItems} propertySwitcher>
       <div ref={pageRef}>
         <section data-owner-reveal className="relative overflow-hidden rounded-xl bg-[#123D32] px-6 py-6 text-[#F7F2E8] shadow-[var(--shadow-lg)] sm:px-8 sm:py-7">
           <div className="absolute -right-16 -top-20 h-64 w-64 rounded-full border border-[#D5AA5A]/20" aria-hidden="true" />
-          <div className="relative max-w-3xl">
+          <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] lg:items-end">
+          <div className="max-w-3xl">
             <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#E2C182]"><ShieldCheck className="h-4 w-4" /> Organization command center</div>
             <h1 className="mt-3 font-display text-3xl uppercase leading-none tracking-wide sm:text-4xl">{tenant.data?.name ?? "Your portfolio"}</h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-[#DCE7E0]">
               {sub ? `${sub.plan.name} plan · ${sub.status.toLowerCase().replace("_", " ")}` : "No subscription on file (grandfathered: every Business Unit available)"}
-              {" · "}Review the organization here; open a branch to work inside its operations.
+              {" · "}Review the organization here; enter a branch to work inside its day-to-day operations.
             </p>
+          </div>
+          <EnterBranchControl
+            branches={rows.map((r) => r.property)}
+            loading={properties.isLoading}
+            value={enterTarget}
+            onChange={setEnterId}
+            entering={entering}
+            onEnter={(id) => void openBranch(id)}
+          />
           </div>
         </section>
 
@@ -207,7 +226,11 @@ function OwnerPage() {
 
         <section data-owner-reveal className="mt-8">
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <div><div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-dark">Branch directory</div><h2 className="mt-1 font-sans text-2xl font-semibold tracking-tight">Choose where to work</h2></div>
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-dark">Branch directory</div>
+              <h2 className="mt-1 font-sans text-2xl font-semibold tracking-tight">Choose where to work</h2>
+              <p className="mt-1 max-w-2xl text-sm text-subtle">Select a branch to enter its operations — front desk, sales, staff rota and its Business Units. Come back any time with the branch switcher in the header (“Portfolio overview”).</p>
+            </div>
             <GuardedLink to="/dashboard/properties">Manage branches <ArrowRight className="h-3 w-3" /></GuardedLink>
           </div>
           {properties.isLoading ? (
@@ -246,7 +269,7 @@ function OwnerPage() {
                   </div>
                   <div className="flex items-center justify-between bg-stone/45 px-5 py-3 text-xs">
                     <span className="text-subtle">{row.staff} staff · {row.logins} with login{row.pendingLeave > 0 ? ` · ${row.pendingLeave} leave pending` : ""}</span>
-                    <span className="font-semibold text-primary">Open branch</span>
+                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-primary px-2.5 py-1 font-semibold text-primary-foreground"><DoorOpen className="h-3.5 w-3.5" aria-hidden="true" /> Enter branch</span>
                   </div>
                 </button>
               ))}
@@ -288,4 +311,60 @@ function Stat({ icon: Icon, label, value, detail, loading, error, dark = false }
 
 function BranchMetric({ label, value }: { label: string; value: string }) {
   return <div className="px-3 text-center"><div className="text-[10px] uppercase tracking-[0.14em] text-subtle">{label}</div><div className="mt-1 truncate text-sm font-semibold tabular-nums">{value}</div></div>;
+}
+
+// The primary way to start working inside one branch, placed in the
+// Portfolio's first screen (not only on the branch pages further down).
+function EnterBranchControl({
+  branches,
+  loading,
+  value,
+  onChange,
+  entering,
+  onEnter,
+}: {
+  branches: { id: string; name: string; status: string }[];
+  loading: boolean;
+  value: string;
+  onChange: (id: string) => void;
+  entering: boolean;
+  onEnter: (id: string) => void;
+}) {
+  return (
+    <div className="rounded-lg border border-white/15 bg-white/[0.06] p-4">
+      <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E2C182]">
+        <DoorOpen className="h-4 w-4" aria-hidden="true" /> Enter a branch
+      </div>
+      <p className="mt-1.5 text-xs leading-5 text-[#DCE7E0]">Switch into one branch's day-to-day operations. Every page then shows only that branch.</p>
+      {loading ? (
+        <Loader2 className="mt-3 h-4 w-4 animate-spin text-[#E2C182]" aria-label="Loading branches" />
+      ) : branches.length === 0 ? (
+        <p className="mt-3 text-xs text-[#F7F2E8]">No branches yet. Use “Manage branches” below to create the first one.</p>
+      ) : (
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+          {branches.length > 1 && (
+            <Select value={value} onValueChange={onChange}>
+              <SelectTrigger aria-label="Branch to enter" className="border-white/25 bg-white/10 text-[#F7F2E8] sm:flex-1">
+                <SelectValue placeholder="Choose a branch" />
+              </SelectTrigger>
+              <SelectContent>
+                {branches.map((b) => (
+                  <SelectItem key={b.id} value={b.id}>{b.name}{b.status === "ACTIVE" ? "" : " (inactive)"}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          <button
+            type="button"
+            disabled={!value || entering}
+            onClick={() => onEnter(value)}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[#D5AA5A] px-4 text-sm font-semibold text-[#123D32] transition-colors hover:bg-[#E2C182] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7F2E8] focus-visible:ring-offset-2 focus-visible:ring-offset-[#123D32] disabled:opacity-60"
+          >
+            {entering ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ArrowRight className="h-4 w-4" aria-hidden="true" />}
+            {branches.length === 1 ? `Enter ${branches[0].name}` : "Enter branch"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }

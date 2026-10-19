@@ -39,6 +39,24 @@ export const ACTIONS = {
   "permissions.administer": { derived: "platform.ownerAdministration" },
   // POST/DELETE /properties -> requireRole("OWNER")
   "branches.administer": { derived: "platform.ownerAdministration" },
+
+  // ---- P2 Accommodation (UI-0) — one-to-one with the backend keys ----
+  // PUT /accommodation/models, PUT /rooms/:id/eligibility -> accommodation.models.configure
+  "accommodation.configureModels": { anyOf: ["accommodation.models.configure"] },
+  // PUT /accommodation/models { scope: "TENANT_DEFAULT" } additionally needs the
+  // UNRESTRICTED branch scope (getUserBranchScope), i.e. derived platform.portfolio.
+  "accommodation.setOrgDefault": {
+    anyOf: ["accommodation.models.configure"],
+    derived: "platform.portfolio",
+  },
+  // POST/PATCH /buildings*, POST/PATCH/DELETE /rooms -> accommodation.inventory.manage
+  "accommodation.manageInventory": { anyOf: ["accommodation.inventory.manage"] },
+  // POST/PATCH /room-types -> `properties` (not inventory.manage — F7)
+  "accommodation.manageUnitTypes": { anyOf: ["properties"] },
+  // GET /accommodation/availability, GET /inventory-blocks -> accommodation.availability.view
+  "accommodation.viewAvailability": { anyOf: ["accommodation.availability.view"] },
+  // POST /inventory-blocks, /release, /cancel -> accommodation.blocks.manage
+  "accommodation.manageBlocks": { anyOf: ["accommodation.blocks.manage"] },
 } as const satisfies Record<string, Requirement>;
 
 export type SensitiveAction = keyof typeof ACTIONS;

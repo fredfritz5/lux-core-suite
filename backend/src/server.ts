@@ -58,6 +58,7 @@ import { startReservationEventSubscriber } from "./modules/housekeeping/reservat
 import { startNotificationEventSubscriber } from "./modules/notifications/notificationEventSubscriber.js";
 import { startCheckoutPasswordExpirySubscriber } from "./modules/guestAuth/checkoutPasswordExpirySubscriber.js";
 import { startOtaSyncPoller } from "./modules/channels/otaSyncPoller.js";
+import { startHoldExpirySweeper } from "./modules/accommodation/holdExpirySweeper.js";
 import { startAutomationEventSubscriber } from "./modules/automation/automationEventSubscriber.js";
 
 // Accepts the bare platform domain and its two staff subdomains
@@ -223,6 +224,9 @@ async function main() {
   await startCheckoutPasswordExpirySubscriber();
   await startAutomationEventSubscriber();
   startOtaSyncPoller();
+  // P2 Package 1 (A3a) — housekeeping only; hold expiry is already enforced
+  // inside every claiming transaction.
+  startHoldExpirySweeper();
 
   app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     console.error("[server] unhandled error", err);

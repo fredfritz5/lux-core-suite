@@ -42,7 +42,15 @@ describe("permission grid — explicit vs effective vs implied (OPS-04)", () => 
     const legacyFd = role(["reservations", "concierge"]);
     const plan = planToggle(legacyFd, "reservations", implications);
     expect(plan.remainsEffective).toBe(false);
-    expect(plan.alsoRevokes).toEqual(["accommodation.reservations.view", "guests.manage", "guests.view"]);
+    // P2 Package 1 added accommodation.availability.view and
+    // accommodation.holds.manage, both implied by `reservations`.
+    expect(plan.alsoRevokes).toEqual([
+      "accommodation.availability.view",
+      "accommodation.holds.manage",
+      "accommodation.reservations.view",
+      "guests.manage",
+      "guests.view",
+    ]);
   });
 
   test("ticking an already-implied key is a no-op for access (stored explicitly)", () => {

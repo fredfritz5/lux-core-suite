@@ -194,6 +194,129 @@ export type RoomStatus =
   | "OUT_OF_SERVICE"
   | "OUT_OF_ORDER";
 
+export type AccommodationOperatingModel =
+  | "HOTEL_LODGE"
+  | "SHORT_STAY_RENTAL"
+  | "SERVICED_APARTMENT"
+  | "EXTENDED_STAY"
+  | "RESIDENTIAL_RENTAL";
+
+export type AccommodationUnitKind =
+  | "ROOM"
+  | "SUITE"
+  | "STUDIO"
+  | "APARTMENT"
+  | "HOUSE"
+  | "VILLA"
+  | "CABIN"
+  | "TENT"
+  | "DORM_ROOM"
+  | "BED";
+
+// ---------------------------------------------------------------------------
+// P2 Accommodation Setup (UI-1) — response shapes of the existing routes in
+// backend/src/modules/accommodation/accommodationSetupRoutes.ts. Mirrors the
+// server exactly; nothing here is computed client-side.
+
+// Where a property's active models come from (accommodationModelService.ts
+// resolution rule): its own rows, the organization default, or — with no
+// configuration at all — Hotel & Lodge.
+export type AccommodationModelSource = "PROPERTY" | "TENANT_DEFAULT" | "LEGACY_DEFAULT";
+
+export interface AccommodationModelRow {
+  model: AccommodationOperatingModel;
+  status: "ACTIVE" | "DISABLED";
+  settings: Record<string, unknown>;
+}
+
+export interface AccommodationEffectiveModels {
+  propertyId: string | null;
+  source: AccommodationModelSource;
+  active: AccommodationOperatingModel[];
+  rows: AccommodationModelRow[];
+}
+
+export interface AccommodationModelCatalogEntry {
+  model: AccommodationOperatingModel;
+  label: string;
+  description: string;
+  agreement: "HOSPITALITY_STAY" | "RESIDENTIAL_TENANCY";
+}
+
+// GET /accommodation/models
+export interface AccommodationModelConfiguration {
+  propertyId: string | null;
+  effective: AccommodationEffectiveModels;
+  tenantDefaults: AccommodationModelRow[];
+  propertyOverrides: AccommodationModelRow[];
+  catalog: AccommodationModelCatalogEntry[];
+  resolutionRule: string;
+}
+
+export type AccommodationModelScope = "PROPERTY" | "TENANT_DEFAULT";
+
+// PUT /accommodation/models
+export interface SetAccommodationModelsResult {
+  scope: AccommodationModelScope;
+  effective: AccommodationEffectiveModels;
+}
+
+export type SetupStepStatus = "DONE" | "DEFAULTED" | "TODO" | "OPTIONAL" | "BASE_PRICE_ONLY" | "NOT_AVAILABLE_YET";
+
+export type SetupStepKey =
+  | "operating_models"
+  | "location_structure"
+  | "units"
+  | "offerings"
+  | "rates"
+  | "operational_services"
+  | "staff"
+  | "review";
+
+export interface SetupStep {
+  key: SetupStepKey;
+  label: string;
+  status: SetupStepStatus;
+  note?: string;
+}
+
+// One property of GET /accommodation/setup-status (setupStatusService.ts).
+export interface PropertySetupStatus {
+  propertyId: string;
+  propertyName: string;
+  models: { source: AccommodationModelSource; active: AccommodationOperatingModel[] };
+  roomTypes: number;
+  buildings: { active: number; inactive: number };
+  units: {
+    total: number;
+    sellable: number;
+    byKind: Partial<Record<AccommodationUnitKind, number>>;
+    inBuildings: number;
+    compositeParents: number;
+    components: number;
+    withoutEligibleModel: number;
+    eligibleByModel: Partial<Record<AccommodationOperatingModel, number>>;
+  };
+  staffAssigned: number;
+  steps: SetupStep[];
+  warnings: string[];
+}
+
+export interface SetupStatusResponse {
+  properties: PropertySetupStatus[];
+}
+
+// A commitment listed in a 409 body (describeCommitments): kinds and dates
+// only — never guest data.
+export type OccupancyKind = "RESERVATION_STAY" | "HOLD" | "MAINTENANCE_BLOCK" | "OWNER_BLOCK" | "TENANCY";
+
+export interface ConflictCommitment {
+  kind: OccupancyKind | string;
+  roomId: string;
+  startDate: string;
+  endDate: string | null;
+}
+
 export interface Room {
   id: string;
   tenantId: string;
@@ -216,6 +339,21 @@ export interface Room {
   maintenanceNeeded: boolean;
   outOfOrderReason: string | null;
   createdAt: string;
+  // P2 Package 1 (A2) — additive unit attributes; every existing room reads
+  // as a sellable ROOM with no building and no parent.
+  buildingId?: string | null;
+  unitKind?: AccommodationUnitKind;
+  furnishing?: "FURNISHED" | "SEMI_FURNISHED" | "UNFURNISHED" | null;
+  bedrooms?: number | null;
+  bathrooms?: string | number | null;
+  sizeSqm?: string | number | null;
+  parentUnitId?: string | null;
+  isSellable?: boolean;
+  // Content only for callers holding accommodation.inventory.manage;
+  // everyone else gets null plus hasAccessInstructions.
+  accessInstructions?: string | null;
+  hasAccessInstructions?: boolean;
+  eligibleModels?: AccommodationOperatingModel[];
   roomType?: RoomType;
   property?: Property;
   assignedTo?: { id: string; email: string } | null;

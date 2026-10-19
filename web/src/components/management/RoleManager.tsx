@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Loader2, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { Panel } from "@/components/ops/OpsShell";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -39,7 +39,10 @@ import { roleKeyFromName } from "@/lib/role-admin";
 
 const NONE = "__none__";
 
-export function RoleManager() {
+// `onShowHolders` (optional): when given, each role held by at least one
+// login gets a "People" action — the Staff & Permissions workspace uses it
+// to jump to the staff directory filtered to that role.
+export function RoleManager({ onShowHolders }: { onShowHolders?: (roleKey: string) => void } = {}) {
   const queryClient = useQueryClient();
   const catalog = useQuery({ queryKey: ["role-catalog"], queryFn: getRoleCatalog });
   const [creating, setCreating] = useState(false);
@@ -112,8 +115,14 @@ export function RoleManager() {
                     <td className="px-5 py-3 text-right tabular-nums">{held}</td>
                     <td className="px-5 py-3 text-right tabular-nums">{role.explicit.length} · {role.effective.length}</td>
                     <td className="px-5 py-3 text-right">
+                      <div className="flex justify-end gap-1">
+                      {onShowHolders && held > 0 && (
+                        <button type="button" className="btn-ghost px-2 py-1 text-[11px]" onClick={() => onShowHolders(role.key)} aria-label={`Show the people holding ${role.name}`}>
+                          <Users className="h-3 w-3" /> People
+                        </button>
+                      )}
                       {!role.isSystem && (
-                        <div className="flex justify-end gap-1">
+                        <>
                           <button type="button" className="btn-ghost px-2 py-1 text-[11px]" onClick={() => setRenaming(role)} aria-label={`Rename ${role.name}`}>
                             <Pencil className="h-3 w-3" /> Rename
                           </button>
@@ -127,8 +136,9 @@ export function RoleManager() {
                           >
                             <Trash2 className="h-3 w-3" /> Delete
                           </button>
-                        </div>
+                        </>
                       )}
+                      </div>
                     </td>
                   </tr>
                 );

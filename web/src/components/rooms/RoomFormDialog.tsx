@@ -25,17 +25,20 @@ const ROOM_STATUS_LABELS: Record<RoomStatus, string> = {
   OUT_OF_ORDER: "Out of order",
 };
 
+// P2 Package 1 (INV-02) — status is no longer editable here. Room status
+// only changes through the housekeeping / maintenance actions, which follow
+// the room-status state machine (the backend now refuses a status change on
+// the generic room edit). The current status is still shown, read-only.
 interface FormState {
   roomTypeId: string;
   label: string;
   name: string;
   floor: string;
   wing: string;
-  status: RoomStatus;
 }
 
 function blankForm(defaultRoomTypeId: string): FormState {
-  return { roomTypeId: defaultRoomTypeId, label: "", name: "", floor: "", wing: "", status: "READY" };
+  return { roomTypeId: defaultRoomTypeId, label: "", name: "", floor: "", wing: "" };
 }
 
 function formFromExisting(r: Room): FormState {
@@ -45,7 +48,6 @@ function formFromExisting(r: Room): FormState {
     name: r.name ?? "",
     floor: r.floor ?? "",
     wing: r.wing ?? "",
-    status: r.status,
   };
 }
 
@@ -81,7 +83,6 @@ export function RoomFormDialog({
             name: form.name.trim() || undefined,
             floor: form.floor.trim() || undefined,
             wing: form.wing.trim() || undefined,
-            status: form.status,
           })
         : createRoom({
             propertyId,
@@ -144,18 +145,12 @@ export function RoomFormDialog({
           {isEdit && (
             <div>
               <Label>Status</Label>
-              <Select value={form.status} onValueChange={(v) => set("status", v as RoomStatus)}>
-                <SelectTrigger className="mt-1.5">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(Object.keys(ROOM_STATUS_LABELS) as RoomStatus[]).map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {ROOM_STATUS_LABELS[s]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <p className="mt-1.5 text-sm">
+                {ROOM_STATUS_LABELS[existing!.status]}
+                <span className="block text-xs text-muted-foreground">
+                  Change status from Housekeeping or Maintenance, so the room follows the cleaning and repair steps.
+                </span>
+              </p>
             </div>
           )}
           <button
