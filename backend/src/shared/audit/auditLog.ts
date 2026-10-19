@@ -60,11 +60,22 @@ export const AUDIT_ACTIONS = {
   "guest.updated": { category: "guests", label: "Guest profile changed" },
   "guest.portal.activated": { category: "guests", label: "Guest portal activated" },
   "guest.portal.deactivated": { category: "guests", label: "Guest portal deactivated" },
+  // P2 Package 1 (A1/A2) — accommodation operating models and inventory.
+  "accommodation.model.activated": { category: "accommodation", label: "Accommodation model activated" },
+  "accommodation.model.disabled": { category: "accommodation", label: "Accommodation model disabled" },
+  "accommodation.model.settings_changed": { category: "accommodation", label: "Accommodation model settings changed" },
+  "building.created": { category: "accommodation", label: "Building created" },
+  "building.updated": { category: "accommodation", label: "Building details changed" },
+  "building.deactivated": { category: "accommodation", label: "Building deactivated" },
+  "building.reactivated": { category: "accommodation", label: "Building reactivated" },
+  "unit.created": { category: "accommodation", label: "Unit created" },
+  "unit.updated": { category: "accommodation", label: "Unit changed" },
+  "unit.eligibility_changed": { category: "accommodation", label: "Unit eligible models changed" },
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;
 
-export const AUDIT_RESOURCE_TYPES = ["staff", "role", "payment", "guest", "property", "business_unit"] as const;
+export const AUDIT_RESOURCE_TYPES = ["staff", "role", "payment", "guest", "property", "business_unit", "accommodation_model", "building", "unit"] as const;
 export type AuditResourceType = (typeof AUDIT_RESOURCE_TYPES)[number];
 
 export interface AuditActorInput {

@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { BedType, Property, Room, RoomAmenity, RoomCategory, RoomStatus, RoomType, TenantSettings } from "./types";
+import type { BedType, Property, Room, RoomAmenity, RoomCategory, RoomType, TenantSettings } from "./types";
 
 export interface RegisterBranchInput {
   name: string;
@@ -111,9 +111,12 @@ export function createRoom(input: { propertyId: string; roomTypeId: string; labe
   return api.post<Room>("/rooms", input);
 }
 
+// P2 Package 1 (INV-02) — no `status`: the backend refuses status changes
+// on the generic room edit; status moves only through the housekeeping /
+// maintenance actions (lib/api/housekeeping.ts).
 export function updateRoom(
   roomId: string,
-  input: Partial<{ roomTypeId: string; label: string; name: string; floor: string; wing: string; status: RoomStatus }>,
+  input: Partial<{ roomTypeId: string; label: string; name: string; floor: string; wing: string }>,
 ) {
   return api.patch<Room>(`/rooms/${roomId}`, input);
 }

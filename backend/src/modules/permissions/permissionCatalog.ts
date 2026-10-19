@@ -192,6 +192,16 @@ export const RESOURCES = [
   // in LEGACY_IMPLIED_RESOURCES: no existing role gains it silently — an
   // existing tenant's Owner grants it explicitly.
   "audit.view",
+  // P2 Package 1 (A1/A2/A3a) — Accommodation configuration and occupancy
+  // keys (Doc A §10.2). Each is implied by the legacy key that already
+  // gated the equivalent power (see LEGACY_IMPLIED_RESOURCES), so no
+  // existing role gains or loses anything; a custom role can now be granted
+  // one of these narrowly instead of the broad legacy key.
+  "accommodation.models.configure",
+  "accommodation.inventory.manage",
+  "accommodation.availability.view",
+  "accommodation.holds.manage",
+  "accommodation.blocks.manage",
 ] as const;
 
 export type Resource = (typeof RESOURCES)[number];
@@ -232,6 +242,16 @@ export const LEGACY_IMPLIED_RESOURCES: Partial<Record<Resource, Resource[][]>> =
   "guests.view": [["reservations"], ["payments"]],
   "guests.manage": [["reservations"]],
   "payments.refund": [["payments", "accounting"]],
+  // P2 Package 1 — configuration of models/eligibility and inventory was
+  // always `properties` (room and room-type CRUD); availability is read by
+  // reservations staff and housekeeping (guest-free); holds are a
+  // reservations power; blocks are a maintenance-manager or property-
+  // configuration power. None of these is a new authority for any role.
+  "accommodation.models.configure": [["properties"]],
+  "accommodation.inventory.manage": [["properties"]],
+  "accommodation.availability.view": [["reservations"], ["housekeeping"]],
+  "accommodation.holds.manage": [["reservations"]],
+  "accommodation.blocks.manage": [["maintenance_manage"], ["properties"]],
 };
 
 // Effective = explicit grants ∪ every key whose requirement set is fully
@@ -428,6 +448,13 @@ export const DEFAULT_ROLE_RESOURCES: Record<string, Resource[]> = {
     // WP-8B — new tenants only (seeded defaults); existing tenants' GMs need
     // an explicit Owner grant (no legacy implication).
     "audit.view",
+    // P2 Package 1 — explicit for new tenants (existing tenants' GMs hold
+    // the same effective authority through LEGACY_IMPLIED_RESOURCES).
+    "accommodation.models.configure",
+    "accommodation.inventory.manage",
+    "accommodation.availability.view",
+    "accommodation.holds.manage",
+    "accommodation.blocks.manage",
   ],
   // WP-8A1 — FRONT_DESK keeps `payments` (receive payments, post
   // incidental charges) but receives NO refund key: refunds are executed

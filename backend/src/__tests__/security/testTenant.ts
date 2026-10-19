@@ -134,8 +134,13 @@ export async function destroyTestTenant(tenantId: string): Promise<void> {
     // reference Property, deleted further below.
     await tx.reservationCharge.deleteMany({ where: { tenantId } });
     await tx.reservation.deleteMany({ where: { tenantId } });
+    // P2 Package 1 — unit eligibility cascades with its room; composite
+    // parent/child rooms go in one statement (the self-reference is checked
+    // at end of statement); buildings and model activations are config.
     await tx.room.deleteMany({ where: { tenantId } });
     await tx.roomType.deleteMany({ where: { tenantId } });
+    await tx.building.deleteMany({ where: { tenantId } });
+    await tx.accommodationModelActivation.deleteMany({ where: { tenantId } });
     await tx.guest.deleteMany({ where: { tenantId } });
     // WP-6 — PositionAssignment references Staff/Position; Position
     // references Department (and itself, via reportsToPositionId);

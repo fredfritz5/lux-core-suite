@@ -47,6 +47,7 @@ const CATEGORY_LABEL: Record<string, string> = {
   payments: "Payments & refunds",
   guests: "Guests",
   organization: "Branches & Business Units",
+  accommodation: "Accommodation setup & inventory",
 };
 
 const selectClass =

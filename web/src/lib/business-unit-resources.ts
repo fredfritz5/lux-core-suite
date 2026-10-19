@@ -60,6 +60,12 @@ const ACCOMMODATION_RESOURCES: Resource[] = [
   "accommodation.payments.refund",
   "guests.view",
   "guests.manage",
+  // P2 Package 1 — Accommodation configuration and occupancy keys.
+  "accommodation.models.configure",
+  "accommodation.inventory.manage",
+  "accommodation.availability.view",
+  "accommodation.holds.manage",
+  "accommodation.blocks.manage",
 ];
 
 export function resourcesForBusinessUnit(businessUnitId: string): Resource[] {

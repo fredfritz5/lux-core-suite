@@ -194,6 +194,25 @@ export type RoomStatus =
   | "OUT_OF_SERVICE"
   | "OUT_OF_ORDER";
 
+export type AccommodationOperatingModel =
+  | "HOTEL_LODGE"
+  | "SHORT_STAY_RENTAL"
+  | "SERVICED_APARTMENT"
+  | "EXTENDED_STAY"
+  | "RESIDENTIAL_RENTAL";
+
+export type AccommodationUnitKind =
+  | "ROOM"
+  | "SUITE"
+  | "STUDIO"
+  | "APARTMENT"
+  | "HOUSE"
+  | "VILLA"
+  | "CABIN"
+  | "TENT"
+  | "DORM_ROOM"
+  | "BED";
+
 export interface Room {
   id: string;
   tenantId: string;
@@ -216,6 +235,21 @@ export interface Room {
   maintenanceNeeded: boolean;
   outOfOrderReason: string | null;
   createdAt: string;
+  // P2 Package 1 (A2) — additive unit attributes; every existing room reads
+  // as a sellable ROOM with no building and no parent.
+  buildingId?: string | null;
+  unitKind?: AccommodationUnitKind;
+  furnishing?: "FURNISHED" | "SEMI_FURNISHED" | "UNFURNISHED" | null;
+  bedrooms?: number | null;
+  bathrooms?: string | number | null;
+  sizeSqm?: string | number | null;
+  parentUnitId?: string | null;
+  isSellable?: boolean;
+  // Content only for callers holding accommodation.inventory.manage;
+  // everyone else gets null plus hasAccessInstructions.
+  accessInstructions?: string | null;
+  hasAccessInstructions?: boolean;
+  eligibleModels?: AccommodationOperatingModel[];
   roomType?: RoomType;
   property?: Property;
   assignedTo?: { id: string; email: string } | null;

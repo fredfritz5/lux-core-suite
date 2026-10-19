@@ -168,6 +168,13 @@ export const RESOURCES = [
   "payments.refund",
   // WP-8B — read the audit log (server-scoped to the holder's branch).
   "audit.view",
+  // P2 Package 1 — Accommodation configuration and occupancy keys (each
+  // implied by the legacy key that already gated the same power).
+  "accommodation.models.configure",
+  "accommodation.inventory.manage",
+  "accommodation.availability.view",
+  "accommodation.holds.manage",
+  "accommodation.blocks.manage",
 ] as const;
 
 export type Resource = (typeof RESOURCES)[number];
@@ -245,6 +252,12 @@ const WP8A1_RESOURCE_LABELS: Record<string, string> = {
   "payments.refund": "Payments: execute refunds (all business units)",
   // WP-8B
   "audit.view": "Audit log: view (own branch; Owner sees all)",
+  // P2 Package 1
+  "accommodation.models.configure": "Accommodation: configure operating models & unit eligibility",
+  "accommodation.inventory.manage": "Accommodation: manage units & buildings",
+  "accommodation.availability.view": "Accommodation: view availability (no guest details)",
+  "accommodation.holds.manage": "Accommodation: place & release holds",
+  "accommodation.blocks.manage": "Accommodation: manage maintenance / owner blocks",
 };
 
 function labelForResource(resource: string): string {
