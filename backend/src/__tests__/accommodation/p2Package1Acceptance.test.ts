@@ -190,7 +190,7 @@ describe("P2 Package 1 — acceptance scenarios 1–16 (HTTP, real Postgres)", {
     await h.call(gm, "POST", "/inventory-blocks", { roomId: u, kind: "OWNER_USE", startDate: isoDate(110), endDate: isoDate(111), reason: "owner" });
     const after = [await getReservationFolio(T.tenantId, legacy.id), await getReservationFolio(T.tenantId, current.id)];
     expect(after).toEqual(before);
-    expect(before[0].roomCharge ?? before[0]).toBeDefined();
+    expect(before[0].charges.room).toBeDefined();
     const segs = await withTenant(T.tenantId, (tx) => tx.reservationStaySegment.count({ where: { reservationId: { in: [legacy.id, current.id] } } }));
     expect(segs).toBe(2);
     const problems = await withTenant(T.tenantId, (tx) => tx.$queryRaw<unknown[]>`SELECT * FROM hc_occupancy_consistency_report()`);
