@@ -373,9 +373,9 @@ function SetupContent({
         return {
           detail: `${status.buildings.active} active ${status.buildings.active === 1 ? "building" : "buildings"}`,
           action: (
-            <span className="text-[13px] text-subtle">
-              Managing buildings arrives in the next update. Units work without a building.
-            </span>
+            <GuardedLink to="/dashboard/accommodation/buildings">
+              Manage buildings <ArrowRight className="h-3 w-3" aria-hidden="true" />
+            </GuardedLink>
           ),
         };
       case "units":

@@ -98,7 +98,10 @@ export function LocationGuidePanel({
         {s === "ONE_SITE"
           ? "Add blocks if you want them (optional)."
           : "Add one building per address."}{" "}
-        Managing buildings arrives in the next update; units work without one.
+        <GuardedLink to="/dashboard/accommodation/buildings">
+          Manage buildings <ArrowRight className="h-3 w-3" aria-hidden="true" />
+        </GuardedLink>{" "}
+        Units still work without a building.
       </span>
     );
   };

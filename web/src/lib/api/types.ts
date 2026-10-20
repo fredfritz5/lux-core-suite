@@ -317,6 +317,31 @@ export interface ConflictCommitment {
   endDate: string | null;
 }
 
+export type BuildingStatus = "ACTIVE" | "INACTIVE";
+
+export interface Building {
+  id: string;
+  tenantId: string;
+  propertyId: string;
+  name: string;
+  code: string;
+  addressLine1: string | null;
+  addressLine2: string | null;
+  city: string | null;
+  region: string | null;
+  country: string | null;
+  postalCode: string | null;
+  latitude: string | number | null;
+  longitude: string | number | null;
+  status: BuildingStatus;
+  deactivatedAt: string | null;
+  accessInstructions: string | null;
+  hasAccessInstructions: boolean;
+  createdAt: string;
+  updatedAt: string;
+  _count?: { rooms: number };
+}
+
 export interface Room {
   id: string;
   tenantId: string;

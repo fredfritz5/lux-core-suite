@@ -7,6 +7,7 @@ import type {
   PropertySetupStatus,
   SetAccommodationModelsResult,
   SetupStatusResponse,
+  Building,
 } from "./types";
 
 // P2 Accommodation Setup (UI-1) — typed client for the EXISTING
@@ -31,7 +32,38 @@ export const accommodationKeys = {
   all: ["accommodation"] as const,
   models: (propertyId: string) => ["accommodation", "models", propertyId] as const,
   setupStatus: (propertyId: string) => ["accommodation", "setup-status", propertyId] as const,
+  buildings: (propertyId: string) => ["accommodation", "buildings", propertyId] as const,
 };
+
+export interface BuildingInput {
+  name: string;
+  code: string;
+  addressLine1?: string | null;
+  addressLine2?: string | null;
+  city?: string | null;
+  region?: string | null;
+  country?: string | null;
+  postalCode?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  accessInstructions?: string | null;
+}
+
+export function listBuildings(propertyId: string) {
+  return api.get<Building[]>(`/buildings${q(propertyId)}`);
+}
+
+export function createBuilding(propertyId: string, input: BuildingInput) {
+  return api.post<Building>(`/buildings${q(propertyId)}`, input);
+}
+
+export function updateBuilding(propertyId: string, id: string, input: Partial<BuildingInput>) {
+  return api.patch<Building>(`/buildings/${id}${q(propertyId)}`, input);
+}
+
+export function setBuildingStatus(propertyId: string, id: string, active: boolean) {
+  return api.patch<Building>(`/buildings/${id}/${active ? "reactivate" : "deactivate"}${q(propertyId)}`, {});
+}
 
 const q = (propertyId: string) => `?propertyId=${encodeURIComponent(propertyId)}`;
 

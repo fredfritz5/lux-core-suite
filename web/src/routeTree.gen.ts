@@ -204,6 +204,7 @@ import { Route as DashboardAccommodationSetupRouteImport } from './routes/dashbo
 import { Route as DashboardAccommodationReportsRouteImport } from './routes/dashboard.accommodation.reports'
 import { Route as DashboardAccommodationInventoryRouteImport } from './routes/dashboard.accommodation.inventory'
 import { Route as DashboardAccommodationFinanceRouteImport } from './routes/dashboard.accommodation.finance'
+import { Route as DashboardAccommodationBuildingsRouteImport } from './routes/dashboard.accommodation.buildings'
 import { Route as TenantSlugGuestPoliciesRouteImport } from './routes/$tenantSlug.guest.policies'
 import { Route as TenantSlugGuestFaqRouteImport } from './routes/$tenantSlug.guest.faq'
 import { Route as TenantSlugGuestContactRouteImport } from './routes/$tenantSlug.guest.contact'
@@ -1266,6 +1267,12 @@ const DashboardAccommodationFinanceRoute =
     path: '/accommodation/finance',
     getParentRoute: () => DashboardRoute,
   } as any)
+const DashboardAccommodationBuildingsRoute =
+  DashboardAccommodationBuildingsRouteImport.update({
+    id: '/accommodation/buildings',
+    path: '/accommodation/buildings',
+    getParentRoute: () => DashboardRoute,
+  } as any)
 const TenantSlugGuestPoliciesRoute = TenantSlugGuestPoliciesRouteImport.update({
   id: '/policies',
   path: '/policies',
@@ -1381,6 +1388,7 @@ export interface FileRoutesByFullPath {
   '/$tenantSlug/guest/contact': typeof TenantSlugGuestContactRoute
   '/$tenantSlug/guest/faq': typeof TenantSlugGuestFaqRoute
   '/$tenantSlug/guest/policies': typeof TenantSlugGuestPoliciesRoute
+  '/dashboard/accommodation/buildings': typeof DashboardAccommodationBuildingsRoute
   '/dashboard/accommodation/finance': typeof DashboardAccommodationFinanceRoute
   '/dashboard/accommodation/inventory': typeof DashboardAccommodationInventoryRoute
   '/dashboard/accommodation/reports': typeof DashboardAccommodationReportsRoute
@@ -1570,6 +1578,7 @@ export interface FileRoutesByTo {
   '/$tenantSlug/guest/contact': typeof TenantSlugGuestContactRoute
   '/$tenantSlug/guest/faq': typeof TenantSlugGuestFaqRoute
   '/$tenantSlug/guest/policies': typeof TenantSlugGuestPoliciesRoute
+  '/dashboard/accommodation/buildings': typeof DashboardAccommodationBuildingsRoute
   '/dashboard/accommodation/finance': typeof DashboardAccommodationFinanceRoute
   '/dashboard/accommodation/inventory': typeof DashboardAccommodationInventoryRoute
   '/dashboard/accommodation/reports': typeof DashboardAccommodationReportsRoute
@@ -1774,6 +1783,7 @@ export interface FileRoutesById {
   '/$tenantSlug/guest/contact': typeof TenantSlugGuestContactRoute
   '/$tenantSlug/guest/faq': typeof TenantSlugGuestFaqRoute
   '/$tenantSlug/guest/policies': typeof TenantSlugGuestPoliciesRoute
+  '/dashboard/accommodation/buildings': typeof DashboardAccommodationBuildingsRoute
   '/dashboard/accommodation/finance': typeof DashboardAccommodationFinanceRoute
   '/dashboard/accommodation/inventory': typeof DashboardAccommodationInventoryRoute
   '/dashboard/accommodation/reports': typeof DashboardAccommodationReportsRoute
@@ -1979,6 +1989,7 @@ export interface FileRouteTypes {
     | '/$tenantSlug/guest/contact'
     | '/$tenantSlug/guest/faq'
     | '/$tenantSlug/guest/policies'
+    | '/dashboard/accommodation/buildings'
     | '/dashboard/accommodation/finance'
     | '/dashboard/accommodation/inventory'
     | '/dashboard/accommodation/reports'
@@ -2168,6 +2179,7 @@ export interface FileRouteTypes {
     | '/$tenantSlug/guest/contact'
     | '/$tenantSlug/guest/faq'
     | '/$tenantSlug/guest/policies'
+    | '/dashboard/accommodation/buildings'
     | '/dashboard/accommodation/finance'
     | '/dashboard/accommodation/inventory'
     | '/dashboard/accommodation/reports'
@@ -2371,6 +2383,7 @@ export interface FileRouteTypes {
     | '/$tenantSlug/guest/contact'
     | '/$tenantSlug/guest/faq'
     | '/$tenantSlug/guest/policies'
+    | '/dashboard/accommodation/buildings'
     | '/dashboard/accommodation/finance'
     | '/dashboard/accommodation/inventory'
     | '/dashboard/accommodation/reports'
@@ -3870,6 +3883,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAccommodationFinanceRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/accommodation/buildings': {
+      id: '/dashboard/accommodation/buildings'
+      path: '/accommodation/buildings'
+      fullPath: '/dashboard/accommodation/buildings'
+      preLoaderRoute: typeof DashboardAccommodationBuildingsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/$tenantSlug/guest/policies': {
       id: '/$tenantSlug/guest/policies'
       path: '/policies'
@@ -4360,6 +4380,7 @@ interface DashboardRouteChildren {
   DashboardSuppliersRoute: typeof DashboardSuppliersRoute
   DashboardTransportationRoute: typeof DashboardTransportationRouteWithChildren
   DashboardIndexRoute: typeof DashboardIndexRoute
+  DashboardAccommodationBuildingsRoute: typeof DashboardAccommodationBuildingsRoute
   DashboardAccommodationFinanceRoute: typeof DashboardAccommodationFinanceRoute
   DashboardAccommodationInventoryRoute: typeof DashboardAccommodationInventoryRoute
   DashboardAccommodationReportsRoute: typeof DashboardAccommodationReportsRoute
@@ -4413,6 +4434,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardSuppliersRoute: DashboardSuppliersRoute,
   DashboardTransportationRoute: DashboardTransportationRouteWithChildren,
   DashboardIndexRoute: DashboardIndexRoute,
+  DashboardAccommodationBuildingsRoute: DashboardAccommodationBuildingsRoute,
   DashboardAccommodationFinanceRoute: DashboardAccommodationFinanceRoute,
   DashboardAccommodationInventoryRoute: DashboardAccommodationInventoryRoute,
   DashboardAccommodationReportsRoute: DashboardAccommodationReportsRoute,

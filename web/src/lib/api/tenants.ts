@@ -116,7 +116,7 @@ export function createRoom(input: { propertyId: string; roomTypeId: string; labe
 // maintenance actions (lib/api/housekeeping.ts).
 export function updateRoom(
   roomId: string,
-  input: Partial<{ roomTypeId: string; label: string; name: string; floor: string; wing: string }>,
+  input: Partial<{ roomTypeId: string; label: string; name: string; floor: string; wing: string; buildingId: string | null }>,
 ) {
   return api.patch<Room>(`/rooms/${roomId}`, input);
 }

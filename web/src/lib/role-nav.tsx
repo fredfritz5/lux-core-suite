@@ -221,6 +221,7 @@ export const NAV: NavEntry[] = [
   // branch entries. Visible only when the registry allows the route
   // (`properties` + Accommodation active at the selected branch).
   { label: "Accommodation Setup", to: "/dashboard/accommodation/setup", icon: <ClipboardList className="h-4 w-4" />, section: "Branch" },
+  { label: "Buildings & Locations", to: "/dashboard/accommodation/buildings", icon: <Building2 className="h-4 w-4" />, section: "Branch" },
 
   // Finance
   { label: "Finance", to: "/dashboard/finance", icon: <Landmark className="h-4 w-4" />, section: "Finance", resource: "finance" },
