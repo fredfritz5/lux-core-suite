@@ -2,6 +2,8 @@ import { Router, type Request } from "express";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { env } from "../../config/env.js";
 import { handleRazzoPayPaymentUpdate } from "./paymentService.js";
+import { getRazzoPayPayment } from "./razzoPayClient.js";
+import { handleSubscriptionGatewayUpdate } from "../subscriptions/subscriptionBillingService.js";
 
 const router = Router();
 
@@ -70,7 +72,9 @@ router.post("/payments/razzo-pay/webhook", async (req, res) => {
   }
 
   try {
-    await handleRazzoPayPaymentUpdate(gatewayPaymentId);
+    const gatewayPayment = await getRazzoPayPayment(gatewayPaymentId);
+    const handledAsSubscription = await handleSubscriptionGatewayUpdate(gatewayPaymentId, gatewayPayment);
+    if (!handledAsSubscription) await handleRazzoPayPaymentUpdate(gatewayPaymentId);
   } catch (error) {
     // Always 200 once the signature's verified — Razzo Pay's own retry
     // policy shouldn't hammer us over an error on our side. (The legacy

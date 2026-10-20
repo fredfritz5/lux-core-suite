@@ -174,7 +174,12 @@ export function PermissionGrid({
 
       <div className="mt-4 space-y-3">
         {catalog.data.roles.map((role) => {
-          const scoped = keys;
+          const scoped = role.scope === "BUSINESS_UNIT"
+            ? keys.filter((key) => {
+                const unit = businessUnitForResource(key);
+                return unit === null || unit === role.businessUnitId;
+              })
+            : keys;
           const explicitCount = scoped.filter((k) => role.explicit.includes(k)).length;
           const impliedCount = scoped.filter((k) => !role.explicit.includes(k) && role.effective.includes(k)).length;
           const isOpen = openRole === role.key;
@@ -186,19 +191,22 @@ export function PermissionGrid({
               <div className="p-4">
                 {role.scope === "BUSINESS_UNIT" && (
                   <p className="mb-3 text-[11px] text-subtle">
-                    Created as a {UNIT_NAMES[role.businessUnitId ?? ""] ?? "business-unit"} role. Role scope is not enforced yet: its
-                    permissions apply across the whole organization.
+                    This role is restricted to {UNIT_NAMES[role.businessUnitId ?? ""] ?? "its Business Unit"}. Permissions belonging
+                    to other Business Units are excluded here and rejected by the server.
                   </p>
                 )}
                 <button onClick={() => setOpenRole(isOpen ? null : role.key)} className="btn-ghost text-xs" aria-expanded={isOpen}>
                   {isOpen ? "Hide" : "Edit permissions"}
                 </button>
                 {isOpen &&
-                  [...groups.entries()].map(([group, groupKeys]) => (
+                  [...groups.entries()].map(([group, groupKeys]) => {
+                    const visibleKeys = groupKeys.filter((key) => scoped.includes(key));
+                    if (visibleKeys.length === 0) return null;
+                    return (
                     <fieldset key={group} className="mt-4">
                       <legend className="text-[10px] font-semibold uppercase tracking-[0.18em] text-subtle">{group}</legend>
                       <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                        {groupKeys.map((key) => {
+                        {visibleKeys.map((key) => {
                           const state = grantState(role, key);
                           const unavailable = unavailabilityReason(key, units);
                           const id = `perm-${role.key}-${key}`;
@@ -225,7 +233,8 @@ export function PermissionGrid({
                         })}
                       </div>
                     </fieldset>
-                  ))}
+                    );
+                  })}
               </div>
             </Panel>
             </div>

@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
-import { requireAuth } from "../auth/authMiddleware.js";
+import { requireAuth, requireRole } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { createCurrentSubscriptionInvoice, listSubscriptionInvoices, startSubscriptionCheckout, SubscriptionBillingError } from "./subscriptionBillingService.js";
 import {
   listPlans,
   getSubscription,
@@ -15,6 +16,52 @@ import {
 } from "./subscriptionService.js";
 
 const router = Router();
+
+router.get(
+  "/subscriptions/me/invoices",
+  requireAuth,
+  requireRole("OWNER"),
+  asyncHandler(async (req, res) => res.json(await listSubscriptionInvoices(req.auth!.tenantId))),
+);
+
+router.post(
+  "/subscriptions/me/invoices",
+  requireAuth,
+  requireRole("OWNER"),
+  asyncHandler(async (req, res) => {
+    const parsed = z.object({ planId: z.string().min(1).optional() }).safeParse(req.body ?? {});
+    if (!parsed.success) { res.status(400).json({ error: parsed.error.flatten() }); return; }
+    try { res.status(201).json(await createCurrentSubscriptionInvoice(req.auth!.tenantId, parsed.data.planId)); }
+    catch (error) {
+      if (error instanceof SubscriptionBillingError) { res.status(400).json({ error: error.message }); return; }
+      throw error;
+    }
+  }),
+);
+
+const checkoutSchema = z.object({
+  method: z.enum(["MPESA", "CARD"]),
+  customerName: z.string().min(1).optional(),
+  customerEmail: z.string().email().optional(),
+  customerPhone: z.string().min(7).optional(),
+}).superRefine((value, ctx) => {
+  if (value.method === "MPESA" && !value.customerPhone) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["customerPhone"], message: "Phone number is required for mobile money" });
+});
+
+router.post(
+  "/subscriptions/me/invoices/:invoiceId/checkout",
+  requireAuth,
+  requireRole("OWNER"),
+  asyncHandler(async (req, res) => {
+    const parsed = checkoutSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: parsed.error.flatten() }); return; }
+    try { res.status(201).json(await startSubscriptionCheckout(req.auth!.tenantId, req.params.invoiceId, parsed.data)); }
+    catch (error) {
+      if (error instanceof SubscriptionBillingError) { res.status(400).json({ error: error.message }); return; }
+      throw error;
+    }
+  }),
+);
 
 // Always-on, no auth required — the plan catalog is what an onboarding
 // wizard (not yet signed in) and an Owner's subscription page both need,

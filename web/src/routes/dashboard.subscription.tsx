@@ -1,14 +1,14 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Boxes, Loader2, Lock, Sparkles } from "lucide-react";
+import { Boxes, CreditCard, ExternalLink, Loader2, Lock, Sparkles } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useHasDerived } from "@/hooks/use-capabilities";
 import { ApiError } from "@/lib/api/client";
-import { getMySubscription } from "@/lib/api/subscriptions";
+import { createMySubscriptionInvoice, getMySubscription, listMySubscriptionInvoices, listSubscriptionPlans, startMySubscriptionCheckout } from "@/lib/api/subscriptions";
 import { getBusinessUnitCatalog, getMyBusinessUnits, installBusinessUnit, type BusinessUnitSummary } from "@/lib/api/businessUnits";
 import { bucketBusinessUnits } from "@/lib/business-unit-buckets";
 import { useNavForRole } from "@/lib/role-nav";
@@ -24,8 +24,13 @@ function SubscriptionPage() {
   const { filterPropertyId, properties } = usePropertyContext();
   const portfolioMode = useHasDerived("platform.portfolio") && filterPropertyId === undefined;
   const queryClient = useQueryClient();
+  const [paymentMethod, setPaymentMethod] = useState<"MPESA" | "CARD">("MPESA");
+  const [phone, setPhone] = useState("");
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
 
   const subscription = useQuery({ queryKey: ["my-subscription"], queryFn: getMySubscription, enabled: isReady });
+  const plans = useQuery({ queryKey: ["subscription-plans"], queryFn: listSubscriptionPlans, enabled: isReady && portfolioMode });
+  const invoices = useQuery({ queryKey: ["subscription-invoices"], queryFn: listMySubscriptionInvoices, enabled: isReady && portfolioMode });
   const catalog = useQuery({ queryKey: ["business-unit-catalog"], queryFn: getBusinessUnitCatalog, enabled: isReady });
   const activeHere = useQuery({
     queryKey: ["my-business-units", filterPropertyId ?? "all"],
@@ -50,8 +55,24 @@ function SubscriptionPage() {
         toast.error("Your current plan doesn't include this Business Unit. Upgrade to activate it.");
         return;
       }
-      toast.error(error instanceof ApiError ? error.message : "Could not activate this Business Unit.");
+      toast.error("Could not activate this Business Unit.");
     },
+  });
+
+  const createInvoice = useMutation({
+    mutationFn: createMySubscriptionInvoice,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["subscription-invoices"] }),
+    onError: (error: unknown) => toast.error(error instanceof ApiError ? error.message : "Could not create the subscription invoice."),
+  });
+
+  const checkout = useMutation({
+    mutationFn: (invoiceId: string) => startMySubscriptionCheckout(invoiceId, { method: paymentMethod, customerEmail: user!.email, customerPhone: paymentMethod === "MPESA" ? phone : undefined }),
+    onSuccess: (attempt) => {
+      queryClient.invalidateQueries({ queryKey: ["subscription-invoices"] });
+      if (attempt.checkoutUrl) window.open(attempt.checkoutUrl, "_blank", "noopener,noreferrer");
+      toast.success("Checkout created. Payment confirmation will update this invoice automatically.");
+    },
+    onError: (error: unknown) => toast.error(error instanceof ApiError ? error.message : "Could not start checkout."),
   });
 
   if (isLoading || !isReady) {
@@ -94,25 +115,55 @@ function SubscriptionPage() {
         <StatCard label="Current property" value={currentPropertyLabel} />
       </div>
 
-      {/* P1-A — entitlement and limit visibility. Read-only by design: the
-          tenant self-service plan change (PATCH /subscriptions/me/plan) has
-          no payment step, so it is NOT offered here (it would be a free,
-          unpaid upgrade). Paid plan changes and invoicing are deferred to the
-          subscription-billing phase (DEC-16 / GAP-P01, GAP-P03). */}
-      <div className="mt-6">
-        <Panel title="Plan, limits and billing">
-          <dl className="grid gap-4 p-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            <div><dt className="text-[10px] uppercase tracking-widest text-subtle">Status</dt><dd className="mt-1 font-medium">{sub ? sub.status.toLowerCase().replace("_", " ") : "No subscription on file"}</dd></div>
-            <div><dt className="text-[10px] uppercase tracking-widest text-subtle">Branches</dt><dd className="mt-1 font-medium">{properties.length}{sub?.plan.maxProperties != null ? ` of ${sub.plan.maxProperties}` : " (no limit)"}</dd></div>
-            <div><dt className="text-[10px] uppercase tracking-widest text-subtle">Business Units in plan</dt><dd className="mt-1 font-medium">{sub ? sub.entitlements.filter((e) => !e.revokedAt).length : allUnits.length}{sub?.plan.maxBusinessUnits != null ? ` of ${sub.plan.maxBusinessUnits}` : ""}</dd></div>
-            <div><dt className="text-[10px] uppercase tracking-widest text-subtle">{sub?.trialEndsAt ? "Trial ends" : "Current period ends"}</dt><dd className="mt-1 font-medium">{sub?.trialEndsAt ? new Date(sub.trialEndsAt).toLocaleDateString() : sub?.currentPeriodEnd ? new Date(sub.currentPeriodEnd).toLocaleDateString() : "–"}</dd></div>
-          </dl>
-          <p className="border-t border-hairline px-5 py-3 text-xs text-subtle">
-            Plan changes, invoices and payment of your subscription are not available in self-service yet. Contact the platform team to change
-            plan. Activating a Business Unit is limited to the units your plan includes.
-          </p>
-        </Panel>
-      </div>
+      {portfolioMode && (
+        <div className="mt-8 grid gap-6">
+          <Panel title="Plans & subscription payment">
+            <div className="p-5">
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                {(plans.data ?? []).map((plan) => {
+                  const selected = (selectedPlanId ?? sub?.planId) === plan.id;
+                  return (
+                    <button key={plan.id} type="button" onClick={() => setSelectedPlanId(plan.id)} className={`rounded-lg border p-4 text-left transition ${selected ? "border-primary bg-primary/5" : "border-hairline hover:border-primary/40"}`}>
+                      <div className="text-xs font-semibold uppercase tracking-wide text-subtle">{plan.name}</div>
+                      <div className="mt-2 text-2xl font-semibold">{plan.priceAmount === null ? "Custom" : `${plan.currency} ${Number(plan.priceAmount).toLocaleString()}`}</div>
+                      <div className="mt-1 text-xs text-subtle">{plan.billingInterval.toLowerCase()} · {plan.maxProperties ?? "Unlimited"} branches · {plan.maxBusinessUnits ?? "Unlimited"} units</div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-end gap-3 border-t border-hairline pt-5">
+                <div>
+                  <div className="text-xs font-medium">Payment method</div>
+                  <div className="mt-2 flex gap-2">
+                    {(["MPESA", "CARD"] as const).map((method) => <button key={method} type="button" onClick={() => setPaymentMethod(method)} className={paymentMethod === method ? "btn-primary" : "btn-ghost"}>{method === "MPESA" ? "Mobile money" : "Card"}</button>)}
+                  </div>
+                </div>
+                {paymentMethod === "MPESA" && <label className="grid gap-1 text-xs">Mobile number<input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="2547..." className="h-10 rounded-md border border-hairline bg-card px-3 text-sm" /></label>}
+                <button type="button" disabled={createInvoice.isPending} onClick={() => createInvoice.mutate(selectedPlanId ?? sub?.planId)} className="btn-primary ml-auto">
+                  {createInvoice.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />} Create invoice
+                </button>
+              </div>
+            </div>
+          </Panel>
+
+          <Panel title="Invoices & payment history">
+            {(invoices.data ?? []).length === 0 ? <p className="p-6 text-sm text-subtle">No subscription invoices yet.</p> : (
+              <div className="divide-y divide-hairline">
+                {(invoices.data ?? []).map((invoice) => {
+                  const latest = invoice.paymentAttempts[0];
+                  const payable = invoice.status === "OPEN" || invoice.status === "PAYMENT_PENDING";
+                  return <div key={invoice.id} className="flex flex-wrap items-center gap-4 p-5">
+                    <div className="min-w-48 flex-1"><div className="font-medium">{invoice.planName}</div><div className="mt-1 text-xs text-subtle">{new Date(invoice.periodStart).toLocaleDateString()} – {new Date(invoice.periodEnd).toLocaleDateString()} · {invoice.status}</div>{latest?.failureReason && <div className="mt-1 text-xs text-destructive">{latest.failureReason}</div>}</div>
+                    <div className="text-right"><div className="font-semibold">{invoice.currency} {Number(invoice.totalAmount).toLocaleString()}</div>{invoice.paidAt && <div className="text-xs text-success">Paid {new Date(invoice.paidAt).toLocaleDateString()}</div>}</div>
+                    {payable && <button type="button" disabled={checkout.isPending || (paymentMethod === "MPESA" && phone.trim().length < 7)} onClick={() => checkout.mutate(invoice.id)} className="btn-primary">Pay now <ExternalLink className="h-4 w-4" /></button>}
+                  </div>;
+                })}
+              </div>
+            )}
+          </Panel>
+        </div>
+      )}
 
       <div className="mt-8 grid gap-6">
         <Panel title={`Active here · ${active.length}`}>

@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth, requireRole } from "../auth/authMiddleware.js";
-import { describeAuthority, getExplicitResourcesByRole, getMyResources, getPermissionGrid, setRoleResources } from "./permissionService.js";
+import { businessUnitForPermissionResource, describeAuthority, getExplicitResourcesByRole, getMyResources, getPermissionGrid, setRoleResources } from "./permissionService.js";
 import { LEGACY_IMPLIED_RESOURCES, RESOURCES } from "./permissionCatalog.js";
 import { countRoleHolders, getRole, listRolesForTenant } from "../roles/roleService.js";
 import { getUserBranchScope } from "../../shared/http/propertyContext.js";
@@ -143,6 +143,16 @@ router.put(
     if (role.bypassesPermissionChecks) {
       res.status(400).json({ error: `"${role.name}" always has full access. Its permissions can't be configured here` });
       return;
+    }
+    if (role.scope === "BUSINESS_UNIT") {
+      const invalid = parsed.data.resources.filter((resource) => {
+        const unit = businessUnitForPermissionResource(resource);
+        return unit !== null && unit !== role.businessUnitId;
+      });
+      if (invalid.length > 0) {
+        res.status(400).json({ error: `This ${role.name} role cannot receive permissions from another Business Unit`, resources: invalid });
+        return;
+      }
     }
     await setRoleResources(req.auth!.tenantId, parsed.data.role, parsed.data.resources);
     const grid = await getPermissionGrid(req.auth!.tenantId);

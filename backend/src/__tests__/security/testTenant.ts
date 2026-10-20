@@ -102,6 +102,16 @@ export async function destroyTestTenant(tenantId: string): Promise<void> {
     async (tx) => {
       await tx.$executeRaw`SELECT set_config('app.current_tenant_id', ${tenantId}, true)`;
       await tx.session.deleteMany({ where: { tenantId } });
+      // Subscription billing ledger rows reference one another and the
+      // subscription with RESTRICT foreign keys. Remove them from the leaves
+      // inward so real-database tests can prove the ledger without leaking
+      // fixtures into the next test.
+      await tx.subscriptionWebhookEvent.deleteMany({ where: { tenantId } });
+      await tx.subscriptionPaymentAttempt.deleteMany({ where: { tenantId } });
+      await tx.subscriptionInvoice.deleteMany({ where: { tenantId } });
+      await tx.subscriptionEvent.deleteMany({ where: { tenantId } });
+      await tx.subscriptionEntitlement.deleteMany({ where: { tenantId } });
+      await tx.subscription.deleteMany({ where: { tenantId } });
     // Any code path that publishes an internal event (e.g. refundPayment's
     // "payment.refunded") writes an EventLog row — see shared/events/
     // outbox.ts. EventLog has no policy exception; it's tenant-owned like

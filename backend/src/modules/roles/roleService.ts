@@ -14,6 +14,8 @@ interface CachedRole {
   key: string;
   name: string;
   bypassesPermissionChecks: boolean;
+  scope: "PLATFORM" | "ORGANIZATION" | "BUSINESS_UNIT";
+  businessUnitId: string | null;
 }
 const cache = new Map<string, { role: CachedRole | null; expiresAt: number }>();
 
@@ -57,7 +59,7 @@ export async function getRole(tenantId: string, key: string): Promise<CachedRole
   if (cached && cached.expiresAt > Date.now()) return cached.role;
 
   const row = await withTenant(tenantId, (tx) =>
-    tx.role.findUnique({ where: { tenantId_key: { tenantId, key } }, select: { key: true, name: true, bypassesPermissionChecks: true } }),
+    tx.role.findUnique({ where: { tenantId_key: { tenantId, key } }, select: { key: true, name: true, bypassesPermissionChecks: true, scope: true, businessUnitId: true } }),
   );
   cache.set(cacheK, { role: row, expiresAt: Date.now() + CACHE_TTL_MS });
   return row;

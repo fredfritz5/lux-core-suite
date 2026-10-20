@@ -141,6 +141,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   // /accommodation/setup-status -> `properties` (F6). Row actions check
   // their own keys (models.configure, inventory.manage) via ACTIONS.
   { path: "/dashboard/accommodation/setup", label: "Accommodation Setup", requirement: any("properties"), businessUnits: ["accommodation"] },
+  { path: "/dashboard/accommodation/buildings", label: "Buildings & Locations", requirement: any("properties", "accommodation.inventory.manage", "accommodation.availability.view"), businessUnits: ["accommodation"] },
 
   // ---------------- Platform-level guest-facing operations (backend NOT BU-gated) ----------------
   { path: "/dashboard/guests", label: "Guests", requirement: any("guests.view"), workspace: "service" },
