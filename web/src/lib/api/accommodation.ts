@@ -72,16 +72,47 @@ export function getAccommodationModels(propertyId: string) {
   return api.get<AccommodationModelConfiguration>(`/accommodation/models${q(propertyId)}`);
 }
 
-// PUT /accommodation/models — `accommodation.models.configure`; the
-// TENANT_DEFAULT scope additionally needs UNRESTRICTED branch scope (else
-// 403). Saving IS activation: the server writes ACTIVE rows immediately.
+// PUT /owner/accommodation/models — verified business Owner only. Without a
+// propertyId it changes the organization default; with one it changes that
+// same-tenant, active Accommodation branch's override. Saving IS activation:
+// the server writes ACTIVE rows immediately.
 // A removal that would strand a future commitment answers 409
 // MODEL_HAS_FUTURE_COMMITMENTS with the commitments (see conflictFrom).
 export function setAccommodationModels(
   propertyId: string,
   input: { scope: AccommodationModelScope; activeModels: AccommodationOperatingModel[] },
 ) {
-  return api.put<SetAccommodationModelsResult>(`/accommodation/models${q(propertyId)}`, input);
+  const property = input.scope === "PROPERTY" ? q(propertyId) : "";
+  return api.put<SetAccommodationModelsResult>(`/owner/accommodation/models${property}`, {
+    activeModels: input.activeModels,
+  });
+}
+
+export interface OwnerAccommodationPortfolio {
+  organizationModels: AccommodationModelConfiguration;
+  branches: Array<{
+    property: { id: string; name: string; status: string };
+    setup: PropertySetupStatus;
+    models: AccommodationModelConfiguration;
+  }>;
+}
+
+export function getOwnerAccommodationPortfolio() {
+  return api.get<OwnerAccommodationPortfolio>("/owner/accommodation/portfolio");
+}
+
+export function setOwnerAccommodationModels(
+  activeModels: AccommodationOperatingModel[],
+  propertyId?: string,
+) {
+  const property = propertyId ? q(propertyId) : "";
+  return api.put<SetAccommodationModelsResult>(`/owner/accommodation/models${property}`, { activeModels });
+}
+
+export function clearOwnerAccommodationModelOverride(propertyId: string) {
+  return api.delete<SetAccommodationModelsResult>(
+    `/owner/accommodation/models/property-override${q(propertyId)}`,
+  );
 }
 
 // GET /accommodation/setup-status — `properties`. With a property in

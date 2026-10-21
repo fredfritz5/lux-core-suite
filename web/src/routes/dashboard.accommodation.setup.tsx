@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import { createFileRoute, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, redirect, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
@@ -51,6 +51,9 @@ import { useNavForRole } from "@/lib/role-nav";
 gsap.registerPlugin(useGSAP);
 
 export const Route = createFileRoute("/dashboard/accommodation/setup")({
+  beforeLoad: () => {
+    throw redirect({ to: "/dashboard/owner/accommodation" });
+  },
   head: () => ({
     meta: [{ title: "Accommodation Setup | Razzo Stay" }, { name: "robots", content: "noindex" }],
   }),
@@ -389,7 +392,7 @@ function SetupContent({
               to="/dashboard/rooms"
               className={`inline-flex items-center gap-1 rounded-md border border-hairline bg-card px-3 text-xs font-semibold text-primary hover:bg-surface-subtle ${small}`}
             >
-              Open Rooms <ArrowRight className="h-3 w-3" aria-hidden="true" />
+              Open accommodation units <ArrowRight className="h-3 w-3" aria-hidden="true" />
             </GuardedLink>
           ) : undefined,
         };
@@ -399,12 +402,11 @@ function SetupContent({
             status.units.withoutEligibleModel > 0
               ? `${status.units.withoutEligibleModel} sellable ${status.units.withoutEligibleModel === 1 ? "unit has" : "units have"} no offering.`
               : undefined,
-          action: (
-            <span className="text-[13px] text-subtle">
-              Choosing offerings per unit arrives in a later update. Until then, units are offered
-              as Hotel & Lodge while it is turned on.
-            </span>
-          ),
+          action: canOpenRooms ? (
+            <GuardedLink to="/dashboard/rooms" className={`inline-flex items-center gap-1 rounded-md border border-hairline bg-card px-3 text-xs font-semibold text-primary hover:bg-surface-subtle ${small}`}>
+              Configure unit offerings <ArrowRight className="h-3 w-3" aria-hidden="true" />
+            </GuardedLink>
+          ) : <span className="text-[13px] text-subtle">Ask a branch manager with inventory access to configure unit offerings.</span>,
         };
       case "rates":
         return { action: jump(SECTION.rates, "See prices") };

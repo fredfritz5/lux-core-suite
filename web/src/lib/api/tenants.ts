@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { BedType, Property, Room, RoomAmenity, RoomCategory, RoomType, TenantSettings } from "./types";
+import type { AccommodationOperatingModel, Property, Room, RoomAmenity, RoomCategory, RoomType, TenantSettings, BedType } from "./types";
 
 export interface RegisterBranchInput {
   name: string;
@@ -107,7 +107,9 @@ export function listRooms(propertyId?: string) {
   return api.get<Room[]>(propertyId ? `/rooms?propertyId=${propertyId}` : "/rooms");
 }
 
-export function createRoom(input: { propertyId: string; roomTypeId: string; label: string; name?: string; floor?: string; wing?: string }) {
+export type RoomUnitDetails = Partial<Pick<Room, "name" | "floor" | "wing" | "buildingId" | "unitKind" | "furnishing" | "bedrooms" | "bathrooms" | "sizeSqm" | "parentUnitId" | "isSellable">> & { eligibleModels?: AccommodationOperatingModel[] };
+
+export function createRoom(input: { propertyId: string; roomTypeId: string; label: string } & RoomUnitDetails) {
   return api.post<Room>("/rooms", input);
 }
 
@@ -116,9 +118,16 @@ export function createRoom(input: { propertyId: string; roomTypeId: string; labe
 // maintenance actions (lib/api/housekeeping.ts).
 export function updateRoom(
   roomId: string,
-  input: Partial<{ roomTypeId: string; label: string; name: string; floor: string; wing: string; buildingId: string | null }>,
+  input: Partial<{ roomTypeId: string; label: string }> & RoomUnitDetails,
+  propertyId?: string,
 ) {
-  return api.patch<Room>(`/rooms/${roomId}`, input);
+  return api.patch<Room>(`/rooms/${roomId}${propertyId ? `?propertyId=${encodeURIComponent(propertyId)}` : ""}`, input);
+}
+
+export function setRoomEligibility(propertyId: string, roomId: string, models: AccommodationOperatingModel[]) {
+  return api.put<{ roomId: string; effectiveFrom: string; eligibleModels: AccommodationOperatingModel[]; futureCommitmentsUnaffected: number }>(
+    `/rooms/${roomId}/eligibility?propertyId=${encodeURIComponent(propertyId)}`, { models },
+  );
 }
 
 export function deleteRoom(roomId: string) {

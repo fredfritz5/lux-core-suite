@@ -64,6 +64,7 @@ export const AUDIT_ACTIONS = {
   "accommodation.model.activated": { category: "accommodation", label: "Accommodation model activated" },
   "accommodation.model.disabled": { category: "accommodation", label: "Accommodation model disabled" },
   "accommodation.model.settings_changed": { category: "accommodation", label: "Accommodation model settings changed" },
+  "accommodation.model.override_cleared": { category: "accommodation", label: "Accommodation branch model override cleared" },
   "building.created": { category: "accommodation", label: "Building created" },
   "building.updated": { category: "accommodation", label: "Building details changed" },
   "building.deactivated": { category: "accommodation", label: "Building deactivated" },

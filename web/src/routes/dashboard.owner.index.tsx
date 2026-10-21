@@ -155,7 +155,10 @@ function OwnerPage() {
   useGSAP(
     () => {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      gsap.from("[data-owner-reveal]", { autoAlpha: 0, y: 18, duration: 0.55, stagger: 0.07, ease: "power2.out" });
+      // Keep portfolio text fully visible from the first frame. Hiding the
+      // sections with autoAlpha while several portfolio queries settle made
+      // the dashboard look washed out on slower connections.
+      gsap.from("[data-owner-reveal]", { y: 8, duration: 0.35, stagger: 0.04, ease: "power2.out" });
     },
     { scope: pageRef, dependencies: [rows.length] },
   );

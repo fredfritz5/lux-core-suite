@@ -381,6 +381,7 @@ export interface Room {
   eligibleModels?: AccommodationOperatingModel[];
   roomType?: RoomType;
   property?: Property;
+  building?: Building | null;
   assignedTo?: { id: string; email: string } | null;
   assignedToStaff?: { id: string; fullName: string } | null;
 }

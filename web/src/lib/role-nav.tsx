@@ -169,6 +169,7 @@ export const NAV: NavEntry[] = [
   // a per-branch operational page (that's dashboard.inventory.tsx,
   // reached per-property under Operations below).
   { label: "Portfolio Inventory", to: "/dashboard/owner/inventory", icon: <Boxes className="h-4 w-4" />, section: "Portfolio" },
+  { label: "Accommodation Portfolio", to: "/dashboard/owner/accommodation", icon: <BedDouble className="h-4 w-4" />, section: "Portfolio" },
 
   // P1-B — the branch management overview (every active unit). Shown only
   // when the registry allows /dashboard/manage (reports + staff).
@@ -220,7 +221,6 @@ export const NAV: NavEntry[] = [
   // P2 UI-1 (D-04) — setup is branch configuration, so it sits with the
   // branch entries. Visible only when the registry allows the route
   // (`properties` + Accommodation active at the selected branch).
-  { label: "Accommodation Setup", to: "/dashboard/accommodation/setup", icon: <ClipboardList className="h-4 w-4" />, section: "Branch" },
   { label: "Buildings & Locations", to: "/dashboard/accommodation/buildings", icon: <Building2 className="h-4 w-4" />, section: "Branch" },
 
   // Finance
@@ -342,6 +342,7 @@ export function useNavForRole(): RenderedNavItem[] {
       "/dashboard/owner/revenue",
       "/dashboard/owner/staff",
       "/dashboard/owner/inventory",
+      "/dashboard/owner/accommodation",
       "/dashboard/subscription",
       // "/dashboard/permissions" is not listed: in the portfolio it is the
       // Roles tab of Staff & Permissions, already in the Portfolio section.

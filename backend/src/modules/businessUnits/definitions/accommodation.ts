@@ -22,7 +22,7 @@ export const accommodationBusinessUnit: BusinessUnitDefinition = {
   navigation: [
     { label: "Front Desk", to: "/dashboard/frontdesk", icon: "IdCard", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "reservations" },
     { label: "Reservations", to: "/dashboard/reservations", icon: "CalendarCheck", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "reservations" },
-    { label: "Rooms", to: "/dashboard/rooms", icon: "BedDouble", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING"] },
+    { label: "Accommodation Units", to: "/dashboard/accommodation/units", icon: "BedDouble", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING"] },
     // Housekeeping/Concierge/Guests moved here from the static nav —
     // same reasoning as Front Desk/Reservations/Rooms above: none of
     // these mean anything for an organization with no guests staying in

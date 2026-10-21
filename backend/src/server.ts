@@ -6,6 +6,7 @@ import { connectPostgres, prisma } from "./shared/db/prisma.js";
 import { redis } from "./shared/redis/redis.js";
 import tenantRoutes from "./modules/tenants/tenantRoutes.js";
 import propertyRoutes from "./modules/properties/propertyRoutes.js";
+import accommodationOwnerRoutes from "./modules/accommodation/accommodationOwnerRoutes.js";
 import subscriptionRoutes from "./modules/subscriptions/subscriptionRoutes.js";
 import authRoutes from "./modules/auth/authRoutes.js";
 import paymentRoutes from "./modules/payments/paymentRoutes.js";
@@ -141,6 +142,7 @@ async function main() {
   // header comment for why a Property must be creatable regardless of
   // which (if any) Business Units an organization has installed.
   app.use(propertyRoutes);
+  app.use(accommodationOwnerRoutes);
   app.use(subscriptionRoutes);
   app.use(businessUnitRoutes);
   // Every registered Business Unit's own routers, gated per-tenant by

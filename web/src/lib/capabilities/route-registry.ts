@@ -97,6 +97,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: "/dashboard/owner/properties", label: "Portfolio Branches", requirement: { derived: "platform.portfolio" } },
   { path: "/dashboard/owner/revenue", label: "Revenue", requirement: { derived: "platform.portfolio" } },
   { path: "/dashboard/owner/staff", label: "Staff & Permissions", requirement: { derived: "platform.portfolio" } },
+  { path: "/dashboard/owner/accommodation", label: "Accommodation Portfolio", requirement: { derived: "platform.portfolio" } },
 
   // ---------------- Branch management (P1) — NOT Business-Unit-gated ----------------
   // P1-B — the cross-unit management overview for one branch. Its primary
@@ -128,6 +129,12 @@ export const ROUTE_RULES: readonly RouteRule[] = [
     requirement: any("properties", "reservations", "accommodation.reservations.view", "housekeeping", "housekeeping_assign"),
     businessUnits: ["accommodation"],
   },
+  {
+    path: "/dashboard/accommodation/units",
+    label: "Accommodation Units",
+    requirement: any("properties", "reservations", "accommodation.reservations.view", "housekeeping", "housekeeping_assign"),
+    businessUnits: ["accommodation"],
+  },
   // Room status transitions (housekeeping), assignment (housekeeping_assign).
   { path: "/dashboard/housekeeping", label: "Housekeeping", requirement: any("housekeeping", "housekeeping_assign"), businessUnits: ["accommodation"], workspace: "housekeeping" },
   { path: "/dashboard/channels", label: "OTA Channels", requirement: any("channels"), businessUnits: ["accommodation"] },
@@ -137,10 +144,9 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: "/dashboard/accommodation/inventory", label: "Accommodation · Inventory", requirement: any("inventory_report"), businessUnits: ["accommodation"] },
   { path: "/dashboard/accommodation/reports", label: "Accommodation · Reports", requirement: any("reports"), businessUnits: ["accommodation"] },
   { path: "/dashboard/accommodation/staff", label: "Accommodation · Staff", requirement: any("staff"), businessUnits: ["accommodation"] },
-  // P2 UI-1 — Accommodation Setup checklist. Primary API GET
-  // /accommodation/setup-status -> `properties` (F6). Row actions check
-  // their own keys (models.configure, inventory.manage) via ACTIONS.
-  { path: "/dashboard/accommodation/setup", label: "Accommodation Setup", requirement: any("properties"), businessUnits: ["accommodation"] },
+  // Legacy setup URL redirects into the Owner portfolio. The live setup
+  // workspace is platform-level because it spans Accommodation branches.
+  { path: "/dashboard/accommodation/setup", label: "Accommodation Setup", requirement: { derived: "platform.ownerAdministration" } },
   { path: "/dashboard/accommodation/buildings", label: "Buildings & Locations", requirement: any("properties", "accommodation.inventory.manage", "accommodation.availability.view"), businessUnits: ["accommodation"] },
 
   // ---------------- Platform-level guest-facing operations (backend NOT BU-gated) ----------------

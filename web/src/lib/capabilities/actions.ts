@@ -41,14 +41,13 @@ export const ACTIONS = {
   "branches.administer": { derived: "platform.ownerAdministration" },
 
   // ---- P2 Accommodation (UI-0) — one-to-one with the backend keys ----
-  // PUT /accommodation/models, PUT /rooms/:id/eligibility -> accommodation.models.configure
-  "accommodation.configureModels": { anyOf: ["accommodation.models.configure"] },
-  // PUT /accommodation/models { scope: "TENANT_DEFAULT" } additionally needs the
-  // UNRESTRICTED branch scope (getUserBranchScope), i.e. derived platform.portfolio.
+  // Organization and property model strategy is Owner-only at the server.
+  // Unit offering eligibility is a branch inventory operation instead.
+  "accommodation.configureModels": { derived: "platform.ownerAdministration" },
   "accommodation.setOrgDefault": {
-    anyOf: ["accommodation.models.configure"],
-    derived: "platform.portfolio",
+    derived: "platform.ownerAdministration",
   },
+  "accommodation.configureEligibility": { anyOf: ["accommodation.inventory.manage"] },
   // POST/PATCH /buildings*, POST/PATCH/DELETE /rooms -> accommodation.inventory.manage
   "accommodation.manageInventory": { anyOf: ["accommodation.inventory.manage"] },
   // POST/PATCH /room-types -> `properties` (not inventory.manage — F7)

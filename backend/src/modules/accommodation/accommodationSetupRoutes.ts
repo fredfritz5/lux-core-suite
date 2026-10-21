@@ -3,12 +3,14 @@ import { z } from "zod";
 import { Prisma, AccommodationOperatingModel } from "@prisma/client";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
+import { requireVerifiedBusinessOwner } from "../auth/businessOwnerMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { hasPermission } from "../permissions/permissionService.js";
 import { attachPropertyContext, getUserBranchScope, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
 import { InvalidModelSettingsError } from "./accommodationModels.js";
 import {
+  clearAccommodationModelOverride,
   getModelConfiguration,
   ModelDeactivationBlockedError,
   NoActiveModelError,
@@ -73,7 +75,7 @@ router.put(
   "/accommodation/models",
   requireAuth,
   attachPropertyContext,
-  requirePermission("accommodation.models.configure"),
+  requireVerifiedBusinessOwner,
   asyncHandler(async (req, res) => {
     const parsed = modelsSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -119,6 +121,36 @@ router.put(
       }
       if (error instanceof ModelDeactivationBlockedError) {
         res.status(409).json({ error: error.message, code: "MODEL_HAS_FUTURE_COMMITMENTS", propertyId: error.propertyId, commitments: describeCommitments(error.commitments) });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.delete(
+  "/accommodation/models/property-override",
+  requireAuth,
+  attachPropertyContext,
+  requireVerifiedBusinessOwner,
+  asyncHandler(async (req, res) => {
+    const propertyId = req.propertyContext?.propertyId;
+    if (!propertyId) {
+      res.status(400).json({ error: "Select a branch before clearing its model override." });
+      return;
+    }
+
+    try {
+      const effective = await clearAccommodationModelOverride({ tenantId: req.auth!.tenantId, propertyId });
+      res.json({ scope: "PROPERTY", effective });
+    } catch (error) {
+      if (error instanceof ModelDeactivationBlockedError) {
+        res.status(409).json({
+          error: error.message,
+          code: "MODEL_HAS_FUTURE_COMMITMENTS",
+          propertyId: error.propertyId,
+          commitments: describeCommitments(error.commitments),
+        });
         return;
       }
       throw error;
@@ -266,7 +298,7 @@ router.put(
   "/rooms/:id/eligibility",
   requireAuth,
   attachPropertyContext,
-  requirePermission("accommodation.models.configure"),
+  requirePermission("accommodation.inventory.manage"),
   asyncHandler(async (req, res) => {
     const parsed = eligibilitySchema.safeParse(req.body);
     if (!parsed.success) {

@@ -233,6 +233,46 @@ export async function setAccommodationModels(input: SetModelsInput): Promise<Eff
   });
 }
 
+/**
+ * Remove a property's complete override so it inherits the tenant default
+ * again. This intentionally deletes the override rows rather than merging
+ * them with tenant rows, preserving the model-resolution contract.
+ */
+export async function clearAccommodationModelOverride(input: {
+  tenantId: string;
+  propertyId: string;
+}): Promise<EffectiveModels> {
+  return withTenant(input.tenantId, async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"hc:acc-models:" + input.tenantId}, 0))`;
+
+    const propertyRows = await tx.accommodationModelActivation.findMany({ where: { propertyId: input.propertyId } });
+    if (propertyRows.length === 0) return resolveEffectiveModels(tx, input.propertyId);
+
+    const before = summarise(input.propertyId, "PROPERTY", toRows(propertyRows));
+    const inherited = await resolveEffectiveModels(tx, null);
+    const disabling = before.active.filter((model) => !inherited.active.includes(model));
+    await assertDeactivationAllowed(tx, input.propertyId, disabling, inherited.active);
+
+    await tx.accommodationModelActivation.deleteMany({ where: { propertyId: input.propertyId } });
+
+    await recordAuditEvent(tx, input.tenantId, {
+      action: "accommodation.model.override_cleared",
+      resourceType: "accommodation_model",
+      resourceId: input.propertyId,
+      propertyId: input.propertyId,
+      businessUnitId: "accommodation",
+      changes: [
+        { field: "configurationSource", from: "PROPERTY", to: inherited.source },
+        { field: "activeModels", from: before.active, to: inherited.active },
+        { field: "modelSettings", redacted: true },
+      ],
+      metadata: { previousSource: "PROPERTY", inheritedSource: inherited.source },
+    });
+
+    return resolveEffectiveModels(tx, input.propertyId);
+  });
+}
+
 export async function getModelConfiguration(tenantId: string, propertyId: string | undefined) {
   return withTenant(tenantId, async (tx) => {
     const effective = await resolveEffectiveModels(tx, propertyId);

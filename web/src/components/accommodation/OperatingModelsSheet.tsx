@@ -19,7 +19,7 @@ import {
 import { cn } from "@/lib/utils";
 import { ConflictList } from "@/components/accommodation/ConflictList";
 import { MODEL_ICON } from "@/components/accommodation/model-icons";
-import { accommodationKeys, conflictFrom, setAccommodationModels } from "@/lib/api/accommodation";
+import { accommodationKeys, clearOwnerAccommodationModelOverride, conflictFrom, setAccommodationModels } from "@/lib/api/accommodation";
 import { ApiError } from "@/lib/api/client";
 import { listRooms } from "@/lib/api/tenants";
 import {
@@ -78,6 +78,7 @@ export function OperatingModelsSheet({
     activeAt(config, "PROPERTY"),
   );
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [touched, setTouched] = useState(false);
 
@@ -133,6 +134,20 @@ export function OperatingModelsSheet({
       }
       // Units' effective offerings are intersected with the active models.
       queryClient.invalidateQueries({ queryKey: ["rooms", propertyId] });
+      onOpenChange(false);
+    },
+    onError: (e: unknown) => setError(e),
+  });
+
+  const resetOverride = useMutation({
+    mutationFn: () => clearOwnerAccommodationModelOverride(propertyId),
+    onSuccess: async () => {
+      toast.success(`${branchName} now follows the organization default`);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: accommodationKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ["rooms", propertyId] }),
+      ]);
+      setResetOpen(false);
       onOpenChange(false);
     },
     onError: (e: unknown) => setError(e),
@@ -235,6 +250,18 @@ export function OperatingModelsSheet({
                 ))}
               </RadioGroup>
             </fieldset>
+          )}
+
+          {scope === "PROPERTY" && config.propertyOverrides.length > 0 && (
+            <div className="rounded-lg border border-gold/35 bg-gold-soft/50 p-3">
+              <p className="text-sm font-semibold text-ink">Branch-specific override is active</p>
+              <p className="mt-1 text-[13px] leading-5 text-subtle">
+                Resetting removes the full branch configuration and makes it inherit the organization default.
+              </p>
+              <Button type="button" variant="outline" className="mt-3" onClick={() => setResetOpen(true)}>
+                Reset to organization default
+              </Button>
+            </div>
           )}
 
           <fieldset aria-describedby={none ? "models-error" : undefined}>
@@ -368,6 +395,22 @@ export function OperatingModelsSheet({
                 }}
               >
                 Turn off and save
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+        <AlertDialog open={resetOpen} onOpenChange={setResetOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle className="font-sans">Reset {branchName} to the organization default?</AlertDialogTitle>
+              <AlertDialogDescription className="text-subtle">
+                The branch override will be removed. If future stays depend on a model that would turn off, the server will refuse the reset and show the commitments.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep branch settings</AlertDialogCancel>
+              <AlertDialogAction disabled={resetOverride.isPending} onClick={(event) => { event.preventDefault(); resetOverride.mutate(); }}>
+                {resetOverride.isPending ? "Resetting…" : "Reset override"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
