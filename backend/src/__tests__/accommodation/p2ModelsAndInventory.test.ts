@@ -77,14 +77,16 @@ describe("P2 Package 1 — models, buildings, units, INV-01, INV-02 (real Postgr
       expect(body.catalog).toHaveLength(5);
     });
 
-    it("a property can run several models at once; activation is audited; front desk cannot configure", async () => {
+    it("only the verified owner can change operating models; activation is audited", async () => {
       const denied = await h.call(fdP1, "PUT", "/accommodation/models", { activeModels: ["HOTEL_LODGE"] });
       expect(denied.status).toBe(403);
+      const managerDenied = await h.call(gmP1, "PUT", "/accommodation/models", { activeModels: ["HOTEL_LODGE", "SERVICED_APARTMENT"] });
+      expect(managerDenied.status).toBe(403);
 
-      const r = await h.call(gmP1, "PUT", "/accommodation/models", {
+      const r = await h.call(ownerA, "PUT", "/accommodation/models", {
         activeModels: ["HOTEL_LODGE", "SERVICED_APARTMENT", "RESIDENTIAL_RENTAL"],
         settings: { SERVICED_APARTMENT: { housekeepingCadence: "WEEKLY" } },
-      });
+      }, asP1);
       expect(r.status).toBe(200);
       const body = await r.json();
       expect(body.scope).toBe("PROPERTY");
@@ -93,18 +95,18 @@ describe("P2 Package 1 — models, buildings, units, INV-01, INV-02 (real Postgr
 
       const activated = await auditRows(A.tenantId, { action: "accommodation.model.activated", propertyId: P1 });
       expect(activated.map((a) => a.resourceId).sort()).toEqual(["RESIDENTIAL_RENTAL", "SERVICED_APARTMENT"]);
-      expect(activated[0].actorUserId).toBe(gmP1.userId);
+      expect(activated[0].actorUserId).toBe(ownerA.userId);
       const settings = await auditRows(A.tenantId, { action: "accommodation.model.settings_changed", propertyId: P1 });
       expect(settings.map((a) => a.resourceId)).toContain("SERVICED_APARTMENT");
     });
 
     it("invalid per-model settings are refused before anything is written", async () => {
-      const r = await h.call(gmP1, "PUT", "/accommodation/models", {
+      const r = await h.call(ownerA, "PUT", "/accommodation/models", {
         activeModels: ["HOTEL_LODGE"],
         settings: { HOTEL_LODGE: { madeUpSetting: true } },
-      });
+      }, asP1);
       expect(r.status).toBe(400);
-      const after = await (await h.call(gmP1, "GET", "/accommodation/models")).json();
+      const after = await (await h.call(ownerA, "GET", "/accommodation/models", undefined, asP1)).json();
       expect(after.effective.active).toContain("SERVICED_APARTMENT");
     });
 
@@ -123,6 +125,20 @@ describe("P2 Package 1 — models, buildings, units, INV-01, INV-02 (real Postgr
       const p1 = await (await h.call(ownerA, "GET", "/accommodation/models", undefined, asP1)).json();
       expect(p1.effective.source).toBe("PROPERTY");
       expect(p1.effective.active).not.toContain("SHORT_STAY_RENTAL");
+
+      const cleared = await h.call(ownerA, "DELETE", "/accommodation/models/property-override", undefined, asP1);
+      expect(cleared.status).toBe(200);
+      expect((await cleared.json()).effective.source).toBe("TENANT_DEFAULT");
+      const clearAudit = await auditRows(A.tenantId, { action: "accommodation.model.override_cleared", propertyId: P1 });
+      expect(clearAudit).toHaveLength(1);
+
+      // Later unit scenarios in this file rely on P1 having the same active
+      // models it had before the reset assertion. Keep this test isolated by
+      // restoring that configuration after proving inheritance took effect.
+      const restored = await h.call(ownerA, "PUT", "/accommodation/models", {
+        activeModels: ["HOTEL_LODGE", "SERVICED_APARTMENT", "RESIDENTIAL_RENTAL"],
+      }, asP1);
+      expect(restored.status).toBe(200);
     });
 
     it("disabling the last hospitality model is refused while a future stay depends on it", async () => {
@@ -141,7 +157,7 @@ describe("P2 Package 1 — models, buildings, units, INV-01, INV-02 (real Postgr
     });
 
     it("at least one model must stay active", async () => {
-      const r = await h.call(gmP1, "PUT", "/accommodation/models", { activeModels: [] });
+      const r = await h.call(ownerA, "PUT", "/accommodation/models", { activeModels: [] }, asP1);
       expect(r.status).toBe(400);
     });
 

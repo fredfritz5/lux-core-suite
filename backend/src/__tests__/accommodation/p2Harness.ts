@@ -10,6 +10,7 @@ import { withTenant } from "../../shared/db/tenantContext.js";
 import { authenticate } from "../../modules/auth/authService.js";
 import { BUSINESS_UNITS } from "../../modules/businessUnits/registry.js";
 import publicRoutes from "../../modules/public/publicRoutes.js";
+import accommodationOwnerRoutes from "../../modules/accommodation/accommodationOwnerRoutes.js";
 import { createTestStaff, createTestUser } from "../security/testTenant.js";
 
 // P2 Package 1 — shared real-database harness. Same discipline as every
@@ -50,6 +51,7 @@ export async function startHarness(): Promise<Harness> {
   app.use(express.json());
   const accommodation = BUSINESS_UNITS.find((u) => u.id === "accommodation")!;
   accommodation.routers.forEach((r) => app.use(r));
+  app.use(accommodationOwnerRoutes);
   app.use(publicRoutes);
   app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     console.error("[p2 test app] unhandled", err);

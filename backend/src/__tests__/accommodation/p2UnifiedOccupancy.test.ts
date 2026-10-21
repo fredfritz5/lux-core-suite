@@ -34,6 +34,7 @@ describe("P2 Package 1 — unified occupancy ledger, INV-03, INV-04 (real Postgr
   let B: TestTenant;
   let P1: string;
   let P2: string;
+  let ownerA: Actor;
   let gmP1: Actor;
   let fdP1: Actor;
   let hkP1: Actor;
@@ -49,6 +50,7 @@ describe("P2 Package 1 — unified occupancy ledger, INV-03, INV-04 (real Postgr
     await installUnit(A.tenantId, "accommodation", "ACTIVE", undefined, P1);
     await installUnit(A.tenantId, "accommodation", "ACTIVE", undefined, P2);
     await installUnit(B.tenantId, "accommodation");
+    ownerA = await login(A.tenantId, "OWNER", { propertyId: null });
     gmP1 = await login(A.tenantId, "GM", { propertyId: P1 });
     fdP1 = await login(A.tenantId, "FRONT_DESK", { propertyId: P1 });
     hkP1 = await login(A.tenantId, "HOUSEKEEPING", { propertyId: P1 });
@@ -445,7 +447,7 @@ describe("P2 Package 1 — unified occupancy ledger, INV-03, INV-04 (real Postgr
     });
 
     it("availability honours model eligibility (residential-only unit is not sold on the public site)", async () => {
-      await h.call(gmP1, "PUT", "/accommodation/models", { activeModels: ["HOTEL_LODGE", "RESIDENTIAL_RENTAL"] });
+      await h.call(ownerA, "PUT", "/accommodation/models", { activeModels: ["HOTEL_LODGE", "RESIDENTIAL_RENTAL"] }, { "x-property-id": P1 });
       const type = await createRoomType(A.tenantId, P1);
       const residential = await createRoom(A.tenantId, P1, type);
       const hotel = await createRoom(A.tenantId, P1, type);
@@ -457,11 +459,11 @@ describe("P2 Package 1 — unified occupancy ledger, INV-03, INV-04 (real Postgr
     });
 
     it("model deactivation now reads the ledger: a future hold sold under a model blocks disabling that model", async () => {
-      await h.call(gmP1, "PUT", "/accommodation/models", { activeModels: ["HOTEL_LODGE", "SHORT_STAY_RENTAL", "RESIDENTIAL_RENTAL"] });
+      await h.call(ownerA, "PUT", "/accommodation/models", { activeModels: ["HOTEL_LODGE", "SHORT_STAY_RENTAL", "RESIDENTIAL_RENTAL"] }, { "x-property-id": P1 });
       const room = await unit();
       await h.call(gmP1, "PUT", `/rooms/${room}/eligibility`, { models: ["SHORT_STAY_RENTAL"] });
       await hold(room, 350, 2, { operatingModel: "SHORT_STAY_RENTAL", ttlMinutes: 60 });
-      const refused = await h.call(gmP1, "PUT", "/accommodation/models", { activeModels: ["HOTEL_LODGE", "RESIDENTIAL_RENTAL"] });
+      const refused = await h.call(ownerA, "PUT", "/accommodation/models", { activeModels: ["HOTEL_LODGE", "RESIDENTIAL_RENTAL"] }, { "x-property-id": P1 });
       expect(refused.status).toBe(409);
       expect((await refused.json()).commitments[0].kind).toBe("HOLD");
     });

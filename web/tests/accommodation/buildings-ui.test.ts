@@ -26,6 +26,7 @@ describe("UI-2 buildings access", () => {
 
 describe("UI-2 frontend-to-backend contract", () => {
   const route = read("routes/dashboard.accommodation.buildings.tsx");
+  const inventoryRoute = read("routes/dashboard.rooms.tsx");
   const form = read("components/accommodation/BuildingFormSheet.tsx");
   const api = read("lib/api/accommodation.ts");
   const roomsApi = read("lib/api/tenants.ts");
@@ -37,11 +38,10 @@ describe("UI-2 frontend-to-backend contract", () => {
   });
 
   test("unit assignment supports assign and remove through the existing room API", () => {
-    expect(roomsApi).toContain("buildingId: string | null");
-    expect(route).toContain("updateRoom(roomId, { buildingId })");
-    expect(route).toContain("buildingId: null");
-    expect(route).toContain("r.buildingId !== building.id");
-    expect(route).toContain("move from another building");
+    expect(roomsApi).toContain('"buildingId"');
+    expect(inventoryRoute).toContain("AccommodationUnitSheet");
+    expect(inventoryRoute).toContain("listBuildings(filterPropertyId!)");
+    expect(inventoryRoute).toContain('"NONE","No building"');
   });
 
   test("mutating controls use the capability map and access instructions remain permission-aware", () => {

@@ -18,7 +18,9 @@ function guardedRouteFiles(): { file: string; path: string; source: string }[] {
       const declared = source.match(/createFileRoute\("([^"]+)"\)/)?.[1] ?? "";
       return { file, path: normalizePath(declared), source };
     })
-    .filter((r) => r.source.includes("useRequireAuth("));
+    // The canonical Accommodation Units route intentionally delegates to
+    // the existing guarded Rooms component to preserve one inventory UI.
+    .filter((r) => r.source.includes("useRequireAuth(") || r.source.includes("component: RoomsPage"));
 }
 
 describe("route registry coverage (no page can silently fail open or lock out)", () => {
@@ -123,7 +125,7 @@ describe("business-unit installation and property context", () => {
   test("Restaurant-only tenant: Accommodation pages are denied as 'business-unit', platform pages still open", () => {
     const gm = systemRole("GM");
     const restaurantOnly = context(["restaurant"]);
-    for (const path of ["/dashboard/frontdesk", "/dashboard/reservations", "/dashboard/housekeeping", "/dashboard/rooms", "/dashboard"]) {
+    for (const path of ["/dashboard/frontdesk", "/dashboard/reservations", "/dashboard/housekeeping", "/dashboard/rooms", "/dashboard/accommodation/units", "/dashboard"]) {
       const access = evaluateRouteAccess(path, gm, restaurantOnly);
       expect(access.state === "denied" && access.reason).toBe("business-unit");
     }

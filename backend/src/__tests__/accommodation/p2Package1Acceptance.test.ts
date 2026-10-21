@@ -16,6 +16,7 @@ describe("P2 Package 1 — acceptance scenarios 1–16 (HTTP, real Postgres)", {
   let T: TestTenant;
   let P1: string;
   let P2: string;
+  let owner: Actor;
   let gm: Actor;
   let fd: Actor;
   let hk: Actor;
@@ -27,6 +28,7 @@ describe("P2 Package 1 — acceptance scenarios 1–16 (HTTP, real Postgres)", {
     [P1, P2] = T.propertyIds;
     await installUnit(T.tenantId, "accommodation", "ACTIVE", undefined, P1);
     await installUnit(T.tenantId, "accommodation", "ACTIVE", undefined, P2);
+    owner = await login(T.tenantId, "OWNER", { propertyId: null });
     gm = await login(T.tenantId, "GM", { propertyId: P1 });
     fd = await login(T.tenantId, "FRONT_DESK", { propertyId: P1 });
     hk = await login(T.tenantId, "HOUSEKEEPING", { propertyId: P1 });
@@ -59,7 +61,7 @@ describe("P2 Package 1 — acceptance scenarios 1–16 (HTTP, real Postgres)", {
   });
 
   it("2. one serviced-apartment building", async () => {
-    expect((await h.call(gm, "PUT", "/accommodation/models", { activeModels: ["HOTEL_LODGE", "SHORT_STAY_RENTAL", "SERVICED_APARTMENT", "RESIDENTIAL_RENTAL"] })).status).toBe(200);
+    expect((await h.call(owner, "PUT", "/accommodation/models", { activeModels: ["HOTEL_LODGE", "SHORT_STAY_RENTAL", "SERVICED_APARTMENT", "RESIDENTIAL_RENTAL"] }, { "x-property-id": P1 })).status).toBe(200);
     const b = await newBuilding("Nairobi");
     const res = await h.call(gm, "POST", "/rooms/bulk", { propertyId: P1, roomTypeId: typeP1, labels: [uniq("SA1"), uniq("SA2"), uniq("SA3")], buildingId: b, unitKind: "APARTMENT", furnishing: "FURNISHED", bedrooms: 1, eligibleModels: ["SERVICED_APARTMENT"] });
     expect(res.status).toBe(201);

@@ -13,40 +13,45 @@ import {
 } from "../capabilities/fixtures";
 
 const SETUP = "/dashboard/accommodation/setup";
+const OWNER_ACCOMMODATION = "/dashboard/owner/accommodation";
 const SRC = join(import.meta.dir, "../../src");
 const read = (p: string) => readFileSync(join(SRC, p), "utf8");
 
 describe("UI-1 — Accommodation Setup route", () => {
-  test("registered with the setup-status API's requirement and the Accommodation gate", () => {
+  test("legacy branch URL is Owner-only and no longer depends on a selected Accommodation branch", () => {
     const rule = findRouteRule(SETUP);
     expect(rule).toBeDefined();
-    expect(rule!.requirement).toEqual({ anyOf: ["properties"] });
-    expect(rule!.businessUnits).toEqual(["accommodation"]);
+    expect(rule!.requirement).toEqual({ derived: "platform.ownerAdministration" });
+    expect(rule!.businessUnits).toBeUndefined();
+    expect(read("routes/dashboard.accommodation.setup.tsx")).toContain('redirect({ to: "/dashboard/owner/accommodation" })');
   });
 
-  test("Owner and GM open it; Front Desk, Housekeeping and Accountant do not", () => {
-    const acc = context(["accommodation"]);
-    expect(evaluateRouteAccess(SETUP, owner(), acc).state).toBe("allowed");
-    expect(evaluateRouteAccess(SETUP, systemRole("GM"), acc).state).toBe("allowed");
-    for (const role of ["FRONT_DESK", "HOUSEKEEPING", "ACCOUNTING"]) {
-      const access = evaluateRouteAccess(SETUP, systemRole(role), acc);
-      expect(access.state === "denied" && access.reason).toBe("permission");
+  test("only Owners can open the legacy redirect, regardless of current branch selection", () => {
+    expect(evaluateRouteAccess(SETUP, owner(), context([])).state).toBe("allowed");
+    for (const role of ["GM", "FRONT_DESK", "HOUSEKEEPING", "ACCOUNTING"]) {
+      expect(evaluateRouteAccess(SETUP, systemRole(role), context(["accommodation"])).state).toBe("denied");
     }
   });
 
-  test("a custom Branch Manager role with `properties` opens it; one without does not", () => {
-    const acc = context(["accommodation"]);
-    expect(
-      evaluateRouteAccess(SETUP, snapshotFor("BRANCH_MANAGER", ["properties", "staff"]), acc).state,
-    ).toBe("allowed");
-    expect(
-      evaluateRouteAccess(SETUP, snapshotFor("BRANCH_MANAGER", ["staff", "reports"]), acc).state,
-    ).toBe("denied");
+});
+
+describe("Owner Accommodation portfolio", () => {
+  test("is an Owner portfolio page, independent of a selected branch or active Accommodation gate", () => {
+    const rule = findRouteRule(OWNER_ACCOMMODATION);
+    expect(rule?.requirement).toEqual({ derived: "platform.portfolio" });
+    expect(rule?.businessUnits).toBeUndefined();
+    expect(evaluateRouteAccess(OWNER_ACCOMMODATION, owner(), context([])).state).toBe("allowed");
+    expect(evaluateRouteAccess(OWNER_ACCOMMODATION, systemRole("GM"), context(["accommodation"])).state).toBe("denied");
   });
 
-  test("denied where Accommodation is not active (Restaurant-only branch)", () => {
-    const access = evaluateRouteAccess(SETUP, systemRole("GM"), context(["restaurant"]));
-    expect(access.state === "denied" && access.reason).toBe("business-unit");
+  test("loads persisted branch data, saves owner defaults, and enters a branch through the existing branch flow", () => {
+    const page = read("routes/dashboard.owner.accommodation.tsx");
+    expect(page).toContain("getOwnerAccommodationPortfolio");
+    expect(page).toContain("setOwnerAccommodationModels");
+    expect(page).toContain("setSelectedPropertyId(propertyId)");
+    expect(page).toContain("landingForBranch(propertyId)");
+    const nav = read("lib/role-nav.tsx");
+    expect(nav).toContain('"/dashboard/owner/accommodation"');
   });
 });
 
@@ -54,17 +59,15 @@ describe("UI-1 — navigation entry (D-04)", () => {
   const nav = read("lib/role-nav.tsx").split("export const NAV")[1]!.split("];")[0]!;
   const entry = { to: SETUP };
 
-  test("a static entry in the Branch section", () => {
-    expect(nav).toMatch(
-      /label: "Accommodation Setup", to: "\/dashboard\/accommodation\/setup"[^}]*section: "Branch"/,
-    );
+  test("strategic Accommodation Setup is absent from the Branch navigation", () => {
+    expect(nav).not.toContain('to: "/dashboard/accommodation/setup"');
   });
 
-  test("visible exactly when the route is allowed (Owner/GM yes; Front Desk/Housekeeping/custom-without-key no)", () => {
+  test("the old setup URL is visible only to Owners; it is not an operational branch menu item", () => {
     const acc = context(["accommodation"]);
     expect(isNavEntryVisible(entry, owner(), acc)).toBe(true);
-    expect(isNavEntryVisible(entry, systemRole("GM"), acc)).toBe(true);
-    expect(isNavEntryVisible(entry, legacyTenantRole("GM"), acc)).toBe(true);
+    expect(isNavEntryVisible(entry, systemRole("GM"), acc)).toBe(false);
+    expect(isNavEntryVisible(entry, legacyTenantRole("GM"), acc)).toBe(false);
     expect(isNavEntryVisible(entry, systemRole("FRONT_DESK"), acc)).toBe(false);
     expect(isNavEntryVisible(entry, systemRole("HOUSEKEEPING"), acc)).toBe(false);
     expect(isNavEntryVisible(entry, snapshotFor("LOBBY", ["reservations"]), acc)).toBe(false);
@@ -75,11 +78,13 @@ describe("UI-1 — navigation entry (D-04)", () => {
 describe("UI-0 — accommodation actions map one-to-one to backend keys", () => {
   test("action requirements", () => {
     expect(ACTIONS["accommodation.configureModels"]).toEqual({
-      anyOf: ["accommodation.models.configure"],
+      derived: "platform.ownerAdministration",
     });
     expect(ACTIONS["accommodation.setOrgDefault"]).toEqual({
-      anyOf: ["accommodation.models.configure"],
-      derived: "platform.portfolio",
+      derived: "platform.ownerAdministration",
+    });
+    expect(ACTIONS["accommodation.configureEligibility"]).toEqual({
+      anyOf: ["accommodation.inventory.manage"],
     });
     expect(ACTIONS["accommodation.manageInventory"]).toEqual({
       anyOf: ["accommodation.inventory.manage"],
@@ -104,9 +109,10 @@ describe("UI-0 — accommodation actions map one-to-one to backend keys", () => 
     }
   });
 
-  test("GM (branch-restricted): configure models but never the organization default (A-4)", () => {
+  test("GM (branch-restricted): manages unit offerings but cannot change strategic operating models", () => {
     for (const gm of [systemRole("GM"), legacyTenantRole("GM")]) {
-      expect(canPerform(gm, "accommodation.configureModels")).toBe(true);
+      expect(canPerform(gm, "accommodation.configureModels")).toBe(false);
+      expect(canPerform(gm, "accommodation.configureEligibility")).toBe(true);
       expect(canPerform(gm, "accommodation.manageInventory")).toBe(true);
       expect(canPerform(gm, "accommodation.setOrgDefault")).toBe(false);
     }
@@ -117,6 +123,7 @@ describe("UI-0 — accommodation actions map one-to-one to backend keys", () => 
       const s = systemRole(role);
       expect(canPerform(s, "accommodation.viewAvailability")).toBe(true);
       expect(canPerform(s, "accommodation.configureModels")).toBe(false);
+      expect(canPerform(s, "accommodation.configureEligibility")).toBe(false);
       expect(canPerform(s, "accommodation.manageInventory")).toBe(false);
       expect(canPerform(s, "accommodation.manageUnitTypes")).toBe(false);
     }
@@ -134,10 +141,13 @@ describe("UI-0 — accommodation actions map one-to-one to backend keys", () => 
     }
   });
 
-  test("custom role with only accommodation.models.configure can configure, but not edit unit types (F7)", () => {
+  test("strategic model permission alone cannot bypass Owner-only strategy; inventory permission controls offerings", () => {
     const s = snapshotFor("MODEL_ADMIN", ["accommodation.models.configure"]);
-    expect(canPerform(s, "accommodation.configureModels")).toBe(true);
+    expect(canPerform(s, "accommodation.configureModels")).toBe(false);
+    expect(canPerform(s, "accommodation.configureEligibility")).toBe(false);
     expect(canPerform(s, "accommodation.manageUnitTypes")).toBe(false);
+    const inventory = snapshotFor("BRANCH_INVENTORY", ["accommodation.inventory.manage"]);
+    expect(canPerform(inventory, "accommodation.configureEligibility")).toBe(true);
   });
 });
 

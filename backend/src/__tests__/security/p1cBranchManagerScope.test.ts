@@ -27,9 +27,10 @@ import { createTestTenant, createTestStaff, createTestUser, destroyTestTenant, t
 //   * Its PROPERTY scope is real: every non-bypass login is confined by
 //     attachPropertyContext to its Staff.primaryPropertyId, for reads AND
 //     writes, whatever the client sends.
-//   * Its BUSINESS-UNIT scope is NOT real: Role.scope / businessUnitId are
-//     stored but ignored by the permission gate (PF-03). The test below
-//     documents that limitation instead of hiding it.
+//   * Its BUSINESS-UNIT scope is enforced by the permission gate: a
+//     BUSINESS_UNIT role may receive only resources belonging to its unit.
+//     This test verifies that the Owner permissions endpoint rejects a
+//     cross-unit grant while retaining the permitted Restaurant grant.
 //   * Its delegated staff administration is bounded by the WP-8A1 grant
 //     ceiling and by its own branch.
 
@@ -64,9 +65,10 @@ async function call(actor: Actor, method: string, path: string, body?: unknown, 
 
 const today = new Date().toISOString().slice(0, 10);
 
-describe("P1-C — Branch Manager as a custom role: real property scope, unenforced unit scope", { timeout: 60_000 }, () => {
+describe("P1-C — Branch Manager custom role: property isolation and Business Unit grant scope", { timeout: 60_000 }, () => {
   let T: TestTenant; // [0] Restaurant + Spa, [1] Restaurant
   let bm0: Actor; // custom BRANCH_MANAGER at branch 0
+  let owner: Actor;
   let shift0: string;
   let shift1: string;
   let task1: string;
@@ -80,10 +82,11 @@ describe("P1-C — Branch Manager as a custom role: real property scope, unenfor
     await setRoleResources(T.tenantId, "BRANCH_MANAGER", ["staff", "reports", "properties", "maintenance_report", "maintenance_manage"] as Resource[]);
     await createCustomRole(T.tenantId, { key: "MAINT_REPORTER", name: "Maintenance reporter", scope: "ORGANIZATION" });
     await setRoleResources(T.tenantId, "MAINT_REPORTER", ["maintenance_report"] as Resource[]);
-    // Created through the API as "Restaurant only" — stored, not enforced.
+    // A Restaurant-scoped role may hold Restaurant resources only.
     await createCustomRole(T.tenantId, { key: "RESTAURANT_ONLY_MGR", name: "Restaurant manager", scope: "BUSINESS_UNIT", businessUnitId: "restaurant" });
-    await setRoleResources(T.tenantId, "RESTAURANT_ONLY_MGR", ["restaurant.dashboard.view", "spa.appointments.view"] as Resource[]);
+    await setRoleResources(T.tenantId, "RESTAURANT_ONLY_MGR", ["restaurant.dashboard.view"] as Resource[]);
 
+    owner = await login(T.tenantId, "OWNER", T.propertyIds[0]);
     bm0 = await login(T.tenantId, "BRANCH_MANAGER", T.propertyIds[0]);
     const s0 = await createTestStaff(T.tenantId, { primaryPropertyId: T.propertyIds[0] });
     const s1 = await createTestStaff(T.tenantId, { primaryPropertyId: T.propertyIds[1] });
@@ -104,7 +107,18 @@ describe("P1-C — Branch Manager as a custom role: real property scope, unenfor
   }, 180_000);
 
   afterAll(async () => {
-    await new Promise<void>((resolve) => server?.close(() => resolve()));
+    // beforeAll can fail before app.listen() (for example, when a fixture
+    // violates a role's Business Unit grant ceiling). In that case there is
+    // no server to close; optional-chaining the close call would never invoke
+    // the Promise resolver and would leave Vitest hanging until its timeout.
+    if (server?.listening) {
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        // Close fetch keep-alive sockets so cleanup does not wait for their
+        // idle timeout after a failed or completed HTTP test.
+        server.closeAllConnections();
+      });
+    }
     if (T) {
       await withTenant(T.tenantId, (tx) => tx.maintenanceTask.deleteMany({ where: { tenantId: T.tenantId } }));
       await destroyTestTenant(T.tenantId);
@@ -164,11 +178,21 @@ describe("P1-C — Branch Manager as a custom role: real property scope, unenfor
     expect((await call(bm0, "POST", "/business-units/gym/install", {})).status).toBe(403);
   });
 
-  it("DOCUMENTED LIMITATION (PF-03): a role created as Business-Unit-scoped is NOT confined to that unit", async () => {
+  it("a Business-Unit-scoped role cannot receive permissions from another unit", async () => {
     const role = await withTenant(T.tenantId, (tx) => tx.role.findUniqueOrThrow({ where: { tenantId_key: { tenantId: T.tenantId, key: "RESTAURANT_ONLY_MGR" } } }));
     expect(role.scope).toBe("BUSINESS_UNIT");
     expect(role.businessUnitId).toBe("restaurant");
-    // The gate still honours its Spa key: the stored scope changes nothing.
-    expect(await hasPermission(T.tenantId, "RESTAURANT_ONLY_MGR", "spa.appointments.view" as Resource)).toBe(true);
+    expect(await hasPermission(T.tenantId, "RESTAURANT_ONLY_MGR", "restaurant.dashboard.view" as Resource)).toBe(true);
+    expect(await hasPermission(T.tenantId, "RESTAURANT_ONLY_MGR", "spa.appointments.view" as Resource)).toBe(false);
+
+    const response = await call(owner, "PUT", "/role-permissions", {
+      role: "RESTAURANT_ONLY_MGR",
+      resources: ["restaurant.dashboard.view", "spa.appointments.view"],
+    });
+    expect(response.status).toBe(400);
+    expect(response.body.resources).toEqual(["spa.appointments.view"]);
+    // A rejected replacement is atomic: the permitted grant remains intact.
+    expect(await hasPermission(T.tenantId, "RESTAURANT_ONLY_MGR", "restaurant.dashboard.view" as Resource)).toBe(true);
+    expect(await hasPermission(T.tenantId, "RESTAURANT_ONLY_MGR", "spa.appointments.view" as Resource)).toBe(false);
   });
 });
