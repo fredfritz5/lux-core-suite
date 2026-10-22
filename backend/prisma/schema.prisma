@@ -1000,6 +1000,8 @@ model Property {
   inventoryTransfers          InventoryTransfer[]
   equipment                   Equipment[]
   reservations                Reservation[]
+  accommodationRatePlans     AccommodationRatePlan[]
+  accommodationQuotes        AccommodationQuote[]
   menuCategories              MenuCategory[]
   menuItems                   MenuItem[]
   kitchenOrders               KitchenOrder[]
@@ -1279,6 +1281,7 @@ model RoomType {
 
   property Property @relation(fields: [propertyId], references: [id])
   rooms    Room[]
+  accommodationRatePlans AccommodationRatePlan[]
 
   @@index([tenantId])
   @@map("room_types")
@@ -1385,6 +1388,7 @@ model Room {
   inventoryBlocks                 InventoryBlock[]
   occupancy                       UnitOccupancy[]
   reservations                    Reservation[]
+  accommodationRatePlans         AccommodationRatePlan[]
   kitchenOrders                   KitchenOrder[]
   barOrders                       BarOrder[]
   coffeeShopOrders                CoffeeShopOrder[]
@@ -1423,6 +1427,27 @@ enum AccommodationOperatingModel {
   SERVICED_APARTMENT
   EXTENDED_STAY
   RESIDENTIAL_RENTAL
+}
+
+// P2-A3b hospitality pricing. These enums intentionally exclude residential
+// rent; that belongs to A5 tenancy terms and ledgers.
+enum AccommodationRateBasis {
+  NIGHTLY
+  WEEKLY
+  MONTHLY
+}
+
+enum AccommodationRatePlanStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum AccommodationRateLineKind {
+  ROOM
+  FEE
+  DISCOUNT
+  TAX
 }
 
 enum AccommodationModelStatus {
@@ -1810,6 +1835,10 @@ model Reservation {
   // *less* accurate by this change, only reservations booked from here
   // on gain the real guarantee.
   bookedRoomRate Decimal?       @db.Decimal(10, 2)
+  // Nullable for historical and legacy Hotel/Lodge reservations. A model-aware
+  // reservation records the exact chosen model and its accepted quote.
+  operatingModel AccommodationOperatingModel?
+  ratePlanId     String?
   createdAt   DateTime          @default(now())
 
   // Digital pre-arrival check-in: a guest can fill this in themselves right
@@ -1831,6 +1860,9 @@ model Reservation {
   room                            Room                             @relation(fields: [roomId], references: [id])
   guest                           Guest                            @relation(fields: [guestId], references: [id])
   channel                         Channel?                         @relation(fields: [channelId], references: [id])
+  accommodationRatePlan           AccommodationRatePlan?            @relation(fields: [ratePlanId], references: [id], onDelete: Restrict)
+  accommodationQuote              AccommodationQuote?
+  accommodationRateLines          AccommodationReservationRateLine[]
   payments                        Payment[]
   kitchenOrders                   KitchenOrder[]
   barOrders                       BarOrder[]
@@ -1849,7 +1881,143 @@ model Reservation {
   staySegments                    ReservationStaySegment[]
 
   @@index([tenantId])
+  @@index([propertyId, operatingModel, checkIn])
+  @@index([ratePlanId])
   @@map("reservations")
+}
+
+// Property-scoped hospitality pricing policy. Exactly one of roomTypeId and
+// roomId is set: a plan can target an approved Room Type grouping or one
+// physical unit, never both. Unit-specific plans take precedence only when
+// the user explicitly selects that plan in a quote.
+model AccommodationRatePlan {
+  id             String                        @id @default(cuid())
+  tenantId       String
+  propertyId     String
+  roomTypeId     String?
+  roomId         String?
+  model          AccommodationOperatingModel
+  code           String
+  name           String
+  basis          AccommodationRateBasis
+  currency       String                        @db.VarChar(3)
+  status         AccommodationRatePlanStatus   @default(DRAFT)
+  validFrom      DateTime?                     @db.Date
+  validTo        DateTime?                     @db.Date
+  minStayNights  Int?
+  maxStayNights  Int?
+  // MONTHLY is calendar-month pricing. Partial calendar months are prorated
+  // by occupied dates over the actual number of days in each month.
+  // WEEKLY remainder nights require a separately configured nightly amount;
+  // the quote engine will refuse an undefined remainder rather than invent it.
+  weeklyRemainderNightlyAmount Decimal?          @db.Decimal(12, 2)
+  cancellationTerms Json?
+  createdByStaffId String?
+  updatedByStaffId String?
+  createdAt       DateTime                     @default(now())
+  updatedAt       DateTime                     @default(now()) @updatedAt
+
+  property    Property                         @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  roomType    RoomType?                        @relation(fields: [roomTypeId], references: [id], onDelete: Restrict)
+  room        Room?                            @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  prices      AccommodationRatePrice[]
+  reservations Reservation[]
+  quoteRows   AccommodationQuote[]
+  rateLines   AccommodationReservationRateLine[]
+
+  @@unique([propertyId, code])
+  @@index([tenantId, propertyId, model, status])
+  @@index([roomTypeId, model, status])
+  @@index([roomId, model, status])
+  @@map("accommodation_rate_plans")
+}
+
+// Calendar rules for a rate plan. daysOfWeek is a Monday-first bit mask
+// (Mon=1 ... Sun=64); 127 applies every day. Same-priority rules may not
+// overlap in date and weekday coverage, enforced by service validation and
+// a database trigger so concurrent editors cannot create ambiguity.
+model AccommodationRatePrice {
+  id          String   @id @default(cuid())
+  tenantId    String
+  propertyId  String
+  ratePlanId  String
+  startDate   DateTime @db.Date
+  endDate     DateTime? @db.Date
+  daysOfWeek  Int      @default(127)
+  amount      Decimal  @db.Decimal(12, 2)
+  priority    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  ratePlan AccommodationRatePlan @relation(fields: [ratePlanId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, propertyId, ratePlanId, startDate, endDate])
+  @@map("accommodation_rate_prices")
+}
+
+// A quote is a server-computed, expiring proposal. It stores no client totals;
+// confirmation consumes this row once and copies its immutable breakdown to
+// reservation rate lines. A later rate edit invalidates an unconfirmed quote.
+model AccommodationQuote {
+  id                 String                       @id @default(cuid())
+  tenantId           String
+  propertyId         String
+  roomId             String
+  operatingModel     AccommodationOperatingModel
+  ratePlanId         String
+  checkIn            DateTime                     @db.Date
+  checkOut           DateTime                     @db.Date
+  currency           String                       @db.VarChar(3)
+  accommodationTotal Decimal                      @db.Decimal(12, 2)
+  discountTotal      Decimal                      @default(0) @db.Decimal(12, 2)
+  feeTotal           Decimal                      @default(0) @db.Decimal(12, 2)
+  taxTotal           Decimal                      @default(0) @db.Decimal(12, 2)
+  total              Decimal                      @db.Decimal(12, 2)
+  rateBreakdown      Json
+  policySnapshot     Json
+  rateRevision       String
+  expiresAt          DateTime
+  usedAt             DateTime?
+  reservationId     String?                      @unique
+  createdByStaffId   String?
+  createdAt          DateTime                     @default(now())
+
+  property    Property                          @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  ratePlan    AccommodationRatePlan             @relation(fields: [ratePlanId], references: [id], onDelete: Restrict)
+  reservation Reservation?                      @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+  rateLines   AccommodationReservationRateLine[]
+
+  @@index([tenantId, propertyId, expiresAt])
+  @@index([roomId, checkIn, checkOut])
+  @@map("accommodation_quotes")
+}
+
+// Immutable historical accepted prices. Hotel reservations created before
+// A3b keep bookedRoomRate and do not receive guessed/backfilled lines.
+model AccommodationReservationRateLine {
+  id             String                       @id @default(cuid())
+  tenantId       String
+  propertyId     String
+  reservationId  String
+  quoteId        String?
+  ratePlanId     String?
+  kind           AccommodationRateLineKind
+  basis          AccommodationRateBasis
+  description    String
+  serviceDate    DateTime?                    @db.Date
+  periodStart    DateTime?                    @db.Date
+  periodEnd      DateTime?                    @db.Date
+  amount         Decimal                      @db.Decimal(12, 2)
+  currency       String                       @db.VarChar(3)
+  createdAt      DateTime                     @default(now())
+
+  reservation Reservation         @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  quote       AccommodationQuote? @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  ratePlan    AccommodationRatePlan? @relation(fields: [ratePlanId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, propertyId, reservationId])
+  @@index([ratePlanId])
+  @@map("accommodation_reservation_rate_lines")
 }
 
 // A manual, one-off charge a Front Desk cashier adds directly to a
