@@ -209,6 +209,7 @@ import { Route as DashboardAccommodationSetupRouteImport } from './routes/dashbo
 import { Route as DashboardAccommodationServicedApartmentRouteImport } from './routes/dashboard.accommodation.serviced-apartment'
 import { Route as DashboardAccommodationResidentialRouteImport } from './routes/dashboard.accommodation.residential'
 import { Route as DashboardAccommodationReportsRouteImport } from './routes/dashboard.accommodation.reports'
+import { Route as DashboardAccommodationRatesRouteImport } from './routes/dashboard.accommodation.rates'
 import { Route as DashboardAccommodationInventoryRouteImport } from './routes/dashboard.accommodation.inventory'
 import { Route as DashboardAccommodationHotelRouteImport } from './routes/dashboard.accommodation.hotel'
 import { Route as DashboardAccommodationFinanceRouteImport } from './routes/dashboard.accommodation.finance'
@@ -1306,6 +1307,12 @@ const DashboardAccommodationReportsRoute =
     path: '/reports',
     getParentRoute: () => DashboardAccommodationRoute,
   } as any)
+const DashboardAccommodationRatesRoute =
+  DashboardAccommodationRatesRouteImport.update({
+    id: '/rates',
+    path: '/rates',
+    getParentRoute: () => DashboardAccommodationRoute,
+  } as any)
 const DashboardAccommodationInventoryRoute =
   DashboardAccommodationInventoryRouteImport.update({
     id: '/inventory',
@@ -1464,6 +1471,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/accommodation/finance': typeof DashboardAccommodationFinanceRoute
   '/dashboard/accommodation/hotel': typeof DashboardAccommodationHotelRoute
   '/dashboard/accommodation/inventory': typeof DashboardAccommodationInventoryRoute
+  '/dashboard/accommodation/rates': typeof DashboardAccommodationRatesRoute
   '/dashboard/accommodation/reports': typeof DashboardAccommodationReportsRoute
   '/dashboard/accommodation/residential': typeof DashboardAccommodationResidentialRoute
   '/dashboard/accommodation/serviced-apartment': typeof DashboardAccommodationServicedApartmentRoute
@@ -1664,6 +1672,7 @@ export interface FileRoutesByTo {
   '/dashboard/accommodation/finance': typeof DashboardAccommodationFinanceRoute
   '/dashboard/accommodation/hotel': typeof DashboardAccommodationHotelRoute
   '/dashboard/accommodation/inventory': typeof DashboardAccommodationInventoryRoute
+  '/dashboard/accommodation/rates': typeof DashboardAccommodationRatesRoute
   '/dashboard/accommodation/reports': typeof DashboardAccommodationReportsRoute
   '/dashboard/accommodation/residential': typeof DashboardAccommodationResidentialRoute
   '/dashboard/accommodation/serviced-apartment': typeof DashboardAccommodationServicedApartmentRoute
@@ -1879,6 +1888,7 @@ export interface FileRoutesById {
   '/dashboard/accommodation/finance': typeof DashboardAccommodationFinanceRoute
   '/dashboard/accommodation/hotel': typeof DashboardAccommodationHotelRoute
   '/dashboard/accommodation/inventory': typeof DashboardAccommodationInventoryRoute
+  '/dashboard/accommodation/rates': typeof DashboardAccommodationRatesRoute
   '/dashboard/accommodation/reports': typeof DashboardAccommodationReportsRoute
   '/dashboard/accommodation/residential': typeof DashboardAccommodationResidentialRoute
   '/dashboard/accommodation/serviced-apartment': typeof DashboardAccommodationServicedApartmentRoute
@@ -2095,6 +2105,7 @@ export interface FileRouteTypes {
     | '/dashboard/accommodation/finance'
     | '/dashboard/accommodation/hotel'
     | '/dashboard/accommodation/inventory'
+    | '/dashboard/accommodation/rates'
     | '/dashboard/accommodation/reports'
     | '/dashboard/accommodation/residential'
     | '/dashboard/accommodation/serviced-apartment'
@@ -2295,6 +2306,7 @@ export interface FileRouteTypes {
     | '/dashboard/accommodation/finance'
     | '/dashboard/accommodation/hotel'
     | '/dashboard/accommodation/inventory'
+    | '/dashboard/accommodation/rates'
     | '/dashboard/accommodation/reports'
     | '/dashboard/accommodation/residential'
     | '/dashboard/accommodation/serviced-apartment'
@@ -2509,6 +2521,7 @@ export interface FileRouteTypes {
     | '/dashboard/accommodation/finance'
     | '/dashboard/accommodation/hotel'
     | '/dashboard/accommodation/inventory'
+    | '/dashboard/accommodation/rates'
     | '/dashboard/accommodation/reports'
     | '/dashboard/accommodation/residential'
     | '/dashboard/accommodation/serviced-apartment'
@@ -4047,6 +4060,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAccommodationReportsRouteImport
       parentRoute: typeof DashboardAccommodationRoute
     }
+    '/dashboard/accommodation/rates': {
+      id: '/dashboard/accommodation/rates'
+      path: '/rates'
+      fullPath: '/dashboard/accommodation/rates'
+      preLoaderRoute: typeof DashboardAccommodationRatesRouteImport
+      parentRoute: typeof DashboardAccommodationRoute
+    }
     '/dashboard/accommodation/inventory': {
       id: '/dashboard/accommodation/inventory'
       path: '/inventory'
@@ -4190,6 +4210,7 @@ interface DashboardAccommodationRouteChildren {
   DashboardAccommodationFinanceRoute: typeof DashboardAccommodationFinanceRoute
   DashboardAccommodationHotelRoute: typeof DashboardAccommodationHotelRoute
   DashboardAccommodationInventoryRoute: typeof DashboardAccommodationInventoryRoute
+  DashboardAccommodationRatesRoute: typeof DashboardAccommodationRatesRoute
   DashboardAccommodationReportsRoute: typeof DashboardAccommodationReportsRoute
   DashboardAccommodationResidentialRoute: typeof DashboardAccommodationResidentialRoute
   DashboardAccommodationServicedApartmentRoute: typeof DashboardAccommodationServicedApartmentRoute
@@ -4210,6 +4231,7 @@ const DashboardAccommodationRouteChildren: DashboardAccommodationRouteChildren =
     DashboardAccommodationFinanceRoute: DashboardAccommodationFinanceRoute,
     DashboardAccommodationHotelRoute: DashboardAccommodationHotelRoute,
     DashboardAccommodationInventoryRoute: DashboardAccommodationInventoryRoute,
+    DashboardAccommodationRatesRoute: DashboardAccommodationRatesRoute,
     DashboardAccommodationReportsRoute: DashboardAccommodationReportsRoute,
     DashboardAccommodationResidentialRoute:
       DashboardAccommodationResidentialRoute,

@@ -42,11 +42,12 @@ describe("permission grid — explicit vs effective vs implied (OPS-04)", () => 
     const legacyFd = role(["reservations", "concierge"]);
     const plan = planToggle(legacyFd, "reservations", implications);
     expect(plan.remainsEffective).toBe(false);
-    // P2 Package 1 added accommodation.availability.view and
-    // accommodation.holds.manage, both implied by `reservations`.
+    // P2 Package 1 and A3b add availability, hold and rate-plan reads,
+    // all implied by `reservations` for legacy Hotel/Lodge roles.
     expect(plan.alsoRevokes).toEqual([
       "accommodation.availability.view",
       "accommodation.holds.manage",
+      "accommodation.rates.view",
       "accommodation.reservations.view",
       "guests.manage",
       "guests.view",

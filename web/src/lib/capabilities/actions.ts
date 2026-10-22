@@ -56,6 +56,7 @@ export const ACTIONS = {
   "accommodation.viewAvailability": { anyOf: ["accommodation.availability.view"] },
   // POST /inventory-blocks, /release, /cancel -> accommodation.blocks.manage
   "accommodation.manageBlocks": { anyOf: ["accommodation.blocks.manage"] },
+  "accommodation.manageRates": { anyOf: ["accommodation.rates.manage"] },
 } as const satisfies Record<string, Requirement>;
 
 export type SensitiveAction = keyof typeof ACTIONS;

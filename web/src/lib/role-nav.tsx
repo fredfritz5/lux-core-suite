@@ -1,6 +1,7 @@
 import {
   Armchair,
   BarChart3,
+  BadgeDollarSign,
   BedDouble,
   Boxes,
   Building2,
@@ -222,6 +223,7 @@ export const NAV: NavEntry[] = [
   // branch entries. Visible only when the registry allows the route
   // (`properties` + Accommodation active at the selected branch).
   { label: "Buildings & Locations", to: "/dashboard/accommodation/buildings", icon: <Building2 className="h-4 w-4" />, section: "Branch" },
+  { label: "Pricing & Rate Plans", to: "/dashboard/accommodation/rates", icon: <BadgeDollarSign className="h-4 w-4" />, section: "Branch" },
 
   // Finance
   { label: "Finance", to: "/dashboard/finance", icon: <Landmark className="h-4 w-4" />, section: "Finance", resource: "finance" },

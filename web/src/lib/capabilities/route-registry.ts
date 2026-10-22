@@ -157,6 +157,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   // workspace is platform-level because it spans Accommodation branches.
   { path: "/dashboard/accommodation/setup", label: "Accommodation Setup", requirement: { derived: "platform.ownerAdministration" } },
   { path: "/dashboard/accommodation/buildings", label: "Buildings & Locations", requirement: any("properties", "accommodation.inventory.manage", "accommodation.availability.view"), businessUnits: ["accommodation"] },
+  { path: "/dashboard/accommodation/rates", label: "Pricing & Rate Plans", requirement: any("accommodation.rates.view", "accommodation.rates.manage"), businessUnits: ["accommodation"] },
 
   // ---------------- Platform-level guest-facing operations (backend NOT BU-gated) ----------------
   { path: "/dashboard/guests", label: "Guests", requirement: any("guests.view"), workspace: "service" },
