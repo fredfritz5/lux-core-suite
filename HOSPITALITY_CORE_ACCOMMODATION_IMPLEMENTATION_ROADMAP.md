@@ -10,6 +10,8 @@ All migrations go through the safety wrapper (`backend/scripts/db-safety/README.
 `db:snapshot`, `db:migrate:status`, `db:migrate:deploy`), dev first; nothing is pushed or deployed by
 these packages without a separate instruction.
 
+**A3b status update (2026-10-22):** A local backend/UI vertical slice for property-scoped accommodation rate plans, dated pricing rules, staff quote preview/acceptance, immutable reservation price snapshots, and Hotel compatibility boundaries has passed the full backend regression, focused accommodation/A3b regressions, frontend tests, TypeScript checks, Prisma validation and production builds. It remains partial: public model-aware booking/payment, durable OTA review/mapping, commercial tax/fee/discount/deposit/currency policy and manual browser acceptance are outstanding. The additive migration was applied only to the isolated disposable test database. See `HOSPITALITY_CORE_P2_A3B_PRICING_IMPLEMENTATION_REPORT.md`; do not treat automated verification as browser acceptance or customer-facing readiness.
+
 **Status update (2026-10-21):** UI-1 and UI-2 are integrated in the active branch. UI-3 has now been
 implemented locally as a frontend-led extension of the canonical Rooms route, using the existing
 Room records and Package 1 APIs. It has passed frontend tests, TypeScript checks, and Vite/Nitro
@@ -27,7 +29,7 @@ older “not started” UI notes below for the UI-3 directory/editor work. The i
 
 ## Workspace architecture direction (2026-10-21 — status updated 2026-10-22)
 
-**Implementation status:** W1 is locally implemented and previously test-verified; W2 and W3 are now implemented locally; W4 is a partial model-focused workspace foundation. W2 and W3 are ready for manual browser acceptance, which has not yet occurred. See `HOSPITALITY_CORE_ACCOMMODATION_WORKSPACES_IMPLEMENTATION_REPORT.md` for actual screens, code behavior, test counts, and limitations. A3b pricing, model-specific booking/service/rental transactions, migrations, pilot data and production deployment have not started.
+**Implementation status (2026-10-22):** W1 is locally implemented and previously test-verified; W2 and W3 are implemented locally pending manual browser acceptance; W4 remains a partial workspace foundation. A3b now includes additive rate-plan storage, dated pricing, an authoritative quote service, staff quote acceptance, immutable rate lines, financial read integration, branch-authorized APIs, and a local Pricing & Rate Plans screen. A3b remains partial: public model-aware booking/payment, durable OTA event review, unresolved taxes/fees/discount/deposit/currency policy, and browser acceptance are open. Automated frontend verification, TypeScript checks, Prisma validation and production builds pass. See `HOSPITALITY_CORE_P2_A3B_PRICING_IMPLEMENTATION_REPORT.md` for detailed implementation, verification, commercial decisions, and limits. No pilot data, push, merge, or production deployment has occurred.
 
 The Owner-exclusive Accommodation Setup decision supersedes earlier A0/UI-plan statements that model activation was “Owner/GM by default” or that all setup belonged in the Branch workspace. See the proposed details in:
 
@@ -46,7 +48,8 @@ The detailed W1-W5 package criteria remain below. W1-W4 implementation was autho
 | A1 | **backend done**: model activation, `GET/PUT /accommodation/models`, `GET /accommodation/setup-status` (signup accommodation block not built) | not started (contract changes only) | not performed | commits `3408b50`, report `HOSPITALITY_CORE_P2_PACKAGE_1_IMPLEMENTATION_REPORT.md` |
 | A2 | **backend done**: buildings, unit attributes, eligibility, composites, INV-01, INV-02 | room editor stops sending status; no new screens | API-level acceptance tests only | `3408b50` |
 | A3a | **backend done**: unified ledger, single-segment stays, holds + sweeper, blocks, availability, INV-03, INV-04; `no_overlapping_reservations` kept | not started | API-level acceptance tests only | `93deaf6` |
-| A3b–A8 | not started | not started | — | — |
+| A3b | Backend and pricing UI implemented locally; automated verification passed | partial | isolated-test migration, full backend/frontend suites, typecheck and builds; see A3b report | public/channel integration, commercial configuration, browser acceptance |
+| A4–A8 | not started or partial as recorded in completion report | not started | — | dependency on A3b and model-specific operational ledgers |
 
 Schema existing is not counted as a feature being complete; see the report §14–16 for limitations and
 deferred work.
