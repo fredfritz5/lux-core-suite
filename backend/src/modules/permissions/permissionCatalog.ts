@@ -202,6 +202,8 @@ export const RESOURCES = [
   "accommodation.availability.view",
   "accommodation.holds.manage",
   "accommodation.blocks.manage",
+  "accommodation.rates.view",
+  "accommodation.rates.manage",
 ] as const;
 
 export type Resource = (typeof RESOURCES)[number];
@@ -252,6 +254,10 @@ export const LEGACY_IMPLIED_RESOURCES: Partial<Record<Resource, Resource[][]>> =
   "accommodation.availability.view": [["reservations"], ["housekeeping"]],
   "accommodation.holds.manage": [["reservations"]],
   "accommodation.blocks.manage": [["maintenance_manage"], ["properties"]],
+  // Pricing reads were already part of making reservations. Managing new
+  // rate plans replaces the existing properties-gated Room Type price edit.
+  "accommodation.rates.view": [["reservations"]],
+  "accommodation.rates.manage": [["properties"]],
 };
 
 // Effective = explicit grants ∪ every key whose requirement set is fully
@@ -455,14 +461,16 @@ export const DEFAULT_ROLE_RESOURCES: Record<string, Resource[]> = {
     "accommodation.availability.view",
     "accommodation.holds.manage",
     "accommodation.blocks.manage",
+    "accommodation.rates.view",
+    "accommodation.rates.manage",
   ],
   // WP-8A1 — FRONT_DESK keeps `payments` (receive payments, post
   // incidental charges) but receives NO refund key: refunds are executed
   // by a manager or finance role until an approval workflow exists (D-A04).
-  FRONT_DESK: ["accommodation.reservations.view", "concierge", "facilities_book", "guest_services", "guest_requests_queue", "guests.view", "guests.manage", "kitchen_orders", "laundry_request", "lost_found_report", "lost_found_manage", "maintenance_report", "payments", "reservations", "restaurant.tables.view", "restaurant.reservations.view", "restaurant.reservations.manage", "security_create"],
+  FRONT_DESK: ["accommodation.reservations.view", "accommodation.rates.view", "concierge", "facilities_book", "guest_services", "guest_requests_queue", "guests.view", "guests.manage", "kitchen_orders", "laundry_request", "lost_found_report", "lost_found_manage", "maintenance_report", "payments", "reservations", "restaurant.tables.view", "restaurant.reservations.view", "restaurant.reservations.manage", "security_create"],
   HOUSEKEEPING: ["guest_services", "housekeeping", "inventory_report", "laundry_request", "lost_found_report", "maintenance_report"],
   KITCHEN: ["inventory_report", "kitchen_orders", "kitchen_manage", "restaurant.tables.view", "restaurant.recipes.view"],
   LAUNDRY: ["inventory_report", "laundry_request", "laundry_manage"],
   SECURITY: ["security", "security_create", "lost_found_report", "maintenance_report"],
-  ACCOUNTING: ["accommodation.reservations.view", "accounting", "finance", "guests.view", "inventory_report", "inventory_manage", "payments", "payments.refund", "reports", "suppliers"],
+  ACCOUNTING: ["accommodation.reservations.view", "accommodation.rates.view", "accounting", "finance", "guests.view", "inventory_report", "inventory_manage", "payments", "payments.refund", "reports", "suppliers"],
 };

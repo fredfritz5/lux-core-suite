@@ -79,6 +79,13 @@ export const AUDIT_ACTIONS = {
   "inventory_block.created": { category: "accommodation", label: "Unit block created" },
   "inventory_block.released": { category: "accommodation", label: "Unit block completed" },
   "inventory_block.cancelled": { category: "accommodation", label: "Unit block cancelled" },
+  "accommodation.rate_plan.created": { category: "accommodation", label: "Accommodation rate plan created" },
+  "accommodation.rate_plan.updated": { category: "accommodation", label: "Accommodation rate plan changed" },
+  "accommodation.rate_plan.activated": { category: "accommodation", label: "Accommodation rate plan activated" },
+  "accommodation.rate_plan.archived": { category: "accommodation", label: "Accommodation rate plan archived" },
+  "accommodation.rate_price.changed": { category: "accommodation", label: "Accommodation rate calendar changed" },
+  "accommodation.quote.created": { category: "accommodation", label: "Accommodation quote generated" },
+  "reservation.pricing.accepted": { category: "accommodation", label: "Reservation pricing accepted" },
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;
@@ -95,6 +102,9 @@ export const AUDIT_RESOURCE_TYPES = [
   "unit",
   "inventory_hold",
   "inventory_block",
+  "rate_plan",
+  "rate_price",
+  "accommodation_quote",
 ] as const;
 export type AuditResourceType = (typeof AUDIT_RESOURCE_TYPES)[number];
 

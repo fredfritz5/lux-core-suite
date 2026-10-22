@@ -8,7 +8,7 @@ import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/
 import { resolveStaffIdForUser } from "../staff/staffService.js";
 import { RoomLockError } from "../../shared/redis/roomLock.js";
 import { toSafeGuest } from "../guests/guestService.js";
-import { RoomNotAvailableError, UnitNotAvailableError } from "../reservations/reservationService.js";
+import { ModelQuoteRequiredError, RoomNotAvailableError, UnitNotAvailableError } from "../reservations/reservationService.js";
 import { getUnitAvailability } from "./availabilityService.js";
 import { convertHold, createHold, HoldExpiredError, HoldNotActiveError, listHolds, releaseHold } from "./holdService.js";
 import { BlockNotActiveError, closeBlock, createBlock, listBlocks } from "./blockService.js";
@@ -29,6 +29,10 @@ function isNotFound(error: unknown): boolean {
 
 // One place that turns every occupancy refusal into an actionable response.
 function respondOccupancyError(res: Response, error: unknown, notFound: string): boolean {
+  if (error instanceof ModelQuoteRequiredError) {
+    res.status(409).json({ error: error.message, code: "MODEL_QUOTE_REQUIRED" });
+    return true;
+  }
   if (isNotFound(error)) {
     res.status(404).json({ error: notFound });
     return true;

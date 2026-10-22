@@ -1,4 +1,4 @@
-import { Prisma, ReservationSource, ReservationStatus } from "@prisma/client";
+import { Prisma, ReservationSource, ReservationStatus, type AccommodationOperatingModel } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { withRoomLock, RoomLockError } from "../../shared/redis/roomLock.js";
 import { assertValidTransition, InvalidStatusTransitionError } from "./reservationStateMachine.js";
@@ -18,6 +18,8 @@ import {
   type OccupancyConflict,
 } from "../accommodation/occupancy.js";
 import { getUnitAvailability } from "../accommodation/availabilityService.js";
+import { resolveEffectiveModels } from "../accommodation/accommodationModelService.js";
+import { eligibleModelsOn, loadEligibility } from "../accommodation/unitService.js";
 
 export { InvalidStayDatesError } from "../accommodation/stayDates.js";
 export { UnitNotSellableError } from "../accommodation/occupancy.js";
@@ -78,6 +80,23 @@ export class NoRoomsAvailableError extends Error {
   }
 }
 
+// Existing writers do not carry a selected model or an accepted price quote.
+// Keep them available for legacy Hotel/Lodge operations, but fail closed when
+// a branch has enabled another hospitality model. Those reservations must be
+// created from the server-issued A3b quote so model, eligibility and amount
+// cannot be inferred from a room label or supplied by a caller.
+export class ModelQuoteRequiredError extends Error {
+  constructor() {
+    super("This branch requires a model-specific server quote before a reservation can be created.");
+  }
+}
+
+async function assertLegacyBookingSupportsHotel(tx: Prisma.TransactionClient, propertyId: string, strictModel: boolean) {
+  const effective = await resolveEffectiveModels(tx, propertyId);
+  if (!effective.active.includes("HOTEL_LODGE") || (strictModel && effective.active.some((model) => model !== "HOTEL_LODGE"))) throw new ModelQuoteRequiredError();
+  return effective;
+}
+
 // Phase D1.2 — createReservation trusted propertyId/roomId as an
 // unrelated pair before this: nothing confirmed the room submitted
 // actually belongs to the submitted property, so a self-inconsistent
@@ -109,6 +128,12 @@ interface CreateReservationInput {
   // this booking came through, so the revenue/commission report can group
   // by channel without re-parsing externalUid.
   channelId?: string;
+  operatingModel?: AccommodationOperatingModel;
+  ratePlanId?: string;
+  // Set by actual booking adapters that lack a server quote. Low-level
+  // transactional callers preserve their contract; each external writer
+  // opts into model-pricing enforcement explicitly.
+  enforceModelPricing?: "HOTEL_COMPAT" | "STRICT";
 }
 
 // Marker thrown inside the transaction when Postgres refuses the stay with
@@ -167,6 +192,19 @@ export async function createReservationInTx(tx: Prisma.TransactionClient, input:
   if (!room.isSellable) throw new UnitNotSellableError(room.label);
   await lockUnitFamily(tx, input.roomId);
 
+  if (input.operatingModel === undefined && input.enforceModelPricing) {
+    const effective = await assertLegacyBookingSupportsHotel(tx, input.propertyId, input.enforceModelPricing === "STRICT");
+    if (effective.active.includes("HOTEL_LODGE")) {
+      const eligibility = (await loadEligibility(tx, [input.roomId])).get(input.roomId)!;
+      const active = new Set(effective.active);
+      for (let night = dates.checkIn; night < dates.checkOut; night = new Date(night.getTime() + 86_400_000)) {
+        if (!eligibleModelsOn(eligibility, night, active).includes("HOTEL_LODGE")) throw new ModelQuoteRequiredError();
+      }
+    }
+  } else if (input.operatingModel !== undefined && (input.operatingModel === "RESIDENTIAL_RENTAL" || !input.ratePlanId)) {
+    throw new ModelQuoteRequiredError();
+  }
+
   const guestRecord = await findOrCreateGuest(tx, input.tenantId, input.guest);
 
   try {
@@ -181,6 +219,8 @@ export async function createReservationInTx(tx: Prisma.TransactionClient, input:
         source: input.source,
         externalUid: input.externalUid,
         channelId: input.channelId,
+        operatingModel: input.operatingModel,
+        ratePlanId: input.ratePlanId,
         // WP-7 — the room type's current catalog price, captured
         // once, here, from trusted server-side data (never
         // request.body — CreateReservationInput has no price field
@@ -261,6 +301,10 @@ interface CreatePublicReservationInput {
 // safe, this loop just absorbs the ordinary race of public, unauthenticated
 // traffic picking from a shared pool of rooms.
 export async function createPublicReservation(input: CreatePublicReservationInput) {
+  // The public widget currently understands only the legacy Hotel/Lodge
+  // flow. Refuse early for other active models instead of presenting
+  // availability from a model-blind search and failing at reservation time.
+  await withTenant(input.tenantId, (tx) => assertLegacyBookingSupportsHotel(tx, input.propertyId, true));
   const candidates = await findAvailableRoomIds(
     input.tenantId,
     input.roomTypeId,
@@ -278,6 +322,7 @@ export async function createPublicReservation(input: CreatePublicReservationInpu
         checkIn: input.checkIn,
         checkOut: input.checkOut,
         source: "DIRECT",
+        enforceModelPricing: "STRICT",
       });
     } catch (error) {
       if (error instanceof RoomNotAvailableError || error instanceof RoomLockError) {

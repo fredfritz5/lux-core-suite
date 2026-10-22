@@ -24,3 +24,16 @@ export function getEffectiveRoomRate(
 ): number {
   return Number(reservation.bookedRoomRate ?? roomType.basePrice);
 }
+
+// A3b reservations carry the accepted amount as immutable period lines.
+// Legacy reservations retain the historic WP-7 flat nightly snapshot. This
+// helper keeps folio, accounting and reports on the same pricing source.
+export function getEffectiveAccommodationCharge(
+  reservation: { bookedRoomRate: Prisma.Decimal | null; accommodationRateLines?: { amount: Prisma.Decimal }[] },
+  roomType: { basePrice: Prisma.Decimal },
+  nights: number,
+): number {
+  const lines = reservation.accommodationRateLines;
+  if (lines && lines.length > 0) return lines.reduce((sum, line) => sum + Number(line.amount), 0);
+  return getEffectiveRoomRate(reservation, roomType) * nights;
+}

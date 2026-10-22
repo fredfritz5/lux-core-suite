@@ -1,7 +1,7 @@
 import ical from "node-ical";
 import { prisma } from "../../shared/db/prisma.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
-import { createReservation, InvalidStayDatesError, RoomNotAvailableError } from "../reservations/reservationService.js";
+import { createReservation, InvalidStayDatesError, ModelQuoteRequiredError, RoomNotAvailableError } from "../reservations/reservationService.js";
 import { RoomLockError } from "../../shared/redis/roomLock.js";
 
 const POLL_INTERVAL_MS = 15 * 60 * 1000;
@@ -30,6 +30,7 @@ export async function syncAllChannels(): Promise<void> {
     );
 
     for (const channel of channels) {
+      let modelPricingReviewRequired = false;
       try {
         const feed = await ical.fromURL(channel.importUrl);
 
@@ -48,6 +49,7 @@ export async function syncAllChannels(): Promise<void> {
               checkIn: event.start,
               checkOut: event.end,
               source: "EXTERNAL_CHANNEL",
+              enforceModelPricing: "STRICT",
               externalUid,
               channelId: channel.id,
             });
@@ -58,6 +60,11 @@ export async function syncAllChannels(): Promise<void> {
             // the whole channel's sync or creating a zero-night stay.
             if (error instanceof InvalidStayDatesError) {
               console.warn(`[ota-sync] skipped ${externalUid} for room ${channel.room.label}: ${error.message}`);
+              continue;
+            }
+            if (error instanceof ModelQuoteRequiredError) {
+              modelPricingReviewRequired = true;
+              console.warn(`[ota-sync] deferred ${externalUid} for room ${channel.room.label}: model-specific priced confirmation is required`);
               continue;
             }
             // Already imported (externalUid unique constraint) or the
@@ -80,7 +87,7 @@ export async function syncAllChannels(): Promise<void> {
         await withTenant(tenantId, (tx) =>
           tx.channel.update({
             where: { id: channel.id },
-            data: { lastSyncAt: new Date(), lastSyncError: null },
+            data: { lastSyncAt: new Date(), lastSyncError: modelPricingReviewRequired ? "One or more imported stays require model-specific pricing and were deferred for manual review." : null },
           }),
         );
       } catch (error) {

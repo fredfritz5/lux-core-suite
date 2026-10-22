@@ -149,8 +149,14 @@ export async function destroyTestTenant(tenantId: string): Promise<void> {
     // (e.g. tenancy fixtures with no owning table) are removed explicitly.
     await tx.inventoryHold.deleteMany({ where: { tenantId } });
     await tx.inventoryBlock.deleteMany({ where: { tenantId } });
+    // P2-A3b — accepted rate lines cannot be deleted directly. They cascade
+    // only with their parent reservation; quotes are then removed before
+    // their branch-scoped rate plans.
     await tx.reservation.deleteMany({ where: { tenantId } });
     await tx.unitOccupancy.deleteMany({ where: { tenantId } });
+    await tx.accommodationQuote.deleteMany({ where: { tenantId } });
+    await tx.accommodationRatePrice.deleteMany({ where: { tenantId } });
+    await tx.accommodationRatePlan.deleteMany({ where: { tenantId } });
     // P2 Package 1 — unit eligibility cascades with its room; composite
     // parent/child rooms go in one statement (the self-reference is checked
     // at end of statement); buildings and model activations are config.

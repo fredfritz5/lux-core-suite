@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { facilityBookingAmount, nightsBetween } from "../../shared/billing/charges.js";
-import { getEffectiveRoomRate } from "./roomRate.js";
+import { getEffectiveAccommodationCharge } from "./roomRate.js";
 
 // The real "outstanding bill" a front desk checkout needs — room charge
 // plus every department's real charges against this exact stay, minus
@@ -34,13 +34,17 @@ export async function getReservationFolio(tenantId: string, reservationId: strin
         room: { include: { roomType: true } },
         guest: true,
         payments: { where: { status: "COMPLETED" } },
+        accommodationRateLines: { orderBy: { createdAt: "asc" } },
       },
     });
 
     const nights = nightsBetween(reservation.checkIn, reservation.checkOut);
     // WP-7 — the reservation's own historical booked rate, never the
     // room type's live catalog price (see roomRate.ts).
-    const roomCharge = getEffectiveRoomRate(reservation, reservation.room.roomType) * nights;
+    // A3b reservations use immutable, accepted date-period lines. Existing
+    // Hotel/Lodge reservations retain the legacy bookedRoomRate snapshot
+    // (or its pre-WP-7 fallback) without any guessed historical backfill.
+    const roomCharge = getEffectiveAccommodationCharge(reservation, reservation.room.roomType, nights);
 
     const kitchenOrders = await tx.kitchenOrder.findMany({
       // Phase 3 (POS lifecycle) — VOIDED excluded alongside CANCELLED, same

@@ -1,6 +1,6 @@
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { facilityBookingAmount, nightsBetween } from "../../shared/billing/charges.js";
-import { getEffectiveRoomRate } from "../reservations/roomRate.js";
+import { getEffectiveAccommodationCharge } from "../reservations/roomRate.js";
 
 export async function listExpenses(tenantId: string, propertyId?: string, businessUnitId?: string) {
   return withTenant(tenantId, (tx) =>
@@ -87,7 +87,7 @@ export async function getRevenueByDepartment(tenantId: string, propertyId?: stri
           status: { in: ["CHECKED_IN", "CHECKED_OUT"] },
           ...(propertyId ? { propertyId } : {}),
         },
-        include: { room: { include: { roomType: true } } },
+        include: { room: { include: { roomType: true } }, accommodationRateLines: true },
       }),
       tx.kitchenOrder.findMany({
         // Phase 3 (POS lifecycle) — VOIDED excluded alongside CANCELLED: a
@@ -153,7 +153,7 @@ export async function getRevenueByDepartment(tenantId: string, propertyId?: stri
     // month's revenue report would silently change whenever basePrice
     // is edited later (see roomRate.ts).
     const room = reservations.reduce(
-      (sum, r) => sum + nightsBetween(r.checkIn, r.checkOut) * getEffectiveRoomRate(r, r.room.roomType),
+      (sum, r) => sum + getEffectiveAccommodationCharge(r, r.room.roomType, nightsBetween(r.checkIn, r.checkOut)),
       0,
     );
     const kitchen = kitchenOrders.reduce(

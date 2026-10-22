@@ -4,6 +4,7 @@ import channelRoutes from "../../channels/channelRoutes.js";
 import accommodationPropertyRoutes from "./accommodationPropertyRoutes.js";
 import accommodationSetupRoutes from "../../accommodation/accommodationSetupRoutes.js";
 import occupancyRoutes from "../../accommodation/occupancyRoutes.js";
+import ratePlanRoutes from "../../accommodation/ratePlanRoutes.js";
 import { gateHotelRouter, gateRouter } from "../businessUnitMiddleware.js";
 import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 
@@ -82,6 +83,8 @@ export const accommodationBusinessUnit: BusinessUnitDefinition = {
     gateRouter("accommodation", accommodationSetupRoutes),
     // P2 Package 1 (A3a) — availability, holds, inventory blocks.
     gateRouter("accommodation", occupancyRoutes),
+    // P2-A3b — property-scoped rate plans, dated rates and authoritative quotes.
+    gateRouter("accommodation", ratePlanRoutes),
   ],
   customerPortal: [
     // Icon matches exactly what account.index.tsx's "Your Room" link
