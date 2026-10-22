@@ -20,7 +20,7 @@ function guardedRouteFiles(): { file: string; path: string; source: string }[] {
     })
     // The canonical Accommodation Units route intentionally delegates to
     // the existing guarded Rooms component to preserve one inventory UI.
-    .filter((r) => r.source.includes("useRequireAuth(") || r.source.includes("component: RoomsPage"));
+    .filter((r) => r.source.includes("useRequireAuth(") || r.source.includes("component: RoomsPage") || r.source.includes("<RoomsPage") || r.source.includes("AccommodationWorkspace"));
 }
 
 describe("route registry coverage (no page can silently fail open or lock out)", () => {
@@ -57,7 +57,7 @@ describe("route registry coverage (no page can silently fail open or lock out)",
 });
 
 describe("route decisions", () => {
-  const allUnits = context(ALL_UNITS);
+  const allUnits = context(ALL_UNITS, { activeAccommodationModels: new Set(["HOTEL_LODGE", "SHORT_STAY_RENTAL", "SERVICED_APARTMENT", "EXTENDED_STAY", "RESIDENTIAL_RENTAL"]) });
 
   test("unregistered /dashboard path is denied, never allowed", () => {
     expect(evaluateRouteAccess("/dashboard/not-a-page", owner(), allUnits)).toEqual({ state: "denied", reason: "unregistered" });
@@ -105,6 +105,14 @@ describe("route decisions", () => {
     const withoutKey = snapshotFor("CUSTOM", []);
     expect(evaluateRouteAccess("/dashboard/spa/appointments", withKey, allUnits).state).toBe("allowed");
     expect(evaluateRouteAccess("/dashboard/spa/appointments", withoutKey, allUnits).state).toBe("denied");
+  });
+
+  test("Hotel-only screens require the effective Hotel model after the role permission check", () => {
+    const gm = systemRole("GM");
+    const shortStayOnly = context(["accommodation"], { activeAccommodationModels: new Set(["SHORT_STAY_RENTAL"]) });
+    expect(evaluateRouteAccess("/dashboard/frontdesk", gm, shortStayOnly)).toMatchObject({ state: "denied", reason: "operating-model", model: "HOTEL_LODGE" });
+    expect(evaluateRouteAccess("/dashboard/accommodation", gm, shortStayOnly).state).toBe("allowed");
+    expect(evaluateRouteAccess("/dashboard/accommodation/short-stay", gm, shortStayOnly).state).toBe("allowed");
   });
 
   test("explicit vs implied: an existing tenant's Front Desk (implied view keys) keeps Reservations and Guests", () => {

@@ -69,5 +69,7 @@ export function context(units: readonly string[], opts: Partial<AccessContext> =
     activeUnits: new Set(units),
     propertySelected: opts.propertySelected ?? true,
     canSelectBranch: opts.canSelectBranch ?? false,
+    activeAccommodationModels: opts.activeAccommodationModels ?? new Set(["HOTEL_LODGE"]),
+    accommodationModelsError: opts.accommodationModelsError ?? false,
   };
 }

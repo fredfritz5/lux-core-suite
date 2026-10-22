@@ -77,7 +77,32 @@ describe("P2 Package 1 — models, buildings, units, INV-01, INV-02 (real Postgr
       expect(body.catalog).toHaveLength(5);
     });
 
+    it("reservation routes enforce the effective model and the existing property-scoped installation gate", async () => {
+      const legacyHotel = await h.call(ownerA, "GET", "/reservations", undefined, asP1);
+      expect(legacyHotel.status).toBe(200);
+
+      const noBranch = await h.call(ownerA, "GET", "/reservations");
+      // Accommodation is installed at P1/P2, not tenant-wide. The existing
+      // Business Unit gate therefore requires an explicit branch context.
+      expect(noBranch.status).toBe(403);
+
+      const shortStayOnly = await h.call(ownerA, "PUT", "/accommodation/models", { activeModels: ["SHORT_STAY_RENTAL"] }, asP1);
+      expect(shortStayOnly.status).toBe(200);
+      const refused = await h.call(ownerA, "GET", "/reservations", undefined, asP1);
+      expect(refused.status).toBe(403);
+      expect((await refused.json()).code).toBe("MODEL_NOT_ACTIVE");
+      const refusedChannels = await h.call(ownerA, "GET", "/channels", undefined, asP1);
+      expect(refusedChannels.status).toBe(403);
+      expect((await refusedChannels.json()).code).toBe("MODEL_NOT_ACTIVE");
+      const mixedPortfolio = await h.call(ownerA, "GET", "/reservations");
+      expect(mixedPortfolio.status).toBe(403);
+
+      const restored = await h.call(ownerA, "PUT", "/accommodation/models", { activeModels: ["HOTEL_LODGE"] }, asP1);
+      expect(restored.status).toBe(200);
+    });
+
     it("only the verified owner can change operating models; activation is audited", async () => {
+      const priorActivationIds = new Set((await auditRows(A.tenantId, { action: "accommodation.model.activated", propertyId: P1 })).map((row) => row.id));
       const denied = await h.call(fdP1, "PUT", "/accommodation/models", { activeModels: ["HOTEL_LODGE"] });
       expect(denied.status).toBe(403);
       const managerDenied = await h.call(gmP1, "PUT", "/accommodation/models", { activeModels: ["HOTEL_LODGE", "SERVICED_APARTMENT"] });
@@ -93,7 +118,8 @@ describe("P2 Package 1 — models, buildings, units, INV-01, INV-02 (real Postgr
       expect(body.effective.source).toBe("PROPERTY");
       expect(body.effective.active.sort()).toEqual(["HOTEL_LODGE", "RESIDENTIAL_RENTAL", "SERVICED_APARTMENT"]);
 
-      const activated = await auditRows(A.tenantId, { action: "accommodation.model.activated", propertyId: P1 });
+      const activated = (await auditRows(A.tenantId, { action: "accommodation.model.activated", propertyId: P1 }))
+        .filter((row) => !priorActivationIds.has(row.id));
       expect(activated.map((a) => a.resourceId).sort()).toEqual(["RESIDENTIAL_RENTAL", "SERVICED_APARTMENT"]);
       expect(activated[0].actorUserId).toBe(ownerA.userId);
       const settings = await auditRows(A.tenantId, { action: "accommodation.model.settings_changed", propertyId: P1 });

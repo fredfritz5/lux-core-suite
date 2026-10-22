@@ -7,8 +7,22 @@
 // vitest refuses to start; the global setup then verifies, by server-reported
 // identity, that the target is classified 'disposable-test' and lives on a
 // different cluster from the development database.
-import "dotenv/config";
+import dotenv from "dotenv";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+
+// The isolated worktree's .env is deliberately test-only: its DATABASE_URL
+// and DIRECT_DATABASE_URL both point at the disposable test cluster. Loading
+// the whole file here would overwrite the shell's development URLs before
+// vitest-global-setup can compare the two cluster identities. Load only the
+// test and shadow endpoints; leave dev URLs untouched for the safety guard.
+const configDir = path.dirname(fileURLToPath(import.meta.url));
+const fileEnv = dotenv.parse(fs.readFileSync(path.join(configDir, ".env")));
+for (const key of ["TEST_DATABASE_URL", "TEST_DIRECT_DATABASE_URL", "SHADOW_DATABASE_URL"]) {
+  if (!process.env[key] && fileEnv[key]) process.env[key] = fileEnv[key];
+}
 
 const testUrl = process.env.TEST_DATABASE_URL;
 const testDirectUrl = process.env.TEST_DIRECT_DATABASE_URL;
@@ -21,9 +35,10 @@ if (!testUrl || !testDirectUrl) {
 export default defineConfig({
   test: {
     globalSetup: ["./scripts/db-safety/vitest-global-setup.ts"],
-    env: {
-      DATABASE_URL: testUrl,
-      DIRECT_DATABASE_URL: testDirectUrl,
-    },
+    // Keep the parent process' configured dev URLs intact while globalSetup
+    // verifies that TEST_* resolves to a distinct disposable cluster. Only
+    // after that guard passes do worker setup files route Prisma clients to
+    // the test endpoints.
+    setupFiles: ["./scripts/db-safety/vitest-worker-env.ts"],
   },
 });
