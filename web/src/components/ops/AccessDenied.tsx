@@ -57,6 +57,8 @@ function describe(access: Extract<RouteAccess, { state: "denied" }> | { state: "
         title: `${access.units.map((u) => UNIT_NAMES[u] ?? u).join(" / ")} isn't available here`,
         body: "This business unit isn't installed and active for the current branch, or isn't included in your organization's subscription.",
       };
+    case "operating-model":
+      return { title: `${access.rule.label} is not enabled at this branch`, body: "The active Accommodation models do not include this Hotel / Lodge workflow. Choose an enabled model from the Accommodation Overview, or select another branch." };
   }
 }
 

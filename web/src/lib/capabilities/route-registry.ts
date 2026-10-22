@@ -50,6 +50,7 @@ export interface RouteRule {
   businessUnits?: readonly string[];
   // Pages that are a sensible place to LAND after login (see landing.ts).
   workspace?: WorkspaceKind;
+  operatingModel?: string;
 }
 
 const any = (...keys: string[]): Requirement => ({ anyOf: keys });
@@ -116,11 +117,11 @@ export const ROUTE_RULES: readonly RouteRule[] = [
 
   // ---------------- Accommodation (backend gateRouter("accommodation")) ----------------
   // GET /reports/dashboard (reports) + rooms/reservations behind the Accommodation gate.
-  { path: "/dashboard", label: "Dashboard", requirement: any("reports"), businessUnits: ["accommodation"], workspace: "management" },
+  { path: "/dashboard", label: "Dashboard", requirement: any("reports"), businessUnits: ["accommodation"], workspace: "management", operatingModel: "HOTEL_LODGE" },
   // Check-in/out, walk-ins, registration, portal: POST/PATCH /reservations/* -> `reservations`.
-  { path: "/dashboard/frontdesk", label: "Front Desk", requirement: any("reservations"), businessUnits: ["accommodation"], workspace: "front-office" },
+  { path: "/dashboard/frontdesk", label: "Front Desk", requirement: any("reservations"), businessUnits: ["accommodation"], workspace: "front-office", operatingModel: "HOTEL_LODGE" },
   // GET /reservations -> accommodation.reservations.view; actions on the page check `reservations`.
-  { path: "/dashboard/reservations", label: "Reservations", requirement: any("accommodation.reservations.view"), businessUnits: ["accommodation"], workspace: "reservations" },
+  { path: "/dashboard/reservations", label: "Reservations", requirement: any("accommodation.reservations.view"), businessUnits: ["accommodation"], workspace: "reservations", operatingModel: "HOTEL_LODGE" },
   // GET /rooms has no resource key (PF-09c); writes need `properties`. Opened to the
   // room-operational capabilities the backend uses around rooms rather than to anyone.
   {
@@ -135,11 +136,19 @@ export const ROUTE_RULES: readonly RouteRule[] = [
     requirement: any("properties", "reservations", "accommodation.reservations.view", "housekeeping", "housekeeping_assign"),
     businessUnits: ["accommodation"],
   },
+  { path: "/dashboard/accommodation", label: "Accommodation Overview", requirement: any("properties", "reservations", "accommodation.reservations.view", "housekeeping", "housekeeping_assign", "maintenance_report", "reports"), businessUnits: ["accommodation"], workspace: "unit-operations" },
+  { path: "/dashboard/accommodation/hotel", label: "Hotel & Lodge", requirement: any("properties", "reservations", "accommodation.reservations.view", "housekeeping", "housekeeping_assign", "reports"), businessUnits: ["accommodation"], workspace: "unit-operations", operatingModel: "HOTEL_LODGE" },
+  { path: "/dashboard/accommodation/short-stay", label: "Short-Stay Rental", requirement: any("properties", "reservations", "accommodation.reservations.view", "housekeeping", "housekeeping_assign"), businessUnits: ["accommodation"], workspace: "unit-operations", operatingModel: "SHORT_STAY_RENTAL" },
+  { path: "/dashboard/accommodation/serviced-apartment", label: "Serviced Apartment", requirement: any("properties", "reservations", "accommodation.reservations.view", "housekeeping", "housekeeping_assign"), businessUnits: ["accommodation"], workspace: "unit-operations", operatingModel: "SERVICED_APARTMENT" },
+  { path: "/dashboard/accommodation/extended-stay", label: "Extended Stay", requirement: any("properties", "reservations", "accommodation.reservations.view", "housekeeping", "housekeeping_assign"), businessUnits: ["accommodation"], workspace: "unit-operations", operatingModel: "EXTENDED_STAY" },
+  { path: "/dashboard/accommodation/residential", label: "Residential Rental", requirement: any("properties", "accommodation.inventory.manage", "accommodation.availability.view"), businessUnits: ["accommodation"], workspace: "unit-operations", operatingModel: "RESIDENTIAL_RENTAL" },
+  { path: "/dashboard/accommodation/unit-types", label: "Unit Types", requirement: any("properties", "accommodation.inventory.manage", "accommodation.reservations.view"), businessUnits: ["accommodation"] },
+  { path: "/dashboard/accommodation/eligibility", label: "Model Eligibility", requirement: any("properties", "accommodation.inventory.manage", "accommodation.reservations.view", "housekeeping"), businessUnits: ["accommodation"] },
   // Room status transitions (housekeeping), assignment (housekeeping_assign).
   { path: "/dashboard/housekeeping", label: "Housekeeping", requirement: any("housekeeping", "housekeeping_assign"), businessUnits: ["accommodation"], workspace: "housekeeping" },
-  { path: "/dashboard/channels", label: "OTA Channels", requirement: any("channels"), businessUnits: ["accommodation"] },
+  { path: "/dashboard/channels", label: "OTA Channels", requirement: any("channels"), businessUnits: ["accommodation"], operatingModel: "HOTEL_LODGE" },
   // Lists reservations (accommodation.reservations.view) and payments (payments).
-  { path: "/dashboard/invoices", label: "Invoices", requirement: all("payments", "accommodation.reservations.view"), businessUnits: ["accommodation"] },
+  { path: "/dashboard/invoices", label: "Invoices", requirement: all("payments", "accommodation.reservations.view"), businessUnits: ["accommodation"], operatingModel: "HOTEL_LODGE" },
   { path: "/dashboard/accommodation/finance", label: "Accommodation · Finance", requirement: any("accounting"), businessUnits: ["accommodation"] },
   { path: "/dashboard/accommodation/inventory", label: "Accommodation · Inventory", requirement: any("inventory_report"), businessUnits: ["accommodation"] },
   { path: "/dashboard/accommodation/reports", label: "Accommodation · Reports", requirement: any("reports"), businessUnits: ["accommodation"] },
@@ -312,6 +321,10 @@ export interface AccessContext {
   // The user could pick a specific branch to unlock a branch-installed unit
   // (multi-branch tenant + portfolio scope).
   canSelectBranch: boolean;
+  // Effective model set for a concrete Accommodation branch. null means
+  // the authorized branch configuration is still loading.
+  activeAccommodationModels?: ReadonlySet<string> | null;
+  accommodationModelsError?: boolean;
 }
 
 export type RouteAccess =
@@ -322,7 +335,8 @@ export type RouteAccess =
   | { state: "denied"; reason: "unregistered"; rule?: undefined }
   | { state: "denied"; reason: "permission"; rule: RouteRule; missing: string[] }
   | { state: "denied"; reason: "select-branch"; rule: RouteRule; units: readonly string[] }
-  | { state: "denied"; reason: "business-unit"; rule: RouteRule; units: readonly string[] };
+  | { state: "denied"; reason: "business-unit"; rule: RouteRule; units: readonly string[] }
+  | { state: "denied"; reason: "operating-model"; rule: RouteRule; model: string };
 
 // The single decision every dashboard page, the nav and the landing
 // resolver share. Order: authentication -> registration -> permission ->
@@ -353,6 +367,13 @@ export function evaluateRouteAccess(pathname: string, snapshot: CapabilitySnapsh
       }
       return { state: "denied", reason: "business-unit", rule, units: rule.businessUnits };
     }
+  }
+
+  if (rule.operatingModel) {
+    if (!context.propertySelected && context.canSelectBranch) return { state: "denied", reason: "select-branch", rule, units: rule.businessUnits ?? ["accommodation"] };
+    if (context.accommodationModelsError) return { state: "error" };
+    if (context.activeAccommodationModels === null || context.activeAccommodationModels === undefined) return { state: "loading" };
+    if (!context.activeAccommodationModels.has(rule.operatingModel)) return { state: "denied", reason: "operating-model", rule, model: rule.operatingModel };
   }
 
   return { state: "allowed", rule };

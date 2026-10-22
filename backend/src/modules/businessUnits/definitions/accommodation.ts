@@ -4,7 +4,7 @@ import channelRoutes from "../../channels/channelRoutes.js";
 import accommodationPropertyRoutes from "./accommodationPropertyRoutes.js";
 import accommodationSetupRoutes from "../../accommodation/accommodationSetupRoutes.js";
 import occupancyRoutes from "../../accommodation/occupancyRoutes.js";
-import { gateRouter } from "../businessUnitMiddleware.js";
+import { gateHotelRouter, gateRouter } from "../businessUnitMiddleware.js";
 import type { BusinessUnitDefinition } from "../businessUnitContract.js";
 
 // The first (and, this phase, only) registered Business Unit — everything
@@ -20,6 +20,7 @@ export const accommodationBusinessUnit: BusinessUnitDefinition = {
   description: "Rooms, reservations, front desk, and OTA channel sync for organizations that rent out physical rooms.",
   icon: "BedDouble",
   navigation: [
+    { label: "Accommodation Overview", to: "/dashboard/accommodation", icon: "BedDouble", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING"] },
     { label: "Front Desk", to: "/dashboard/frontdesk", icon: "IdCard", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "reservations" },
     { label: "Reservations", to: "/dashboard/reservations", icon: "CalendarCheck", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK"], resource: "reservations" },
     { label: "Accommodation Units", to: "/dashboard/accommodation/units", icon: "BedDouble", section: "Business Units", roles: ["OWNER", "GM", "FRONT_DESK", "HOUSEKEEPING"] },
@@ -73,7 +74,7 @@ export const accommodationBusinessUnit: BusinessUnitDefinition = {
     { key: "channels", label: "OTA Channels", tier: "manage" },
   ],
   routers: [
-    gateRouter("accommodation", reservationRoutes),
+    gateHotelRouter(reservationRoutes),
     gateRouter("accommodation", roomStatusRoutes),
     gateRouter("accommodation", channelRoutes),
     gateRouter("accommodation", accommodationPropertyRoutes),

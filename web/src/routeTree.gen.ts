@@ -64,6 +64,7 @@ import { Route as DashboardAutomationRouteImport } from './routes/dashboard.auto
 import { Route as DashboardAuditRouteImport } from './routes/dashboard.audit'
 import { Route as DashboardAnalyticsRouteImport } from './routes/dashboard.analytics'
 import { Route as DashboardAccountingRouteImport } from './routes/dashboard.accounting'
+import { Route as DashboardAccommodationRouteImport } from './routes/dashboard.accommodation'
 import { Route as DashboardAccessUnavailableRouteImport } from './routes/dashboard.access-unavailable'
 import { Route as AccountTransportationRouteImport } from './routes/account.transportation'
 import { Route as AccountSupportRouteImport } from './routes/account.support'
@@ -201,11 +202,18 @@ import { Route as DashboardBarDrinksRouteImport } from './routes/dashboard.bar.d
 import { Route as DashboardBarDrinkCategoriesRouteImport } from './routes/dashboard.bar.drink-categories'
 import { Route as DashboardBarAreasRouteImport } from './routes/dashboard.bar.areas'
 import { Route as DashboardAccommodationUnitsRouteImport } from './routes/dashboard.accommodation.units'
+import { Route as DashboardAccommodationUnitTypesRouteImport } from './routes/dashboard.accommodation.unit-types'
 import { Route as DashboardAccommodationStaffRouteImport } from './routes/dashboard.accommodation.staff'
+import { Route as DashboardAccommodationShortStayRouteImport } from './routes/dashboard.accommodation.short-stay'
 import { Route as DashboardAccommodationSetupRouteImport } from './routes/dashboard.accommodation.setup'
+import { Route as DashboardAccommodationServicedApartmentRouteImport } from './routes/dashboard.accommodation.serviced-apartment'
+import { Route as DashboardAccommodationResidentialRouteImport } from './routes/dashboard.accommodation.residential'
 import { Route as DashboardAccommodationReportsRouteImport } from './routes/dashboard.accommodation.reports'
 import { Route as DashboardAccommodationInventoryRouteImport } from './routes/dashboard.accommodation.inventory'
+import { Route as DashboardAccommodationHotelRouteImport } from './routes/dashboard.accommodation.hotel'
 import { Route as DashboardAccommodationFinanceRouteImport } from './routes/dashboard.accommodation.finance'
+import { Route as DashboardAccommodationExtendedStayRouteImport } from './routes/dashboard.accommodation.extended-stay'
+import { Route as DashboardAccommodationEligibilityRouteImport } from './routes/dashboard.accommodation.eligibility'
 import { Route as DashboardAccommodationBuildingsRouteImport } from './routes/dashboard.accommodation.buildings'
 import { Route as TenantSlugGuestPoliciesRouteImport } from './routes/$tenantSlug.guest.policies'
 import { Route as TenantSlugGuestFaqRouteImport } from './routes/$tenantSlug.guest.faq'
@@ -489,6 +497,11 @@ const DashboardAnalyticsRoute = DashboardAnalyticsRouteImport.update({
 const DashboardAccountingRoute = DashboardAccountingRouteImport.update({
   id: '/accounting',
   path: '/accounting',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardAccommodationRoute = DashboardAccommodationRouteImport.update({
+  id: '/accommodation',
+  path: '/accommodation',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardAccessUnavailableRoute =
@@ -1247,45 +1260,87 @@ const DashboardBarAreasRoute = DashboardBarAreasRouteImport.update({
 } as any)
 const DashboardAccommodationUnitsRoute =
   DashboardAccommodationUnitsRouteImport.update({
-    id: '/accommodation/units',
-    path: '/accommodation/units',
-    getParentRoute: () => DashboardRoute,
+    id: '/units',
+    path: '/units',
+    getParentRoute: () => DashboardAccommodationRoute,
+  } as any)
+const DashboardAccommodationUnitTypesRoute =
+  DashboardAccommodationUnitTypesRouteImport.update({
+    id: '/unit-types',
+    path: '/unit-types',
+    getParentRoute: () => DashboardAccommodationRoute,
   } as any)
 const DashboardAccommodationStaffRoute =
   DashboardAccommodationStaffRouteImport.update({
-    id: '/accommodation/staff',
-    path: '/accommodation/staff',
-    getParentRoute: () => DashboardRoute,
+    id: '/staff',
+    path: '/staff',
+    getParentRoute: () => DashboardAccommodationRoute,
+  } as any)
+const DashboardAccommodationShortStayRoute =
+  DashboardAccommodationShortStayRouteImport.update({
+    id: '/short-stay',
+    path: '/short-stay',
+    getParentRoute: () => DashboardAccommodationRoute,
   } as any)
 const DashboardAccommodationSetupRoute =
   DashboardAccommodationSetupRouteImport.update({
-    id: '/accommodation/setup',
-    path: '/accommodation/setup',
-    getParentRoute: () => DashboardRoute,
+    id: '/setup',
+    path: '/setup',
+    getParentRoute: () => DashboardAccommodationRoute,
+  } as any)
+const DashboardAccommodationServicedApartmentRoute =
+  DashboardAccommodationServicedApartmentRouteImport.update({
+    id: '/serviced-apartment',
+    path: '/serviced-apartment',
+    getParentRoute: () => DashboardAccommodationRoute,
+  } as any)
+const DashboardAccommodationResidentialRoute =
+  DashboardAccommodationResidentialRouteImport.update({
+    id: '/residential',
+    path: '/residential',
+    getParentRoute: () => DashboardAccommodationRoute,
   } as any)
 const DashboardAccommodationReportsRoute =
   DashboardAccommodationReportsRouteImport.update({
-    id: '/accommodation/reports',
-    path: '/accommodation/reports',
-    getParentRoute: () => DashboardRoute,
+    id: '/reports',
+    path: '/reports',
+    getParentRoute: () => DashboardAccommodationRoute,
   } as any)
 const DashboardAccommodationInventoryRoute =
   DashboardAccommodationInventoryRouteImport.update({
-    id: '/accommodation/inventory',
-    path: '/accommodation/inventory',
-    getParentRoute: () => DashboardRoute,
+    id: '/inventory',
+    path: '/inventory',
+    getParentRoute: () => DashboardAccommodationRoute,
+  } as any)
+const DashboardAccommodationHotelRoute =
+  DashboardAccommodationHotelRouteImport.update({
+    id: '/hotel',
+    path: '/hotel',
+    getParentRoute: () => DashboardAccommodationRoute,
   } as any)
 const DashboardAccommodationFinanceRoute =
   DashboardAccommodationFinanceRouteImport.update({
-    id: '/accommodation/finance',
-    path: '/accommodation/finance',
-    getParentRoute: () => DashboardRoute,
+    id: '/finance',
+    path: '/finance',
+    getParentRoute: () => DashboardAccommodationRoute,
+  } as any)
+const DashboardAccommodationExtendedStayRoute =
+  DashboardAccommodationExtendedStayRouteImport.update({
+    id: '/extended-stay',
+    path: '/extended-stay',
+    getParentRoute: () => DashboardAccommodationRoute,
+  } as any)
+const DashboardAccommodationEligibilityRoute =
+  DashboardAccommodationEligibilityRouteImport.update({
+    id: '/eligibility',
+    path: '/eligibility',
+    getParentRoute: () => DashboardAccommodationRoute,
   } as any)
 const DashboardAccommodationBuildingsRoute =
   DashboardAccommodationBuildingsRouteImport.update({
-    id: '/accommodation/buildings',
-    path: '/accommodation/buildings',
-    getParentRoute: () => DashboardRoute,
+    id: '/buildings',
+    path: '/buildings',
+    getParentRoute: () => DashboardAccommodationRoute,
   } as any)
 const TenantSlugGuestPoliciesRoute = TenantSlugGuestPoliciesRouteImport.update({
   id: '/policies',
@@ -1348,6 +1403,7 @@ export interface FileRoutesByFullPath {
   '/account/support': typeof AccountSupportRoute
   '/account/transportation': typeof AccountTransportationRoute
   '/dashboard/access-unavailable': typeof DashboardAccessUnavailableRoute
+  '/dashboard/accommodation': typeof DashboardAccommodationRouteWithChildren
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/audit': typeof DashboardAuditRoute
@@ -1403,11 +1459,18 @@ export interface FileRoutesByFullPath {
   '/$tenantSlug/guest/faq': typeof TenantSlugGuestFaqRoute
   '/$tenantSlug/guest/policies': typeof TenantSlugGuestPoliciesRoute
   '/dashboard/accommodation/buildings': typeof DashboardAccommodationBuildingsRoute
+  '/dashboard/accommodation/eligibility': typeof DashboardAccommodationEligibilityRoute
+  '/dashboard/accommodation/extended-stay': typeof DashboardAccommodationExtendedStayRoute
   '/dashboard/accommodation/finance': typeof DashboardAccommodationFinanceRoute
+  '/dashboard/accommodation/hotel': typeof DashboardAccommodationHotelRoute
   '/dashboard/accommodation/inventory': typeof DashboardAccommodationInventoryRoute
   '/dashboard/accommodation/reports': typeof DashboardAccommodationReportsRoute
+  '/dashboard/accommodation/residential': typeof DashboardAccommodationResidentialRoute
+  '/dashboard/accommodation/serviced-apartment': typeof DashboardAccommodationServicedApartmentRoute
   '/dashboard/accommodation/setup': typeof DashboardAccommodationSetupRoute
+  '/dashboard/accommodation/short-stay': typeof DashboardAccommodationShortStayRoute
   '/dashboard/accommodation/staff': typeof DashboardAccommodationStaffRoute
+  '/dashboard/accommodation/unit-types': typeof DashboardAccommodationUnitTypesRoute
   '/dashboard/accommodation/units': typeof DashboardAccommodationUnitsRoute
   '/dashboard/bar/areas': typeof DashboardBarAreasRoute
   '/dashboard/bar/drink-categories': typeof DashboardBarDrinkCategoriesRoute
@@ -1550,6 +1613,7 @@ export interface FileRoutesByTo {
   '/account/support': typeof AccountSupportRoute
   '/account/transportation': typeof AccountTransportationRoute
   '/dashboard/access-unavailable': typeof DashboardAccessUnavailableRoute
+  '/dashboard/accommodation': typeof DashboardAccommodationRouteWithChildren
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/audit': typeof DashboardAuditRoute
@@ -1595,11 +1659,18 @@ export interface FileRoutesByTo {
   '/$tenantSlug/guest/faq': typeof TenantSlugGuestFaqRoute
   '/$tenantSlug/guest/policies': typeof TenantSlugGuestPoliciesRoute
   '/dashboard/accommodation/buildings': typeof DashboardAccommodationBuildingsRoute
+  '/dashboard/accommodation/eligibility': typeof DashboardAccommodationEligibilityRoute
+  '/dashboard/accommodation/extended-stay': typeof DashboardAccommodationExtendedStayRoute
   '/dashboard/accommodation/finance': typeof DashboardAccommodationFinanceRoute
+  '/dashboard/accommodation/hotel': typeof DashboardAccommodationHotelRoute
   '/dashboard/accommodation/inventory': typeof DashboardAccommodationInventoryRoute
   '/dashboard/accommodation/reports': typeof DashboardAccommodationReportsRoute
+  '/dashboard/accommodation/residential': typeof DashboardAccommodationResidentialRoute
+  '/dashboard/accommodation/serviced-apartment': typeof DashboardAccommodationServicedApartmentRoute
   '/dashboard/accommodation/setup': typeof DashboardAccommodationSetupRoute
+  '/dashboard/accommodation/short-stay': typeof DashboardAccommodationShortStayRoute
   '/dashboard/accommodation/staff': typeof DashboardAccommodationStaffRoute
+  '/dashboard/accommodation/unit-types': typeof DashboardAccommodationUnitTypesRoute
   '/dashboard/accommodation/units': typeof DashboardAccommodationUnitsRoute
   '/dashboard/bar/areas': typeof DashboardBarAreasRoute
   '/dashboard/bar/drink-categories': typeof DashboardBarDrinkCategoriesRoute
@@ -1747,6 +1818,7 @@ export interface FileRoutesById {
   '/account/support': typeof AccountSupportRoute
   '/account/transportation': typeof AccountTransportationRoute
   '/dashboard/access-unavailable': typeof DashboardAccessUnavailableRoute
+  '/dashboard/accommodation': typeof DashboardAccommodationRouteWithChildren
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/audit': typeof DashboardAuditRoute
@@ -1802,11 +1874,18 @@ export interface FileRoutesById {
   '/$tenantSlug/guest/faq': typeof TenantSlugGuestFaqRoute
   '/$tenantSlug/guest/policies': typeof TenantSlugGuestPoliciesRoute
   '/dashboard/accommodation/buildings': typeof DashboardAccommodationBuildingsRoute
+  '/dashboard/accommodation/eligibility': typeof DashboardAccommodationEligibilityRoute
+  '/dashboard/accommodation/extended-stay': typeof DashboardAccommodationExtendedStayRoute
   '/dashboard/accommodation/finance': typeof DashboardAccommodationFinanceRoute
+  '/dashboard/accommodation/hotel': typeof DashboardAccommodationHotelRoute
   '/dashboard/accommodation/inventory': typeof DashboardAccommodationInventoryRoute
   '/dashboard/accommodation/reports': typeof DashboardAccommodationReportsRoute
+  '/dashboard/accommodation/residential': typeof DashboardAccommodationResidentialRoute
+  '/dashboard/accommodation/serviced-apartment': typeof DashboardAccommodationServicedApartmentRoute
   '/dashboard/accommodation/setup': typeof DashboardAccommodationSetupRoute
+  '/dashboard/accommodation/short-stay': typeof DashboardAccommodationShortStayRoute
   '/dashboard/accommodation/staff': typeof DashboardAccommodationStaffRoute
+  '/dashboard/accommodation/unit-types': typeof DashboardAccommodationUnitTypesRoute
   '/dashboard/accommodation/units': typeof DashboardAccommodationUnitsRoute
   '/dashboard/bar/areas': typeof DashboardBarAreasRoute
   '/dashboard/bar/drink-categories': typeof DashboardBarDrinkCategoriesRoute
@@ -1955,6 +2034,7 @@ export interface FileRouteTypes {
     | '/account/support'
     | '/account/transportation'
     | '/dashboard/access-unavailable'
+    | '/dashboard/accommodation'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
     | '/dashboard/audit'
@@ -2010,11 +2090,18 @@ export interface FileRouteTypes {
     | '/$tenantSlug/guest/faq'
     | '/$tenantSlug/guest/policies'
     | '/dashboard/accommodation/buildings'
+    | '/dashboard/accommodation/eligibility'
+    | '/dashboard/accommodation/extended-stay'
     | '/dashboard/accommodation/finance'
+    | '/dashboard/accommodation/hotel'
     | '/dashboard/accommodation/inventory'
     | '/dashboard/accommodation/reports'
+    | '/dashboard/accommodation/residential'
+    | '/dashboard/accommodation/serviced-apartment'
     | '/dashboard/accommodation/setup'
+    | '/dashboard/accommodation/short-stay'
     | '/dashboard/accommodation/staff'
+    | '/dashboard/accommodation/unit-types'
     | '/dashboard/accommodation/units'
     | '/dashboard/bar/areas'
     | '/dashboard/bar/drink-categories'
@@ -2157,6 +2244,7 @@ export interface FileRouteTypes {
     | '/account/support'
     | '/account/transportation'
     | '/dashboard/access-unavailable'
+    | '/dashboard/accommodation'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
     | '/dashboard/audit'
@@ -2202,11 +2290,18 @@ export interface FileRouteTypes {
     | '/$tenantSlug/guest/faq'
     | '/$tenantSlug/guest/policies'
     | '/dashboard/accommodation/buildings'
+    | '/dashboard/accommodation/eligibility'
+    | '/dashboard/accommodation/extended-stay'
     | '/dashboard/accommodation/finance'
+    | '/dashboard/accommodation/hotel'
     | '/dashboard/accommodation/inventory'
     | '/dashboard/accommodation/reports'
+    | '/dashboard/accommodation/residential'
+    | '/dashboard/accommodation/serviced-apartment'
     | '/dashboard/accommodation/setup'
+    | '/dashboard/accommodation/short-stay'
     | '/dashboard/accommodation/staff'
+    | '/dashboard/accommodation/unit-types'
     | '/dashboard/accommodation/units'
     | '/dashboard/bar/areas'
     | '/dashboard/bar/drink-categories'
@@ -2353,6 +2448,7 @@ export interface FileRouteTypes {
     | '/account/support'
     | '/account/transportation'
     | '/dashboard/access-unavailable'
+    | '/dashboard/accommodation'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
     | '/dashboard/audit'
@@ -2408,11 +2504,18 @@ export interface FileRouteTypes {
     | '/$tenantSlug/guest/faq'
     | '/$tenantSlug/guest/policies'
     | '/dashboard/accommodation/buildings'
+    | '/dashboard/accommodation/eligibility'
+    | '/dashboard/accommodation/extended-stay'
     | '/dashboard/accommodation/finance'
+    | '/dashboard/accommodation/hotel'
     | '/dashboard/accommodation/inventory'
     | '/dashboard/accommodation/reports'
+    | '/dashboard/accommodation/residential'
+    | '/dashboard/accommodation/serviced-apartment'
     | '/dashboard/accommodation/setup'
+    | '/dashboard/accommodation/short-stay'
     | '/dashboard/accommodation/staff'
+    | '/dashboard/accommodation/unit-types'
     | '/dashboard/accommodation/units'
     | '/dashboard/bar/areas'
     | '/dashboard/bar/drink-categories'
@@ -2927,6 +3030,13 @@ declare module '@tanstack/react-router' {
       path: '/accounting'
       fullPath: '/dashboard/accounting'
       preLoaderRoute: typeof DashboardAccountingRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/accommodation': {
+      id: '/dashboard/accommodation'
+      path: '/accommodation'
+      fullPath: '/dashboard/accommodation'
+      preLoaderRoute: typeof DashboardAccommodationRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/access-unavailable': {
@@ -3883,52 +3993,101 @@ declare module '@tanstack/react-router' {
     }
     '/dashboard/accommodation/units': {
       id: '/dashboard/accommodation/units'
-      path: '/accommodation/units'
+      path: '/units'
       fullPath: '/dashboard/accommodation/units'
       preLoaderRoute: typeof DashboardAccommodationUnitsRouteImport
-      parentRoute: typeof DashboardRoute
+      parentRoute: typeof DashboardAccommodationRoute
+    }
+    '/dashboard/accommodation/unit-types': {
+      id: '/dashboard/accommodation/unit-types'
+      path: '/unit-types'
+      fullPath: '/dashboard/accommodation/unit-types'
+      preLoaderRoute: typeof DashboardAccommodationUnitTypesRouteImport
+      parentRoute: typeof DashboardAccommodationRoute
     }
     '/dashboard/accommodation/staff': {
       id: '/dashboard/accommodation/staff'
-      path: '/accommodation/staff'
+      path: '/staff'
       fullPath: '/dashboard/accommodation/staff'
       preLoaderRoute: typeof DashboardAccommodationStaffRouteImport
-      parentRoute: typeof DashboardRoute
+      parentRoute: typeof DashboardAccommodationRoute
+    }
+    '/dashboard/accommodation/short-stay': {
+      id: '/dashboard/accommodation/short-stay'
+      path: '/short-stay'
+      fullPath: '/dashboard/accommodation/short-stay'
+      preLoaderRoute: typeof DashboardAccommodationShortStayRouteImport
+      parentRoute: typeof DashboardAccommodationRoute
     }
     '/dashboard/accommodation/setup': {
       id: '/dashboard/accommodation/setup'
-      path: '/accommodation/setup'
+      path: '/setup'
       fullPath: '/dashboard/accommodation/setup'
       preLoaderRoute: typeof DashboardAccommodationSetupRouteImport
-      parentRoute: typeof DashboardRoute
+      parentRoute: typeof DashboardAccommodationRoute
+    }
+    '/dashboard/accommodation/serviced-apartment': {
+      id: '/dashboard/accommodation/serviced-apartment'
+      path: '/serviced-apartment'
+      fullPath: '/dashboard/accommodation/serviced-apartment'
+      preLoaderRoute: typeof DashboardAccommodationServicedApartmentRouteImport
+      parentRoute: typeof DashboardAccommodationRoute
+    }
+    '/dashboard/accommodation/residential': {
+      id: '/dashboard/accommodation/residential'
+      path: '/residential'
+      fullPath: '/dashboard/accommodation/residential'
+      preLoaderRoute: typeof DashboardAccommodationResidentialRouteImport
+      parentRoute: typeof DashboardAccommodationRoute
     }
     '/dashboard/accommodation/reports': {
       id: '/dashboard/accommodation/reports'
-      path: '/accommodation/reports'
+      path: '/reports'
       fullPath: '/dashboard/accommodation/reports'
       preLoaderRoute: typeof DashboardAccommodationReportsRouteImport
-      parentRoute: typeof DashboardRoute
+      parentRoute: typeof DashboardAccommodationRoute
     }
     '/dashboard/accommodation/inventory': {
       id: '/dashboard/accommodation/inventory'
-      path: '/accommodation/inventory'
+      path: '/inventory'
       fullPath: '/dashboard/accommodation/inventory'
       preLoaderRoute: typeof DashboardAccommodationInventoryRouteImport
-      parentRoute: typeof DashboardRoute
+      parentRoute: typeof DashboardAccommodationRoute
+    }
+    '/dashboard/accommodation/hotel': {
+      id: '/dashboard/accommodation/hotel'
+      path: '/hotel'
+      fullPath: '/dashboard/accommodation/hotel'
+      preLoaderRoute: typeof DashboardAccommodationHotelRouteImport
+      parentRoute: typeof DashboardAccommodationRoute
     }
     '/dashboard/accommodation/finance': {
       id: '/dashboard/accommodation/finance'
-      path: '/accommodation/finance'
+      path: '/finance'
       fullPath: '/dashboard/accommodation/finance'
       preLoaderRoute: typeof DashboardAccommodationFinanceRouteImport
-      parentRoute: typeof DashboardRoute
+      parentRoute: typeof DashboardAccommodationRoute
+    }
+    '/dashboard/accommodation/extended-stay': {
+      id: '/dashboard/accommodation/extended-stay'
+      path: '/extended-stay'
+      fullPath: '/dashboard/accommodation/extended-stay'
+      preLoaderRoute: typeof DashboardAccommodationExtendedStayRouteImport
+      parentRoute: typeof DashboardAccommodationRoute
+    }
+    '/dashboard/accommodation/eligibility': {
+      id: '/dashboard/accommodation/eligibility'
+      path: '/eligibility'
+      fullPath: '/dashboard/accommodation/eligibility'
+      preLoaderRoute: typeof DashboardAccommodationEligibilityRouteImport
+      parentRoute: typeof DashboardAccommodationRoute
     }
     '/dashboard/accommodation/buildings': {
       id: '/dashboard/accommodation/buildings'
-      path: '/accommodation/buildings'
+      path: '/buildings'
       fullPath: '/dashboard/accommodation/buildings'
       preLoaderRoute: typeof DashboardAccommodationBuildingsRouteImport
-      parentRoute: typeof DashboardRoute
+      parentRoute: typeof DashboardAccommodationRoute
     }
     '/$tenantSlug/guest/policies': {
       id: '/$tenantSlug/guest/policies'
@@ -4023,6 +4182,50 @@ const AccountRouteChildren: AccountRouteChildren = {
 
 const AccountRouteWithChildren =
   AccountRoute._addFileChildren(AccountRouteChildren)
+
+interface DashboardAccommodationRouteChildren {
+  DashboardAccommodationBuildingsRoute: typeof DashboardAccommodationBuildingsRoute
+  DashboardAccommodationEligibilityRoute: typeof DashboardAccommodationEligibilityRoute
+  DashboardAccommodationExtendedStayRoute: typeof DashboardAccommodationExtendedStayRoute
+  DashboardAccommodationFinanceRoute: typeof DashboardAccommodationFinanceRoute
+  DashboardAccommodationHotelRoute: typeof DashboardAccommodationHotelRoute
+  DashboardAccommodationInventoryRoute: typeof DashboardAccommodationInventoryRoute
+  DashboardAccommodationReportsRoute: typeof DashboardAccommodationReportsRoute
+  DashboardAccommodationResidentialRoute: typeof DashboardAccommodationResidentialRoute
+  DashboardAccommodationServicedApartmentRoute: typeof DashboardAccommodationServicedApartmentRoute
+  DashboardAccommodationSetupRoute: typeof DashboardAccommodationSetupRoute
+  DashboardAccommodationShortStayRoute: typeof DashboardAccommodationShortStayRoute
+  DashboardAccommodationStaffRoute: typeof DashboardAccommodationStaffRoute
+  DashboardAccommodationUnitTypesRoute: typeof DashboardAccommodationUnitTypesRoute
+  DashboardAccommodationUnitsRoute: typeof DashboardAccommodationUnitsRoute
+}
+
+const DashboardAccommodationRouteChildren: DashboardAccommodationRouteChildren =
+  {
+    DashboardAccommodationBuildingsRoute: DashboardAccommodationBuildingsRoute,
+    DashboardAccommodationEligibilityRoute:
+      DashboardAccommodationEligibilityRoute,
+    DashboardAccommodationExtendedStayRoute:
+      DashboardAccommodationExtendedStayRoute,
+    DashboardAccommodationFinanceRoute: DashboardAccommodationFinanceRoute,
+    DashboardAccommodationHotelRoute: DashboardAccommodationHotelRoute,
+    DashboardAccommodationInventoryRoute: DashboardAccommodationInventoryRoute,
+    DashboardAccommodationReportsRoute: DashboardAccommodationReportsRoute,
+    DashboardAccommodationResidentialRoute:
+      DashboardAccommodationResidentialRoute,
+    DashboardAccommodationServicedApartmentRoute:
+      DashboardAccommodationServicedApartmentRoute,
+    DashboardAccommodationSetupRoute: DashboardAccommodationSetupRoute,
+    DashboardAccommodationShortStayRoute: DashboardAccommodationShortStayRoute,
+    DashboardAccommodationStaffRoute: DashboardAccommodationStaffRoute,
+    DashboardAccommodationUnitTypesRoute: DashboardAccommodationUnitTypesRoute,
+    DashboardAccommodationUnitsRoute: DashboardAccommodationUnitsRoute,
+  }
+
+const DashboardAccommodationRouteWithChildren =
+  DashboardAccommodationRoute._addFileChildren(
+    DashboardAccommodationRouteChildren,
+  )
 
 interface DashboardBarRouteChildren {
   DashboardBarAreasRoute: typeof DashboardBarAreasRoute
@@ -4378,6 +4581,7 @@ const DashboardTransportationRouteWithChildren =
 
 interface DashboardRouteChildren {
   DashboardAccessUnavailableRoute: typeof DashboardAccessUnavailableRoute
+  DashboardAccommodationRoute: typeof DashboardAccommodationRouteWithChildren
   DashboardAccountingRoute: typeof DashboardAccountingRoute
   DashboardAnalyticsRoute: typeof DashboardAnalyticsRoute
   DashboardAuditRoute: typeof DashboardAuditRoute
@@ -4422,17 +4626,11 @@ interface DashboardRouteChildren {
   DashboardSuppliersRoute: typeof DashboardSuppliersRoute
   DashboardTransportationRoute: typeof DashboardTransportationRouteWithChildren
   DashboardIndexRoute: typeof DashboardIndexRoute
-  DashboardAccommodationBuildingsRoute: typeof DashboardAccommodationBuildingsRoute
-  DashboardAccommodationFinanceRoute: typeof DashboardAccommodationFinanceRoute
-  DashboardAccommodationInventoryRoute: typeof DashboardAccommodationInventoryRoute
-  DashboardAccommodationReportsRoute: typeof DashboardAccommodationReportsRoute
-  DashboardAccommodationSetupRoute: typeof DashboardAccommodationSetupRoute
-  DashboardAccommodationStaffRoute: typeof DashboardAccommodationStaffRoute
-  DashboardAccommodationUnitsRoute: typeof DashboardAccommodationUnitsRoute
 }
 
 const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardAccessUnavailableRoute: DashboardAccessUnavailableRoute,
+  DashboardAccommodationRoute: DashboardAccommodationRouteWithChildren,
   DashboardAccountingRoute: DashboardAccountingRoute,
   DashboardAnalyticsRoute: DashboardAnalyticsRoute,
   DashboardAuditRoute: DashboardAuditRoute,
@@ -4477,13 +4675,6 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardSuppliersRoute: DashboardSuppliersRoute,
   DashboardTransportationRoute: DashboardTransportationRouteWithChildren,
   DashboardIndexRoute: DashboardIndexRoute,
-  DashboardAccommodationBuildingsRoute: DashboardAccommodationBuildingsRoute,
-  DashboardAccommodationFinanceRoute: DashboardAccommodationFinanceRoute,
-  DashboardAccommodationInventoryRoute: DashboardAccommodationInventoryRoute,
-  DashboardAccommodationReportsRoute: DashboardAccommodationReportsRoute,
-  DashboardAccommodationSetupRoute: DashboardAccommodationSetupRoute,
-  DashboardAccommodationStaffRoute: DashboardAccommodationStaffRoute,
-  DashboardAccommodationUnitsRoute: DashboardAccommodationUnitsRoute,
 }
 
 const DashboardRouteWithChildren = DashboardRoute._addFileChildren(

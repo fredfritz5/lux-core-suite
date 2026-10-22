@@ -4,6 +4,7 @@ import { isBusinessUnitEntitled } from "../subscriptions/subscriptionService.js"
 import { requireAuth } from "../auth/authMiddleware.js";
 import { attachPropertyContext } from "../../shared/http/propertyContext.js";
 import { gateRouterPaths } from "../../shared/http/scopedGate.js";
+import { requireAccommodationModel } from "../accommodation/accommodationModelMiddleware.js";
 
 declare global {
   namespace Express {
@@ -83,4 +84,19 @@ export function requireBusinessUnit(businessUnitId: string) {
 // object-level fixes elsewhere in this phase rely on.
 export function gateRouter(businessUnitId: string, router: Router): Router {
   return gateRouterPaths(router, requireAuth, attachPropertyContext, requireBusinessUnit(businessUnitId));
+}
+
+// Reservation transactions currently implement the Hotel / Lodge contract.
+// They must not be reachable merely because Accommodation is installed when
+// the selected branch has configured a different operating model. This is
+// deliberately applied only to reservation routes; shared units and
+// housekeeping inventory retain their existing branch-level behavior.
+export function gateHotelRouter(router: Router): Router {
+  return gateRouterPaths(
+    router,
+    requireAuth,
+    attachPropertyContext,
+    requireBusinessUnit("accommodation"),
+    requireAccommodationModel("HOTEL_LODGE"),
+  );
 }

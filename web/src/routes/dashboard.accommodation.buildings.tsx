@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { BuildingFormSheet } from "@/components/accommodation/BuildingFormSheet";
+import { InventorySectionNav } from "@/components/accommodation/InventorySectionNav";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { useCapabilities } from "@/hooks/use-capabilities";
 import { usePropertyContext } from "@/hooks/use-property-context";
@@ -59,6 +60,7 @@ function BuildingsPage() {
   return <OpsShell brand="Hospitality" role={`Accommodation · ${user!.email}`} items={navItems} propertySwitcher breadcrumbs={[{ label: "Accommodation" }, { label: "Buildings & Locations" }]}>
     <div ref={pageRef}>
       <PageHeader title="Buildings & Locations" subtitle={propertyId ? `Branch: ${branch?.name ?? "Selected branch"}. Group units by physical address or block; buildings remain optional.` : "Choose a branch to manage its locations."} actions={propertyId && canManage ? <Button onClick={() => setForm("new")}><Plus className="h-4 w-4" /> Add building</Button> : undefined} />
+      <InventorySectionNav active="buildings" />
       {!propertyId ? <div className="mt-6 rounded-xl border border-hairline bg-card p-5"><h2 className="font-display text-xl text-ink">Choose a branch</h2><div className="mt-4 grid gap-2 sm:grid-cols-2">{properties.map((p) => <Button key={p.id} variant="outline" onClick={() => setSelectedPropertyId(p.id)}>{p.name}</Button>)}</div></div> : <>
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Metric label="Buildings" value={buildings.data?.length ?? 0} /><Metric label="Active" value={active} /><Metric label="Assigned units" value={rooms.isSuccess ? (rooms.data ?? []).filter((r) => r.buildingId).length : "Pending"} />

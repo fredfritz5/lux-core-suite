@@ -20,12 +20,18 @@ export function RouteAccessGate({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
 
   const sessionGone = (auth.isError && auth.error instanceof ApiError && auth.error.status === 401) || access.state === "unauthenticated";
+  const modelDisabled = access.state === "denied" && access.reason === "operating-model";
 
   useEffect(() => {
     if (sessionGone) navigate({ to: "/dashboard-login" });
   }, [sessionGone, navigate]);
 
+  useEffect(() => {
+    if (modelDisabled) navigate({ to: "/dashboard/accommodation" });
+  }, [modelDisabled, navigate]);
+
   if (access.state === "allowed") return <>{children}</>;
+  if (modelDisabled) return <div className="grid min-h-screen place-items-center bg-background" aria-busy="true" aria-label="Returning to Accommodation Overview"><Loader2 className="h-6 w-6 animate-spin text-subtle" /></div>;
   if (access.state === "denied" || access.state === "error") return <AccessDenied access={access} />;
   return (
     <div className="grid min-h-screen place-items-center bg-background" aria-busy="true" aria-label="Checking access">

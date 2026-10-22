@@ -2,6 +2,7 @@ import { ChannelPlatform } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { buildAvailabilityIcs } from "./icsExport.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
+import { resolveEffectiveModels } from "../accommodation/accommodationModelService.js";
 
 export class RoomNotFoundForChannelError extends Error {}
 
@@ -56,6 +57,8 @@ export async function getRoomAvailabilityIcs(tenantId: string, roomId: string): 
   return withTenant(tenantId, async (tx) => {
     const room = await tx.room.findUnique({ where: { id: roomId } });
     if (!room) return null;
+    const models = await resolveEffectiveModels(tx, room.propertyId);
+    if (!models.active.includes("HOTEL_LODGE")) return null;
 
     const reservations = await tx.reservation.findMany({
       where: { roomId, status: { in: ["CONFIRMED", "CHECKED_IN"] } },

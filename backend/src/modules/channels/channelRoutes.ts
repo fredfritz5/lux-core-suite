@@ -6,6 +6,7 @@ import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { PropertyMismatchError } from "../../shared/http/propertyContext.js";
+import { requireAccommodationModel } from "../accommodation/accommodationModelMiddleware.js";
 
 const router = Router();
 
@@ -33,6 +34,7 @@ router.get(
 router.get(
   "/channels",
   requireAuth,
+  requireAccommodationModel("HOTEL_LODGE"),
   requirePermission("channels"),
   asyncHandler(async (req, res) => {
     res.json(await listChannels(req.auth!.tenantId, req.propertyContext?.propertyId));
@@ -48,6 +50,7 @@ const createChannelSchema = z.object({
 router.post(
   "/channels",
   requireAuth,
+  requireAccommodationModel("HOTEL_LODGE"),
   requirePermission("channels"),
   asyncHandler(async (req, res) => {
     const parsed = createChannelSchema.safeParse(req.body);
@@ -79,6 +82,7 @@ const updateChannelSchema = z.object({
 router.patch(
   "/channels/:id",
   requireAuth,
+  requireAccommodationModel("HOTEL_LODGE"),
   requirePermission("channels"),
   asyncHandler(async (req, res) => {
     const parsed = updateChannelSchema.safeParse(req.body);
@@ -107,6 +111,7 @@ router.patch(
 router.delete(
   "/channels/:id",
   requireAuth,
+  requireAccommodationModel("HOTEL_LODGE"),
   requirePermission("channels"),
   asyncHandler(async (req, res) => {
     try {

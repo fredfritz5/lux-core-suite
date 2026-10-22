@@ -5,6 +5,7 @@ import { useOptionalPropertyContext } from "@/hooks/use-property-context";
 import { ApiError } from "@/lib/api/client";
 import { getPermissionCatalog } from "@/lib/api/permissions";
 import { getMyBusinessUnits, type BusinessUnitSummary } from "@/lib/api/businessUnits";
+import { getAccommodationModels, accommodationKeys } from "@/lib/api/accommodation";
 import {
   canAny,
   evaluateRequirement,
@@ -102,15 +103,33 @@ export function useActiveBusinessUnits(): { units: BusinessUnitSummary[] | null;
 
 export function useAccessContext(): AccessContext {
   const snapshot = useCapabilities();
+  const auth = useAuth();
   const property = useOptionalPropertyContext();
   const { units } = useActiveBusinessUnits();
+  const propertyId = property?.filterPropertyId;
+  const accommodationInstalled = units?.some((u) => u.id === "accommodation") ?? false;
+  const modelQuery = useQuery({
+    queryKey: accommodationKeys.models(propertyId ?? ""),
+    queryFn: () => getAccommodationModels(propertyId!),
+    enabled: Boolean(auth.data?.user.id && propertyId && accommodationInstalled),
+    staleTime: 30_000,
+  });
+  const activeAccommodationModels = !propertyId || units === null
+    ? null
+    : !accommodationInstalled
+      ? new Set<string>()
+      : modelQuery.data
+        ? new Set<string>(modelQuery.data.effective.active)
+        : null;
   return useMemo(
     () => ({
       activeUnits: units ? new Set(units.map((u) => u.id)) : null,
-      propertySelected: Boolean(property?.filterPropertyId),
+      propertySelected: Boolean(propertyId),
       canSelectBranch: snapshot.bypass && (property?.properties.length ?? 0) > 1,
+      activeAccommodationModels,
+      accommodationModelsError: Boolean(modelQuery.isError),
     }),
-    [units, property?.filterPropertyId, property?.properties.length, snapshot.bypass],
+    [units, propertyId, property?.properties.length, snapshot.bypass, activeAccommodationModels, modelQuery.isError],
   );
 }
 
