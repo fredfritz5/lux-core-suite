@@ -1,6 +1,6 @@
 # Hospitality Core Accommodation Completion Report
 
-**Status: PARTIAL — Accommodation workspace foundation is automated-test verified and ready for manual acceptance; the wider Accommodation roadmap is not complete.**
+**Status: PARTIAL — W2 and W3 are implemented locally and ready for manual acceptance; W4 provides model-gated routes with Hotel operations preserved and non-Hotel workspaces explicitly pending. The wider Accommodation roadmap is not complete.**
 
 **Branch:** `codex/accommodation-completion`
 **Starting revision:** `024fcb733d25d4b17acab94349048cbaf35155c9`
@@ -71,3 +71,24 @@ The physical accommodation inventory remains canonical Room/RoomType data. `/das
 | `ec96a82` | Completion report and P1-C implementation report addendum. | `git diff --cached --check` passed; no production, database or generated build output is included. |
 
 The P1-C implementation report's earlier “unenforced Business-Unit scope” statement describes historical behavior and is superseded by its dated addendum. Current permission resolution filters a role's effective grants by unit and the Owner grant API rejects out-of-unit resources. The Accommodation work did not change this validator. This final report revision, which records documentation commit `ec96a82`, is committed at the final report hash supplied with the delivery.
+
+## W2/W3/W4 implementation update (2026-10-22)
+
+This update supersedes the older W2/W3 descriptions above for the current working tree. The dedicated `HOSPITALITY_CORE_ACCOMMODATION_WORKSPACES_IMPLEMENTATION_REPORT.md` gives the screen-level inventory and limits.
+
+| Package | Current local implementation | Acceptance |
+|---|---|---|
+| W2 — branch Accommodation Overview and model-aware navigation | `/dashboard/accommodation` reads persisted active models, Rooms and Buildings for the selected branch; distinct-unit counts and branch navigation are implemented. Capability and model gates apply in frontend routes. Unsupported occupancy/arrival metrics remain labeled unavailable. | Automated checks pass; manual Owner/GM, property-switch and mobile review pending. |
+| W3 — unified inventory IA | Dedicated Units, Unit Types, Model Eligibility and Buildings sections; `/dashboard/rooms` remains compatible over the same Room records and APIs. | Automated checks pass; manual create/edit, eligibility, building/composite, 375px and accessibility review pending. Bulk-edit operations remain deferred. |
+| W4 — model-focused operational surfaces | Hotel route retains existing operations and backend reservation/channel routes now require Hotel/Lodge at the selected branch. Short-Stay, Serviced Apartment, Extended Stay and Residential have distinct pending states and persisted eligibility counts only. | Partial foundation. Model-specific transactions are not implemented; A3b/A4/A5/A6 remain prerequisites. |
+
+**Updated verification:** frontend tests **159 passed, 0 failed (1,411 assertions; 14 files)**; frontend TypeScript check passed; frontend production build passed; backend build passed; full serial backend suite **27 files passed, 1 skipped; 592 passed, 10 skipped, 0 failed**. The test guard reported isolated test cluster `7699030078470373415` and development cluster `7695948394521186341`. A local Redis dependency was required for the full run; its temporary loopback-only container was removed afterward. No migration, merge, push, deploy or pilot import was run.
+
+| New local commit | Scope | Verification |
+|---|---|---|
+| `3161f00` | W2/W3/W4 Accommodation overview, model workspaces, inventory navigation, and server-side model gates. | Backend full suite, frontend suite, TypeScript check and production build pass. |
+| `ca3a5a7` | Model-gate regression tests and test-worker environment configuration without weakening the database guard. | Backend full suite: 27 files passed, 1 skipped; 592 passed, 10 skipped, 0 failed. Frontend suite: 159 passed. |
+
+The documentation/roadmap commit for this update is listed in the final delivery note. It contains no generated assets, credentials, temporary database files, or pilot data.
+
+**Manual acceptance remains outstanding.** Automated tests do not verify visual quality, real browser navigation, role interaction or 375px behavior. Do not describe W4's pending model transactions as delivered.
