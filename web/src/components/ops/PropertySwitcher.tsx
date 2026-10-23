@@ -23,6 +23,34 @@ export function PropertySwitcher() {
   if (isLoading || (!isOwner && properties.length <= 1)) return null;
 
   const isOwnerPortfolio = path.startsWith("/dashboard/owner");
+
+  // UX-1 — a business with exactly one property has nothing to choose
+  // between, so no dropdown: on a branch page show the property's name and a
+  // way back to the business view; on a portfolio page show nothing (the page
+  // itself offers the one-click way into the branch).
+  if (isOwner && properties.length === 1) {
+    // Portfolio pages and organization-level pages (selection is "All
+    // properties") have no branch to name.
+    if (isOwnerPortfolio || selectedPropertyId === ALL_PROPERTIES) return null;
+    return (
+      <div className="flex items-center gap-2">
+        {/* No onClick selection change here: the Owner layout returns the
+            selection to portfolio scope when this navigation lands, and
+            changing it first would be undone by the single-property
+            auto-select in RouteAccessGate. */}
+        <Link
+          to="/dashboard/owner"
+          className="inline-flex h-9 items-center gap-1.5 rounded-md border border-hairline bg-card px-3 text-xs font-medium text-foreground transition-colors hover:border-primary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> Portfolio
+        </Link>
+        <span className="inline-flex h-9 max-w-[12rem] items-center gap-1.5 rounded-md border border-hairline bg-card px-3 text-xs">
+          <Building2 className="h-3.5 w-3.5 shrink-0 text-subtle" />
+          <span className="truncate">{properties[0].name}</span>
+        </span>
+      </div>
+    );
+  }
   const changeProperty = async (id: string) => {
     setSelectedPropertyId(id);
     if (isOwner && id === ALL_PROPERTIES && !isOwnerPortfolio) {

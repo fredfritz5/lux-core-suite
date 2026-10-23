@@ -33,6 +33,13 @@ export async function routeAfterAuth(): Promise<string> {
     const properties = await listProperties();
 
     if (hasDerived(snapshot, "platform.portfolio")) {
+      // UX-1 — a business with exactly one property has no portfolio to
+      // choose from: open that property's daily workspace directly. The
+      // Portfolio view stays one click away (header "Portfolio" link).
+      if (properties.length === 1) {
+        window.localStorage.setItem(SELECTED_PROPERTY_KEY, properties[0].id);
+        return await landingForBranch(properties[0].id, catalog);
+      }
       window.localStorage.setItem(SELECTED_PROPERTY_KEY, ALL_PROPERTIES);
       const units = await getMyBusinessUnits(undefined);
       return resolveLanding(snapshot, {
