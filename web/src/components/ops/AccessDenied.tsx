@@ -7,6 +7,8 @@ import { useAuth, useLogout } from "@/hooks/use-auth";
 import { useCapabilities, useLandingPath, CAPABILITIES_QUERY_KEY } from "@/hooks/use-capabilities";
 import { useNavForRole } from "@/lib/role-nav";
 import { resourceLabel } from "@/lib/api/permissions";
+import { MODEL_LABEL } from "@/lib/accommodation-taxonomy";
+import type { AccommodationOperatingModel } from "@/lib/api/types";
 import type { RouteAccess } from "@/lib/capabilities/route-registry";
 
 const UNIT_NAMES: Record<string, string> = {
@@ -57,8 +59,13 @@ function describe(access: Extract<RouteAccess, { state: "denied" }> | { state: "
         title: `${access.units.map((u) => UNIT_NAMES[u] ?? u).join(" / ")} isn't available here`,
         body: "This business unit isn't installed and active for the current branch, or isn't included in your organization's subscription.",
       };
-    case "operating-model":
-      return { title: `${access.rule.label} is not enabled at this branch`, body: "The active Accommodation models do not include this Hotel / Lodge workflow. Choose an enabled model from the Accommodation Overview, or select another branch." };
+    case "operating-model": {
+      const model = MODEL_LABEL[access.model as AccommodationOperatingModel] ?? access.rule.label;
+      return {
+        title: `${access.rule.label} is not switched on at this branch`,
+        body: `This branch isn't set up to run ${model}, so this page is closed. Open the Accommodation Overview to see which models are on, or ask the Owner to switch ${model} on for this branch.`,
+      };
+    }
   }
 }
 
@@ -93,6 +100,10 @@ export function AccessDenied({ access }: { access: Extract<RouteAccess, { state:
               {access.state === "error" ? (
                 <Button onClick={() => queryClient.invalidateQueries({ queryKey: CAPABILITIES_QUERY_KEY })}>
                   <RefreshCw className="h-4 w-4" /> Try again
+                </Button>
+              ) : access.reason === "operating-model" ? (
+                <Button asChild>
+                  <Link to="/dashboard/accommodation">Open Accommodation Overview</Link>
                 </Button>
               ) : (
                 landing &&

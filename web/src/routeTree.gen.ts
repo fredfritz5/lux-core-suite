@@ -96,6 +96,7 @@ import { Route as DashboardGymIndexRouteImport } from './routes/dashboard.gym.in
 import { Route as DashboardConferenceEventsIndexRouteImport } from './routes/dashboard.conference-events.index'
 import { Route as DashboardCoffeeShopIndexRouteImport } from './routes/dashboard.coffee-shop.index'
 import { Route as DashboardBarIndexRouteImport } from './routes/dashboard.bar.index'
+import { Route as DashboardAccommodationIndexRouteImport } from './routes/dashboard.accommodation.index'
 import { Route as TenantSlugGuestIndexRouteImport } from './routes/$tenantSlug.guest.index'
 import { Route as DashboardTransportationVehiclesRouteImport } from './routes/dashboard.transportation.vehicles'
 import { Route as DashboardTransportationStaffRouteImport } from './routes/dashboard.transportation.staff'
@@ -667,6 +668,12 @@ const DashboardBarIndexRoute = DashboardBarIndexRouteImport.update({
   path: '/',
   getParentRoute: () => DashboardBarRoute,
 } as any)
+const DashboardAccommodationIndexRoute =
+  DashboardAccommodationIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => DashboardAccommodationRoute,
+  } as any)
 const TenantSlugGuestIndexRoute = TenantSlugGuestIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -1585,6 +1592,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/transportation/staff': typeof DashboardTransportationStaffRoute
   '/dashboard/transportation/vehicles': typeof DashboardTransportationVehiclesRoute
   '/$tenantSlug/guest/': typeof TenantSlugGuestIndexRoute
+  '/dashboard/accommodation/': typeof DashboardAccommodationIndexRoute
   '/dashboard/bar/': typeof DashboardBarIndexRoute
   '/dashboard/coffee-shop/': typeof DashboardCoffeeShopIndexRoute
   '/dashboard/conference-events/': typeof DashboardConferenceEventsIndexRoute
@@ -1621,7 +1629,6 @@ export interface FileRoutesByTo {
   '/account/support': typeof AccountSupportRoute
   '/account/transportation': typeof AccountTransportationRoute
   '/dashboard/access-unavailable': typeof DashboardAccessUnavailableRoute
-  '/dashboard/accommodation': typeof DashboardAccommodationRouteWithChildren
   '/dashboard/accounting': typeof DashboardAccountingRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/audit': typeof DashboardAuditRoute
@@ -1786,6 +1793,7 @@ export interface FileRoutesByTo {
   '/dashboard/transportation/staff': typeof DashboardTransportationStaffRoute
   '/dashboard/transportation/vehicles': typeof DashboardTransportationVehiclesRoute
   '/$tenantSlug/guest': typeof TenantSlugGuestIndexRoute
+  '/dashboard/accommodation': typeof DashboardAccommodationIndexRoute
   '/dashboard/bar': typeof DashboardBarIndexRoute
   '/dashboard/coffee-shop': typeof DashboardCoffeeShopIndexRoute
   '/dashboard/conference-events': typeof DashboardConferenceEventsIndexRoute
@@ -2002,6 +2010,7 @@ export interface FileRoutesById {
   '/dashboard/transportation/staff': typeof DashboardTransportationStaffRoute
   '/dashboard/transportation/vehicles': typeof DashboardTransportationVehiclesRoute
   '/$tenantSlug/guest/': typeof TenantSlugGuestIndexRoute
+  '/dashboard/accommodation/': typeof DashboardAccommodationIndexRoute
   '/dashboard/bar/': typeof DashboardBarIndexRoute
   '/dashboard/coffee-shop/': typeof DashboardCoffeeShopIndexRoute
   '/dashboard/conference-events/': typeof DashboardConferenceEventsIndexRoute
@@ -2219,6 +2228,7 @@ export interface FileRouteTypes {
     | '/dashboard/transportation/staff'
     | '/dashboard/transportation/vehicles'
     | '/$tenantSlug/guest/'
+    | '/dashboard/accommodation/'
     | '/dashboard/bar/'
     | '/dashboard/coffee-shop/'
     | '/dashboard/conference-events/'
@@ -2255,7 +2265,6 @@ export interface FileRouteTypes {
     | '/account/support'
     | '/account/transportation'
     | '/dashboard/access-unavailable'
-    | '/dashboard/accommodation'
     | '/dashboard/accounting'
     | '/dashboard/analytics'
     | '/dashboard/audit'
@@ -2420,6 +2429,7 @@ export interface FileRouteTypes {
     | '/dashboard/transportation/staff'
     | '/dashboard/transportation/vehicles'
     | '/$tenantSlug/guest'
+    | '/dashboard/accommodation'
     | '/dashboard/bar'
     | '/dashboard/coffee-shop'
     | '/dashboard/conference-events'
@@ -2635,6 +2645,7 @@ export interface FileRouteTypes {
     | '/dashboard/transportation/staff'
     | '/dashboard/transportation/vehicles'
     | '/$tenantSlug/guest/'
+    | '/dashboard/accommodation/'
     | '/dashboard/bar/'
     | '/dashboard/coffee-shop/'
     | '/dashboard/conference-events/'
@@ -3268,6 +3279,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard/bar/'
       preLoaderRoute: typeof DashboardBarIndexRouteImport
       parentRoute: typeof DashboardBarRoute
+    }
+    '/dashboard/accommodation/': {
+      id: '/dashboard/accommodation/'
+      path: '/'
+      fullPath: '/dashboard/accommodation/'
+      preLoaderRoute: typeof DashboardAccommodationIndexRouteImport
+      parentRoute: typeof DashboardAccommodationRoute
     }
     '/$tenantSlug/guest/': {
       id: '/$tenantSlug/guest/'
@@ -4219,6 +4237,7 @@ interface DashboardAccommodationRouteChildren {
   DashboardAccommodationStaffRoute: typeof DashboardAccommodationStaffRoute
   DashboardAccommodationUnitTypesRoute: typeof DashboardAccommodationUnitTypesRoute
   DashboardAccommodationUnitsRoute: typeof DashboardAccommodationUnitsRoute
+  DashboardAccommodationIndexRoute: typeof DashboardAccommodationIndexRoute
 }
 
 const DashboardAccommodationRouteChildren: DashboardAccommodationRouteChildren =
@@ -4242,6 +4261,7 @@ const DashboardAccommodationRouteChildren: DashboardAccommodationRouteChildren =
     DashboardAccommodationStaffRoute: DashboardAccommodationStaffRoute,
     DashboardAccommodationUnitTypesRoute: DashboardAccommodationUnitTypesRoute,
     DashboardAccommodationUnitsRoute: DashboardAccommodationUnitsRoute,
+    DashboardAccommodationIndexRoute: DashboardAccommodationIndexRoute,
   }
 
 const DashboardAccommodationRouteWithChildren =
