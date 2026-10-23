@@ -16,6 +16,7 @@ import { getUnitAvailability } from "./availabilityService.js";
 import { lockUnitFamily } from "./occupancy.js";
 import { addDays, assertValidStayDates, formatDate, toUtcDateOnly } from "./stayDates.js";
 import { priceAccommodationStay, AccommodationPricingError } from "./accommodationPricing.js";
+import { applyCommercialPolicy, commercialPolicyRulesSchema, isIsoCurrency } from "./commercialPolicy.js";
 
 const QUOTE_TTL_MS = 15 * 60_000;
 
@@ -26,6 +27,7 @@ export class AccommodationQuoteExpiredError extends Error {}
 export class AccommodationQuoteChangedError extends Error {}
 export class AccommodationUnitUnavailableError extends Error {}
 export class InvalidRatePlanError extends Error {}
+export class SettlementCurrencyUnsupportedError extends Error {}
 
 const decimalAmount = (amount: Prisma.Decimal | number | string) => new Prisma.Decimal(amount);
 
@@ -73,7 +75,7 @@ export interface CreateAccommodationRatePlanInput {
 export async function createAccommodationRatePlan(input: CreateAccommodationRatePlanInput) {
   if (input.model === "RESIDENTIAL_RENTAL") throw new InvalidRatePlanError("Residential rent belongs to the A5 tenancy ledger and cannot use hospitality rate plans.");
   if (Boolean(input.roomTypeId) === Boolean(input.roomId)) throw new InvalidRatePlanError("Choose exactly one room type or unit for this rate plan.");
-  if (input.currency.toUpperCase() !== "KES") throw new InvalidRatePlanError("Accommodation pricing currently supports KES only because the reservation folio and payment ledger do not yet support multi-currency settlement.");
+  if (!isIsoCurrency(input.currency.toUpperCase())) throw new InvalidRatePlanError("Choose a valid ISO 4217 three-letter currency code.");
   if (input.validFrom && input.validTo && toUtcDateOnly(input.validTo) <= toUtcDateOnly(input.validFrom)) throw new InvalidRatePlanError("The rate plan end date must be after its start date.");
   return withTenant(input.tenantId, async (tx) => {
     await assertModelActive(tx, input.propertyId, input.model);
@@ -213,7 +215,7 @@ export async function setAccommodationRatePlanStatus(tenantId: string, propertyI
 
 export async function createAccommodationQuote(input: {
   tenantId: string; propertyId: string; roomId: string; operatingModel: AccommodationOperatingModel;
-  ratePlanId: string; checkIn: Date; checkOut: Date; actorStaffId?: string;
+  ratePlanId: string; checkIn: Date; checkOut: Date; discountCode?: string; feeCodes?: string[]; actorStaffId?: string;
 }) {
   if (input.operatingModel === "RESIDENTIAL_RENTAL") throw new InvalidRatePlanError("Residential rental pricing is not a hospitality quote. Use the A5 tenancy workflow.");
   const stay = assertValidStayDates(input.checkIn, input.checkOut);
@@ -236,21 +238,129 @@ export async function createAccommodationQuote(input: {
       if (!eligibleModelsOn(eligibility, night, active).includes(input.operatingModel)) throw new UnitNotEligibleForModelError(`This unit is not eligible for ${input.operatingModel} on ${formatDate(night)}.`);
     }
     const priced = priceAccommodationStay({ plan, rules: plan.prices, checkIn: stay.checkIn, checkOut: stay.checkOut });
+    const policy = await tx.accommodationCommercialPolicy.findFirst({ where: {
+      propertyId: input.propertyId, status: "ACTIVE",
+      OR: [{ effectiveFrom: null }, { effectiveFrom: { lte: stay.checkIn } }],
+      AND: [{ OR: [{ effectiveTo: null }, { effectiveTo: { gte: stay.checkOut } }] }],
+    }, orderBy: { version: "desc" } });
+    const overlappingPolicy = policy ?? await tx.accommodationCommercialPolicy.findFirst({ where: {
+      propertyId: input.propertyId, status: "ACTIVE",
+      OR: [{ effectiveFrom: null }, { effectiveFrom: { lt: stay.checkOut } }],
+      AND: [{ OR: [{ effectiveTo: null }, { effectiveTo: { gt: stay.checkIn } }] }],
+    } });
+    if (!policy && overlappingPolicy) throw new InvalidRatePlanError("The stay crosses a commercial policy boundary. Split the stay or align policy effective dates before quoting.");
+    const rulesResult = commercialPolicyRulesSchema.safeParse(policy?.rules ?? { calculationOrder: "DISCOUNT_FEE_TAX", rounding: "HALF_UP_2DP", taxes: [], fees: [], discounts: [], cancellation: null, bookingDeposit: null });
+    if (!rulesResult.success) throw new InvalidRatePlanError("The active commercial policy is invalid. Correct its policy version before quoting.");
+    if (policy?.currencyCodes.length && !policy.currencyCodes.includes(plan.currency)) throw new InvalidRatePlanError(`The active commercial policy does not allow ${plan.currency} pricing.`);
+    const commercial = applyCommercialPolicy({ accommodation: priced.subtotal, nights: priced.nights, rules: rulesResult.data, discountCode: input.discountCode, feeCodes: input.feeCodes });
+    const roomBreakdown = priced.lines.map((line) => ({ kind: line.kind, basis: line.basis, description: line.description, serviceDate: line.serviceDate ? formatDate(line.serviceDate) : null, periodStart: formatDate(line.startDate), periodEnd: formatDate(line.endDate), amount: line.amount.toFixed(2), ratePriceId: line.ratePriceId }));
+    const commercialBreakdown = commercial.lines.map((line) => ({
+      kind: line.kind,
+      basis: plan.basis,
+      description: line.kind === "TAX"
+        ? `${line.description} (${rulesResult.data.taxes.find((tax) => tax.code === line.code)?.treatment.toLowerCase() ?? "configured"})`
+        : line.description,
+      serviceDate: null,
+      periodStart: formatDate(stay.checkIn),
+      periodEnd: formatDate(stay.checkOut),
+      amount: line.amount.toFixed(2),
+      ratePriceId: null,
+      code: line.code,
+    }));
+    const allBreakdown = [...roomBreakdown, ...commercialBreakdown];
+    const chargeableBreakdown = allBreakdown.filter((line) => line.kind === "ROOM" || line.kind === "FEE");
+    const grossChargeable = priced.subtotal.plus(commercial.feeTotal);
+    if (commercial.taxIncluded.greaterThan(0) && grossChargeable.greaterThan(0)) {
+      const netChargeable = grossChargeable.minus(commercial.taxIncluded);
+      let allocated = new Prisma.Decimal(0);
+      for (let i = 0; i < chargeableBreakdown.length; i += 1) {
+        const original = new Prisma.Decimal(chargeableBreakdown[i].amount);
+        const adjusted = i === chargeableBreakdown.length - 1
+          ? netChargeable.minus(allocated)
+          : original.times(netChargeable).div(grossChargeable).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+        chargeableBreakdown[i].amount = adjusted.toFixed(2);
+        allocated = allocated.plus(adjusted);
+      }
+    }
     const expiresAt = new Date(Date.now() + QUOTE_TTL_MS);
     const rateRevision = revisionOf(plan);
-    const rateBreakdown = priced.lines.map((line) => ({ kind: line.kind, basis: line.basis, description: line.description, serviceDate: line.serviceDate ? formatDate(line.serviceDate) : null, periodStart: formatDate(line.startDate), periodEnd: formatDate(line.endDate), amount: line.amount.toFixed(2), ratePriceId: line.ratePriceId }));
     const quote = await tx.accommodationQuote.create({
       data: {
-        tenantId: input.tenantId, propertyId: input.propertyId, roomId: unit.id, operatingModel: input.operatingModel, ratePlanId: plan.id,
+        tenantId: input.tenantId, propertyId: input.propertyId, roomId: unit.id, operatingModel: input.operatingModel, ratePlanId: plan.id, commercialPolicyId: policy?.id,
         checkIn: stay.checkIn, checkOut: stay.checkOut, currency: plan.currency,
-        accommodationTotal: priced.subtotal, discountTotal: 0, feeTotal: 0, taxTotal: 0, total: priced.subtotal,
-        rateBreakdown, policySnapshot: { quoteValidityMinutes: 15, taxesConfigured: false, feesConfigured: false, cancellationTerms: plan.cancellationTerms ?? null },
+        accommodationTotal: priced.subtotal, discountTotal: commercial.discountTotal, feeTotal: commercial.feeTotal, taxTotal: commercial.taxTotal, taxAddedToTotal: commercial.taxAddedToTotal, total: commercial.total, requiredDeposit: commercial.requiredDeposit,
+        rateBreakdown: allBreakdown,
+        policySnapshot: { quoteValidityMinutes: 15, commercialPolicyId: policy?.id ?? null, commercialPolicyVersion: policy?.version ?? null, currencyCodes: policy?.currencyCodes ?? [plan.currency], rules: rulesResult.data, cancellationTerms: rulesResult.data.cancellation ?? plan.cancellationTerms ?? null, calculationOrder: rulesResult.data.calculationOrder, rounding: rulesResult.data.rounding, settlementSupported: plan.currency === "KES", requiredDeposit: commercial.requiredDeposit.toFixed(2), taxAddedToTotal: commercial.taxAddedToTotal.toFixed(2), taxIncluded: commercial.taxIncluded.toFixed(2) },
         rateRevision, expiresAt, createdByStaffId: input.actorStaffId,
       },
     });
     await recordAuditEvent(tx, input.tenantId, { action: "accommodation.quote.created", resourceType: "accommodation_quote", resourceId: quote.id, propertyId: input.propertyId, businessUnitId: "accommodation", metadata: { roomId: unit.id, ratePlanId: plan.id, checkIn: formatDate(stay.checkIn), checkOut: formatDate(stay.checkOut), total: quote.total.toString(), currency: quote.currency, expiresAt: expiresAt.toISOString() } });
     return quote;
   });
+}
+
+export async function listPublicAccommodationRatePlans(input: {
+  tenantId: string; propertyId: string; roomTypeId: string; checkIn: Date; checkOut: Date;
+}) {
+  const stay = assertValidStayDates(input.checkIn, input.checkOut);
+  return withTenant(input.tenantId, async (tx) => {
+    const type = await tx.roomType.findFirst({ where: { id: input.roomTypeId, propertyId: input.propertyId }, select: { id: true } });
+    if (!type) throw new RatePlanNotFoundError("Unit type not found in this branch.");
+    const models = await resolveEffectiveModels(tx, input.propertyId);
+    const policy = await tx.accommodationCommercialPolicy.findFirst({ where: {
+      propertyId: input.propertyId, status: "ACTIVE",
+      OR: [{ effectiveFrom: null }, { effectiveFrom: { lte: stay.checkIn } }],
+      AND: [{ OR: [{ effectiveTo: null }, { effectiveTo: { gte: stay.checkOut } }] }],
+    }, orderBy: { version: "desc" } });
+    const policyRules = commercialPolicyRulesSchema.safeParse(policy?.rules ?? {
+      calculationOrder: "DISCOUNT_FEE_TAX", rounding: "HALF_UP_2DP", taxes: [], fees: [], discounts: [], cancellation: null, bookingDeposit: null,
+    });
+    if (!policyRules.success) throw new InvalidRatePlanError("The active commercial policy is invalid. Correct its policy version before booking.");
+    const roomIds = (await tx.room.findMany({ where: { propertyId: input.propertyId, roomTypeId: type.id, isSellable: true }, select: { id: true } })).map((row) => row.id);
+    if (!roomIds.length) return [];
+    const plans = await tx.accommodationRatePlan.findMany({ where: {
+      propertyId: input.propertyId, status: AccommodationRatePlanStatus.ACTIVE, model: { in: models.active.filter((model) => model !== "RESIDENTIAL_RENTAL") },
+      AND: [{ OR: [{ roomTypeId: type.id }, { roomId: { in: roomIds } }] }, { OR: [{ validFrom: null }, { validFrom: { lte: stay.checkIn } }] }, { OR: [{ validTo: null }, { validTo: { gte: stay.checkOut } }] }],
+    }, select: { id: true, code: true, name: true, model: true, basis: true, currency: true, roomTypeId: true, roomId: true, minStayNights: true, maxStayNights: true, prices: { select: { id: true, startDate: true, endDate: true, daysOfWeek: true, priority: true, amount: true } } } });
+    const results = [];
+    for (const plan of plans) {
+      if (policy?.currencyCodes.length && !policy.currencyCodes.includes(plan.currency)) continue;
+      const nights = (stay.checkOut.getTime() - stay.checkIn.getTime()) / 86_400_000;
+      if ((plan.minStayNights !== null && nights < plan.minStayNights) || (plan.maxStayNights !== null && nights > plan.maxStayNights)) continue;
+      const candidates = plan.roomId ? [plan.roomId] : roomIds;
+      for (const roomId of candidates) {
+        const available = await getUnitAvailability({ tenantId: input.tenantId, propertyId: input.propertyId, roomIds: [roomId], model: plan.model, from: stay.checkIn, to: stay.checkOut, sellableOnly: true });
+        if (!available[0]?.available) continue;
+        try { priceAccommodationStay({ plan: plan as never, rules: plan.prices as never, checkIn: stay.checkIn, checkOut: stay.checkOut }); }
+        catch { continue; }
+        results.push({
+          id: plan.id, code: plan.code, name: plan.name, model: plan.model, basis: plan.basis, currency: plan.currency,
+          minStayNights: plan.minStayNights, maxStayNights: plan.maxStayNights,
+          optionalFees: policyRules.data.fees.filter((fee) => !fee.required).map(({ code, name, kind, value, taxable }) => ({ code, name, kind, value, taxable })),
+          cancellationSummary: policyRules.data.cancellation?.summary ?? null,
+          depositRequired: Boolean(policyRules.data.bookingDeposit?.required),
+        });
+        break;
+      }
+    }
+    return results;
+  });
+}
+
+export async function createPublicAccommodationQuote(input: {
+  tenantId: string; propertyId: string; roomTypeId: string; ratePlanId: string; checkIn: Date; checkOut: Date; discountCode?: string; feeCodes?: string[];
+}) {
+  const plan = await withTenant(input.tenantId, (tx) => tx.accommodationRatePlan.findFirst({ where: { id: input.ratePlanId, propertyId: input.propertyId, status: AccommodationRatePlanStatus.ACTIVE } }));
+  if (!plan || plan.model === "RESIDENTIAL_RENTAL") throw new RatePlanNotFoundError("Public accommodation rate plan not found.");
+  const type = await withTenant(input.tenantId, (tx) => tx.roomType.findFirst({ where: { id: input.roomTypeId, propertyId: input.propertyId }, select: { id: true } }));
+  if (!type) throw new RatePlanNotFoundError("Unit type not found in this branch.");
+  const targetRooms = await withTenant(input.tenantId, (tx) => tx.room.findMany({ where: { propertyId: input.propertyId, roomTypeId: type.id, isSellable: true, ...(plan.roomId ? { id: plan.roomId } : {}) }, select: { id: true }, orderBy: { label: "asc" } }));
+  if (plan.roomTypeId !== type.id && !targetRooms.some((room) => room.id === plan.roomId)) throw new RatePlanNotFoundError("Rate plan does not match the selected unit type.");
+  for (const room of targetRooms) {
+    try { return await createAccommodationQuote({ ...input, roomId: room.id, operatingModel: plan.model }); }
+    catch (error) { if (error instanceof AccommodationUnitUnavailableError || error instanceof UnitNotEligibleForModelError) continue; throw error; }
+  }
+  throw new AccommodationUnitUnavailableError("No unit is available for this model and rate plan for the selected dates.");
 }
 
 export async function acceptAccommodationQuote(input: {
@@ -262,9 +372,19 @@ export async function acceptAccommodationQuote(input: {
     const family = await lockUnitFamily(tx, head.roomId);
     const quote = await tx.accommodationQuote.findFirst({ where: { id: head.id, propertyId: input.propertyId }, include: { ratePlan: { include: { prices: true } } } });
     if (!quote) throw new RatePlanNotFoundError("Quote not found.");
-    if (quote.usedAt || quote.reservationId) throw new AccommodationQuoteChangedError("This quote has already been used.");
+    if (quote.usedAt || quote.reservationId) {
+      const existing = quote.reservationId ? await tx.reservation.findFirst({ where: { id: quote.reservationId, propertyId: input.propertyId }, include: { guest: true, room: true } }) : null;
+      if (existing) return { reservation: existing, created: false };
+      throw new AccommodationQuoteChangedError("This quote has already been used.");
+    }
     if (quote.expiresAt <= new Date()) throw new AccommodationQuoteExpiredError("This quote has expired. Request a fresh quote.");
+    if (quote.commercialPolicyId) {
+      const policy = await tx.accommodationCommercialPolicy.findFirst({ where: { id: quote.commercialPolicyId, propertyId: quote.propertyId, status: "ACTIVE" } });
+      if (!policy) throw new AccommodationQuoteChangedError("The commercial policy changed after this quote was issued. Request a fresh quote.");
+    }
     if (quote.ratePlan.status !== AccommodationRatePlanStatus.ACTIVE || revisionOf(quote.ratePlan) !== quote.rateRevision) throw new AccommodationQuoteChangedError("The rate plan changed after this quote was issued. Request a fresh quote.");
+    if (quote.currency !== "KES") throw new SettlementCurrencyUnsupportedError(`Reservations in ${quote.currency} cannot yet be confirmed because the folio and reporting ledger settle in KES. The rate plan can be saved and quoted, but settlement support is not configured.`);
+    if (quote.requiredDeposit.greaterThan(0)) throw new SettlementCurrencyUnsupportedError("This policy requires a booking deposit, but deposit collection is not yet connected to the booking hold and payment state machine. The quote is saved; confirmation is blocked safely.");
     await assertModelActive(tx, quote.propertyId, quote.operatingModel);
     const unit = await tx.room.findFirst({ where: { id: quote.roomId, propertyId: quote.propertyId }, select: { isSellable: true, status: true, roomTypeId: true } });
     if (!unit || !unit.isSellable || unit.status === "OUT_OF_ORDER" || unit.status === "OUT_OF_SERVICE") throw new AccommodationUnitUnavailableError("This unit is no longer sellable.");
@@ -280,13 +400,13 @@ export async function acceptAccommodationQuote(input: {
     const reservation = await createReservationInTx(tx, { tenantId: input.tenantId, propertyId: quote.propertyId, roomId: quote.roomId, guest: input.guest, checkIn: quote.checkIn, checkOut: quote.checkOut, source: "DIRECT", operatingModel: quote.operatingModel, ratePlanId: quote.ratePlanId });
     const rateLines = (quote.rateBreakdown as Array<{ kind: string; basis: AccommodationRateBasis; description: string; serviceDate: string | null; periodStart: string; periodEnd: string; amount: string }>).map((line) => ({
       tenantId: input.tenantId, propertyId: quote.propertyId, reservationId: reservation.id, quoteId: quote.id, ratePlanId: quote.ratePlanId,
-      kind: AccommodationRateLineKind.ROOM, basis: line.basis, description: line.description, serviceDate: line.serviceDate ? new Date(`${line.serviceDate}T00:00:00.000Z`) : null,
+      kind: line.kind as AccommodationRateLineKind, basis: line.basis, description: line.description, serviceDate: line.serviceDate ? new Date(`${line.serviceDate}T00:00:00.000Z`) : null,
       periodStart: new Date(`${line.periodStart}T00:00:00.000Z`), periodEnd: new Date(`${line.periodEnd}T00:00:00.000Z`), amount: decimalAmount(line.amount), currency: quote.currency,
     }));
     await tx.reservation.update({ where: { id: reservation.id }, data: { operatingModel: quote.operatingModel, ratePlanId: quote.ratePlanId } });
     await tx.accommodationQuote.update({ where: { id: quote.id }, data: { usedAt: new Date(), reservationId: reservation.id } });
     await tx.accommodationReservationRateLine.createMany({ data: rateLines });
     await recordAuditEvent(tx, input.tenantId, { action: "reservation.pricing.accepted", resourceType: "accommodation_quote", resourceId: quote.id, propertyId: quote.propertyId, businessUnitId: "accommodation", metadata: { reservationId: reservation.id, operatingModel: quote.operatingModel, ratePlanId: quote.ratePlanId, total: quote.total.toString(), currency: quote.currency } });
-    return { ...reservation, operatingModel: quote.operatingModel, ratePlanId: quote.ratePlanId, accommodationRateLines: rateLines };
+    return { reservation: { ...reservation, operatingModel: quote.operatingModel, ratePlanId: quote.ratePlanId, accommodationRateLines: rateLines }, created: true };
   }));
 }

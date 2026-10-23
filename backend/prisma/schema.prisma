@@ -365,11 +365,11 @@ model GuestServiceRequest {
 // .env value gets blacklisted after the very first refresh) — seeded
 // once from RAZZO_PAY_REFRESH_TOKEN, self-maintaining after that.
 model RazzoPayCredential {
-  id                    String    @id @default(cuid())
-  accessToken           String?
-  accessTokenExpiresAt  DateTime?
-  refreshToken          String
-  updatedAt             DateTime  @updatedAt
+  id                   String    @id @default(cuid())
+  accessToken          String?
+  accessTokenExpiresAt DateTime?
+  refreshToken         String
+  updatedAt            DateTime  @updatedAt
 
   @@map("razzo_pay_credentials")
 }
@@ -625,7 +625,7 @@ model Department {
 // every standard position" — a Position can exist before its
 // Department is even defined, or apply tenant-wide).
 model Position {
-  id                    String    @id @default(cuid())
+  id                    String   @id @default(cuid())
   tenantId              String
   propertyId            String?
   departmentId          String?
@@ -640,10 +640,10 @@ model Position {
   name                  String
   code                  String?
   description           String?
-  isActive              Boolean   @default(true)
+  isActive              Boolean  @default(true)
   sortOrder             Int?
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
   tenant       Tenant               @relation(fields: [tenantId], references: [id])
   property     Property?            @relation(fields: [propertyId], references: [id])
@@ -992,38 +992,39 @@ model Property {
   status    PropertyStatus @default(ACTIVE)
   createdAt DateTime       @default(now())
 
-  tenant                      Tenant                       @relation(fields: [tenantId], references: [id])
-  roomTypes                   RoomType[]
-  rooms                       Room[]
-  workAssignments             WorkAssignment[]
-  stockCounts                 StockCount[]
-  inventoryTransfers          InventoryTransfer[]
-  equipment                   Equipment[]
-  reservations                Reservation[]
-  accommodationRatePlans     AccommodationRatePlan[]
-  accommodationQuotes        AccommodationQuote[]
-  menuCategories              MenuCategory[]
-  menuItems                   MenuItem[]
-  kitchenOrders               KitchenOrder[]
-  kitchenStations             KitchenStation[]
-  restaurantTableReservations RestaurantTableReservation[]
-  promotions                  Promotion[]
-  itemVariants                ItemVariant[]
-  combos                      Combo[]
-  laundryRequests             LaundryRequest[]
-  maintenanceTasks            MaintenanceTask[]
-  lostFoundItems              LostFoundItem[]
-  securityLogs                SecurityLog[]
-  facilities                  Facility[]
-  purchaseOrders              PurchaseOrder[]
-  inventoryItems              InventoryItem[]
-  recipeIngredients           RecipeIngredient[]
-  staffShifts                 StaffShift[]
-  expenses                    Expense[]
-  staffActivityLogs           StaffActivityLog[]
-  guestServiceRequests        GuestServiceRequest[]
-  businessUnitInstallations   BusinessUnitInstallation[]
-  notifications               Notification[]
+  tenant                          Tenant                          @relation(fields: [tenantId], references: [id])
+  roomTypes                       RoomType[]
+  rooms                           Room[]
+  workAssignments                 WorkAssignment[]
+  stockCounts                     StockCount[]
+  inventoryTransfers              InventoryTransfer[]
+  equipment                       Equipment[]
+  reservations                    Reservation[]
+  accommodationRatePlans          AccommodationRatePlan[]
+  accommodationQuotes             AccommodationQuote[]
+  accommodationCommercialPolicies AccommodationCommercialPolicy[]
+  menuCategories                  MenuCategory[]
+  menuItems                       MenuItem[]
+  kitchenOrders                   KitchenOrder[]
+  kitchenStations                 KitchenStation[]
+  restaurantTableReservations     RestaurantTableReservation[]
+  promotions                      Promotion[]
+  itemVariants                    ItemVariant[]
+  combos                          Combo[]
+  laundryRequests                 LaundryRequest[]
+  maintenanceTasks                MaintenanceTask[]
+  lostFoundItems                  LostFoundItem[]
+  securityLogs                    SecurityLog[]
+  facilities                      Facility[]
+  purchaseOrders                  PurchaseOrder[]
+  inventoryItems                  InventoryItem[]
+  recipeIngredients               RecipeIngredient[]
+  staffShifts                     StaffShift[]
+  expenses                        Expense[]
+  staffActivityLogs               StaffActivityLog[]
+  guestServiceRequests            GuestServiceRequest[]
+  businessUnitInstallations       BusinessUnitInstallation[]
+  notifications                   Notification[]
 
   // --- Phase D2 - Business Unit operational data back-relations ---
   // One array per model that gained a direct propertyId in the D2
@@ -1279,8 +1280,8 @@ model RoomType {
   tour360Url               String?
   createdAt                DateTime      @default(now())
 
-  property Property @relation(fields: [propertyId], references: [id])
-  rooms    Room[]
+  property               Property                @relation(fields: [propertyId], references: [id])
+  rooms                  Room[]
   accommodationRatePlans AccommodationRatePlan[]
 
   @@index([tenantId])
@@ -1388,7 +1389,7 @@ model Room {
   inventoryBlocks                 InventoryBlock[]
   occupancy                       UnitOccupancy[]
   reservations                    Reservation[]
-  accommodationRatePlans         AccommodationRatePlan[]
+  accommodationRatePlans          AccommodationRatePlan[]
   kitchenOrders                   KitchenOrder[]
   barOrders                       BarOrder[]
   coffeeShopOrders                CoffeeShopOrder[]
@@ -1438,6 +1439,12 @@ enum AccommodationRateBasis {
 }
 
 enum AccommodationRatePlanStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum AccommodationCommercialPolicyStatus {
   DRAFT
   ACTIVE
   ARCHIVED
@@ -1792,24 +1799,24 @@ enum IdType {
 }
 
 model Reservation {
-  id          String            @id @default(cuid())
-  tenantId    String
-  propertyId  String
-  roomId      String
-  guestId     String
-  checkIn     DateTime          @db.Date
-  checkOut    DateTime          @db.Date
-  status      ReservationStatus @default(CONFIRMED)
-  source      ReservationSource @default(DIRECT)
+  id             String                       @id @default(cuid())
+  tenantId       String
+  propertyId     String
+  roomId         String
+  guestId        String
+  checkIn        DateTime                     @db.Date
+  checkOut       DateTime                     @db.Date
+  status         ReservationStatus            @default(CONFIRMED)
+  source         ReservationSource            @default(DIRECT)
   // The iCal VEVENT UID this reservation was imported from, when
   // source = EXTERNAL_CHANNEL â€” how the OTA sync poller recognizes "already
   // imported this one" on the next poll instead of creating a duplicate.
-  externalUid String?           @unique
+  externalUid    String?                      @unique
   // Which OTA channel connection this booking came through, when
   // source = EXTERNAL_CHANNEL â€” lets the revenue/commission report group by
   // channel (and, through it, by platform) without re-parsing externalUid.
   // Null for DIRECT/WALK_IN reservations, which have no channel at all.
-  channelId   String?
+  channelId      String?
   // WP-7 (2026-09-28) — closes the R11/D19 rate-drift gap: the room
   // portion of a reservation's financial obligation used to be read
   // live from RoomType.basePrice at *calculation* time (folio, checkout,
@@ -1834,12 +1841,12 @@ model Reservation {
   // before this migration — a legacy reservation's price is not made
   // *less* accurate by this change, only reservations booked from here
   // on gain the real guarantee.
-  bookedRoomRate Decimal?       @db.Decimal(10, 2)
+  bookedRoomRate Decimal?                     @db.Decimal(10, 2)
   // Nullable for historical and legacy Hotel/Lodge reservations. A model-aware
   // reservation records the exact chosen model and its accepted quote.
   operatingModel AccommodationOperatingModel?
   ratePlanId     String?
-  createdAt   DateTime          @default(now())
+  createdAt      DateTime                     @default(now())
 
   // Digital pre-arrival check-in: a guest can fill this in themselves right
   // after booking (on the confirmation page), before ever physically
@@ -1856,13 +1863,14 @@ model Reservation {
   keyIssuedAt             DateTime?
   keyReturnedAt           DateTime?
 
-  property                        Property                         @relation(fields: [propertyId], references: [id])
-  room                            Room                             @relation(fields: [roomId], references: [id])
-  guest                           Guest                            @relation(fields: [guestId], references: [id])
-  channel                         Channel?                         @relation(fields: [channelId], references: [id])
-  accommodationRatePlan           AccommodationRatePlan?            @relation(fields: [ratePlanId], references: [id], onDelete: Restrict)
+  property                        Property                           @relation(fields: [propertyId], references: [id])
+  room                            Room                               @relation(fields: [roomId], references: [id])
+  guest                           Guest                              @relation(fields: [guestId], references: [id])
+  channel                         Channel?                           @relation(fields: [channelId], references: [id])
+  accommodationRatePlan           AccommodationRatePlan?             @relation(fields: [ratePlanId], references: [id], onDelete: Restrict)
   accommodationQuote              AccommodationQuote?
   accommodationRateLines          AccommodationReservationRateLine[]
+  accommodationChannelEvents      AccommodationChannelEvent[]
   payments                        Payment[]
   kitchenOrders                   KitchenOrder[]
   barOrders                       BarOrder[]
@@ -1891,39 +1899,41 @@ model Reservation {
 // physical unit, never both. Unit-specific plans take precedence only when
 // the user explicitly selects that plan in a quote.
 model AccommodationRatePlan {
-  id             String                        @id @default(cuid())
-  tenantId       String
-  propertyId     String
-  roomTypeId     String?
-  roomId         String?
-  model          AccommodationOperatingModel
-  code           String
-  name           String
-  basis          AccommodationRateBasis
-  currency       String                        @db.VarChar(3)
-  status         AccommodationRatePlanStatus   @default(DRAFT)
-  validFrom      DateTime?                     @db.Date
-  validTo        DateTime?                     @db.Date
-  minStayNights  Int?
-  maxStayNights  Int?
+  id                           String                      @id @default(cuid())
+  tenantId                     String
+  propertyId                   String
+  roomTypeId                   String?
+  roomId                       String?
+  model                        AccommodationOperatingModel
+  code                         String
+  name                         String
+  basis                        AccommodationRateBasis
+  currency                     String                      @db.VarChar(3)
+  status                       AccommodationRatePlanStatus @default(DRAFT)
+  validFrom                    DateTime?                   @db.Date
+  validTo                      DateTime?                   @db.Date
+  minStayNights                Int?
+  maxStayNights                Int?
   // MONTHLY is calendar-month pricing. Partial calendar months are prorated
   // by occupied dates over the actual number of days in each month.
   // WEEKLY remainder nights require a separately configured nightly amount;
   // the quote engine will refuse an undefined remainder rather than invent it.
-  weeklyRemainderNightlyAmount Decimal?          @db.Decimal(12, 2)
-  cancellationTerms Json?
-  createdByStaffId String?
-  updatedByStaffId String?
-  createdAt       DateTime                     @default(now())
-  updatedAt       DateTime                     @default(now()) @updatedAt
+  weeklyRemainderNightlyAmount Decimal?                    @db.Decimal(12, 2)
+  cancellationTerms            Json?
+  createdByStaffId             String?
+  updatedByStaffId             String?
+  createdAt                    DateTime                    @default(now())
+  updatedAt                    DateTime                    @default(now()) @updatedAt
 
-  property    Property                         @relation(fields: [propertyId], references: [id], onDelete: Restrict)
-  roomType    RoomType?                        @relation(fields: [roomTypeId], references: [id], onDelete: Restrict)
-  room        Room?                            @relation(fields: [roomId], references: [id], onDelete: Restrict)
-  prices      AccommodationRatePrice[]
-  reservations Reservation[]
-  quoteRows   AccommodationQuote[]
-  rateLines   AccommodationReservationRateLine[]
+  property      Property                           @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  roomType      RoomType?                          @relation(fields: [roomTypeId], references: [id], onDelete: Restrict)
+  room          Room?                              @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  prices        AccommodationRatePrice[]
+  reservations  Reservation[]
+  quoteRows     AccommodationQuote[]
+  rateLines     AccommodationReservationRateLine[]
+  channels      Channel[]                          @relation("ChannelRatePlan")
+  channelEvents AccommodationChannelEvent[]        @relation("ChannelEventRatePlan")
 
   @@unique([propertyId, code])
   @@index([tenantId, propertyId, model, status])
@@ -1932,22 +1942,46 @@ model AccommodationRatePlan {
   @@map("accommodation_rate_plans")
 }
 
+// Property-level, immutable commercial policy versions used when quoting a
+// hospitality stay. A version is effective for a date range and its JSON
+// rules are copied into each quote, so later edits never rewrite accepted terms.
+model AccommodationCommercialPolicy {
+  id               String                              @id @default(cuid())
+  tenantId         String
+  propertyId       String
+  version          Int
+  status           AccommodationCommercialPolicyStatus @default(DRAFT)
+  effectiveFrom    DateTime?                           @db.Date
+  effectiveTo      DateTime?                           @db.Date
+  currencyCodes    String[]                            @default([])
+  rules            Json
+  createdByStaffId String?
+  createdAt        DateTime                            @default(now())
+
+  property Property             @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  quotes   AccommodationQuote[]
+
+  @@unique([propertyId, version])
+  @@index([tenantId, propertyId, status, effectiveFrom, effectiveTo])
+  @@map("accommodation_commercial_policies")
+}
+
 // Calendar rules for a rate plan. daysOfWeek is a Monday-first bit mask
 // (Mon=1 ... Sun=64); 127 applies every day. Same-priority rules may not
 // overlap in date and weekday coverage, enforced by service validation and
 // a database trigger so concurrent editors cannot create ambiguity.
 model AccommodationRatePrice {
-  id          String   @id @default(cuid())
-  tenantId    String
-  propertyId  String
-  ratePlanId  String
-  startDate   DateTime @db.Date
-  endDate     DateTime? @db.Date
-  daysOfWeek  Int      @default(127)
-  amount      Decimal  @db.Decimal(12, 2)
-  priority    Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @default(now()) @updatedAt
+  id         String    @id @default(cuid())
+  tenantId   String
+  propertyId String
+  ratePlanId String
+  startDate  DateTime  @db.Date
+  endDate    DateTime? @db.Date
+  daysOfWeek Int       @default(127)
+  amount     Decimal   @db.Decimal(12, 2)
+  priority   Int       @default(0)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @default(now()) @updatedAt
 
   ratePlan AccommodationRatePlan @relation(fields: [ratePlanId], references: [id], onDelete: Cascade)
 
@@ -1959,33 +1993,37 @@ model AccommodationRatePrice {
 // confirmation consumes this row once and copies its immutable breakdown to
 // reservation rate lines. A later rate edit invalidates an unconfirmed quote.
 model AccommodationQuote {
-  id                 String                       @id @default(cuid())
+  id                 String                      @id @default(cuid())
   tenantId           String
   propertyId         String
   roomId             String
   operatingModel     AccommodationOperatingModel
   ratePlanId         String
-  checkIn            DateTime                     @db.Date
-  checkOut           DateTime                     @db.Date
-  currency           String                       @db.VarChar(3)
-  accommodationTotal Decimal                      @db.Decimal(12, 2)
-  discountTotal      Decimal                      @default(0) @db.Decimal(12, 2)
-  feeTotal           Decimal                      @default(0) @db.Decimal(12, 2)
-  taxTotal           Decimal                      @default(0) @db.Decimal(12, 2)
-  total              Decimal                      @db.Decimal(12, 2)
+  commercialPolicyId String?
+  checkIn            DateTime                    @db.Date
+  checkOut           DateTime                    @db.Date
+  currency           String                      @db.VarChar(3)
+  accommodationTotal Decimal                     @db.Decimal(12, 2)
+  discountTotal      Decimal                     @default(0) @db.Decimal(12, 2)
+  feeTotal           Decimal                     @default(0) @db.Decimal(12, 2)
+  taxTotal           Decimal                     @default(0) @db.Decimal(12, 2)
+  taxAddedToTotal    Decimal                     @default(0) @db.Decimal(12, 2)
+  total              Decimal                     @db.Decimal(12, 2)
+  requiredDeposit    Decimal                     @default(0) @db.Decimal(12, 2)
   rateBreakdown      Json
   policySnapshot     Json
   rateRevision       String
   expiresAt          DateTime
   usedAt             DateTime?
-  reservationId     String?                      @unique
+  reservationId      String?                     @unique
   createdByStaffId   String?
-  createdAt          DateTime                     @default(now())
+  createdAt          DateTime                    @default(now())
 
-  property    Property                          @relation(fields: [propertyId], references: [id], onDelete: Restrict)
-  ratePlan    AccommodationRatePlan             @relation(fields: [ratePlanId], references: [id], onDelete: Restrict)
-  reservation Reservation?                      @relation(fields: [reservationId], references: [id], onDelete: SetNull)
-  rateLines   AccommodationReservationRateLine[]
+  property         Property                           @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  ratePlan         AccommodationRatePlan              @relation(fields: [ratePlanId], references: [id], onDelete: Restrict)
+  commercialPolicy AccommodationCommercialPolicy?     @relation(fields: [commercialPolicyId], references: [id], onDelete: SetNull)
+  reservation      Reservation?                       @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+  rateLines        AccommodationReservationRateLine[]
 
   @@index([tenantId, propertyId, expiresAt])
   @@index([roomId, checkIn, checkOut])
@@ -1995,24 +2033,24 @@ model AccommodationQuote {
 // Immutable historical accepted prices. Hotel reservations created before
 // A3b keep bookedRoomRate and do not receive guessed/backfilled lines.
 model AccommodationReservationRateLine {
-  id             String                       @id @default(cuid())
-  tenantId       String
-  propertyId     String
-  reservationId  String
-  quoteId        String?
-  ratePlanId     String?
-  kind           AccommodationRateLineKind
-  basis          AccommodationRateBasis
-  description    String
-  serviceDate    DateTime?                    @db.Date
-  periodStart    DateTime?                    @db.Date
-  periodEnd      DateTime?                    @db.Date
-  amount         Decimal                      @db.Decimal(12, 2)
-  currency       String                       @db.VarChar(3)
-  createdAt      DateTime                     @default(now())
+  id            String                    @id @default(cuid())
+  tenantId      String
+  propertyId    String
+  reservationId String
+  quoteId       String?
+  ratePlanId    String?
+  kind          AccommodationRateLineKind
+  basis         AccommodationRateBasis
+  description   String
+  serviceDate   DateTime?                 @db.Date
+  periodStart   DateTime?                 @db.Date
+  periodEnd     DateTime?                 @db.Date
+  amount        Decimal                   @db.Decimal(12, 2)
+  currency      String                    @db.VarChar(3)
+  createdAt     DateTime                  @default(now())
 
-  reservation Reservation         @relation(fields: [reservationId], references: [id], onDelete: Cascade)
-  quote       AccommodationQuote? @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  reservation Reservation            @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  quote       AccommodationQuote?    @relation(fields: [quoteId], references: [id], onDelete: SetNull)
   ratePlan    AccommodationRatePlan? @relation(fields: [ratePlanId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, propertyId, reservationId])
@@ -2985,12 +3023,12 @@ model MaintenanceTask {
   equipmentId       String?
   createdAt         DateTime            @default(now())
 
-  tenant     Tenant     @relation(fields: [tenantId], references: [id])
-  property   Property   @relation(fields: [propertyId], references: [id])
-  room       Room?      @relation(fields: [roomId], references: [id])
-  reportedBy Staff?     @relation("MaintenanceReporter", fields: [reportedByStaffId], references: [id])
-  assignedTo Staff?     @relation("MaintenanceAssignee", fields: [assignedToStaffId], references: [id])
-  equipment  Equipment? @relation(fields: [equipmentId], references: [id])
+  tenant          Tenant           @relation(fields: [tenantId], references: [id])
+  property        Property         @relation(fields: [propertyId], references: [id])
+  room            Room?            @relation(fields: [roomId], references: [id])
+  reportedBy      Staff?           @relation("MaintenanceReporter", fields: [reportedByStaffId], references: [id])
+  assignedTo      Staff?           @relation("MaintenanceAssignee", fields: [assignedToStaffId], references: [id])
+  equipment       Equipment?       @relation(fields: [equipmentId], references: [id])
   // P2 Package 1 (A3a) — date-ranged blocks raised for this task.
   inventoryBlocks InventoryBlock[]
 
@@ -3171,13 +3209,13 @@ enum PurchaseOrderStatus {
 }
 
 model PurchaseOrder {
-  id              String              @id @default(cuid())
-  tenantId        String
-  propertyId      String
-  supplierId      String
-  description     String
-  amount          Decimal             @db.Decimal(10, 2)
-  status          PurchaseOrderStatus @default(REQUESTED)
+  id                 String              @id @default(cuid())
+  tenantId           String
+  propertyId         String
+  supplierId         String
+  description        String
+  amount             Decimal             @db.Decimal(10, 2)
+  status             PurchaseOrderStatus @default(REQUESTED)
   // Restaurant Business Unit Program, Phase 11 (inventory/recipe
   // integration) — both optional, both null for every PO that predates
   // this field (a free-text-only order with no stock effect, exactly
@@ -3189,15 +3227,15 @@ model PurchaseOrder {
   // PurchaseOrder shape has always been one flat description+amount per
   // order; a real multi-line PO system is a larger, separate redesign,
   // not attempted in this pass.
-  inventoryItemId String?
-  quantity        Decimal?            @db.Decimal(10, 2)
+  inventoryItemId    String?
+  quantity           Decimal?            @db.Decimal(10, 2)
   // EPIC1 gap-closure (user feedback, 2026-08-30) — "suppliers/finance
   // need to be per business unit." Nullable, no FK, same free-string
   // pattern as InventoryItem.businessUnitId: a PO raised from a Business
   // Unit's own page carries its id; every pre-existing PO stays null and
   // is visible only on the tenant-wide Finance/Suppliers rollup, not on
   // any one Business Unit's own page.
-  businessUnitId  String?
+  businessUnitId     String?
   // Phase D-inventory â€” who actually raised this PO. Nullable: every
   // pre-existing PO predates staff attribution and stays null rather
   // than being backfilled to a guess.
@@ -3205,15 +3243,15 @@ model PurchaseOrder {
   // Phase D-inventory â€” set the moment markPaid creates the matching
   // Expense row, so a PO's payment status and the finance ledger are
   // never two disconnected claims about the same money.
-  expenseId          String?  @unique
-  createdAt       DateTime            @default(now())
+  expenseId          String?             @unique
+  createdAt          DateTime            @default(now())
 
-  tenant        Tenant         @relation(fields: [tenantId], references: [id])
-  property      Property       @relation(fields: [propertyId], references: [id])
-  supplier      Supplier       @relation(fields: [supplierId], references: [id])
-  inventoryItem InventoryItem? @relation(fields: [inventoryItemId], references: [id])
-  requestedBy   Staff?         @relation(fields: [requestedByStaffId], references: [id])
-  expense       Expense?       @relation(fields: [expenseId], references: [id])
+  tenant        Tenant              @relation(fields: [tenantId], references: [id])
+  property      Property            @relation(fields: [propertyId], references: [id])
+  supplier      Supplier            @relation(fields: [supplierId], references: [id])
+  inventoryItem InventoryItem?      @relation(fields: [inventoryItemId], references: [id])
+  requestedBy   Staff?              @relation(fields: [requestedByStaffId], references: [id])
+  expense       Expense?            @relation(fields: [expenseId], references: [id])
   lines         PurchaseOrderLine[]
 
   @@index([tenantId])
@@ -3227,14 +3265,14 @@ model PurchaseOrder {
 // here instead. quantityReceived tracks partial receiving â€” a line
 // isn't all-or-nothing the way the legacy single-item shape was.
 model PurchaseOrderLine {
-  id                String   @id @default(cuid())
-  tenantId          String
-  purchaseOrderId   String
-  inventoryItemId   String
-  quantityOrdered   Decimal  @db.Decimal(10, 2)
-  quantityReceived  Decimal  @default(0) @db.Decimal(10, 2)
-  unitCost          Decimal  @db.Decimal(10, 2)
-  createdAt         DateTime @default(now())
+  id               String   @id @default(cuid())
+  tenantId         String
+  purchaseOrderId  String
+  inventoryItemId  String
+  quantityOrdered  Decimal  @db.Decimal(10, 2)
+  quantityReceived Decimal  @default(0) @db.Decimal(10, 2)
+  unitCost         Decimal  @db.Decimal(10, 2)
+  createdAt        DateTime @default(now())
 
   tenant        Tenant        @relation(fields: [tenantId], references: [id])
   purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id])
@@ -3368,24 +3406,24 @@ model InventoryItem {
   unitCost         Decimal?          @db.Decimal(10, 2)
   createdAt        DateTime          @default(now())
 
-  tenant                 Tenant                           @relation(fields: [tenantId], references: [id])
-  property               Property                         @relation(fields: [propertyId], references: [id])
-  supplier               Supplier?                        @relation(fields: [supplierId], references: [id])
-  movements              InventoryMovement[]
-  batches                InventoryBatch[]
-  recipeUses             RecipeIngredient[]
-  consumptions           KitchenOrderItemConsumption[]
-  barConsumptions        BarOrderItemConsumption[]
-  coffeeShopConsumptions CoffeeShopOrderItemConsumption[]
-  spaRetailSales         SpaRetailSale[]
-  gymRetailSales         GymRetailSale[]
+  tenant                   Tenant                           @relation(fields: [tenantId], references: [id])
+  property                 Property                         @relation(fields: [propertyId], references: [id])
+  supplier                 Supplier?                        @relation(fields: [supplierId], references: [id])
+  movements                InventoryMovement[]
+  batches                  InventoryBatch[]
+  recipeUses               RecipeIngredient[]
+  consumptions             KitchenOrderItemConsumption[]
+  barConsumptions          BarOrderItemConsumption[]
+  coffeeShopConsumptions   CoffeeShopOrderItemConsumption[]
+  spaRetailSales           SpaRetailSale[]
+  gymRetailSales           GymRetailSale[]
   spaTreatmentConsumptions SpaTreatmentConsumption[]
-  purchaseOrders         PurchaseOrder[]
-  purchaseOrderLines     PurchaseOrderLine[]
-  supplierItems          SupplierItem[]
-  stockCountLines        StockCountLine[]
-  transfersAsSource      InventoryTransfer[]              @relation("InventoryTransferSourceItem")
-  transfersAsDestination InventoryTransfer[]              @relation("InventoryTransferDestItem")
+  purchaseOrders           PurchaseOrder[]
+  purchaseOrderLines       PurchaseOrderLine[]
+  supplierItems            SupplierItem[]
+  stockCountLines          StockCountLine[]
+  transfersAsSource        InventoryTransfer[]              @relation("InventoryTransferSourceItem")
+  transfersAsDestination   InventoryTransfer[]              @relation("InventoryTransferDestItem")
 
   // Phase 4 (inventory depth, 2026-08-31) — duplicate-prevention (the
   // brief's "Chicken Breast already exists" ask), same DB-level guard
@@ -3440,12 +3478,12 @@ model InventoryBatch {
 // changed by in the same transaction â€” so reading the ledger never
 // requires re-interpreting `type` to know direction.
 model InventoryMovement {
-  id                String                @id @default(cuid())
-  tenantId          String
-  itemId            String
-  batchId           String?
-  type              InventoryMovementType
-  quantity          Decimal               @db.Decimal(10, 2)
+  id                 String                @id @default(cuid())
+  tenantId           String
+  itemId             String
+  batchId            String?
+  type               InventoryMovementType
+  quantity           Decimal               @db.Decimal(10, 2)
   // Phase 4 (inventory depth, 2026-08-31) — the brief's "every movement
   // should record previous balance, new balance": previously only the
   // signed delta was stored, so reading the ledger meant re-deriving
@@ -3453,22 +3491,22 @@ model InventoryMovement {
   // recordMovement transaction that already knows them (it updates
   // InventoryItem.currentQuantity right there), so this is a pure
   // addition, not new logic.
-  previousQuantity  Decimal?              @db.Decimal(10, 2)
-  newQuantity       Decimal?              @db.Decimal(10, 2)
-  department        InventoryDepartment?
-  note              String?
-  recordedByUserId  String?
+  previousQuantity   Decimal?              @db.Decimal(10, 2)
+  newQuantity        Decimal?              @db.Decimal(10, 2)
+  department         InventoryDepartment?
+  note               String?
+  recordedByUserId   String?
   // Phase 4 (inventory depth, 2026-08-31) — Staff-based attribution,
   // same migration this session already applied to Room/LostFoundItem;
   // recordedByUserId is left in place, deprecated, not dropped.
-  recordedByStaffId String?
+  recordedByStaffId  String?
   // Phase D-inventory â€” a copy of InventoryItem.unitCost at the moment
   // this movement happened, so later cost edits never rewrite the
   // historical value a past movement's COGS/wastage-cost figure was
   // actually computed from. Null wherever unitCost itself was unknown
   // at that time.
-  unitCostAtMovement Decimal?             @db.Decimal(10, 2)
-  createdAt         DateTime              @default(now())
+  unitCostAtMovement Decimal?              @db.Decimal(10, 2)
+  createdAt          DateTime              @default(now())
 
   tenant          Tenant          @relation(fields: [tenantId], references: [id])
   item            InventoryItem   @relation(fields: [itemId], references: [id])
@@ -3608,17 +3646,17 @@ enum EquipmentStatus {
 }
 
 model Equipment {
-  id             String          @id @default(cuid())
-  tenantId       String
-  propertyId     String
-  businessUnitId String?
-  name           String
-  category       String?
-  serialNumber   String?
-  purchaseDate   DateTime?
-  purchaseCost   Decimal?        @db.Decimal(10, 2)
-  status         EquipmentStatus @default(OPERATIONAL)
-  notes          String?
+  id                      String          @id @default(cuid())
+  tenantId                String
+  propertyId              String
+  businessUnitId          String?
+  name                    String
+  category                String?
+  serialNumber            String?
+  purchaseDate            DateTime?
+  purchaseCost            Decimal?        @db.Decimal(10, 2)
+  status                  EquipmentStatus @default(OPERATIONAL)
+  notes                   String?
   // Phase D-inventory â€” warranty/preventive-maintenance scheduling, the
   // same "nullable, unbackfilled" discipline as everywhere else in this
   // migration: every pre-existing Equipment row simply has no schedule
@@ -3626,15 +3664,15 @@ model Equipment {
   // plain settable field here (not auto-derived the way
   // MaintenanceTask.nextDueAt is for recurring tasks), since Equipment
   // itself has no "complete" action of its own to recompute it from.
-  warrantyExpiresAt      DateTime?
+  warrantyExpiresAt       DateTime?
   maintenanceIntervalDays Int?
   nextMaintenanceDueAt    DateTime?
   lastMaintenanceAt       DateTime?
-  createdAt      DateTime        @default(now())
+  createdAt               DateTime        @default(now())
 
-  tenant           Tenant             @relation(fields: [tenantId], references: [id])
-  property         Property           @relation(fields: [propertyId], references: [id])
-  maintenanceTasks MaintenanceTask[]
+  tenant            Tenant            @relation(fields: [tenantId], references: [id])
+  property          Property          @relation(fields: [propertyId], references: [id])
+  maintenanceTasks  MaintenanceTask[]
   gymEquipmentLinks GymEquipment[]
 
   @@index([tenantId, propertyId, businessUnitId])
@@ -3875,32 +3913,75 @@ enum ChannelPlatform {
   OTHER
 }
 
+enum AccommodationChannelEventStatus {
+  RECEIVED
+  ACCEPTED
+  DUPLICATE
+  REJECTED
+  REVIEW_REQUIRED
+}
+
 model Channel {
-  id                    String          @id @default(cuid())
-  tenantId              String
-  roomId                String
-  platform              ChannelPlatform
+  id                      String                       @id @default(cuid())
+  tenantId                String
+  roomId                  String
+  platform                ChannelPlatform
   // The OTA's own calendar feed URL â€” we poll this to learn about bookings
   // made on their platform. Our own availability is exposed the other
   // direction via GET /calendar/:roomId.ics, which needs no record here;
   // it just reads straight from the reservation ledger.
-  importUrl             String
-  lastSyncAt            DateTime?
-  lastSyncError         String?
+  importUrl               String
+  lastSyncAt              DateTime?
+  lastSyncError           String?
   // The commission percentage this OTA takes on bookings through this
   // channel (e.g. 15.00) â€” owner-entered, since it varies by the OTA's
   // actual contract terms rather than being something we can infer. Null
   // until the owner sets it; the revenue/commission report just shows
   // revenue with no commission breakdown for a channel until then.
-  commissionRatePercent Decimal?        @db.Decimal(5, 2)
-  createdAt             DateTime        @default(now())
+  commissionRatePercent   Decimal?                     @db.Decimal(5, 2)
+  operatingModel          AccommodationOperatingModel?
+  accommodationRatePlanId String?
+  createdAt               DateTime                     @default(now())
 
-  tenant       Tenant        @relation(fields: [tenantId], references: [id])
-  room         Room          @relation(fields: [roomId], references: [id])
-  reservations Reservation[]
+  tenant                Tenant                      @relation(fields: [tenantId], references: [id])
+  room                  Room                        @relation(fields: [roomId], references: [id])
+  reservations          Reservation[]
+  accommodationRatePlan AccommodationRatePlan?      @relation("ChannelRatePlan", fields: [accommodationRatePlanId], references: [id], onDelete: SetNull)
+  accommodationEvents   AccommodationChannelEvent[]
 
   @@index([tenantId])
   @@map("channels")
+}
+
+// One durable record per external calendar event. Feed polling can be retried
+// without losing whether an event was accepted, duplicated, rejected, or
+// held because pricing/model information is not safe to infer from ICS.
+model AccommodationChannelEvent {
+  id                String                          @id @default(cuid())
+  tenantId          String
+  propertyId        String
+  channelId         String
+  externalUid       String
+  status            AccommodationChannelEventStatus @default(RECEIVED)
+  checkIn           DateTime?                       @db.Date
+  checkOut          DateTime?                       @db.Date
+  mappedModel       AccommodationOperatingModel?
+  ratePlanId        String?
+  reason            String?
+  payload           Json
+  reservationId     String?
+  firstSeenAt       DateTime                        @default(now())
+  lastSeenAt        DateTime                        @default(now())
+  reviewedAt        DateTime?
+  reviewedByStaffId String?
+
+  channel     Channel                @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  ratePlan    AccommodationRatePlan? @relation("ChannelEventRatePlan", fields: [ratePlanId], references: [id], onDelete: SetNull)
+  reservation Reservation?           @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+
+  @@unique([channelId, externalUid])
+  @@index([tenantId, propertyId, status, lastSeenAt])
+  @@map("accommodation_channel_events")
 }
 
 // Deliberately NOT a UserRole on the tenant-scoped User model â€” a super
@@ -4634,16 +4715,16 @@ model SpaAppointment {
   reservationId       String?
   createdAt           DateTime             @default(now())
 
-  tenant            Tenant            @relation(fields: [tenantId], references: [id])
-  property          Property          @relation(fields: [propertyId], references: [id])
-  treatment         SpaTreatment      @relation(fields: [treatmentId], references: [id])
-  therapist         SpaTherapist?     @relation(fields: [therapistId], references: [id])
-  room              SpaTreatmentRoom? @relation(fields: [roomId], references: [id])
-  staff             Staff?            @relation("SpaAppointmentStaff", fields: [staffId], references: [id])
-  guest             Guest?            @relation(fields: [guestId], references: [id])
-  voidedByStaff     Staff?            @relation("SpaAppointmentVoidedBy", fields: [voidedByStaffId], references: [id])
-  accommodationRoom Room?             @relation(fields: [accommodationRoomId], references: [id])
-  reservation       Reservation?      @relation(fields: [reservationId], references: [id])
+  tenant            Tenant                    @relation(fields: [tenantId], references: [id])
+  property          Property                  @relation(fields: [propertyId], references: [id])
+  treatment         SpaTreatment              @relation(fields: [treatmentId], references: [id])
+  therapist         SpaTherapist?             @relation(fields: [therapistId], references: [id])
+  room              SpaTreatmentRoom?         @relation(fields: [roomId], references: [id])
+  staff             Staff?                    @relation("SpaAppointmentStaff", fields: [staffId], references: [id])
+  guest             Guest?                    @relation(fields: [guestId], references: [id])
+  voidedByStaff     Staff?                    @relation("SpaAppointmentVoidedBy", fields: [voidedByStaffId], references: [id])
+  accommodationRoom Room?                     @relation(fields: [accommodationRoomId], references: [id])
+  reservation       Reservation?              @relation(fields: [reservationId], references: [id])
   consumptions      SpaTreatmentConsumption[]
 
   @@index([tenantId, propertyId])
@@ -6589,27 +6670,27 @@ model Subscription {
 }
 
 model SubscriptionInvoice {
-  id               String                    @id @default(cuid())
-  tenantId         String
-  subscriptionId   String
-  planId            String
-  planName          String
-  billingInterval   String
-  periodStart       DateTime
-  periodEnd         DateTime
-  subtotal          Decimal                   @db.Decimal(12, 2)
-  taxAmount         Decimal                   @default(0) @db.Decimal(12, 2)
-  totalAmount       Decimal                   @db.Decimal(12, 2)
-  currency          String
-  status            SubscriptionInvoiceStatus @default(OPEN)
-  dueAt             DateTime
-  paidAt            DateTime?
-  createdAt         DateTime                  @default(now())
-  updatedAt         DateTime                  @updatedAt
+  id              String                    @id @default(cuid())
+  tenantId        String
+  subscriptionId  String
+  planId          String
+  planName        String
+  billingInterval String
+  periodStart     DateTime
+  periodEnd       DateTime
+  subtotal        Decimal                   @db.Decimal(12, 2)
+  taxAmount       Decimal                   @default(0) @db.Decimal(12, 2)
+  totalAmount     Decimal                   @db.Decimal(12, 2)
+  currency        String
+  status          SubscriptionInvoiceStatus @default(OPEN)
+  dueAt           DateTime
+  paidAt          DateTime?
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
 
-  tenant            Tenant                       @relation(fields: [tenantId], references: [id])
-  subscription      Subscription                 @relation(fields: [subscriptionId], references: [id])
-  paymentAttempts   SubscriptionPaymentAttempt[]
+  tenant          Tenant                       @relation(fields: [tenantId], references: [id])
+  subscription    Subscription                 @relation(fields: [subscriptionId], references: [id])
+  paymentAttempts SubscriptionPaymentAttempt[]
 
   @@unique([subscriptionId, periodStart, periodEnd])
   @@index([tenantId, status])
@@ -6631,25 +6712,25 @@ model SubscriptionPaymentAttempt {
   updatedAt         DateTime                         @updatedAt
   completedAt       DateTime?
 
-  tenant            Tenant              @relation(fields: [tenantId], references: [id])
-  invoice           SubscriptionInvoice @relation(fields: [invoiceId], references: [id])
+  tenant  Tenant              @relation(fields: [tenantId], references: [id])
+  invoice SubscriptionInvoice @relation(fields: [invoiceId], references: [id])
 
   @@index([tenantId, invoiceId])
   @@map("subscription_payment_attempts")
 }
 
 model SubscriptionWebhookEvent {
-  id              String   @id @default(cuid())
+  id              String    @id @default(cuid())
   tenantId        String
   provider        String
   providerEventId String
   payloadHash     String
   payload         Json
   outcome         String?
-  receivedAt      DateTime @default(now())
+  receivedAt      DateTime  @default(now())
   processedAt     DateTime?
 
-  tenant          Tenant   @relation(fields: [tenantId], references: [id])
+  tenant Tenant @relation(fields: [tenantId], references: [id])
 
   @@unique([provider, providerEventId])
   @@index([tenantId, receivedAt])
@@ -6741,42 +6822,42 @@ enum ImportIssueSeverity {
 }
 
 model ImportJob {
-  id                String          @id @default(cuid())
-  tenantId          String
+  id                    String          @id @default(cuid())
+  tenantId              String
   // Null only for organization-wide workbooks (Suppliers); every other
   // job, including a master onboarding job, is bound to exactly one property.
-  propertyId        String?
+  propertyId            String?
   // BusinessUnitInstallation.businessUnitId the workbook required at
   // upload time (e.g. "accommodation"), or null for platform master data.
-  businessUnitId    String?
-  workbookType      String
-  templateVersion   String
+  businessUnitId        String?
+  workbookType          String
+  templateVersion       String
   // Milestone A — every workbook type this job covers: [workbookType] for
   // an individual workbook, each section for a MASTER onboarding
   // workbook. Empty on Import-I rows (treated as [workbookType]). Used to
   // re-authorize the job per covered workbook on every read.
-  includedWorkbookTypes String[]    @default([])
+  includedWorkbookTypes String[]        @default([])
   // Plain id, deliberately no FK to users: this is an audit fact about
   // who ran the validation and must not block (or be cascaded by) any
   // existing user-lifecycle operation.
-  initiatedByUserId String
-  status            ImportJobStatus
+  initiatedByUserId     String
+  status                ImportJobStatus
   // Sanitized display name only (path stripped, length-capped).
-  fileName          String
-  fileSizeBytes     Int
+  fileName              String
+  fileSizeBytes         Int
   // SHA-256 of the uploaded bytes — advisory "you already uploaded this
   // exact file" signal only, never an idempotency key (approval spec §7).
-  fileHash          String
-  totalRows         Int             @default(0)
-  createRows        Int             @default(0)
-  duplicateRows     Int             @default(0)
-  errorRows         Int             @default(0)
-  errorCount        Int             @default(0)
-  warningCount      Int             @default(0)
-  previewPayload    Json?
-  expiresAt         DateTime
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
+  fileHash              String
+  totalRows             Int             @default(0)
+  createRows            Int             @default(0)
+  duplicateRows         Int             @default(0)
+  errorRows             Int             @default(0)
+  errorCount            Int             @default(0)
+  warningCount          Int             @default(0)
+  previewPayload        Json?
+  expiresAt             DateTime
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
 
   tenant   Tenant        @relation(fields: [tenantId], references: [id])
   property Property?     @relation(fields: [propertyId], references: [id], onDelete: Cascade)

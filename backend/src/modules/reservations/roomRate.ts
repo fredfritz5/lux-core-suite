@@ -37,3 +37,16 @@ export function getEffectiveAccommodationCharge(
   if (lines && lines.length > 0) return lines.reduce((sum, line) => sum + Number(line.amount), 0);
   return getEffectiveRoomRate(reservation, roomType) * nights;
 }
+
+/** Recognized accommodation sales exclude tax collected for remittance. The
+ * guest folio still uses getEffectiveAccommodationCharge, which includes the
+ * tax lines in the payable balance. Legacy reservations have no tax lines. */
+export function getEffectiveAccommodationRevenue(
+  reservation: { bookedRoomRate: Prisma.Decimal | null; accommodationRateLines?: { amount: Prisma.Decimal; kind?: string }[] },
+  roomType: { basePrice: Prisma.Decimal },
+  nights: number,
+): number {
+  const lines = reservation.accommodationRateLines;
+  if (lines && lines.length > 0) return lines.reduce((sum, line) => sum + (line.kind === "TAX" ? 0 : Number(line.amount)), 0);
+  return getEffectiveRoomRate(reservation, roomType) * nights;
+}

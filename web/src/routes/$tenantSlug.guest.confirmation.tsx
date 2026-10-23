@@ -28,11 +28,6 @@ export const Route = createFileRoute("/$tenantSlug/guest/confirmation")({
   component: Confirmation,
 });
 
-function nights(checkIn: string, checkOut: string) {
-  const ms = new Date(checkOut).getTime() - new Date(checkIn).getTime();
-  return Math.max(1, Math.round(ms / (1000 * 60 * 60 * 24)));
-}
-
 function RegistrationPanel({ reservationId, completed }: { reservationId: string; completed: boolean }) {
   const queryClient = useQueryClient();
   const [idType, setIdType] = useState<IdType>("NATIONAL_ID");
@@ -147,8 +142,8 @@ function Confirmation() {
   }
 
   const r = reservation.data;
-  const n = nights(r.checkIn, r.checkOut);
-  const total = Number(r.room?.roomType?.basePrice ?? 0) * n;
+  const total = r.folio.totalCharges;
+  const outstanding = r.folio.outstanding;
 
   return (
     <SiteShell>
@@ -169,7 +164,9 @@ function Confirmation() {
             <Field label="Check-in" value={formatDate(r.checkIn)} />
             <Field label="Check-out" value={formatDate(r.checkOut)} />
             <Field label="Status" value={r.status.replace(/_/g, " ")} />
-            <Field label="Total due" value={currency(total)} />
+            <Field label="Stay charges" value={currency(total)} />
+            <Field label="Already paid" value={currency(r.folio.totalPaid)} />
+            <Field label="Outstanding" value={currency(outstanding)} />
           </div>
         </div>
 
@@ -179,12 +176,12 @@ function Confirmation() {
             You'll be taken to a secure checkout page to pay by card or mobile money.
           </p>
           <button
-            onClick={() => pay.mutate(total)}
-            disabled={pay.isPending}
+            onClick={() => pay.mutate(outstanding)}
+            disabled={pay.isPending || outstanding <= 0}
             className="btn-primary w-full disabled:opacity-50"
           >
             {pay.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-            Pay {currency(total)}
+            {outstanding > 0 ? `Pay ${currency(outstanding)}` : "No balance due"}
           </button>
         </div>
 

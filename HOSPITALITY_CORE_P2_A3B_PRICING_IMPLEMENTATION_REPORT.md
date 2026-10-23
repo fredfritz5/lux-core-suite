@@ -1,6 +1,6 @@
 # P2-A3b Accommodation Pricing and Reservation Model Attribution
 
-**Status: PARTIAL — backend rate plans, dated pricing, staff quote acceptance, immutable rate snapshots, branch isolation, and the pricing administration/quote-preview UI are implemented locally and automated checks pass. Manual browser acceptance, commercial configuration, and quote-aware public/channel workflows remain open.**
+**Status: PARTIAL — backend rate plans, dated pricing, versioned commercial policies, immutable quote snapshots, and persisted public guest quote/confirmation are implemented locally. Automated regression checks pass. Manual browser acceptance and the OTA operator review workflow remain open; deposits and non-KES settlement are safely blocked where the existing payment ledger cannot support them.**
 
 ## Baseline and delivery
 
@@ -14,7 +14,7 @@
 
 ## Data model and migration
 
-Migration `20261022120000_p2_a3b_rate_plans` adds `AccommodationRatePlan`, `AccommodationRatePrice`, `AccommodationQuote`, and `AccommodationReservationRateLine`, with nightly/weekly/monthly hospitality basis and DRAFT/ACTIVE/ARCHIVED plan status. `Reservation.operatingModel` and `Reservation.ratePlanId` are nullable to preserve historical and legacy Hotel/Lodge records. Model and rate plan attribution must either both be present or both absent.
+Migration `20261022120000_p2_a3b_rate_plans` adds rate plans, dated prices, quotes, and immutable reservation rate lines. Migration `20261023120000_p2_a3b_commercial_policies` adds versioned property commercial policies and durable OTA event-review records, plus currency and tax allocation fields. Both migrations were applied only to the verified disposable test database. `Reservation.operatingModel` and `Reservation.ratePlanId` remain nullable to preserve historical and legacy Hotel/Lodge records; model and rate-plan attribution must either both be present or both absent.
 
 All new tenant-owned tables have forced row-level security. Constraints and database triggers enforce target selection, valid stay/date ranges, currency and amount shape, same-tenant/property relationships, active model/rate associations, non-overlapping equal-priority day/date rules, one-time quote use, and immutable accepted price snapshots. The migration is additive; it does not rewrite historical reservations, folios, completed payments, or reservation identifiers.
 
@@ -37,7 +37,7 @@ Quote-created reservations store the selected operating model and rate plan toge
 
 The existing Hotel-gated staff reservation endpoint and legacy Hotel holds continue to use the trusted server-side Room Type base rate when Hotel/Lodge is active and the unit remains Hotel-eligible for the stay, even if another model is also active. Their model/plan attribution stays null to satisfy the database compatibility invariant and avoid inventing rate-plan history. This route contract is enforced by the backend's Hotel router gate and the writer rechecks effective Hotel activation and date eligibility. The public booking writer and OTA iCal import have no operating-model selection, so they continue only when Hotel/Lodge is the sole active model; otherwise they return/defer with `MODEL_QUOTE_REQUIRED`. Non-Hotel holds cannot be converted into unpriced reservations. OTA events are skipped individually and set a channel review error; a bad event does not abort the poll cycle.
 
-The authenticated quote-acceptance API currently supplies the model-aware reservation path for staff. Public guest quote and payment confirmation, OTA model/rate mapping with a durable per-event review record, and model-aware availability search are not yet implemented. Public legacy availability may still show a unit that the final write then refuses; the write remains safe, but the public flow needs a model-aware quote UX before it can serve these models.
+Authenticated quote acceptance and the public guest quote/confirmation flow use server-calculated, persisted quotes. Public checkout loads eligible model-aware plans, requests an itemized quote from the server, and confirms using that quote; loading errors fail closed rather than falling back to local prices. Guest confirmation reads server-calculated folio totals and outstanding balance instead of multiplying a room base price locally. Confirmation is idempotent: repeated requests return the existing reservation. Legacy public availability is still not fully model-aware, so the final quote/write remains the authoritative eligibility check. OTA iCal events are mapped to model/rate plan and persisted for review when the feed cannot supply trusted pricing, but an operator review/acceptance interface is not yet available.
 
 ## API and authorization
 
@@ -50,22 +50,25 @@ Mounted behind the Accommodation Business Unit router gate:
 - `PATCH /accommodation/rate-plans/:id/status`
 - `POST /accommodation/quotes`
 - `POST /accommodation/quotes/:id/accept`
+- Property commercial policy list/create/status endpoints under `/accommodation/commercial-policies`
+- Public model-aware rate-plan listing, quote, and quote-confirmation endpoints
+- Durable channel event review status endpoint (operator-facing review UI remains outstanding)
 
 Rate reads require `accommodation.rates.view`; management requires `accommodation.rates.manage`; acceptance additionally requires `reservations`. The selected property is taken from the enforced request property context. Service queries include the tenant/property, while forced RLS and database triggers independently protect tenant and branch boundaries. Changes and quote creation/acceptance are audited. Rate-plan model selection remains operational pricing authority; it does not change Owner-only strategic model activation.
 
 ## Frontend
 
-`/dashboard/accommodation/rates` adds a branch-scoped Pricing & Rate Plans screen with search, plan creation and edits, model and target selection, status actions, dated price rules, and persisted quote preview. It uses the previously approved Deep Emerald/Emerald/Ivory/White/Brass/Harbor palette, Bebas Neue and Barlow, a brass effective-price marker, mobile-first layout, keyboard focus, and reduced-motion-aware transitions. Frontend contract tests, typecheck and production build pass. Manual browser acceptance remains outstanding; no browser acceptance is claimed.
+`/dashboard/accommodation/rates` includes the branch-scoped plan editor, dated pricing and persisted quote preview, plus a Commercial Policies panel for unset-by-default currency, tax, fee, discount, cancellation and deposit rules. Public checkout offers model-aware plans and optional fees, then confirms a persisted server quote. The confirmation screen uses the returned folio. The approved palette and typography remain in place. Frontend tests and typecheck pass; the latest production build result is reported below. Manual browser acceptance remains outstanding; no browser acceptance is claimed.
 
 ## Financial and commercial limits
 
-KES is currently the only supported currency because the existing folio/payment settlement ledger does not support multi-currency amounts. Quotes report zero tax, fee, and discount and expose that tax/fee policy is unconfigured. No tax, discount, additional-guest fee, deposit, service package, or cancellation-penalty calculation has been activated. The exact commercial decisions still needed are: accommodation tax inclusion/rounding and jurisdiction, fee catalog and application rules, permitted discount rules/authority, deposit collection/refund treatment, weekly remainder policy, monthly partial-month convention approval, supported settlement currencies, and machine-readable cancellation terms. The implemented monthly proration rule and weekly remainder treatment must be approved before customer-facing use.
+Commercial policy versions persist ISO currency allowlists, per-tax ADDED/INCLUDED treatment, configurable calculation order and rounding, fee rules, discount rules, cancellation terms, and deposit requirements. Quote totals are server-calculated with Decimal arithmetic and snapshot the chosen active policy. Unknown policy values remain unset and do not silently create charges. Pricing currency is separate from settlement support: quote prices can use an explicitly allowed ISO currency, but confirmation blocks if the existing folio/payment ledger cannot settle it. A required deposit also blocks confirmation until a supported collection path exists. Optional fees require explicit guest selection; required fees are included by policy. These gates prevent accepting an amount the payment path cannot collect consistently.
 
 ## Verification and acceptance
 
-- Full backend suite on the verified disposable PostgreSQL test cluster: **29 test files passed, 1 benchmark file skipped; 601 passed, 10 skipped, 0 failed**. The full run included P1-C (5 tests), A3b integration (3), A3b pricing unit tests (6), Owner portfolio (4), Package 1 accommodation acceptance (16), imports, authorization, payments and existing operational regressions.
+- Full backend suite on the verified disposable PostgreSQL test cluster: **30 test files passed, 1 skipped; 607 passed, 10 skipped, 0 failed**. The full run included P1-C, A3b integration, commercial policy pricing, Owner portfolio, Package 1 accommodation acceptance, imports, authorization, payments and operational regressions.
 - Focused accommodation/A3b/occupancy/historical-rate regression command: **5 files passed, 68 tests passed, 0 failed**.
-- `npx prisma validate`: passed. Backend `npm run build`: passed. Frontend `node node_modules/typescript/bin/tsc --noEmit`: passed. Frontend `bun test tests`: **163 passed, 0 failed, 1,437 assertions across 15 files**. Frontend `bun run build`: passed through client, SSR and Nitro node-server packaging. Vite retains an existing advisory that the shared client chunk exceeds 500 kB.
+- `npx prisma validate`: passed. Backend `npm run build`: passed. Frontend TypeScript check: passed. Frontend `bun test tests`: **163 passed, 0 failed, 1,437 assertions across 15 files**. Frontend `bun run build`: passed through client, SSR and Nitro node-server packaging after rerunning with filesystem access for Nitro's user-profile symlink trace. Vite reports an advisory that the shared client chunk exceeds 500 kB.
 - The additive A3b migration was applied only to the verified disposable test database during guarded test preparation. Development and production databases were not migrated.
 
 ## Local commits
@@ -75,16 +78,16 @@ KES is currently the only supported currency because the existing folio/payment 
 | `514f105` | Additive rate-plan schema/migration, deterministic Decimal pricing engine, and pricing unit tests. |
 | `292f00b` | Quote/rate-plan services and APIs, reservation attribution and snapshots, legacy booking/OTA safety boundaries, permission/audit integration, and backend integration tests. |
 | `1441fcd` | Persisted Pricing & Rate Plans frontend, navigation/capability registration, generated route tree, and frontend contract tests. |
-| Documentation commit | This report plus Accommodation completion/roadmap updates; this is the local documentation commit described in the delivery message. |
+| Pending | This report and verified A3b completion changes are being prepared as focused local commits after the final build result. No push or deployment. |
 - Security acceptance checklist: tenant/property RLS, branch mismatch, non-Hotel legacy-write refusal, quote expiration/revision, one-time acceptance, model eligibility, shared occupancy, and snapshot immutability.
 - Manual browser acceptance remains required: create a plan for each of Hotel, Short-Stay, Serviced Apartment, and Extended Stay; set type/unit targets and stay restrictions; add default and seasonal weekday rules; test nightly, weekly with remainder, and monthly across a month boundary/leap February; verify quote itemization, expiry and conflict errors; test phone-width accessibility; confirm old Rooms and Hotel reservations still work and no residential rent controls appear.
 
 ## Outstanding work and A4 readiness
 
-A3b is not fully accepted until taxes/fees/discount/deposit/currency policy is resolved, the booking flows consume quotes (including public guests and the channel review workflow), and browser acceptance passes. A4 reservation amendments, extensions, moves, and auditable repricing remain out of scope. No A4 pricing lifecycle or residential tenancy ledger has been started here.
+A3b remains partial pending manual browser acceptance and an operator-facing OTA review/acceptance workflow. Required deposits and currencies unsupported by settlement intentionally fail closed until collection and accounting support are implemented. A4 reservation amendments, extensions, moves, and auditable repricing remain out of scope. No A4 pricing lifecycle or residential tenancy ledger has been started here.
 
 ## Current implementation boundary
 
-The UI persists plan/rule changes and obtains quote previews from backend endpoints; pricing values are not maintained as local-only state. The authenticated backend quote-acceptance endpoint exists, but the current pricing UI does not provide an acceptance action and the public guest flow cannot select/confirm model-aware quotes. Existing staff Hotel/Room Type booking and legacy Hotel holds remain compatible under the server Hotel gate and effective Hotel eligibility check; these legacy records deliberately retain null model/rate-plan attribution and use the trusted Room Type base rate. Public legacy booking and OTA iCal import have no model selector and therefore remain permitted only for Hotel/Lodge-only configuration; ambiguous model configurations fail closed or defer the OTA event with a channel review error. Non-Hotel holds cannot be converted into unpriced legacy reservations. This is a compatibility boundary, not complete end-to-end A3b booking support.
+Plan, price, policy, quote and confirmation state is persisted through backend APIs. Public guest quote confirmation uses the selected server quote; local browser state holds only in-progress guest selections. Existing staff Hotel/Room Type booking and legacy Hotel holds remain compatible under the server Hotel gate and effective Hotel eligibility check; those records retain null model/rate-plan attribution and the trusted Room Type base rate. OTA events without trusted pricing are durably marked for review, but an operator UI to accept or reconcile them is not available yet.
 
-No manual browser, mobile, screen-reader or authenticated role acceptance has been performed. A3b remains **PARTIAL / NOT READY FOR CUSTOMER-FACING MODEL-AWARE SELLING** until the commercial decisions and missing public/channel workflows are addressed and browser acceptance is recorded.
+No manual browser, mobile, screen-reader or authenticated role acceptance has been performed. A3b remains **PARTIAL / NOT READY FOR FULL CUSTOMER-FACING OR CHANNEL SELLING** until browser acceptance and OTA review tooling are completed. Unsupported deposits and settlement currencies are blocked safely.

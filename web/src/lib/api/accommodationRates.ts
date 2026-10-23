@@ -46,6 +46,8 @@ export interface AccommodationQuote {
   discountTotal: string;
   feeTotal: string;
   taxTotal: string;
+  taxAddedToTotal: string;
+  requiredDeposit: string;
   total: string;
   rateBreakdown: Array<{ description: string; amount: string; periodStart: string; periodEnd: string }>;
   policySnapshot: Record<string, unknown>;
@@ -64,7 +66,7 @@ export function listAccommodationRatePlans(propertyId: string) {
 }
 
 export function createAccommodationRatePlan(propertyId: string, input: {
-  model: AccommodationOperatingModel; code: string; name: string; basis: RateBasis; currency: "KES";
+  model: AccommodationOperatingModel; code: string; name: string; basis: RateBasis; currency: string;
   roomTypeId?: string; roomId?: string; validFrom?: string; validTo?: string;
   minStayNights?: number; maxStayNights?: number; weeklyRemainderNightlyAmount?: string;
 }) {
@@ -89,7 +91,18 @@ export function setAccommodationRatePlanStatus(propertyId: string, id: string, s
 }
 
 export function createAccommodationQuote(propertyId: string, input: {
-  roomId: string; operatingModel: AccommodationOperatingModel; ratePlanId: string; checkIn: string; checkOut: string;
+  roomId: string; operatingModel: AccommodationOperatingModel; ratePlanId: string; checkIn: string; checkOut: string; discountCode?: string; feeCodes?: string[];
 }) {
   return api.post<AccommodationQuote>(`/accommodation/quotes${q(propertyId)}`, input);
 }
+
+export interface CommercialPolicy {
+  id: string; version: number; status: "DRAFT" | "ACTIVE" | "ARCHIVED";
+  effectiveFrom: string | null; effectiveTo: string | null; currencyCodes: string[];
+  rules: { calculationOrder: "DISCOUNT_FEE_TAX" | "FEE_DISCOUNT_TAX"; rounding: "HALF_UP_2DP"; taxes: Array<{ code: string; name: string; percent: string; treatment: "ADDED" | "INCLUDED"; appliesTo: "ACCOMMODATION" | "ACCOMMODATION_AND_FEES" }>; fees: Array<{ code: string; name: string; kind: "FIXED_PER_STAY" | "PERCENT"; value: string; required?: boolean; taxable: boolean }>; discounts: Array<{ code: string; name: string; kind: "FIXED" | "PERCENT"; value: string }>; cancellation: { summary: string; freeCancellationHoursBefore?: number; refundDescription?: string } | null; bookingDeposit: { required: boolean; kind: "FIXED" | "PERCENT"; value: string } | null };
+}
+
+export const commercialPolicyKeys = { list: (propertyId: string) => ["accommodation-commercial-policies", propertyId] as const };
+export function listCommercialPolicies(propertyId: string) { return api.get<CommercialPolicy[]>(`/accommodation/commercial-policies${q(propertyId)}`); }
+export function createCommercialPolicy(propertyId: string, input: Omit<CommercialPolicy, "id" | "version" | "status">) { return api.post<CommercialPolicy>(`/accommodation/commercial-policies${q(propertyId)}`, input); }
+export function setCommercialPolicyStatus(propertyId: string, id: string, status: "ACTIVE" | "ARCHIVED") { return api.patch<CommercialPolicy>(`/accommodation/commercial-policies/${id}/status${q(propertyId)}`, { status }); }

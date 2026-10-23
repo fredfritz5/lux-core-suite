@@ -13,6 +13,8 @@ import type {
   Reservation,
   RoomType,
 } from "./types";
+import type { AccommodationQuote } from "./accommodationRates";
+import type { AccommodationOperatingModel } from "./types";
 
 // No tenant id anywhere here on purpose — the backend figures out which
 // hotel this is from the browser's own page origin (see
@@ -46,8 +48,26 @@ export function createPublicReservation(input: CreatePublicReservationInput) {
   return api.post<Reservation>("/public/reservations", input);
 }
 
+export interface PublicAccommodationRatePlan {
+  id: string; code: string; name: string; model: AccommodationOperatingModel;
+  basis: "NIGHTLY" | "WEEKLY" | "MONTHLY"; currency: string;
+  optionalFees: Array<{ code: string; name: string; kind: "FIXED_PER_STAY" | "PERCENT"; value: string; taxable: boolean }>;
+  cancellationSummary: string | null;
+  depositRequired: boolean;
+}
+export function listPublicAccommodationRatePlans(input: { propertyId: string; roomTypeId: string; checkIn: string; checkOut: string }) {
+  const params = new URLSearchParams(input);
+  return api.get<PublicAccommodationRatePlan[]>(`/public/accommodation/rate-plans?${params.toString()}`);
+}
+export function createPublicAccommodationQuote(input: { propertyId: string; roomTypeId: string; ratePlanId: string; checkIn: string; checkOut: string; discountCode?: string; feeCodes?: string[] }) {
+  return api.post<AccommodationQuote>("/public/accommodation/quotes", input);
+}
+export function confirmPublicAccommodationQuote(input: { quoteId: string; propertyId: string; guest: { name: string; email: string; phone?: string } }) {
+  return api.post<Reservation>(`/public/accommodation/quotes/${input.quoteId}/confirm`, { propertyId: input.propertyId, guest: input.guest });
+}
+
 export function getPublicReservation(id: string) {
-  return api.get<Reservation>(`/public/reservations/${id}`);
+  return api.get<Reservation & { folio: { totalCharges: number; totalPaid: number; outstanding: number } }>(`/public/reservations/${id}`);
 }
 
 export function completePublicRegistration(id: string, input: { idType?: IdType; idNumber?: string }) {

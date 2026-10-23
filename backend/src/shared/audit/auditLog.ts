@@ -84,6 +84,11 @@ export const AUDIT_ACTIONS = {
   "accommodation.rate_plan.activated": { category: "accommodation", label: "Accommodation rate plan activated" },
   "accommodation.rate_plan.archived": { category: "accommodation", label: "Accommodation rate plan archived" },
   "accommodation.rate_price.changed": { category: "accommodation", label: "Accommodation rate calendar changed" },
+  "accommodation.commercial_policy.created": { category: "accommodation", label: "Commercial policy version created" },
+  "accommodation.commercial_policy.activated": { category: "accommodation", label: "Commercial policy activated" },
+  "accommodation.commercial_policy.archived": { category: "accommodation", label: "Commercial policy archived" },
+  "accommodation.channel.mapping.changed": { category: "accommodation", label: "Channel model and rate mapping changed" },
+  "accommodation.channel_event.reviewed": { category: "accommodation", label: "Channel event review updated" },
   "accommodation.quote.created": { category: "accommodation", label: "Accommodation quote generated" },
   "reservation.pricing.accepted": { category: "accommodation", label: "Reservation pricing accepted" },
 } as const;
@@ -105,6 +110,9 @@ export const AUDIT_RESOURCE_TYPES = [
   "rate_plan",
   "rate_price",
   "accommodation_quote",
+  "commercial_policy",
+  "channel_event",
+  "channel",
 ] as const;
 export type AuditResourceType = (typeof AUDIT_RESOURCE_TYPES)[number];
 

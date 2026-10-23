@@ -1,4 +1,4 @@
-import { AccommodationOperatingModel, AccommodationRateBasis, AccommodationRatePlanStatus, Prisma } from "@prisma/client";
+import { AccommodationCommercialPolicyStatus, AccommodationOperatingModel, AccommodationRateBasis, AccommodationRatePlanStatus, Prisma } from "@prisma/client";
 import { Router, type Response } from "express";
 import { z } from "zod";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
@@ -23,7 +23,9 @@ import {
   updateAccommodationRatePlan,
   updateAccommodationRatePrice,
   UnitNotEligibleForModelError,
+  SettlementCurrencyUnsupportedError,
 } from "./ratePlanService.js";
+import { createCommercialPolicy, InvalidCommercialPolicyError, listCommercialPolicies, setCommercialPolicyStatus } from "./commercialPolicyService.js";
 import { AccommodationPricingError } from "./accommodationPricing.js";
 
 const router = Router();
@@ -33,6 +35,7 @@ function respondPricingError(res: Response, error: unknown): boolean {
   if (error instanceof RatePlanNotFoundError) { res.status(404).json({ error: error.message }); return true; }
   if (error instanceof AccommodationQuoteExpiredError) { res.status(409).json({ error: error.message, code: "QUOTE_EXPIRED" }); return true; }
   if (error instanceof AccommodationQuoteChangedError) { res.status(409).json({ error: error.message, code: "QUOTE_CHANGED" }); return true; }
+  if (error instanceof SettlementCurrencyUnsupportedError) { res.status(409).json({ error: error.message, code: "SETTLEMENT_UNSUPPORTED" }); return true; }
   if (error instanceof AccommodationUnitUnavailableError) { res.status(409).json({ error: error.message, code: "UNIT_NOT_AVAILABLE" }); return true; }
   if (error instanceof AccommodationModelUnavailableError || error instanceof UnitNotEligibleForModelError) { res.status(409).json({ error: error.message, code: "MODEL_NOT_ELIGIBLE" }); return true; }
   if (error instanceof AccommodationPricingError || error instanceof InvalidRatePlanError) { res.status(400).json({ error: error.message, code: error instanceof AccommodationPricingError ? error.code : "INVALID_RATE_PLAN", details: error instanceof AccommodationPricingError ? error.details : undefined }); return true; }
@@ -44,6 +47,28 @@ function respondPricingError(res: Response, error: unknown): boolean {
 
 router.get("/accommodation/rate-plans", requireAuth, attachPropertyContext, requirePermission("accommodation.rates.view"), asyncHandler(async (req, res) => {
   res.json(await listAccommodationRatePlans(req.auth!.tenantId, req.propertyContext?.propertyId));
+}));
+
+router.get("/accommodation/commercial-policies", requireAuth, attachPropertyContext, requirePermission("accommodation.rates.view"), asyncHandler(async (req, res) => {
+  if (!req.propertyContext?.propertyId) { res.status(400).json({ error: "Select a branch to view its commercial policies." }); return; }
+  res.json(await listCommercialPolicies(req.auth!.tenantId, req.propertyContext.propertyId));
+}));
+
+router.post("/accommodation/commercial-policies", requireAuth, attachPropertyContext, requirePermission("accommodation.rates.manage"), asyncHandler(async (req, res) => {
+  const parsed = z.object({ effectiveFrom: z.coerce.date().nullable().optional(), effectiveTo: z.coerce.date().nullable().optional(), currencyCodes: z.array(z.string().regex(/^[A-Za-z]{3}$/)).max(20).default([]), rules: z.record(z.string(), z.unknown()) }).safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.flatten() }); return; }
+  if (!req.propertyContext?.propertyId) { res.status(400).json({ error: "Select a branch to create a commercial policy." }); return; }
+  try {
+    res.status(201).json(await createCommercialPolicy({ tenantId: req.auth!.tenantId, propertyId: req.propertyContext.propertyId, ...parsed.data, actorStaffId: await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId) }));
+  } catch (error) { if (error instanceof InvalidCommercialPolicyError) { res.status(400).json({ error: error.message, code: "INVALID_COMMERCIAL_POLICY" }); return; } throw error; }
+}));
+
+router.patch("/accommodation/commercial-policies/:id/status", requireAuth, attachPropertyContext, requirePermission("accommodation.rates.manage"), asyncHandler(async (req, res) => {
+  const parsed = z.object({ status: z.nativeEnum(AccommodationCommercialPolicyStatus).refine((status) => status !== "DRAFT") }).safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.flatten() }); return; }
+  if (!req.propertyContext?.propertyId) { res.status(400).json({ error: "Select a branch to update a commercial policy." }); return; }
+  try { res.json(await setCommercialPolicyStatus({ tenantId: req.auth!.tenantId, propertyId: req.propertyContext.propertyId, id: req.params.id, status: parsed.data.status })); }
+  catch (error) { if (error instanceof InvalidCommercialPolicyError) { res.status(400).json({ error: error.message, code: "INVALID_COMMERCIAL_POLICY" }); return; } throw error; }
 }));
 
 router.post("/accommodation/rate-plans", requireAuth, attachPropertyContext, requirePermission("accommodation.rates.manage"), asyncHandler(async (req, res) => {
@@ -116,7 +141,7 @@ router.patch("/accommodation/rate-plans/:id/status", requireAuth, attachProperty
 }));
 
 router.post("/accommodation/quotes", requireAuth, attachPropertyContext, requirePermission("accommodation.rates.view"), asyncHandler(async (req, res) => {
-  const parsed = z.object({ roomId: z.string().min(1), operatingModel: z.nativeEnum(AccommodationOperatingModel), ratePlanId: z.string().min(1), checkIn: z.coerce.date(), checkOut: z.coerce.date() }).safeParse(req.body);
+  const parsed = z.object({ roomId: z.string().min(1), operatingModel: z.nativeEnum(AccommodationOperatingModel), ratePlanId: z.string().min(1), checkIn: z.coerce.date(), checkOut: z.coerce.date(), discountCode: z.string().trim().max(32).optional(), feeCodes: z.array(z.string().max(32)).max(20).optional() }).safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.flatten() }); return; }
   if (!req.propertyContext?.propertyId) { res.status(400).json({ error: "Select a branch before requesting a quote." }); return; }
   try {
@@ -130,8 +155,8 @@ router.post("/accommodation/quotes/:id/accept", requireAuth, attachPropertyConte
   if (!parsed.success) { res.status(400).json({ error: parsed.error.flatten() }); return; }
   if (!req.propertyContext?.propertyId) { res.status(400).json({ error: "Select a branch before accepting a quote." }); return; }
   try {
-    const reservation = await acceptAccommodationQuote({ tenantId: req.auth!.tenantId, propertyId: req.propertyContext.propertyId, quoteId: req.params.id, guest: parsed.data.guest });
-    res.status(201).json(reservation);
+    const result = await acceptAccommodationQuote({ tenantId: req.auth!.tenantId, propertyId: req.propertyContext.propertyId, quoteId: req.params.id, guest: parsed.data.guest });
+    res.status(result.created ? 201 : 200).json(result.reservation);
   } catch (error) { if (respondPricingError(res, error)) return; throw error; }
 }));
 

@@ -25,6 +25,10 @@ import { listMediaAssets } from "../media/mediaService.js";
 import { MediaCategory, type Guest } from "@prisma/client";
 import { getFooter, getHero, listFaqs, listPolicies } from "../cms/cmsService.js";
 import { toSafeGuest } from "../guests/guestService.js";
+import { acceptAccommodationQuote, AccommodationQuoteChangedError, AccommodationQuoteExpiredError, AccommodationUnitUnavailableError, createPublicAccommodationQuote, listPublicAccommodationRatePlans, RatePlanNotFoundError, SettlementCurrencyUnsupportedError, UnitNotEligibleForModelError } from "../accommodation/ratePlanService.js";
+import { AccommodationPricingError } from "../accommodation/accommodationPricing.js";
+import { AccommodationModelUnavailableError } from "../accommodation/ratePlanService.js";
+import { getReservationFolio } from "../reservations/folioService.js";
 
 // Same reasoning as reservationRoutes.ts's own copy of this — a Guest
 // relation carries real login credentials that a booking response has no
@@ -104,6 +108,39 @@ router.get(
   }),
 );
 
+router.get("/public/accommodation/rate-plans", browseLimiter, asyncHandler(async (req, res) => {
+  const parsed = z.object({ propertyId: z.string().min(1), roomTypeId: z.string().min(1), checkIn: z.coerce.date(), checkOut: z.coerce.date() }).safeParse(req.query);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.flatten() }); return; }
+  res.json(await listPublicAccommodationRatePlans({ tenantId: req.publicTenantId!, ...parsed.data }));
+}));
+
+router.post("/public/accommodation/quotes", writeLimiter, asyncHandler(async (req, res) => {
+  const parsed = z.object({ propertyId: z.string().min(1), roomTypeId: z.string().min(1), ratePlanId: z.string().min(1), checkIn: z.coerce.date(), checkOut: z.coerce.date(), discountCode: z.string().trim().max(32).optional(), feeCodes: z.array(z.string().max(32)).max(20).optional() }).safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.flatten() }); return; }
+  try {
+    const { roomId: _roomId, ...quote } = await createPublicAccommodationQuote({ tenantId: req.publicTenantId!, ...parsed.data });
+    res.status(201).json(quote);
+  } catch (error) {
+    if (error instanceof RatePlanNotFoundError) { res.status(404).json({ error: error.message }); return; }
+    if (error instanceof AccommodationUnitUnavailableError || error instanceof UnitNotEligibleForModelError || error instanceof AccommodationModelUnavailableError) { res.status(409).json({ error: error.message, code: "MODEL_NOT_AVAILABLE" }); return; }
+    if (error instanceof AccommodationPricingError) { res.status(400).json({ error: error.message, code: error.code, details: error.details }); return; }
+    throw error;
+  }
+}));
+
+router.post("/public/accommodation/quotes/:id/confirm", writeLimiter, asyncHandler(async (req, res) => {
+  const parsed = z.object({ propertyId: z.string().min(1), guest: z.object({ name: z.string().min(1), email: z.string().email(), phone: z.string().optional() }) }).safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.flatten() }); return; }
+  try {
+      const result = await acceptAccommodationQuote({ tenantId: req.publicTenantId!, propertyId: parsed.data.propertyId, quoteId: req.params.id, guest: parsed.data.guest });
+      res.status(result.created ? 201 : 200).json(sanitizeReservation(result.reservation as typeof result.reservation & { guest: Guest }));
+  } catch (error) {
+    if (error instanceof RatePlanNotFoundError) { res.status(404).json({ error: error.message }); return; }
+    if (error instanceof AccommodationQuoteExpiredError || error instanceof AccommodationQuoteChangedError || error instanceof AccommodationUnitUnavailableError || error instanceof UnitNotEligibleForModelError || error instanceof AccommodationModelUnavailableError || error instanceof SettlementCurrencyUnsupportedError) { res.status(409).json({ error: error.message, code: error instanceof AccommodationQuoteExpiredError ? "QUOTE_EXPIRED" : "BOOKING_NOT_CONFIRMED" }); return; }
+    throw error;
+  }
+}));
+
 const createPublicReservationSchema = z.object({
   propertyId: z.string(),
   roomTypeId: z.string(),
@@ -168,7 +205,8 @@ router.get(
       res.status(404).json({ error: "Reservation not found" });
       return;
     }
-    res.json(sanitizeReservation(reservation));
+    const folio = await getReservationFolio(req.publicTenantId!, reservation.id);
+    res.json({ ...sanitizeReservation(reservation), folio: { totalCharges: folio.totalCharges, totalPaid: folio.totalPaid, outstanding: folio.outstanding } });
   }),
 );
 

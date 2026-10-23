@@ -78,7 +78,8 @@ describe("P2-A3b rate plans and accepted reservation pricing", { timeout: 90_000
     const acceptedLine = stored.accommodationRateLines[0];
     await expect(withTenant(tenant.tenantId, (tx) => tx.accommodationReservationRateLine.delete({ where: { id: acceptedLine.id } }))).rejects.toThrow(/HC_RATE_LINE_IMMUTABLE/);
     const duplicateAccept = await h.call(gm, "POST", `/accommodation/quotes/${quote.id}/accept`, { guest: { name: "Another Guest", email: `${uniq("again")}@example.test` } }, headers);
-    expect(duplicateAccept.status).toBe(409);
+    expect(duplicateAccept.status).toBe(200);
+    expect(await duplicateAccept.json()).toMatchObject({ id: reservation.id });
   });
 
   it("prevents a branch-restricted manager from viewing another branch's rates", async () => {
