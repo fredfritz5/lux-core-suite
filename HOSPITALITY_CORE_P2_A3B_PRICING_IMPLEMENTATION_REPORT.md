@@ -79,7 +79,7 @@ Commercial policy versions persist ISO currency allowlists, per-tax ADDED/INCLUD
 | `292f00b` | Quote/rate-plan services and APIs, reservation attribution and snapshots, legacy booking/OTA safety boundaries, permission/audit integration, and backend integration tests. |
 | `1441fcd` | Persisted Pricing & Rate Plans frontend, navigation/capability registration, generated route tree, and frontend contract tests. |
 | `f050369` | Versioned commercial policies, public quote and confirmation flow, OTA review persistence, and pricing/accounting regression updates. |
-| Pending | This report update only. No push or deployment. |
+| `749ac66` | Updated this implementation report with final verification results and remaining acceptance work. |
 - Security acceptance checklist: tenant/property RLS, branch mismatch, non-Hotel legacy-write refusal, quote expiration/revision, one-time acceptance, model eligibility, shared occupancy, and snapshot immutability.
 - Manual browser acceptance remains required: create a plan for each of Hotel, Short-Stay, Serviced Apartment, and Extended Stay; set type/unit targets and stay restrictions; add default and seasonal weekday rules; test nightly, weekly with remainder, and monthly across a month boundary/leap February; verify quote itemization, expiry and conflict errors; test phone-width accessibility; confirm old Rooms and Hotel reservations still work and no residential rent controls appear.
 
