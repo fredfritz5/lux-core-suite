@@ -253,3 +253,54 @@ Frontend **192 passed, 0 failed** (1,555 assertions, 18 files); `tsc --noEmit` p
 - The exposed dev-account password has **not** been rotated (dev database is out of scope); change it manually.
 - Remaining test noise: Owner portfolio home issues two `403 /rooms` calls.
 - UX-2 not started; waiting for your go-ahead.
+
+---
+
+## 12. Update 2026-10-24 (evening) — servers restored, errors fixed, UX-2 delivered
+
+**Status: UX-0, UX-1 and UX-2 are complete and browser-verified. UX-3 is next.** One item is blocked by a permission decision (§12.4).
+
+### 12.1 Servers
+
+| Server | State |
+|---|---|
+| Original pair, API `127.0.0.1:4001` + app `127.0.0.1:8082` | **Restored** (`.runtime/start-dev-backend.ps1`): the accommodation worktree's code against the **development** database, as before. Health check passes. |
+| Isolated pair, API `localhost:4002` + app `localhost:8083` | Running against `hospitality_core_test` (disposable, rebuilt by the guarded script), workers off, integrations disabled |
+
+### 12.2 Errors found and fixed (`734b20d`)
+
+A sweep of 40+ pages as Owner (one and two properties), GM, Front Desk, Housekeeping and Accounting now shows **zero failing API requests** for every role.
+
+| Error | Cause | Fix |
+|---|---|---|
+| `403 /rooms`, `/room-types` on Owner home and Enter a Branch | portfolio-wide call to per-branch endpoints | ask per branch, only where Accommodation runs |
+| Front Desk / Housekeeping at `/dashboard` hit an access-denied dead end | the Operations Dashboard needs `reports` | the gate sends them to their sign-in landing, after waiting for the branch's models to load (an earlier version of this raced and sent Front Desk to Kitchen) |
+| `403 /reports/dashboard`, `/reservations` for those roles | the dashboard mounted for one frame during the redirect | its queries now require the dashboard capability |
+| `403 /staff` on Housekeeping | guest-request panel listed staff for roles without the capability | gated |
+| one-off "Failed to fetch dynamically imported module" | dev-server compile transient; not reproducible in 3 runs | none needed |
+
+### 12.3 UX-2 — honest model readiness (`b0dc104`)
+
+**Before:** an Owner could switch on a model that cannot run operations; the Owner page showed a hard-coded "Not certified — readiness gates are not yet implemented".
+
+**Now** the server says which stage each enabled model has reached at a branch (`GET /accommodation/model-readiness`, read-only, same authority as `setup-status`):
+
+| Stage | Meaning |
+|---|---|
+| ENABLED | on, but missing units and/or a price — shown as **Needs setup**, with each blocker named |
+| CONFIGURED | units and price exist but operations are not built — shown as **Coming soon** |
+| READY | units, price and built operations — **Ready to take bookings** |
+
+Rules (all server-side, in code): Hotel & Lodge is priced by room-type base price; other hospitality models need an ACTIVE rate plan; Residential is never priced through rate plans; only Hotel & Lodge has operations today (`MODEL_OPERATIONS`), so READY can never come from an Owner toggle. The model picker marks Short-Stay, Serviced, Extended and Residential **Coming soon** *before* they are switched on. Audit rows now name the model ("Accommodation model activated — Short-Stay / Holiday Rental") instead of four identical lines.
+
+**Tests:** backend 10 unit tests (run via the guard against the disposable test database); frontend 211 passing (+14); both TypeScript checks and the production build pass. **Browser (isolated stack, branch seeded into each stage through the real API):** Owner page shows Hotel *Ready*, Short-Stay *Coming soon*, Extended *Needs setup*; the old "Not certified" text is gone; picker tags and audit titles confirmed; GM sees the same list on the branch Overview; Front Desk correctly sees none and makes no failing request; 375 px has no overflow.
+
+**Not changed (by design):** every transaction gate — the Hotel gate, unit eligibility, quotes, occupancy and the Owner-only authority — and all existing configuration and commitments. **Open product decision:** A3b already lets staff accept quotes and the public confirm bookings for the non-Hotel models. Those models are labelled Coming soon but the server does not refuse those quote-backed bookings. Blocking them would be a behaviour change to shipped A3b flows; say if you want it.
+
+### 12.4 Blocked: applying the A3b migrations to the development database
+
+Dev is missing 3 committed migrations (`subscription_billing_ledger` and the two A3b migrations). I read their SQL: all additive (create tables/types/indexes/policies/triggers/functions; the only `DROP` replaces check constraints on A3b's own new tables; no `DELETE`/`UPDATE`/`TRUNCATE`). The guarded `db:migrate:deploy --target dev` (which snapshots dev first) was **denied by the permission system** because it modifies a shared database, so it has **not** run. Until it does, on the 4001/8082 stack: rate plans, commercial policies, the accommodation sales report and the new readiness panel return 500 / "could not be loaded". To apply it: `.runtime\guarded-db.ps1 dev:deploy` (or allow that command and ask me to run it).
+
+### 12.5 Next
+
+UX-3 (simplified registration and guided setup) — it needs a test organisation created through the registration wizard on the isolated stack, which is already permitted.
