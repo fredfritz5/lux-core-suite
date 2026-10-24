@@ -204,3 +204,52 @@ While cleaning up a corrupted launch script I stopped the wrong process: my filt
 ### 10.8 Rotating the exposed password
 
 Not done: the exposed credentials belong to accounts in the **development** database, which I was told not to modify (and its server is down). The isolated stack uses new random passwords and a fresh signing secret on every start, so nothing exposed is usable there. Please change the dev accounts' passwords yourself and treat the old one as compromised.
+
+---
+
+## 11. Update 2026-10-24 (later) — verification completed; test database rebuilt
+
+**Status: UX-0 and UX-1 complete and browser-verified; responsive and "Checking access" fixes complete and browser-verified. UX-2 not started.** This section supersedes the "pending re-verification" notes in §10.
+
+### 11.1 What happened to the test database
+
+After Docker Desktop was restarted the test and shadow containers were **recreated**: the test database came back empty (cluster id changed from `…518312` to `…903`, 0 of 124 migrations applied), which is why every login returned 500. The development cluster was untouched (id `…341` unchanged).
+
+- The guard classified the new database as `disposable-test` (marker read from the database itself).
+- `db:test:prepare` first **refused**, because this worktree's `.env` points its "dev" URLs at the test database. It was then run through `.runtime/guarded-db.ps1`, which gives the guard the *real* dev URLs from the primary checkout as process-local variables (never printed or written). The guard then reported dev / test / shadow as three **independent** clusters (`development` / `disposable-test` / `disposable-shadow`) and `test:prepare` reset **only** the disposable test database and applied all 124 committed migrations (A3b included) and the `app_user` privileges.
+- The fictional organisation and accounts were re-seeded; **all test passwords were regenerated** (the previous ones no longer exist). A third fictional organisation with exactly one property was added (`SINGLE_OWNER`, `single@razzo-isolated.example`) to reproduce the one-property Owner case.
+- Isolation re-checked on the new backend process: connections only to 5439 (+ Redis), **0** to dev 5437 and **0** to shadow 5438; the database-side count of `app_user` connections matched the process.
+
+### 11.2 Browser verification (isolated stack, `localhost:8083` → `localhost:4002`; only that host was contacted)
+
+| Area | Result |
+|---|---|
+| One-property Owner, `/dashboard` in portfolio scope | previously an endless "Checking access"; now **auto-selects the branch and renders the dashboard** (3.5 s warm; ~12 s on a cold dev server) |
+| One-property Owner: deep link to Units, Portfolio link, Subscription page | branch auto-selected; Portfolio link returns to the business view; organisation page keeps its context |
+| Multi-property Owner, `/dashboard` in portfolio scope | clear "Select a branch to open this page" prompt in 3 s (no spinner) |
+| Multi-property Owner: *Enter* | lands on the branch workspace with the branch selected and the switcher showing its name |
+| Multi-property Owner at 375 px | branch switcher visible and fully on-screen |
+| Staff & Permissions (two properties, long names) | **clean at 1440/1024/768/414/375/320 px** (after one correction below) |
+| Settings, Accommodation Finance, Accommodation Reports | **clean at all six widths** |
+| Shell | avatar initial identical on every page; full sidebar email, not clipped; search placeholder "Search…" at 375 px and the full text at 1440 px |
+| Pricing / Reports endpoints | 200 for Owner and GM (no schema-related 500s) |
+
+**Correction found during verification:** the fixed minimum width I gave the Staff filter dropdowns in `5e61de7` pushed the last filter 32 px past its card at 1024 px. Fixed in `c617d3e` (three columns at `lg`, five from `xl`, dropdowns fill their cell). Commit `5e61de7`'s message still describes the minimum width; `c617d3e` supersedes it.
+
+**Role pass (read-only, 5 accounts):** GM lands on the dashboard (35 links) and is denied the Owner-only Accommodation Portfolio with an explanation; Accounting lands on the dashboard (17 links); no failing API requests for any role.
+**New finding:** Front Desk and Housekeeping opening `/dashboard` directly see "You don't have access to Dashboard" (dashboard needs the `reports` capability). A real sign-in routes them to their own workspace via the post-login landing, but a bookmark or typed URL shows the denial — decide whether `/dashboard` should redirect them (UX-7, role landings).
+
+### 11.3 Automated results
+
+Frontend **192 passed, 0 failed** (1,555 assertions, 18 files); `tsc --noEmit` passed; `bun run build` passed (before the last one-line grid change, which was covered by the tests, typecheck and the browser run). Backend tests were not run: no backend code changed.
+
+### 11.4 Commits since the audit
+
+`207f4b5` one-property Owner no longer sticks on "Checking access" · `5e61de7` responsive fixes · `c617d3e` staff filter correction · `e016e4c` and this update: documentation.
+
+### 11.5 Still open
+
+- The original 4001/8082 pair is **down** (my mistake, §10.5); it has not been restarted.
+- The exposed dev-account password has **not** been rotated (dev database is out of scope); change it manually.
+- Remaining test noise: Owner portfolio home issues two `403 /rooms` calls.
+- UX-2 not started; waiting for your go-ahead.
