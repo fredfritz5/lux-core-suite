@@ -371,7 +371,15 @@ export function evaluateRouteAccess(pathname: string, snapshot: CapabilitySnapsh
   }
 
   if (rule.operatingModel) {
-    if (!context.propertySelected && context.canSelectBranch) return { state: "denied", reason: "select-branch", rule, units: rule.businessUnits ?? ["accommodation"] };
+    // A model-gated page can only be evaluated against ONE branch's models,
+    // and those models can't be loaded without a selected property. A
+    // portfolio-scope user (bypass) with no branch selected therefore gets the
+    // select-branch answer — not "loading", which never ends. This used to
+    // test canSelectBranch (more than one property), so an Owner with exactly
+    // one property sat on "Checking access" forever at /dashboard (the blank
+    // page). RouteAccessGate selects the only property automatically; with
+    // several it shows the choose-a-branch prompt.
+    if (!context.propertySelected && (context.canSelectBranch || snapshot.bypass)) return { state: "denied", reason: "select-branch", rule, units: rule.businessUnits ?? ["accommodation"] };
     if (context.accommodationModelsError) return { state: "error" };
     if (context.activeAccommodationModels === null || context.activeAccommodationModels === undefined) return { state: "loading" };
     if (!context.activeAccommodationModels.has(rule.operatingModel)) return { state: "denied", reason: "operating-model", rule, model: rule.operatingModel };

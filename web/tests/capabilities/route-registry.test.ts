@@ -115,6 +115,19 @@ describe("route decisions", () => {
     expect(evaluateRouteAccess("/dashboard/accommodation/short-stay", gm, shortStayOnly).state).toBe("allowed");
   });
 
+  test("UX-1: a one-property Owner in portfolio scope is asked to select a branch on model-gated pages, never left loading", () => {
+    // propertySelected false + canSelectBranch false = exactly one property, portfolio view.
+    // Models cannot load without a property, so this used to evaluate to "loading" forever
+    // (the blank /dashboard page).
+    // The fixture's `??` default would turn null into a hotel set, so null is applied after construction.
+    const portfolioOneProperty = { ...context(["accommodation"], { propertySelected: false, canSelectBranch: false }), activeAccommodationModels: null };
+    for (const path of ["/dashboard", "/dashboard/frontdesk", "/dashboard/reservations", "/dashboard/accommodation/hotel"]) {
+      expect(evaluateRouteAccess(path, owner(), portfolioOneProperty)).toMatchObject({ state: "denied", reason: "select-branch" });
+    }
+    // A restricted (non-portfolio) user is unaffected: still waits for their own branch's models.
+    expect(evaluateRouteAccess("/dashboard/frontdesk", systemRole("GM"), portfolioOneProperty).state).toBe("loading");
+  });
+
   test("explicit vs implied: an existing tenant's Front Desk (implied view keys) keeps Reservations and Guests", () => {
     const fd = legacyTenantRole("FRONT_DESK");
     expect(evaluateRouteAccess("/dashboard/reservations", fd, allUnits).state).toBe("allowed");
