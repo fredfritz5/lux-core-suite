@@ -132,3 +132,75 @@ Note: the new tests are source-contract tests in the repository's existing style
 |---|---|---|
 | `3adf4bb` | UX-0: Outlet fix, index Overview, explained closed model pages, 8 tests | frontend suite, typecheck, build, browser |
 | `4944cd3` | UX-1: branch context, mobile bar, single-property behaviour, 10 tests | frontend suite, typecheck, build, browser (single-property) |
+
+---
+
+## 10. Update 2026-10-24 — isolated test stack, responsive fixes, and what is still blocked
+
+**Status: PARTIAL.** The isolated environment was built and independently verified, and the responsive and "Checking access" fixes are committed with tests, typecheck and build passing. **Browser re-verification of those last fixes is pending**: the Playwright tool disconnected and Docker Desktop is not running (see §10.6). UX-2 has **not** been started, as instructed.
+
+### 10.1 Isolated environment (verified before any record was created)
+
+| Check | Result |
+|---|---|
+| Backend / frontend | API `http://localhost:4002`, app `http://localhost:8083` (served on `localhost` so its cookie jar is separate from the `127.0.0.1` stack) |
+| Database actually used by the new process | `hospitality_core_test`; process connections only to 5439 (+ Redis); **0** to dev 5437, native 5434 or shadow 5438 |
+| Database-side identity | `hospitality_core_test`, system id `…518312` (the guard's test cluster; dev is `…186341`); the number of `app_user` connections inside the test DB equalled the process's connection count |
+| Migrations | 124 of 124 applied, including `20261022120000_p2_a3b_rate_plans` and `20261023120000_p2_a3b_commercial_policies` |
+| Workers | `BACKGROUND_WORKERS_ENABLED=false` (startup log confirmed) |
+| Payments / email / uploads | placeholder credentials; payment gateway pointed at a closed local port; no email credentials exist anywhere, so every send fails safely |
+| Redis | own logical database (index 2), not the dev backend's |
+| Sessions | fresh random signing secret per start, so no session from any other server is valid; sessions are re-minted after each restart |
+| Data | database was empty (0 tenants, 0 users) before seeding; every identity below is fictional (`@razzo-isolated.example`) |
+
+The launch script is `.runtime/start-isolated-backend.ps1` (no secrets in it). It exists because the `.env` test URL has a tiny connection pool (tuned for serial tests): under a browser crawl the first isolated backend crashed with Prisma P2028, so the script appends a larger pool to the *same* test URL in memory.
+
+### 10.2 Test accounts (credentials are in `.runtime/isolated-test-accounts.txt`, outside the repo; not reproduced here)
+
+| Role | Email | Scope |
+|---|---|---|
+| Owner | `owner@razzo-isolated.example` | organization (fictional "Razzo Isolated Test Organisation", Professional plan trial, Accommodation unit) |
+| General Manager | `gm@razzo-isolated.example` | Test Property One |
+| Front Desk | `frontdesk@razzo-isolated.example` | Test Property One |
+| Housekeeping | `housekeeping@razzo-isolated.example` | Test Property One |
+| Accounting | `accounting@razzo-isolated.example` | Test Property One |
+
+Also created: a second fictional property ("Test Property Two…") and two staff records with long names (no logins), to test multi-property behaviour and wide tables. Delete the credentials file when finished.
+
+### 10.3 Browser results on the isolated stack (before the tool disconnected)
+
+- Owner and GM both loaded only from `localhost:4002`; no request went to 4001 or 8082.
+- **The three endpoints that returned 500 on the dev-bound stack now return 200** for Owner and GM: `/accommodation/rate-plans`, `/accommodation/commercial-policies`, `/reports/accommodation/sales` (confirms the cause was the dev database lacking A3b, not a code defect).
+- UX-0 pages all rendered for the Owner (Overview, Units, Pricing, Reports, Buildings, Room Types, Eligibility, Management overview). The GM was correctly denied the Owner-only Accommodation Portfolio page with an explanatory message.
+- Found: the Owner's `/dashboard` sat on "Checking access" indefinitely — the blank page reported earlier — now fixed (below).
+- Remaining noise: the Owner portfolio home issues two `403 /rooms` calls.
+
+### 10.4 Fixes committed
+
+| Commit | Change | Evidence |
+|---|---|---|
+| `207f4b5` | A one-property Owner at `/dashboard` no longer waits forever: model-gated routes answer *select a branch* for portfolio-scope users, and the gate selects the only property | root cause reproduced in the browser; regression test added; **browser re-check pending** |
+| `5e61de7` | Responsive: Reports filters and Finance toolbar wrap; Settings guest-link block shrinks and shows the full URL; table scroll wrappers are `relative` (sr-only cells were widening the whole page; 21 wrappers); `Panel` can shrink; sidebar email wraps instead of ellipsis; short search placeholder on phones; header avatar shows the account's initial (it used to change per page) | Finance and Reports measured **clean at 1440/1024/768/414/375/320 px** in the browser and the sidebar email no longer ellipsises; the Staff table, Settings URL and `relative` wrapper changes were made after the last browser run and are **pending re-verification** |
+
+Automated: frontend **192 passed, 0 failed** (1,555 assertions, 18 files); `tsc --noEmit` passed; `bun run build` passed. Backend tests were not run: no backend code changed.
+
+### 10.5 Incident — the existing backend on port 4001
+
+While cleaning up a corrupted launch script I stopped the wrong process: my filter also matched the `tsx watch` parent of the **existing 4001 backend** (PID 8212), which took 4001 down. I did not restart it, because it was started with environment overrides I never saw (it was connected to the development database) and a guess could point it at the wrong database. The development database itself was **not** modified by this. To restore 4001, start it the way you normally do; 8082 (its frontend) also stopped when the session ended.
+
+### 10.6 Blockers right now
+
+1. **Playwright MCP is disconnected** (CONNECT_TIMEOUT); there is no local Playwright/Chrome to fall back on.
+2. **Docker Desktop is not running**, so the test database (5439), dev (5437), shadow (5438) and Redis (6379) containers are all down; the isolated backend therefore fails at startup with Prisma P1001. Starting Docker also starts the dev container, so I did not start it myself.
+
+### 10.7 To resume
+
+1. Start Docker Desktop; confirm 5439 and 6379 listen.
+2. Reconnect Playwright.
+3. Start the isolated backend (`.runtime/start-isolated-backend.ps1`) and frontend (`VITE_API_URL=http://localhost:4002 bun run dev --host localhost --port 8083`); regenerate sessions.
+4. Re-verify, as Owner and GM, at 1440/1024/768/414/375/320 px: Staff & Permissions, Settings, Reports, Finance, `/dashboard` for the one-property case, and the multi-property Owner (two properties now exist): Enter-branch, switcher, deep links, mobile bar.
+5. Then UX-2.
+
+### 10.8 Rotating the exposed password
+
+Not done: the exposed credentials belong to accounts in the **development** database, which I was told not to modify (and its server is down). The isolated stack uses new random passwords and a fresh signing secret on every start, so nothing exposed is usable there. Please change the dev accounts' passwords yourself and treat the old one as compromised.
