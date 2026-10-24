@@ -37,6 +37,15 @@ describe("requests are only made for data the user may see", () => {
   });
 });
 
+describe("the sign-in landing sees the branch's Accommodation models", () => {
+  test("landingForBranch loads the active models so hotel-only workspaces are not skipped", () => {
+    const s = src("lib/post-auth-routing.ts");
+    expect(s).toContain("getAccommodationModels(propertyId)");
+    expect(s).toContain("activeAccommodationModels,");
+    expect(s).toContain("accommodationModelsError,");
+  });
+});
+
 describe("/dashboard no longer dead-ends roles without the reports capability", () => {
   const gate = src("components/ops/RouteAccessGate.tsx");
   test("a denied /dashboard sends the user to the landing their role does have", () => {
