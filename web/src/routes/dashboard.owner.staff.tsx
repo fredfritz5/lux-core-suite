@@ -226,7 +226,9 @@ function OwnerStaffPage() {
                 )
               }
             >
-              <div className="grid gap-3 border-b border-hairline p-4 sm:grid-cols-2 lg:grid-cols-5">
+              {/* 3 columns at lg: five equal columns left each dropdown too narrow for labels such as
+                  "All Business Units" at 1024px; five only fit from xl. */}
+              <div className="grid gap-3 border-b border-hairline p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                 <div className="relative sm:col-span-2 lg:col-span-1">
                   <Label htmlFor="staff-search" className="sr-only">Search staff</Label>
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" aria-hidden="true" />
@@ -435,8 +437,8 @@ function FilterSelect({ label, value, onChange, options }: { label: string; valu
   return (
     <div className="min-w-0 max-w-full">
       <Select value={value} onValueChange={onChange}>
-        {/* min width so labels such as "All Business Units" or "General Manager (1)" are not clipped */}
-        <SelectTrigger aria-label={label} className="min-w-[10.5rem] max-w-full"><SelectValue /></SelectTrigger>
+        {/* fills its grid cell (the cell width, not a fixed minimum, keeps labels like "All Business Units" readable) */}
+        <SelectTrigger aria-label={label} className="w-full"><SelectValue /></SelectTrigger>
         <SelectContent>
           {options.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
         </SelectContent>

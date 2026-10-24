@@ -44,8 +44,11 @@ describe("rows that used to run past the screen now wrap", () => {
     expect(src("routes/dashboard.owner.staff.tsx")).toContain('<div className="relative overflow-x-auto">');
     expect(src("routes/dashboard.owner.staff.tsx")).not.toContain('<div className="overflow-x-auto">');
   });
-  test("staff filter dropdowns are wide enough for their labels", () => {
-    expect(src("routes/dashboard.owner.staff.tsx")).toContain("min-w-[10.5rem]");
+  test("staff filters: wider cells at lg, dropdowns fill their cell (no fixed minimum that overflows the card)", () => {
+    const s = src("routes/dashboard.owner.staff.tsx");
+    expect(s).toContain("lg:grid-cols-3 xl:grid-cols-5");
+    expect(s).toContain('<SelectTrigger aria-label={label} className="w-full">');
+    expect(s).not.toContain("min-w-[10.5rem]");
   });
 });
 
