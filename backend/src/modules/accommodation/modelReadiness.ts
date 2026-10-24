@@ -1,7 +1,9 @@
-import type { AccommodationOperatingModel } from "@prisma/client";
+import type { AccommodationOperatingModel, Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { MODEL_CATALOG } from "./accommodationModels.js";
 import { resolveEffectiveModels } from "./accommodationModelService.js";
+import { todayUtcDate } from "./stayDates.js";
+import { eligibleModelsOn, loadEligibility } from "./unitService.js";
 
 // UX-2 — honest model readiness.
 //
@@ -80,25 +82,34 @@ export function deriveModelReadiness(facts: ReadinessFacts): ModelReadiness {
 
 // The models that are ON for a branch, each with its real stage. Reads only.
 export async function getPropertyModelReadiness(tenantId: string, propertyId: string): Promise<{ propertyId: string; models: ModelReadiness[] }> {
-  return withTenant(tenantId, async (tx) => {
+  return withTenant(tenantId, (tx) => computeModelReadiness(tx, propertyId));
+}
+
+// Same calculation inside a caller's transaction, so other read-only services (the guided setup) can reuse
+// it without opening a second one.
+export async function computeModelReadiness(tx: Prisma.TransactionClient, propertyId: string): Promise<{ propertyId: string; models: ModelReadiness[] }> {
+  {
     const effective = await resolveEffectiveModels(tx, propertyId);
     const active = effective.active as AccommodationOperatingModel[];
     if (active.length === 0) return { propertyId, models: [] };
 
-    const today = new Date(new Date().toISOString().slice(0, 10));
-    const [eligibility, pricedRoomTypes, plans] = await Promise.all([
-      tx.unitModelEligibility.findMany({
-        where: { propertyId, model: { in: active }, effectiveFrom: { lte: today }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: today } }] },
-        select: { roomId: true, model: true },
-      }),
+    const today = todayUtcDate();
+    const [rooms, pricedRoomTypes, plans] = await Promise.all([
+      tx.room.findMany({ where: { propertyId }, select: { id: true } }),
       tx.roomType.count({ where: { propertyId, basePrice: { gt: 0 } } }),
       tx.accommodationRatePlan.groupBy({ by: ["model"], where: { propertyId, status: "ACTIVE", model: { in: active } }, _count: { _all: true } }),
     ]);
 
+    // Same rule the unit service sells by: a unit that has never had an eligibility row is a Hotel & Lodge unit,
+    // so rooms created the ordinary way count without anyone ticking a box.
+    const eligibility = await loadEligibility(tx, rooms.map((r) => r.id));
+    const activeSet = new Set(active);
     const unitsByModel = new Map<string, Set<string>>();
-    for (const row of eligibility) {
-      if (!unitsByModel.has(row.model)) unitsByModel.set(row.model, new Set());
-      unitsByModel.get(row.model)!.add(row.roomId);
+    for (const [roomId, rows] of eligibility) {
+      for (const model of eligibleModelsOn(rows, today, activeSet)) {
+        if (!unitsByModel.has(model)) unitsByModel.set(model, new Set());
+        unitsByModel.get(model)!.add(roomId);
+      }
     }
     const plansByModel = new Map(plans.map((p) => [p.model as string, p._count._all]));
 
@@ -108,5 +119,5 @@ export async function getPropertyModelReadiness(tenantId: string, propertyId: st
         deriveModelReadiness({ model, eligibleUnits: unitsByModel.get(model)?.size ?? 0, pricedRoomTypes, activeRatePlans: plansByModel.get(model) ?? 0 }),
       ),
     };
-  });
+  }
 }

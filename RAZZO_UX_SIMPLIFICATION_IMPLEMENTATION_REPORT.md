@@ -304,3 +304,40 @@ Dev is missing 3 committed migrations (`subscription_billing_ledger` and the two
 ### 12.5 Next
 
 UX-3 (simplified registration and guided setup) — it needs a test organisation created through the registration wizard on the isolated stack, which is already permitted.
+
+## 13. UX-3 — Simplified Owner registration and guided Accommodation setup (2026-10-25)
+
+Scope stopped here. UX-4 has not been started.
+
+### 13.1 What changed
+- **Registration is three steps**: (1) "What business do you operate?" (Accommodation listed first, other Business Units alongside), (2) "Your business and account" (business name, email, password twice), (3) "Your first property" (name; address and phone optional). The plan is chosen for the person (smallest plan that fits their services and allows a property); the property contact email is the Owner's email. Button reads "Create my business"; copy says it starts as a free trial and no payment is taken today.
+- **Still the same server signup**: `POST /tenants` with onboarding, plan entitlement checks, tenant isolation and server-side validation are unchanged. The browser only stops obvious mistakes first, with one plain message at a time.
+- **Progress survives a refresh or closed tab** (business, services, email, property). The password is never saved. The draft is restored after the first render so the server-rendered page still matches (a hydration error found in testing was fixed).
+- **After success, Accommodation Owners go straight to a guided setup** at `/dashboard/setup` (Owners of other services go to their normal landing).
+- **Guided setup, six steps**, derived on the server from saved facts (`GET /accommodation/guided-setup`), so it is resumable by construction and stores nothing in the browser: 1 type of accommodation, 2 property details, 3 rooms or apartments, 4 prices, 5 team (optional), 6 open for bookings. Each step shows Done / To do / Optional, a one-line summary and a single action that opens the existing screen (inventory, room types, rates, staff). Step 6 turns Done only when a model is genuinely Ready; otherwise it lists blockers in plain words. Short-Stay, Serviced Apartment, Extended Stay and Residential are never reported ready (operations not built); verified by adding Short-Stay in the browser, which moved the guide from 5 of 6 back to 4 of 6.
+- **Resume**: an Owner-only banner ("Finish setting up {property} - N of 6 steps done - next: ...") on the Owner home and Management overview, plus a "Setup guide" menu item. It disappears when required steps are done.
+- **Single-property wording**: the model picker opens in a simple mode (no "Apply to", organization default, override or "offerings" wording; title "What kind of accommodation do you run?"). Saving without changes is allowed while the property still runs on the starting default, so a hotel-only Owner can confirm their choice.
+- **Permissions kept**: `/dashboard/setup` is Owner-only and Accommodation-only (route registry); the endpoint requires the `properties` permission and a property context; model activation stays Owner-only server-side.
+
+### 13.2 Defect found by the browser run and fixed (affected UX-2 too)
+Rooms created the normal way carry no eligibility rows (they are implicitly Hotel & Lodge, per `eligibleModelsOn`). The UX-2 readiness calculation counted only explicit rows, so a hotel with rooms and prices still showed "No unit is set up" and could never reach Ready. Readiness now reuses `loadEligibility` + `eligibleModelsOn`, the same rule the booking path uses. Covered by a new real-Postgres test (`guidedSetup.integration.test.ts`).
+
+### 13.3 Playwright findings (isolated stack, fictional organization, desktop 1440 and 375px)
+- Registration end to end: step-1 empty error, step-2 errors in order (name, email x2, password length x2, mismatch), step-3 name error, refresh mid-way restored step and non-secret fields and not the password, create succeeded and landed on `/dashboard/setup`, draft cleared.
+- Guided setup: first arrival 0 of 6 with next step named; model picker in simple mode had no jargon; confirming Hotel & Lodge moved to 1 of 6; property form rejected empty contact ("Add an address or a phone number so guests can find you.") and saved with an address (2 of 6); leaving to Management overview showed the banner, Continue returned to the guide; refresh kept progress; room type, two rooms and a price brought it to Ready (5 of 6, only the optional team step open); adding Short-Stay dropped it to 4 of 6; reverted afterwards.
+- 375px: no horizontal overflow on the guide, Management overview, Units, or the model picker.
+- Console errors: none after the hydration fix. Failed API requests to the test backend (4xx/5xx): none.
+- The test backend was restarted after the readiness fix, which invalidates sessions (fresh random signing key); signing in again was required, as designed. Isolation was re-verified (connections only to the test database port and Redis; none to development or shadow).
+- Used `localhost` for the isolated frontend rather than `127.0.0.1` so its cookies are separate from the development stack's; both reach the same servers.
+- Not browser-tested: General Manager denial of `/dashboard/setup` (covered by automated route-access tests), and adding a team member through the Staff screen (the step links to the existing, unchanged screen; the optional step is covered by the unit tests of the derivation).
+
+### 13.4 Automated results
+- Frontend: 234 pass, 0 fail (21 files). `tsc --noEmit` clean. Production build succeeds.
+- Backend: `tsc --noEmit` clean. Accommodation folder: 10 files, 113 tests pass on the disposable test database (includes UX-2 readiness, the new guided-setup unit tests (12) and integration tests (3)).
+- UX-0, UX-1 and UX-2 behaviour preserved (their suites are in the runs above).
+
+### 13.5 Remaining problems and dependencies
+- Development database migrations (`subscription_billing_ledger` and two A3b migrations) are still unapplied; blocked earlier by the permission system and awaiting the user's decision. Nothing in UX-3 needed a schema change.
+- Product decision still open: whether the server should refuse quote-backed bookings for models marked "Coming soon".
+- Team step is optional and only links to the existing Staff screen; no new invite flow was built.
+- Non-Accommodation Owners land on their normal workspace after registration; they have no guided setup yet.

@@ -27,6 +27,7 @@ import { Route as DashboardSubscriptionRouteImport } from './routes/dashboard.su
 import { Route as DashboardStaffLeaveRouteImport } from './routes/dashboard.staff-leave'
 import { Route as DashboardStaffRouteImport } from './routes/dashboard.staff'
 import { Route as DashboardSpaRouteImport } from './routes/dashboard.spa'
+import { Route as DashboardSetupRouteImport } from './routes/dashboard.setup'
 import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settings'
 import { Route as DashboardSecurityRouteImport } from './routes/dashboard.security'
 import { Route as DashboardRoomsRouteImport } from './routes/dashboard.rooms'
@@ -312,6 +313,11 @@ const DashboardStaffRoute = DashboardStaffRouteImport.update({
 const DashboardSpaRoute = DashboardSpaRouteImport.update({
   id: '/spa',
   path: '/spa',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardSetupRoute = DashboardSetupRouteImport.update({
+  id: '/setup',
+  path: '/setup',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardSettingsRoute = DashboardSettingsRouteImport.update({
@@ -1455,6 +1461,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/rooms': typeof DashboardRoomsRoute
   '/dashboard/security': typeof DashboardSecurityRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
+  '/dashboard/setup': typeof DashboardSetupRoute
   '/dashboard/spa': typeof DashboardSpaRouteWithChildren
   '/dashboard/staff': typeof DashboardStaffRoute
   '/dashboard/staff-leave': typeof DashboardStaffLeaveRoute
@@ -1658,6 +1665,7 @@ export interface FileRoutesByTo {
   '/dashboard/rooms': typeof DashboardRoomsRoute
   '/dashboard/security': typeof DashboardSecurityRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
+  '/dashboard/setup': typeof DashboardSetupRoute
   '/dashboard/staff': typeof DashboardStaffRoute
   '/dashboard/staff-leave': typeof DashboardStaffLeaveRoute
   '/dashboard/subscription': typeof DashboardSubscriptionRoute
@@ -1873,6 +1881,7 @@ export interface FileRoutesById {
   '/dashboard/rooms': typeof DashboardRoomsRoute
   '/dashboard/security': typeof DashboardSecurityRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
+  '/dashboard/setup': typeof DashboardSetupRoute
   '/dashboard/spa': typeof DashboardSpaRouteWithChildren
   '/dashboard/staff': typeof DashboardStaffRoute
   '/dashboard/staff-leave': typeof DashboardStaffLeaveRoute
@@ -2091,6 +2100,7 @@ export interface FileRouteTypes {
     | '/dashboard/rooms'
     | '/dashboard/security'
     | '/dashboard/settings'
+    | '/dashboard/setup'
     | '/dashboard/spa'
     | '/dashboard/staff'
     | '/dashboard/staff-leave'
@@ -2294,6 +2304,7 @@ export interface FileRouteTypes {
     | '/dashboard/rooms'
     | '/dashboard/security'
     | '/dashboard/settings'
+    | '/dashboard/setup'
     | '/dashboard/staff'
     | '/dashboard/staff-leave'
     | '/dashboard/subscription'
@@ -2508,6 +2519,7 @@ export interface FileRouteTypes {
     | '/dashboard/rooms'
     | '/dashboard/security'
     | '/dashboard/settings'
+    | '/dashboard/setup'
     | '/dashboard/spa'
     | '/dashboard/staff'
     | '/dashboard/staff-leave'
@@ -2795,6 +2807,13 @@ declare module '@tanstack/react-router' {
       path: '/spa'
       fullPath: '/dashboard/spa'
       preLoaderRoute: typeof DashboardSpaRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/setup': {
+      id: '/dashboard/setup'
+      path: '/setup'
+      fullPath: '/dashboard/setup'
+      preLoaderRoute: typeof DashboardSetupRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/settings': {
@@ -4661,6 +4680,7 @@ interface DashboardRouteChildren {
   DashboardRoomsRoute: typeof DashboardRoomsRoute
   DashboardSecurityRoute: typeof DashboardSecurityRoute
   DashboardSettingsRoute: typeof DashboardSettingsRoute
+  DashboardSetupRoute: typeof DashboardSetupRoute
   DashboardSpaRoute: typeof DashboardSpaRouteWithChildren
   DashboardStaffRoute: typeof DashboardStaffRoute
   DashboardStaffLeaveRoute: typeof DashboardStaffLeaveRoute
@@ -4710,6 +4730,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardRoomsRoute: DashboardRoomsRoute,
   DashboardSecurityRoute: DashboardSecurityRoute,
   DashboardSettingsRoute: DashboardSettingsRoute,
+  DashboardSetupRoute: DashboardSetupRoute,
   DashboardSpaRoute: DashboardSpaRouteWithChildren,
   DashboardStaffRoute: DashboardStaffRoute,
   DashboardStaffLeaveRoute: DashboardStaffLeaveRoute,

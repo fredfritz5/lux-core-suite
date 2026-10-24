@@ -33,6 +33,7 @@ export const accommodationKeys = {
   models: (propertyId: string) => ["accommodation", "models", propertyId] as const,
   setupStatus: (propertyId: string) => ["accommodation", "setup-status", propertyId] as const,
   readiness: (propertyId: string) => ["accommodation", "model-readiness", propertyId] as const,
+  guidedSetup: (propertyId: string) => ["accommodation", "guided-setup", propertyId] as const,
   buildings: (propertyId: string) => ["accommodation", "buildings", propertyId] as const,
 };
 
@@ -71,6 +72,34 @@ const q = (propertyId: string) => `?propertyId=${encodeURIComponent(propertyId)}
 // GET /accommodation/models — any authenticated member behind the BU gate.
 export function getAccommodationModels(propertyId: string) {
   return api.get<AccommodationModelConfiguration>(`/accommodation/models${q(propertyId)}`);
+}
+
+// UX-3 — the guided setup, derived by the server from what is saved at a property (so it is resumable).
+export type GuidedStepKey = "models" | "property" | "units" | "pricing" | "team" | "open";
+export type GuidedAction =
+  | { kind: "choose-models"; label: string }
+  | { kind: "edit-property"; label: string }
+  | { kind: "link"; label: string; path: string };
+export interface GuidedStep {
+  key: GuidedStepKey;
+  title: string;
+  status: "DONE" | "TODO";
+  optional: boolean;
+  summary: string;
+  action: GuidedAction | null;
+  blockers: string[];
+}
+export interface GuidedSetup {
+  propertyId: string;
+  propertyName: string;
+  steps: GuidedStep[];
+  total: number;
+  doneCount: number;
+  nextStepKey: GuidedStepKey | null;
+  complete: boolean;
+}
+export function getGuidedSetup(propertyId: string) {
+  return api.get<GuidedSetup>(`/accommodation/guided-setup${q(propertyId)}`);
 }
 
 // UX-2 — server-derived: which stage each enabled model has really reached at a branch.

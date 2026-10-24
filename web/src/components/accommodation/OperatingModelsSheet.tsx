@@ -64,6 +64,7 @@ export function OperatingModelsSheet({
   branchName,
   config,
   canSetOrgDefault,
+  simple = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -72,6 +73,10 @@ export function OperatingModelsSheet({
   config: AccommodationModelConfiguration;
   // ACTIONS["accommodation.setOrgDefault"] — models.configure + UNRESTRICTED scope.
   canSetOrgDefault: boolean;
+  // UX-3 — for a business with a single property: hides "Apply to", the organization-default and
+  // branch-override wording, and the "offerings" jargon. The choice is still saved for this property
+  // (the same call, same Owner-only authority); only the explanation changes.
+  simple?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [scope, setScope] = useState<AccommodationModelScope>("PROPERTY");
@@ -94,6 +99,10 @@ export function OperatingModelsSheet({
           description: "",
           agreement: "HOSPITALITY_STAY" as const,
         }));
+  // A single-property Owner whose property still runs on the platform's starting default must be able to
+  // confirm "yes, this is what I run" without changing anything — that confirmation is what the setup guide counts.
+  const confirmsStartingDefault = simple && scope === "PROPERTY" && config.effective.source === "LEGACY_DEFAULT";
+  const canSave = change.changed || confirmsStartingDefault;
   const conflict = conflictFrom(error);
 
   // Unit labels for a conflict list (GET /rooms is fetched only when a
@@ -132,6 +141,7 @@ export function OperatingModelsSheet({
       } else {
         queryClient.invalidateQueries({ queryKey: accommodationKeys.models(propertyId) });
         queryClient.invalidateQueries({ queryKey: accommodationKeys.setupStatus(propertyId) });
+        queryClient.invalidateQueries({ queryKey: accommodationKeys.guidedSetup(propertyId) });
       }
       // Units' effective offerings are intersected with the active models.
       queryClient.invalidateQueries({ queryKey: ["rooms", propertyId] });
@@ -162,7 +172,7 @@ export function OperatingModelsSheet({
 
   const submit = () => {
     setTouched(true);
-    if (selected.length === 0 || !change.changed) return;
+    if (selected.length === 0 || !canSave) return;
     setError(null);
     if (change.removed.length > 0) setConfirmOpen(true);
     else save.mutate();
@@ -183,10 +193,10 @@ export function OperatingModelsSheet({
       >
         <div className="border-b border-hairline bg-surface-secondary px-5 py-4 pr-12">
           <SheetTitle className="font-display text-2xl font-normal tracking-[0.02em] text-ink">
-            How do you run this branch?
+            {simple ? "What kind of accommodation do you run?" : "How do you run this branch?"}
           </SheetTitle>
           <SheetDescription className="mt-1 text-[13px] text-subtle">
-            {branchName} · {sourceLine}
+            {simple ? branchName : `${branchName} · ${sourceLine}`}
           </SheetDescription>
         </div>
 
@@ -200,19 +210,26 @@ export function OperatingModelsSheet({
         >
           <div className="flex gap-2.5 rounded-lg border border-hairline bg-card p-3 text-[13px] leading-5 text-ink">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden="true" />
-            <div className="space-y-1.5">
-              <p>
-                Turning on a model lets you mark units as available for it. Nothing is sold
-                differently until you set offerings.
-              </p>
-              <p className="text-subtle">
-                Saving turns your choices on straight away. This branch uses its own choices once
-                you save here; until then it follows the organization default.
-              </p>
-            </div>
+            {simple ? (
+              <div className="space-y-1.5">
+                <p>Tick every way you rent out your places. You can change this later.</p>
+                <p className="text-subtle">Nothing opens for bookings until your rooms and prices are set.</p>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <p>
+                  Turning on a model lets you mark units as available for it. Nothing is sold
+                  differently until you set offerings.
+                </p>
+                <p className="text-subtle">
+                  Saving turns your choices on straight away. This branch uses its own choices once
+                  you save here; until then it follows the organization default.
+                </p>
+              </div>
+            )}
           </div>
 
-          {canSetOrgDefault && (
+          {canSetOrgDefault && !simple && (
             <fieldset>
               <legend className="text-[11px] font-semibold uppercase tracking-[0.16em] text-subtle">
                 Apply to
@@ -253,7 +270,7 @@ export function OperatingModelsSheet({
             </fieldset>
           )}
 
-          {scope === "PROPERTY" && config.propertyOverrides.length > 0 && (
+          {scope === "PROPERTY" && config.propertyOverrides.length > 0 && !simple && (
             <div className="rounded-lg border border-gold/35 bg-gold-soft/50 p-3">
               <p className="text-sm font-semibold text-ink">Branch-specific override is active</p>
               <p className="mt-1 text-[13px] leading-5 text-subtle">
@@ -367,7 +384,7 @@ export function OperatingModelsSheet({
           <Button
             type="submit"
             form="operating-models-form"
-            disabled={save.isPending || !change.changed || selected.length === 0}
+            disabled={save.isPending || !canSave || selected.length === 0}
           >
             {save.isPending ? (
               <>

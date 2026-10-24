@@ -172,6 +172,10 @@ export const NAV: NavEntry[] = [
   { label: "Portfolio Inventory", to: "/dashboard/owner/inventory", icon: <Boxes className="h-4 w-4" />, section: "Portfolio" },
   { label: "Accommodation Portfolio", to: "/dashboard/owner/accommodation", icon: <BedDouble className="h-4 w-4" />, section: "Portfolio" },
 
+  // UX-3 — the guided Accommodation setup, for the Owner. Shown only when the registry allows
+  // /dashboard/setup (Owner administration + Accommodation installed).
+  { label: "Setup guide", to: "/dashboard/setup", icon: <ListChecks className="h-4 w-4" />, section: "Overview" },
+
   // P1-B — the branch management overview (every active unit). Shown only
   // when the registry allows /dashboard/manage (reports + staff).
   { label: "Management Overview", to: "/dashboard/manage", icon: <Gauge className="h-4 w-4" />, section: "Overview" },
@@ -345,6 +349,7 @@ export function useNavForRole(): RenderedNavItem[] {
       "/dashboard/owner/staff",
       "/dashboard/owner/inventory",
       "/dashboard/owner/accommodation",
+      "/dashboard/setup",
       "/dashboard/subscription",
       // "/dashboard/permissions" is not listed: in the portfolio it is the
       // Roles tab of Staff & Permissions, already in the Portfolio section.
@@ -359,7 +364,7 @@ export function useNavForRole(): RenderedNavItem[] {
       .map((item) => ({
         ...item,
         label: portfolioLabels[item.to] ?? item.label,
-        section: item.to.startsWith("/dashboard/owner") ? "Portfolio" : "Organization",
+        section: item.to.startsWith("/dashboard/owner") || item.to === "/dashboard/setup" ? "Portfolio" : "Organization",
       }));
   }
 

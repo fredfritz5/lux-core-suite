@@ -156,6 +156,10 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   // Legacy setup URL redirects into the Owner portfolio. The live setup
   // workspace is platform-level because it spans Accommodation branches.
   { path: "/dashboard/accommodation/setup", label: "Accommodation Setup", requirement: { derived: "platform.ownerAdministration" } },
+  // UX-3 — the guided setup. Owner-only (it includes choosing the accommodation type, which is Owner-only
+  // authority) and per branch, so a business with one property opens it directly and a multi-property
+  // Owner is asked to pick the property.
+  { path: "/dashboard/setup", label: "Setup guide", requirement: { derived: "platform.ownerAdministration" }, businessUnits: ["accommodation"] },
   { path: "/dashboard/accommodation/buildings", label: "Buildings & Locations", requirement: any("properties", "accommodation.inventory.manage", "accommodation.availability.view"), businessUnits: ["accommodation"] },
   { path: "/dashboard/accommodation/rates", label: "Pricing & Rate Plans", requirement: any("accommodation.rates.view", "accommodation.rates.manage"), businessUnits: ["accommodation"] },
 

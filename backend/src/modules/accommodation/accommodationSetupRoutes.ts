@@ -19,6 +19,7 @@ import {
 } from "./accommodationModelService.js";
 import { getSetupStatus } from "./setupStatusService.js";
 import { getPropertyModelReadiness } from "./modelReadiness.js";
+import { getGuidedSetup } from "./guidedSetup.js";
 import {
   BuildingCodeTakenError,
   BuildingHasCommitmentsError,
@@ -166,6 +167,23 @@ router.get(
   requirePermission("properties"),
   asyncHandler(async (req, res) => {
     res.json(await getSetupStatus(req.auth!.tenantId, req.propertyContext?.propertyId));
+  }),
+);
+
+// UX-3 — the guided setup: six plain-language steps derived from what is saved at this branch (so it is
+// resumable by construction), ending in "open for bookings" which is true only when a model is READY.
+router.get(
+  "/accommodation/guided-setup",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("properties"),
+  asyncHandler(async (req, res) => {
+    const propertyId = req.propertyContext?.propertyId;
+    if (!propertyId) {
+      res.status(400).json({ error: "Select a branch to see its setup.", code: "BRANCH_REQUIRED" });
+      return;
+    }
+    res.json(await getGuidedSetup(req.auth!.tenantId, propertyId));
   }),
 );
 
