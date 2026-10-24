@@ -5,7 +5,7 @@ import { createTestTenant, destroyTestTenant, type TestTenant } from "../securit
 import { login, startHarness, type Actor, type Harness } from "./p2Harness.js";
 
 // UX-3 — the guided setup endpoint against real Postgres: progress comes from stored facts, and rooms created
-// the ordinary way (no explicit eligibility rows) count as Hotel & Lodge units.
+// the ordinary way (no explicit eligibility rows) count as Hotel / Lodge units.
 describe("Guided accommodation setup API (real Postgres)", { timeout: 60_000 }, () => {
   let h: Harness;
   let owner: Actor;
@@ -48,7 +48,7 @@ describe("Guided accommodation setup API (real Postgres)", { timeout: 60_000 }, 
     expect(body.nextStepKey).toBe("models");
   });
 
-  it("counts an ordinarily created room and a priced room type, and opens bookings for Hotel & Lodge", async () => {
+  it("counts an ordinarily created room and a priced room type, and opens bookings for Hotel / Lodge", async () => {
     await withTenant(tenant.tenantId, async (tx) => {
       const type = await tx.roomType.create({ data: { tenantId: tenant.tenantId, propertyId, name: "Standard", basePrice: 6500 } });
       await tx.room.create({ data: { tenantId: tenant.tenantId, propertyId, roomTypeId: type.id, label: "101" } });

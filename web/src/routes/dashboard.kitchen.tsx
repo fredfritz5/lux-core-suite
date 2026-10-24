@@ -574,7 +574,7 @@ function OrderCard({
         {order.guestId && <span className="ml-1.5 text-[10px] font-normal text-primary" title="Recognized returning customer">· known guest</span>}
       </div>
       <div className="text-[10px] uppercase tracking-wide text-subtle">{order.orderType.replace("_", " ")}</div>
-      {order.room && <div className="text-[11px] text-subtle">Room {order.room.label} · billed to folio</div>}
+      {order.room && <div className="text-[11px] text-subtle">Room {order.room.label} · added to the guest bill</div>}
       {order.restaurantTable && <div className="text-[11px] text-subtle">Table {order.restaurantTable.name}</div>}
       {order.isOnHold && (
         <div className="mt-1 inline-block px-1.5 py-0.5 text-[9px] uppercase tracking-wide font-medium bg-destructive/15 text-destructive">

@@ -137,13 +137,13 @@ export const ROUTE_RULES: readonly RouteRule[] = [
     businessUnits: ["accommodation"],
   },
   { path: "/dashboard/accommodation", label: "Accommodation Overview", requirement: any("properties", "reservations", "accommodation.reservations.view", "housekeeping", "housekeeping_assign", "maintenance_report", "reports"), businessUnits: ["accommodation"], workspace: "unit-operations" },
-  { path: "/dashboard/accommodation/hotel", label: "Hotel & Lodge", requirement: any("properties", "reservations", "accommodation.reservations.view", "housekeeping", "housekeeping_assign", "reports"), businessUnits: ["accommodation"], workspace: "unit-operations", operatingModel: "HOTEL_LODGE" },
+  { path: "/dashboard/accommodation/hotel", label: "Hotel / Lodge", requirement: any("properties", "reservations", "accommodation.reservations.view", "housekeeping", "housekeeping_assign", "reports"), businessUnits: ["accommodation"], workspace: "unit-operations", operatingModel: "HOTEL_LODGE" },
   { path: "/dashboard/accommodation/short-stay", label: "Short-Stay Rental", requirement: any("properties", "reservations", "accommodation.reservations.view", "housekeeping", "housekeeping_assign"), businessUnits: ["accommodation"], workspace: "unit-operations", operatingModel: "SHORT_STAY_RENTAL" },
   { path: "/dashboard/accommodation/serviced-apartment", label: "Serviced Apartment", requirement: any("properties", "reservations", "accommodation.reservations.view", "housekeeping", "housekeeping_assign"), businessUnits: ["accommodation"], workspace: "unit-operations", operatingModel: "SERVICED_APARTMENT" },
   { path: "/dashboard/accommodation/extended-stay", label: "Extended Stay", requirement: any("properties", "reservations", "accommodation.reservations.view", "housekeeping", "housekeeping_assign"), businessUnits: ["accommodation"], workspace: "unit-operations", operatingModel: "EXTENDED_STAY" },
   { path: "/dashboard/accommodation/residential", label: "Residential Rental", requirement: any("properties", "accommodation.inventory.manage", "accommodation.availability.view"), businessUnits: ["accommodation"], workspace: "unit-operations", operatingModel: "RESIDENTIAL_RENTAL" },
   { path: "/dashboard/accommodation/unit-types", label: "Unit Types", requirement: any("properties", "accommodation.inventory.manage", "accommodation.reservations.view"), businessUnits: ["accommodation"] },
-  { path: "/dashboard/accommodation/eligibility", label: "Model Eligibility", requirement: any("properties", "accommodation.inventory.manage", "accommodation.reservations.view", "housekeeping"), businessUnits: ["accommodation"] },
+  { path: "/dashboard/accommodation/eligibility", label: "Where this unit can be rented", requirement: any("properties", "accommodation.inventory.manage", "accommodation.reservations.view", "housekeeping"), businessUnits: ["accommodation"] },
   // Room status transitions (housekeeping), assignment (housekeeping_assign).
   { path: "/dashboard/housekeeping", label: "Housekeeping", requirement: any("housekeeping", "housekeeping_assign"), businessUnits: ["accommodation"], workspace: "housekeeping" },
   { path: "/dashboard/channels", label: "OTA Channels", requirement: any("channels"), businessUnits: ["accommodation"], operatingModel: "HOTEL_LODGE" },
@@ -161,7 +161,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   // Owner is asked to pick the property.
   { path: "/dashboard/setup", label: "Setup guide", requirement: { derived: "platform.ownerAdministration" }, businessUnits: ["accommodation"] },
   { path: "/dashboard/accommodation/buildings", label: "Buildings & Locations", requirement: any("properties", "accommodation.inventory.manage", "accommodation.availability.view"), businessUnits: ["accommodation"] },
-  { path: "/dashboard/accommodation/rates", label: "Pricing & Rate Plans", requirement: any("accommodation.rates.view", "accommodation.rates.manage"), businessUnits: ["accommodation"] },
+  { path: "/dashboard/accommodation/rates", label: "Prices", requirement: any("accommodation.rates.view", "accommodation.rates.manage"), businessUnits: ["accommodation"] },
 
   // ---------------- Platform-level guest-facing operations (backend NOT BU-gated) ----------------
   { path: "/dashboard/guests", label: "Guests", requirement: any("guests.view"), workspace: "service" },

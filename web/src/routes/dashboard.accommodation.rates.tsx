@@ -24,7 +24,7 @@ import {
 } from "@/lib/api/accommodationRates";
 
 const models: Array<{ id: AccommodationOperatingModel; label: string }> = [
-  { id: "HOTEL_LODGE", label: "Hotel & Lodge" },
+  { id: "HOTEL_LODGE", label: "Hotel / Lodge" },
   { id: "SHORT_STAY_RENTAL", label: "Short-Stay Rental" },
   { id: "SERVICED_APARTMENT", label: "Serviced Apartment" },
   { id: "EXTENDED_STAY", label: "Extended Stay" },
@@ -34,7 +34,7 @@ const modelLabel = (id: string) => models.find((model) => model.id === id)?.labe
 const money = (amount: string, currency = "KES") => `${currency} ${Number(amount).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export const Route = createFileRoute("/dashboard/accommodation/rates")({
-  head: () => ({ meta: [{ title: "Pricing & Rate Plans | Razzo Stay" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Prices | Razzo Stay" }, { name: "robots", content: "noindex" }] }),
   component: AccommodationRatesPage,
 });
 
@@ -67,10 +67,10 @@ function AccommodationRatesPage() {
   const policyStatus = useMutation({ mutationFn: ({ id, status }: { id: string; status: "ACTIVE" | "ARCHIVED" }) => setCommercialPolicyStatus(filterPropertyId!, id, status), onSuccess: policyRefresh, onError: (e: Error) => setError(e.message) });
 
   if (isLoading || !isReady) return <div className="grid min-h-screen place-items-center"><Loader2 className="h-6 w-6 animate-spin" /></div>;
-  return <OpsShell brand="Hospitality" role={`Accommodation · ${user!.email}`} items={navItems} propertySwitcher breadcrumbs={[{ label: "Accommodation" }, { label: "Pricing & Rate Plans" }]}>
-    <PageHeader title="Pricing & Rate Plans" subtitle={filterPropertyId ? `Property rates for ${properties.find((p) => p.id === filterPropertyId)?.name ?? "the selected branch"}. Every quote is calculated and stored by the server.` : "Select one branch to manage its accommodation rates."} actions={filterPropertyId && canManage ? <Button onClick={() => { setError(""); setShowCreate(true); }}><Plus className="h-4 w-4" /> New rate plan</Button> : undefined} />
+  return <OpsShell brand="Hospitality" role={`Accommodation · ${user!.email}`} items={navItems} propertySwitcher breadcrumbs={[{ label: "Accommodation" }, { label: "Prices" }]}>
+    <PageHeader title="Prices" subtitle={filterPropertyId ? `Property rates for ${properties.find((p) => p.id === filterPropertyId)?.name ?? "the selected branch"}. Every quote is calculated and stored by the server.` : "Select one branch to manage its accommodation rates."} actions={filterPropertyId && canManage ? <Button onClick={() => { setError(""); setShowCreate(true); }}><Plus className="h-4 w-4" /> New rate plan</Button> : undefined} />
     {!filterPropertyId ? <section className="mt-6 rounded-xl border border-hairline bg-card p-5"><h2 className="font-display text-xl text-ink">Choose one branch</h2><p className="mt-1 text-sm text-subtle">Rate plans are isolated to a single branch. Choose a property to load or create its rates.</p><div className="mt-4 grid gap-2 sm:grid-cols-2">{properties.map((property) => <Button key={property.id} variant="outline" onClick={() => setSelectedPropertyId(property.id)}>{property.name}<ChevronRight className="ml-auto h-4 w-4" /></Button>)}</div></section> : <>
-      <div className="mt-5 rounded-xl border border-gold/40 bg-[#F6F1E7] p-4 text-sm text-ink"><p className="flex items-start gap-2"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#C79A4B]" /><span>Pricing currency is configurable separately from settlement support. The existing folio and payment ledger settles in KES. Quotes in other currencies and policies requiring a booking deposit are saved accurately but confirmation remains blocked until those settlement workflows are supported.</span></p></div>
+      <div className="mt-5 rounded-xl border border-gold/40 bg-[#F6F1E7] p-4 text-sm text-ink"><p className="flex items-start gap-2"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#C79A4B]" /><span>Pricing currency is configurable separately from settlement support. The existing guest bill and payment ledger settles in KES. Quotes in other currencies and policies requiring a booking deposit are saved accurately but confirmation remains blocked until those settlement workflows are supported.</span></p></div>
       <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(290px,0.8fr)_minmax(480px,1.5fr)]">
         <div className="space-y-5">
         <section aria-label="Rate plan directory" className="rounded-xl border border-hairline bg-card">

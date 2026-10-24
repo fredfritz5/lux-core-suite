@@ -28,7 +28,7 @@ describe("ApiError — additive code/details (F1)", () => {
   test("keeps status, the body as details, and the body's code", () => {
     const body = {
       error:
-        "Cannot disable Short-Stay / Holiday Rental: 1 future commitment(s) at this property depend on it.",
+        "Cannot disable Short-Stay Rental: 1 future commitment(s) at this property depend on it.",
       code: "MODEL_HAS_FUTURE_COMMITMENTS",
       propertyId: "p1",
       commitments: [{ kind: "HOLD", roomId: "r1", startDate: "2026-11-12", endDate: "2026-11-15" }],

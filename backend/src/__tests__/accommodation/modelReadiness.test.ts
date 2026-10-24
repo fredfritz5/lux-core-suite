@@ -14,20 +14,20 @@ const facts = (over: Partial<Parameters<typeof deriveModelReadiness>[0]> = {}) =
 });
 
 describe("deriveModelReadiness", () => {
-  it("Hotel & Lodge with units and a priced room type is READY with no blockers", () => {
+  it("Hotel / Lodge with units and a priced room type is READY with no blockers", () => {
     const r = deriveModelReadiness(facts({ eligibleUnits: 12, pricedRoomTypes: 2 }));
     expect(r.stage).toBe("READY");
     expect(r.blockers).toEqual([]);
     expect(r.operationsAvailable).toBe(true);
   });
 
-  it("Hotel & Lodge with no units is only ENABLED and says so", () => {
+  it("Hotel / Lodge with no units is only ENABLED and says so", () => {
     const r = deriveModelReadiness(facts({ eligibleUnits: 0, pricedRoomTypes: 1 }));
     expect(r.stage).toBe("ENABLED");
     expect(r.blockers.map((b) => b.code)).toEqual(["NO_UNITS"]);
   });
 
-  it("Hotel & Lodge prices come from room types, not rate plans", () => {
+  it("Hotel / Lodge prices come from room types, not rate plans", () => {
     const planOnly = deriveModelReadiness(facts({ eligibleUnits: 3, pricedRoomTypes: 0, activeRatePlans: 4 }));
     expect(planOnly.stage).toBe("ENABLED");
     expect(planOnly.blockers.map((b) => b.code)).toEqual(["NO_PRICE"]);
@@ -64,12 +64,12 @@ describe("deriveModelReadiness", () => {
   });
 
   it("carries the plain-language model label for the UI", () => {
-    expect(deriveModelReadiness(facts({ model: "EXTENDED_STAY" })).label).toBe("Extended Hospitality Stay");
+    expect(deriveModelReadiness(facts({ model: "EXTENDED_STAY" })).label).toBe("Extended Stay");
   });
 });
 
 describe("MODEL_OPERATIONS (code-level truth about what is built)", () => {
-  it("only Hotel & Lodge has day-to-day operations today", () => {
+  it("only Hotel / Lodge has day-to-day operations today", () => {
     const available = Object.entries(MODEL_OPERATIONS).filter(([, v]) => v.available).map(([k]) => k);
     expect(available).toEqual(["HOTEL_LODGE"]);
   });

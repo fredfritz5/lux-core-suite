@@ -3,7 +3,7 @@ export type InventorySection = "units" | "types" | "eligibility" | "buildings";
 const ITEMS: Array<{ id: InventorySection; label: string; href: string }> = [
   { id: "units", label: "Accommodation Units", href: "/dashboard/accommodation/units" },
   { id: "types", label: "Unit Types", href: "/dashboard/accommodation/unit-types" },
-  { id: "eligibility", label: "Model Eligibility", href: "/dashboard/accommodation/eligibility" },
+  { id: "eligibility", label: "Where this unit can be rented", href: "/dashboard/accommodation/eligibility" },
   { id: "buildings", label: "Buildings & Locations", href: "/dashboard/accommodation/buildings" },
 ];
 

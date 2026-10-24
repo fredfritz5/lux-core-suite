@@ -87,7 +87,7 @@ export function SetupStepRow({
   title: string;
   description: string;
   status: SetupStepStatus;
-  // Extra state line (e.g. "Hotel & Lodge, Serviced Apartment").
+  // Extra state line (e.g. "Hotel / Lodge, Serviced Apartment").
   detail?: ReactNode;
   action?: ReactNode;
 }) {

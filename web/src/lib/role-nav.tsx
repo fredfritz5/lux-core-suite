@@ -53,6 +53,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { isNavEntryVisible } from "@/lib/capabilities/nav";
 import { hasDerived, type CapabilitySnapshot } from "@/lib/capabilities/model";
 import type { AccessContext } from "@/lib/capabilities/route-registry";
+import { arrangeBranchNav, isBranchMenuItem } from "@/lib/branch-nav";
 
 // Single source of truth for every dashboard's sidebar.
 //
@@ -227,7 +228,7 @@ export const NAV: NavEntry[] = [
   // branch entries. Visible only when the registry allows the route
   // (`properties` + Accommodation active at the selected branch).
   { label: "Buildings & Locations", to: "/dashboard/accommodation/buildings", icon: <Building2 className="h-4 w-4" />, section: "Branch" },
-  { label: "Pricing & Rate Plans", to: "/dashboard/accommodation/rates", icon: <BadgeDollarSign className="h-4 w-4" />, section: "Branch" },
+  { label: "Prices", to: "/dashboard/accommodation/rates", icon: <BadgeDollarSign className="h-4 w-4" />, section: "Branch" },
 
   // Finance
   { label: "Finance", to: "/dashboard/finance", icon: <Landmark className="h-4 w-4" />, section: "Finance", resource: "finance" },
@@ -263,7 +264,7 @@ export const NAV: NavEntry[] = [
 // listing every entry flat under "Operations." Static NAV entries have no
 // group (rendered exactly as before); only unit-contributed entries do.
 export type NavGroup = { id: string; label: string; icon: React.ReactNode };
-export type RenderedNavItem = { label: string; to: string; icon: React.ReactNode; section: string; group?: NavGroup };
+export type RenderedNavItem = { label: string; to: string; icon: React.ReactNode; section: string; group?: NavGroup; secondary?: boolean };
 
 // units is every installed+enabled Business Unit for the current property
 // context (from GET /my-business-units) with its own contributed nav still
@@ -349,6 +350,9 @@ export function useNavForRole(): RenderedNavItem[] {
       "/dashboard/owner/staff",
       "/dashboard/owner/inventory",
       "/dashboard/owner/accommodation",
+      // Cross-property analytics is a portfolio page; opening it resets the property context to "all", so it
+      // belongs here and not in a branch's menu.
+      "/dashboard/owner/analytics",
       "/dashboard/setup",
       "/dashboard/subscription",
       // "/dashboard/permissions" is not listed: in the portfolio it is the
@@ -368,5 +372,9 @@ export function useNavForRole(): RenderedNavItem[] {
       }));
   }
 
-  return items.filter((item) => item.section !== "Portfolio");
+  // UX-4 — inside an Accommodation branch the menu is the daily destinations plus "More"; a business with no
+  // Accommodation installed keeps the grouped menu of its own units.
+  const branchItems = items.filter(isBranchMenuItem);
+  const hasAccommodation = (units ?? []).some((u) => u.id === "accommodation");
+  return hasAccommodation ? arrangeBranchNav(branchItems, context.activeAccommodationModels) : branchItems;
 }

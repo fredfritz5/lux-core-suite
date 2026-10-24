@@ -38,7 +38,7 @@ import type {
 
 // S-3 — "How do you run this branch?" Choose which of the five operating
 // models this branch runs (and, for organization-wide administrators
-// only, the organization default that branches without their own setting
+// only, the business default that branches without their own setting
 // follow).
 //
 // Commit semantics (F8): saving IS activation — PUT /accommodation/models
@@ -53,7 +53,7 @@ function activeAt(
 ): AccommodationOperatingModel[] {
   if (scope === "PROPERTY") return sortModels(config.effective.active);
   const defaults = config.tenantDefaults.filter((r) => r.status === "ACTIVE").map((r) => r.model);
-  // No organization default stored yet = the legacy default (Hotel & Lodge).
+  // No business default stored yet = the legacy default (Hotel / Lodge).
   return config.tenantDefaults.length === 0 ? ["HOTEL_LODGE"] : sortModels(defaults);
 }
 
@@ -133,7 +133,7 @@ export function OperatingModelsSheet({
     onSuccess: () => {
       toast.success(
         scope === "TENANT_DEFAULT"
-          ? "Organization default saved"
+          ? "Business default saved"
           : `Operating models saved for ${branchName}`,
       );
       if (scope === "TENANT_DEFAULT") {
@@ -153,7 +153,7 @@ export function OperatingModelsSheet({
   const resetOverride = useMutation({
     mutationFn: () => clearOwnerAccommodationModelOverride(propertyId),
     onSuccess: async () => {
-      toast.success(`${branchName} now follows the organization default`);
+      toast.success(`${branchName} now follows the business default`);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: accommodationKeys.all }),
         queryClient.invalidateQueries({ queryKey: ["rooms", propertyId] }),
@@ -180,7 +180,7 @@ export function OperatingModelsSheet({
 
   const sourceLine =
     scope === "TENANT_DEFAULT"
-      ? "Organization default — applies to every branch without its own setting"
+      ? "Business default — applies to every branch without its own setting"
       : MODEL_SOURCE_LABEL[config.effective.source];
   const residential = selected.includes("RESIDENTIAL_RENTAL");
   const none = touched && selected.length === 0;
@@ -223,7 +223,7 @@ export function OperatingModelsSheet({
                 </p>
                 <p className="text-subtle">
                   Saving turns your choices on straight away. This branch uses its own choices once
-                  you save here; until then it follows the organization default.
+                  you save here; until then it follows the business default.
                 </p>
               </div>
             )}
@@ -244,7 +244,7 @@ export function OperatingModelsSheet({
                     { value: "PROPERTY", title: "This branch", hint: `Only ${branchName}.` },
                     {
                       value: "TENANT_DEFAULT",
-                      title: "Organization default",
+                      title: "Business default",
                       hint: "For branches without their own setting.",
                     },
                   ] as const
@@ -272,12 +272,12 @@ export function OperatingModelsSheet({
 
           {scope === "PROPERTY" && config.propertyOverrides.length > 0 && !simple && (
             <div className="rounded-lg border border-gold/35 bg-gold-soft/50 p-3">
-              <p className="text-sm font-semibold text-ink">Branch-specific override is active</p>
+              <p className="text-sm font-semibold text-ink">This property has its own settings</p>
               <p className="mt-1 text-[13px] leading-5 text-subtle">
-                Resetting removes the full branch configuration and makes it inherit the organization default.
+                Resetting removes the full branch configuration and makes it inherit the business default.
               </p>
               <Button type="button" variant="outline" className="mt-3" onClick={() => setResetOpen(true)}>
-                Reset to organization default
+                Use the business default
               </Button>
             </div>
           )}
@@ -430,15 +430,15 @@ export function OperatingModelsSheet({
         <AlertDialog open={resetOpen} onOpenChange={setResetOpen}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle className="font-sans">Reset {branchName} to the organization default?</AlertDialogTitle>
+              <AlertDialogTitle className="font-sans">Reset {branchName} to the business default?</AlertDialogTitle>
               <AlertDialogDescription className="text-subtle">
-                The branch override will be removed. If future stays depend on a model that would turn off, the server will refuse the reset and show the commitments.
+                This property's own settings will be removed. If future stays depend on a model that would turn off, the server will refuse the reset and show the commitments.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Keep branch settings</AlertDialogCancel>
               <AlertDialogAction disabled={resetOverride.isPending} onClick={(event) => { event.preventDefault(); resetOverride.mutate(); }}>
-                {resetOverride.isPending ? "Resetting…" : "Reset override"}
+                {resetOverride.isPending ? "Resetting…" : "Use business default"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

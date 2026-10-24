@@ -27,10 +27,10 @@ export const MODEL_ORDER: readonly AccommodationOperatingModel[] = [
 ];
 
 export const MODEL_LABEL: Record<AccommodationOperatingModel, string> = {
-  HOTEL_LODGE: "Hotel & Lodge",
-  SHORT_STAY_RENTAL: "Short-Stay / Holiday Rental",
+  HOTEL_LODGE: "Hotel / Lodge",
+  SHORT_STAY_RENTAL: "Short-Stay Rental",
   SERVICED_APARTMENT: "Serviced Apartment",
-  EXTENDED_STAY: "Extended Hospitality Stay",
+  EXTENDED_STAY: "Extended Stay",
   RESIDENTIAL_RENTAL: "Residential Rental",
 };
 
@@ -49,7 +49,7 @@ export const MODEL_OPERATIONS_AVAILABLE: Record<AccommodationOperatingModel, boo
 
 // Short form for chips in dense rows (unit lists, review summary).
 export const MODEL_SHORT_LABEL: Record<AccommodationOperatingModel, string> = {
-  HOTEL_LODGE: "Hotel & Lodge",
+  HOTEL_LODGE: "Hotel / Lodge",
   SHORT_STAY_RENTAL: "Short-Stay",
   SERVICED_APARTMENT: "Serviced",
   EXTENDED_STAY: "Extended Stay",
@@ -65,17 +65,28 @@ export function sortModels(
 export const MODEL_SOURCE_LABEL: Record<"PROPERTY" | "TENANT_DEFAULT" | "LEGACY_DEFAULT", string> =
   {
     PROPERTY: "Set for this branch",
-    TENANT_DEFAULT: "Using your organization default",
-    LEGACY_DEFAULT: "Default: Hotel & Lodge",
+    TENANT_DEFAULT: "Using your business default",
+    LEGACY_DEFAULT: "Default: Hotel / Lodge",
   };
 
 // UX-02 (D-13): the unit workspace is called "Rooms" when the branch runs
-// exactly Hotel & Lodge, otherwise "Rooms & Units".
+// exactly Hotel / Lodge, otherwise "Rooms & Units".
 export function unitWorkspaceLabel(
   activeModels: readonly AccommodationOperatingModel[],
 ): "Rooms" | "Rooms & Units" {
   const set = new Set(activeModels);
   return set.size === 1 && set.has("HOTEL_LODGE") ? "Rooms" : "Rooms & Units";
+}
+
+// UX-4 — the menu word for the unit list: "Rooms" for a hotel, "Apartments" when every model on is
+// apartment-style (short-stay, serviced, extended), otherwise "Units". Falls back to "Rooms" until the models are known, the
+// word every existing hotel already sees.
+export function unitsNavLabel(activeModels: ReadonlySet<string> | readonly string[] | null | undefined): "Rooms" | "Apartments" | "Units" {
+  const set = new Set(activeModels ?? []);
+  if (set.size === 0 || (set.size === 1 && set.has("HOTEL_LODGE"))) return "Rooms";
+  const apartmentStyle = ["SHORT_STAY_RENTAL", "SERVICED_APARTMENT", "EXTENDED_STAY"];
+  if ([...set].every((m) => apartmentStyle.includes(m))) return "Apartments";
+  return "Units";
 }
 
 // ---------------------------------------------------------------- units
@@ -114,7 +125,7 @@ export const FURNISHING_LABEL: Record<Furnishing, string> = {
   UNFURNISHED: "Unfurnished",
 };
 
-// Hotel-style kinds: sold as Hotel & Lodge by default (Doc C step 5).
+// Hotel-style kinds: sold as Hotel / Lodge by default (Doc C step 5).
 const HOTEL_KINDS: ReadonlySet<AccommodationUnitKind> = new Set([
   "ROOM",
   "SUITE",
@@ -124,7 +135,7 @@ const HOTEL_KINDS: ReadonlySet<AccommodationUnitKind> = new Set([
 
 // Doc C step 5 default offerings for a NEW unit, always intersected with
 // the branch's active models (the server refuses inactive ones with
-// MODEL_NOT_ACTIVE). Hotel kinds -> Hotel & Lodge; furnished/semi-furnished
+// MODEL_NOT_ACTIVE). Hotel kinds -> Hotel / Lodge; furnished/semi-furnished
 // apartment-like units -> Short-Stay + Serviced + Extended; unfurnished ->
 // Residential. Used by the unit form (UI-3); may return [] (the user then
 // picks explicitly).

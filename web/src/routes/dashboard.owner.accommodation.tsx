@@ -79,7 +79,7 @@ function OwnerAccommodationPage() {
 
   return (
     <OpsShell brand="Portfolio.Core" role={`Owner · ${user!.email}`} items={items} propertySwitcher={false} breadcrumbs={[{ label: "Portfolio" }, { label: "Accommodation" }]}>
-      <PageHeader title="Accommodation portfolio" subtitle="Review accommodation branches together, set organization defaults, and enter a branch for its isolated day-to-day workspace." />
+      <PageHeader title="Accommodation portfolio" subtitle="Review accommodation branches together, set business defaults, and enter a branch for its isolated day-to-day workspace." />
 
       {portfolio.isLoading ? (
         <div className="mt-6 flex items-center gap-3 rounded-xl border border-hairline bg-card p-6 text-subtle"><Loader2 className="h-5 w-5 animate-spin" /> Loading your accommodation branches…</div>
@@ -125,7 +125,7 @@ function OwnerAccommodationPage() {
                       <summary className="cursor-pointer text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Configuration and readiness details</summary>
                       <div className="mt-3 space-y-3">
                         <div className="grid gap-2 sm:grid-cols-3">
-                          <div className="rounded-md bg-surface-secondary p-3"><p className="text-[10px] uppercase tracking-[.13em] text-text-muted">Configuration</p><p className="mt-1 text-sm font-medium text-ink">{models.effective.source === "LEGACY_DEFAULT" ? "Legacy Hotel & Lodge default" : "Saved"}</p></div>
+                          <div className="rounded-md bg-surface-secondary p-3"><p className="text-[10px] uppercase tracking-[.13em] text-text-muted">Configuration</p><p className="mt-1 text-sm font-medium text-ink">{models.effective.source === "LEGACY_DEFAULT" ? "Legacy Hotel / Lodge default" : "Saved"}</p></div>
                           <div className="rounded-md bg-surface-secondary p-3"><p className="text-[10px] uppercase tracking-[.13em] text-text-muted">Enabled models</p><p className="mt-1 text-sm font-medium text-ink">{models.effective.active.length ? models.effective.active.map((model) => MODEL_LABEL[model]).join(", ") : "None"}</p></div>
                           <div className="rounded-md border border-gold/35 bg-gold-soft/50 p-3"><p className="text-[10px] uppercase tracking-[.13em] text-gold-dark">Ready to take bookings</p><p className="mt-1 text-sm font-semibold text-ink">{readiness?.data ? (anyModelReady(readiness.data.models) ? "Yes" : "Not yet") : readiness?.isError ? "Unavailable" : "Checking…"}</p><p className="mt-1 text-xs leading-4 text-subtle">Worked out by the server from this branch's units, prices and the operations built for each model.</p></div>
                         </div>
@@ -144,18 +144,18 @@ function OwnerAccommodationPage() {
 
             <section aria-labelledby="organization-model-title">
               <Panel title="Organization model defaults">
-                <p className="border-b border-hairline px-5 py-3 text-sm text-subtle">Applies to accommodation branches that have not saved their own override.</p>
+                <p className="border-b border-hairline px-5 py-3 text-sm text-subtle">Applies to accommodation properties that have not saved their own settings.</p>
                 <div className="mb-3 rounded-lg border border-gold/35 bg-gold-soft/60 p-3 text-xs leading-5 text-ink">Changing a default may affect every inheriting branch. Existing bookings and holds are checked by the server before a model can be turned off.</div>
                 <div className="space-y-2">
                   {MODEL_ORDER.map((model) => {
                     const active = selectedModels.includes(model);
-                    return <label key={model} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-hairline bg-card p-3 hover:border-border-strong"><Checkbox checked={active} onCheckedChange={(checked) => setSelectedModels((current) => checked ? [...current, model] : current.filter((item) => item !== model))} aria-label={`${MODEL_LABEL[model]} organization default`} /><span className="text-sm font-medium text-ink">{MODEL_LABEL[model]}</span></label>;
+                    return <label key={model} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-hairline bg-card p-3 hover:border-border-strong"><Checkbox checked={active} onCheckedChange={(checked) => setSelectedModels((current) => checked ? [...current, model] : current.filter((item) => item !== model))} aria-label={`${MODEL_LABEL[model]} business default`} /><span className="text-sm font-medium text-ink">{MODEL_LABEL[model]}</span></label>;
                   })}
                 </div>
-                {portfolio.data && !sameModels(selectedModels, portfolio.data.organizationModels.effective.active) && <div className="mt-3 rounded-lg border border-hairline bg-surface-secondary p-3 text-xs leading-5 text-subtle"><p className="font-semibold text-ink">Impact preview</p><p className="mt-1">This default applies to {rows.filter((row) => row.models.effective.source !== "PROPERTY").length} branch(es) currently inheriting organization settings. Branch-specific overrides and historical reservations remain unchanged.</p><p className="mt-1">Models turning off: {portfolio.data.organizationModels.effective.active.filter((model) => !selectedModels.includes(model)).map((model) => MODEL_LABEL[model]).join(", ") || "none"}.</p><p>Models turning on: {selectedModels.filter((model) => !portfolio.data!.organizationModels.effective.active.includes(model)).map((model) => MODEL_LABEL[model]).join(", ") || "none"}.</p></div>}
-                {saveDefaults.isError && <p role="alert" className="mt-3 rounded-md border border-error/30 bg-error-bg p-3 text-sm text-error">{saveDefaults.error instanceof Error ? saveDefaults.error.message : "Could not save the organization default."}</p>}
-                <Button className="mt-4 w-full" disabled={saveDefaults.isPending || selectedModels.length === 0 || !portfolio.data || sameModels(selectedModels, portfolio.data.organizationModels.effective.active)} onClick={() => saveDefaults.mutate()}>{saveDefaults.isPending ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : "Save organization default"}</Button>
-                <p className="mt-3 text-xs leading-5 text-text-muted">Current source: {MODEL_SOURCE_LABEL[portfolio.data?.organizationModels.effective.source ?? "LEGACY_DEFAULT"]}. Branches with overrides remain on their saved configuration.</p>
+                {portfolio.data && !sameModels(selectedModels, portfolio.data.organizationModels.effective.active) && <div className="mt-3 rounded-lg border border-hairline bg-surface-secondary p-3 text-xs leading-5 text-subtle"><p className="font-semibold text-ink">Impact preview</p><p className="mt-1">This default applies to {rows.filter((row) => row.models.effective.source !== "PROPERTY").length} branch(es) currently inheriting organization settings. Properties with their own settings and historical reservations remain unchanged.</p><p className="mt-1">Models turning off: {portfolio.data.organizationModels.effective.active.filter((model) => !selectedModels.includes(model)).map((model) => MODEL_LABEL[model]).join(", ") || "none"}.</p><p>Models turning on: {selectedModels.filter((model) => !portfolio.data!.organizationModels.effective.active.includes(model)).map((model) => MODEL_LABEL[model]).join(", ") || "none"}.</p></div>}
+                {saveDefaults.isError && <p role="alert" className="mt-3 rounded-md border border-error/30 bg-error-bg p-3 text-sm text-error">{saveDefaults.error instanceof Error ? saveDefaults.error.message : "Could not save the business default."}</p>}
+                <Button className="mt-4 w-full" disabled={saveDefaults.isPending || selectedModels.length === 0 || !portfolio.data || sameModels(selectedModels, portfolio.data.organizationModels.effective.active)} onClick={() => saveDefaults.mutate()}>{saveDefaults.isPending ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : "Save business default"}</Button>
+                <p className="mt-3 text-xs leading-5 text-text-muted">Current source: {MODEL_SOURCE_LABEL[portfolio.data?.organizationModels.effective.source ?? "LEGACY_DEFAULT"]}. Properties with their own settings remain on their saved configuration.</p>
               </Panel>
             </section>
           </div>

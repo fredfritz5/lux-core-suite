@@ -65,7 +65,7 @@ export const Route = createFileRoute("/dashboard/accommodation/setup")({
 // status, count and warning comes from GET /accommodation/setup-status;
 // the page computes nothing it would then have to defend. Nothing here is
 // mandatory — an existing hotel that never opens this page keeps working
-// exactly as before (Hotel & Lodge by default).
+// exactly as before (Hotel / Lodge by default).
 //
 // Access: the route registry requires `properties` + Accommodation active
 // at the selected branch. Each row action checks its own capability

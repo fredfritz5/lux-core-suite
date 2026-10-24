@@ -220,7 +220,7 @@ export type AccommodationUnitKind =
 
 // Where a property's active models come from (accommodationModelService.ts
 // resolution rule): its own rows, the organization default, or — with no
-// configuration at all — Hotel & Lodge.
+// configuration at all — Hotel / Lodge.
 export type AccommodationModelSource = "PROPERTY" | "TENANT_DEFAULT" | "LEGACY_DEFAULT";
 
 export interface AccommodationModelRow {

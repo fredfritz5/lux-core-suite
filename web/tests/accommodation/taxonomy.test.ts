@@ -40,11 +40,11 @@ describe("model labels", () => {
       "EXTENDED_STAY",
       "RESIDENTIAL_RENTAL",
     ]);
-    expect(MODEL_LABEL.HOTEL_LODGE).toBe("Hotel & Lodge");
+    expect(MODEL_LABEL.HOTEL_LODGE).toBe("Hotel / Lodge");
     expect(MODEL_LABEL.RESIDENTIAL_RENTAL).toBe("Residential Rental");
   });
 
-  test("UX-02: 'Rooms' only when exactly Hotel & Lodge is active", () => {
+  test("UX-02: 'Rooms' only when exactly Hotel / Lodge is active", () => {
     expect(unitWorkspaceLabel(["HOTEL_LODGE"])).toBe("Rooms");
     expect(unitWorkspaceLabel(["HOTEL_LODGE", "HOTEL_LODGE"])).toBe("Rooms");
     expect(unitWorkspaceLabel(["HOTEL_LODGE", "SERVICED_APARTMENT"])).toBe("Rooms & Units");
@@ -138,7 +138,7 @@ describe("Brass Thread fill", () => {
 
 describe("default offerings (Doc C step 5)", () => {
   const all = [...MODEL_ORDER];
-  test("hotel kinds -> Hotel & Lodge", () => {
+  test("hotel kinds -> Hotel / Lodge", () => {
     expect(defaultOfferings("ROOM", null, all)).toEqual(["HOTEL_LODGE"]);
     expect(defaultOfferings("BED", "FURNISHED", all)).toEqual(["HOTEL_LODGE"]);
   });

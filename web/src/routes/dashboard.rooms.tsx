@@ -120,7 +120,7 @@ export function RoomsPage({ section = "units" }: { section?: "units" | "eligibil
 
   return (
     <OpsShell brand="Accommodation" role={`Branch operations · ${user.email}`} items={navItems} propertySwitcher breadcrumbs={[{ label: "Accommodation" }, { label: section === "units" ? "Units" : "Model eligibility" }]}>
-      <PageHeader title={section === "units" ? "Accommodation Units" : "Model Eligibility"} subtitle={section === "units" ? "One branch-scoped inventory for rooms, suites, apartments, homes, and composite units." : "Review and configure which active operating models each shared physical unit can serve."} />
+      <PageHeader title={section === "units" ? "Accommodation Units" : "Where this unit can be rented"} subtitle={section === "units" ? "One branch-scoped inventory for rooms, suites, apartments, homes, and composite units." : "Review and configure which active operating models each shared physical unit can serve."} />
       <InventorySectionNav active={section} />
 
       <div className="mt-5">
@@ -140,7 +140,7 @@ export function RoomsPage({ section = "units" }: { section?: "units" | "eligibil
                   <label className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-subtle"/><span className="sr-only">Search units</span><Input value={search} onChange={e => {setSearch(e.target.value);setPage(1);}} className="pl-9" placeholder="Search identifier, type, building" /></label>
                   <Filter label="Unit type" value={kind} onChange={v => {setKind(v);setPage(1);}} options={[["ALL","All unit types"], ...Object.entries(UNIT_KIND_LABEL)]}/>
                   <Filter label="Building" value={building} onChange={v => {setBuilding(v);setPage(1);}} options={[["ALL","All buildings"],["NONE","No building"], ...(buildings.data ?? []).map(b => [b.id,b.name] as [string,string])]}/>
-                  <Filter label="Eligible model" value={model} onChange={v => {setModel(v);setPage(1);}} options={[["ALL","All models"], ["HOTEL_LODGE","Hotel & Lodge"], ["SHORT_STAY_RENTAL","Short-Stay"], ["SERVICED_APARTMENT","Serviced Apartment"], ["EXTENDED_STAY","Extended Stay"], ["RESIDENTIAL_RENTAL","Residential Rental"]]}/>
+                  <Filter label="Eligible model" value={model} onChange={v => {setModel(v);setPage(1);}} options={[["ALL","All models"], ["HOTEL_LODGE","Hotel / Lodge"], ["SHORT_STAY_RENTAL","Short-Stay"], ["SERVICED_APARTMENT","Serviced Apartment"], ["EXTENDED_STAY","Extended Stay"], ["RESIDENTIAL_RENTAL","Residential Rental"]]}/>
                   <Filter label="Operational status" value={status} onChange={v => {setStatus(v);setPage(1);}} options={[["ALL","All statuses"], ...Object.keys(TILE).map(s => [s,s.replaceAll("_"," ")] as [string,string])]}/>
                   <Filter label="Furnishing" value={furnishing} onChange={v => {setFurnishing(v);setPage(1);}} options={[["ALL","Any furnishing"],["NONE","Not specified"],["FURNISHED","Furnished"],["SEMI_FURNISHED","Semi-furnished"],["UNFURNISHED","Unfurnished"]]}/>
                 </div>

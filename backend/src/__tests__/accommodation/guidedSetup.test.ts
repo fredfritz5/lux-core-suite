@@ -91,7 +91,7 @@ describe("deriveGuidedSetup", () => {
 
   it("while something is missing, the last step lists the blockers per model", () => {
     const g = deriveGuidedSetup(facts({ readiness: [hotel()] }));
-    expect(step(g, "open").blockers).toEqual(["Hotel & Lodge: No unit is set up to be rented this way yet.", "Hotel & Lodge: No price is set for this model yet."]);
+    expect(step(g, "open").blockers).toEqual(["Hotel / Lodge: No unit is set up to be rented this way yet.", "Hotel / Lodge: No price is set for this model yet."]);
     expect(step(g, "open").action).toBeNull();
   });
 

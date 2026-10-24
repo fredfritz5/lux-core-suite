@@ -37,7 +37,7 @@ export interface ModelReadiness {
 }
 
 // The operational truth, kept in code so it can only change when the workflow itself ships.
-// Hotel & Lodge runs on the existing front desk, housekeeping and folio flows. The other hospitality
+// Hotel / Lodge runs on the existing front desk, housekeeping and folio flows. The other hospitality
 // models have quotes and pricing (A3b) but no stay operations yet (A4); residential rental has no
 // tenancy or rent workflows yet (A5/A6).
 export const MODEL_OPERATIONS: Record<AccommodationOperatingModel, { available: boolean; pendingText?: string }> = {
@@ -52,7 +52,7 @@ export interface ReadinessFacts {
   model: AccommodationOperatingModel;
   // Distinct physical units currently eligible for the model at the branch.
   eligibleUnits: number;
-  // Room types with a positive base price (the price Hotel & Lodge sells at today).
+  // Room types with a positive base price (the price Hotel / Lodge sells at today).
   pricedRoomTypes: number;
   // ACTIVE rate plans for this model at the branch.
   activeRatePlans: number;
@@ -66,7 +66,7 @@ export function deriveModelReadiness(facts: ReadinessFacts): ModelReadiness {
   if (facts.eligibleUnits === 0) {
     blockers.push({ code: "NO_UNITS", text: "No unit is set up to be rented this way yet." });
   }
-  // Hotel & Lodge sells at the room type's base price; every other hospitality model needs an active rate plan.
+  // Hotel / Lodge sells at the room type's base price; every other hospitality model needs an active rate plan.
   const priced = facts.model === "HOTEL_LODGE" ? facts.pricedRoomTypes > 0 : facts.activeRatePlans > 0;
   if (facts.model !== "RESIDENTIAL_RENTAL" && !priced) {
     blockers.push({ code: "NO_PRICE", text: "No price is set for this model yet." });
@@ -100,7 +100,7 @@ export async function computeModelReadiness(tx: Prisma.TransactionClient, proper
       tx.accommodationRatePlan.groupBy({ by: ["model"], where: { propertyId, status: "ACTIVE", model: { in: active } }, _count: { _all: true } }),
     ]);
 
-    // Same rule the unit service sells by: a unit that has never had an eligibility row is a Hotel & Lodge unit,
+    // Same rule the unit service sells by: a unit that has never had an eligibility row is a Hotel / Lodge unit,
     // so rooms created the ordinary way count without anyone ticking a box.
     const eligibility = await loadEligibility(tx, rooms.map((r) => r.id));
     const activeSet = new Set(active);

@@ -20,7 +20,19 @@ export function PropertySwitcher() {
   const navigate = useNavigate();
   const path = useRouterState({ select: (state) => state.location.pathname });
 
-  if (isLoading || (!isOwner && properties.length <= 1)) return null;
+  if (isLoading) return null;
+
+  // UX-4 — a staff member tied to one property has nothing to switch, but should still see which property
+  // they are working in, on a phone as much as on a desktop. Read-only: no dropdown, no link.
+  if (!isOwner && properties.length === 1) {
+    return (
+      <span className="inline-flex h-9 max-w-[14rem] items-center gap-1.5 rounded-md border border-hairline bg-card px-3 text-xs" title={properties[0].name}>
+        <Building2 className="h-3.5 w-3.5 shrink-0 text-subtle" aria-hidden="true" />
+        <span className="truncate">{properties[0].name}</span>
+      </span>
+    );
+  }
+  if (!isOwner && properties.length === 0) return null;
 
   const isOwnerPortfolio = path.startsWith("/dashboard/owner");
 

@@ -1,3 +1,4 @@
+import { useCanAny } from "@/hooks/use-capabilities";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -42,7 +43,14 @@ const STATUS_VARIANT: Record<InventoryTransferStatus, "neutral" | "info" | "succ
   CANCELLED: "neutral",
 };
 
-export function BusinessUnitInventoryTransferPanel({ businessUnitId, businessUnitLabel }: { businessUnitId: string; businessUnitLabel: string }) {
+// UX-4 — the server refuses both lists to anyone without inventory_manage (housekeeping and front desk can read
+// stock but not manage it), so those people get no panel and no failing request instead of an error per page load.
+export function BusinessUnitInventoryTransferPanel(props: { businessUnitId: string; businessUnitLabel: string }) {
+  const canManage = useCanAny("inventory_manage");
+  return canManage ? <BusinessUnitInventoryTransferPanelInner {...props} /> : null;
+}
+
+function BusinessUnitInventoryTransferPanelInner({ businessUnitId, businessUnitLabel }: { businessUnitId: string; businessUnitLabel: string }) {
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
 

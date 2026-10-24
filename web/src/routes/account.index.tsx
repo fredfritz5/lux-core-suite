@@ -394,7 +394,7 @@ function GuestPage() {
             <Tile
               icon={<CreditCard className="h-4 w-4" />}
               label="Bills"
-              value={nextStay ? "View folio" : "No active stay"}
+              value={nextStay ? "View guest bill" : "No active stay"}
               onClick={nextStay ? () => setBillsOpen(true) : undefined}
             />
             <Tile icon={<CalendarDays className="h-4 w-4" />} label="Past stays" value={`${pastCount} stays`} />

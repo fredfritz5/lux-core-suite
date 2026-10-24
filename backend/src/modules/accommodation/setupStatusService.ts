@@ -47,7 +47,7 @@ export async function getSetupStatus(tenantId: string, propertyId: string | unde
       const parentIds = new Set(rooms.filter((r) => r.parentUnitId).map((r) => r.parentUnitId!));
 
       const warnings: string[] = [];
-      if (models.source === "LEGACY_DEFAULT") warnings.push("No operating models configured yet: Hotel & Lodge applies by default.");
+      if (models.source === "LEGACY_DEFAULT") warnings.push("No operating models configured yet: Hotel / Lodge applies by default.");
       if (withoutEligible > 0) warnings.push(`${withoutEligible} sellable unit(s) are not eligible for any active operating model.`);
       for (const model of models.active) {
         if (!unitsByModel[model]) warnings.push(`${MODEL_CATALOG[model].label} is active but no unit is eligible for it.`);

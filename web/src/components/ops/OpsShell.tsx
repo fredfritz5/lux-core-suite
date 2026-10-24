@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 export type BreadcrumbEntry = { label: string; to?: string };
 
 type NavGroup = { id: string; label: string; icon: ReactNode };
-type Item = { label: string; to: string; icon: ReactNode; section?: string; group?: NavGroup };
+type Item = { label: string; to: string; icon: ReactNode; section?: string; group?: NavGroup; secondary?: boolean };
 
 const NAV_SCROLL_KEY = "hc_nav_scroll_top";
 const NAV_GROUP_KEY_PREFIX = "hc_nav_group_";
@@ -149,7 +149,7 @@ export function OpsShell({
             <div title={role} className={`mt-4 break-all rounded-md px-3 py-2 text-[11px] font-medium uppercase leading-snug tracking-[0.1em] ${isDark ? "bg-white/5 text-white/60" : "bg-white/5 text-sidebar-foreground/60"}`}>{role}</div>
           </div>
           <nav ref={navScroll.ref} onScroll={navScroll.onScroll} className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-            <NavList items={items} path={path} isDark={isDark} />
+            <NavBody items={items} path={path} isDark={isDark} />
           </nav>
           <div className={`p-6 border-t ${isDark ? "border-white/10" : "border-sidebar-border"}`}>{signOutLink}</div>
         </aside>
@@ -187,7 +187,7 @@ export function OpsShell({
                   <div className={`mt-1 text-[11px] tracking-[0.1em] uppercase ${isDark ? "text-white/50" : "text-sidebar-foreground/60"}`}>{role}</div>
                 </div>
                 <nav className="flex-1 space-y-1 overflow-y-auto px-4">
-                  <NavList items={items} path={path} isDark={isDark} />
+                  <NavBody items={items} path={path} isDark={isDark} />
                 </nav>
                 <div className={`border-t p-6 ${isDark ? "border-white/10" : "border-sidebar-border"}`}>{signOutLink}</div>
 
@@ -239,6 +239,41 @@ export function OpsShell({
         </div>
       </div>
     </div>
+  );
+}
+
+// UX-4 — the daily destinations, then the rest under a "More" disclosure. "More" opens by itself when the page
+// you are on lives inside it, so the active page is never hidden; later toggles are remembered for the session.
+// A menu with no secondary entries (other roles' shells, business units without Accommodation) renders exactly as before.
+function NavBody({ items, path, isDark }: { items: Item[]; path: string; isDark: boolean }) {
+  const primary = items.filter((it) => !it.secondary);
+  const secondary = items.filter((it) => it.secondary);
+  const activeInMore = secondary.some((it) => it.to === path);
+  const { expanded, toggle } = useNavGroupExpanded("more", activeInMore);
+  const open = expanded || activeInMore;
+  return (
+    <>
+      <NavList items={primary} path={path} isDark={isDark} />
+      {secondary.length > 0 && (
+        <div className={primary.length > 0 ? "mt-4" : ""}>
+          <button
+            type="button"
+            onClick={toggle}
+            aria-expanded={open}
+            aria-controls="nav-more"
+            className={`flex min-h-10 w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150 ${isDark ? "text-white/70 hover:bg-white/5" : "text-sidebar-foreground/70 hover:bg-white/5 hover:text-sidebar-foreground"}`}
+          >
+            <span className="flex-1 text-left">More</span>
+            <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${open ? "" : "-rotate-90"}`} />
+          </button>
+          {open && (
+            <div id="nav-more" className="mt-1 space-y-1">
+              <NavList items={secondary} path={path} isDark={isDark} />
+            </div>
+          )}
+        </div>
+      )}
+    </>
   );
 }
 

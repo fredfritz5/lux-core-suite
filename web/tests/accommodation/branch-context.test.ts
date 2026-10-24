@@ -47,8 +47,12 @@ describe("Branch switcher is available on every viewport and quiet for one prope
     expect(chip).not.toContain("setSelectedPropertyId(ALL_PROPERTIES)");
   });
 
-  test("non-owners with one branch still see no switcher at all", () => {
-    expect(switcher).toContain("(!isOwner && properties.length <= 1)) return null");
+  test("non-owners with one branch see a read-only property name, never a switcher (UX-4)", () => {
+    const chip = switcher.slice(switcher.indexOf("if (!isOwner && properties.length === 1)"), switcher.indexOf("if (!isOwner && properties.length === 0)"));
+    expect(chip).toContain("{properties[0].name}");
+    expect(chip).not.toContain("onClick");
+    expect(chip).not.toContain("<Link");
+    expect(switcher).toContain("if (!isOwner && properties.length === 0) return null;");
   });
 });
 

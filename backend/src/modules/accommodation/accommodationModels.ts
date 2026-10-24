@@ -23,12 +23,12 @@ export const LEGACY_DEFAULT_MODEL: AccommodationOperatingModel = "HOTEL_LODGE";
 
 export const MODEL_CATALOG: Record<AccommodationOperatingModel, { label: string; description: string; agreement: "HOSPITALITY_STAY" | "RESIDENTIAL_TENANCY" }> = {
   HOTEL_LODGE: {
-    label: "Hotel & Lodge",
+    label: "Hotel / Lodge",
     description: "Rooms sold by the night with a staffed front desk and daily housekeeping.",
     agreement: "HOSPITALITY_STAY",
   },
   SHORT_STAY_RENTAL: {
-    label: "Short-Stay / Holiday Rental",
+    label: "Short-Stay Rental",
     description: "Furnished apartments or homes sold for short stays, often with self check-in and turnover cleaning.",
     agreement: "HOSPITALITY_STAY",
   },
@@ -38,7 +38,7 @@ export const MODEL_CATALOG: Record<AccommodationOperatingModel, { label: string;
     agreement: "HOSPITALITY_STAY",
   },
   EXTENDED_STAY: {
-    label: "Extended Hospitality Stay",
+    label: "Extended Stay",
     description: "Long hospitality stays priced weekly or monthly. Still a hospitality stay with a guest folio, not a tenancy.",
     agreement: "HOSPITALITY_STAY",
   },

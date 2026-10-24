@@ -48,8 +48,8 @@ describe("the frontend's 'operations available' wording cannot drift from the se
 
 describe("audit rows name the model they concern", () => {
   test("model activation / disabling shows which model", () => {
-    expect(auditEntryTitle({ actionLabel: "Accommodation model disabled", resourceType: "accommodation_model", resourceId: "SHORT_STAY_RENTAL" })).toBe("Accommodation model disabled — Short-Stay / Holiday Rental");
-    expect(auditEntryTitle({ actionLabel: "Accommodation model activated", resourceType: "accommodation_model", resourceId: "HOTEL_LODGE" })).toBe("Accommodation model activated — Hotel & Lodge");
+    expect(auditEntryTitle({ actionLabel: "Accommodation model disabled", resourceType: "accommodation_model", resourceId: "SHORT_STAY_RENTAL" })).toBe("Accommodation model disabled — Short-Stay Rental");
+    expect(auditEntryTitle({ actionLabel: "Accommodation model activated", resourceType: "accommodation_model", resourceId: "HOTEL_LODGE" })).toBe("Accommodation model activated — Hotel / Lodge");
   });
   test("other audit rows are unchanged", () => {
     expect(auditEntryTitle({ actionLabel: "Payment refunded", resourceType: "payment", resourceId: "abc" })).toBe("Payment refunded");

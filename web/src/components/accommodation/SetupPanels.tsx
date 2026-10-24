@@ -247,7 +247,7 @@ export function RatesPanel({
             ))}
           </ul>
         )}
-        <PendingFeatureCard title="Rate plans">
+        <PendingFeatureCard title="Prices by season and stay length">
           Weekly and monthly prices, seasons, cleaning fees and deposits arrive in a later update.
           Base prices from your unit types apply until then.
         </PendingFeatureCard>

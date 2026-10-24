@@ -66,11 +66,11 @@ function InvoicesPage() {
         </div>
       </div>
       <p className="mt-2 text-sm text-subtle">
-        Each stay's folio: estimated total based on the room rate, what's been collected, and what's outstanding.
+        Each guest's bill: estimated total based on the room rate, what's been collected, and what's outstanding.
       </p>
 
       <div className="mt-8">
-        <Panel title={`Folios · ${folios.length}`}>
+        <Panel title={`Guest bills · ${folios.length}`}>
           {reservations.isLoading || payments.isLoading ? (
             <div className="grid h-48 place-items-center">
               <Loader2 className="h-5 w-5 animate-spin text-subtle" />

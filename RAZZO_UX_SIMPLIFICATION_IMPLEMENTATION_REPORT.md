@@ -341,3 +341,39 @@ Rooms created the normal way carry no eligibility rows (they are implicitly Hote
 - Product decision still open: whether the server should refuse quote-backed bookings for models marked "Coming soon".
 - Team step is optional and only links to the existing Staff screen; no new invite flow was built.
 - Non-Accommodation Owners land on their normal workspace after registration; they have no guided setup yet.
+
+## 14. UX-4 — Language, naming and navigation (2026-10-25)
+
+Scope stopped here. UX-5 has not been started. No push, merge, deploy or development-database change.
+
+### 14.1 What changed
+- **One short branch menu.** Inside an Accommodation property the menu is the daily destinations, then everything else under a collapsible **More**. Daily destinations: Today, Front Desk (managers only), Bookings, Rooms, Prices, Guests, Housekeeping, Payments, Reports. Nothing was deleted: every page that was reachable is still in More (buildings, settings, staff, inventory, finance, OTA channels, other Business Units' groups, and so on). More opens by itself when you are on one of its pages, remembers your choice for the session, and works by keyboard (`aria-expanded`).
+- **The arrangement never grants access.** `lib/branch-nav.ts` only rearranges what the existing capability filter already allowed (permission, installed Business Unit, branch, and Accommodation model). Server-side checks are untouched.
+- **One terminology file** (`lib/terminology.ts`) plus the model names in `accommodation-taxonomy.ts`. Models everywhere (web, server catalogue, tests): Hotel / Lodge, Short-Stay Rental, Serviced Apartment, Extended Stay, Residential Rental. Enum values, routes, permission keys and database names are unchanged.
+- **Plain wording**: Model Eligibility -> Where this unit can be rented; Pricing & Rate Plans -> Prices; Folio -> Guest bill (guest-facing and invoice screens); Organization default -> Business default; Branch override -> This property only (only on the multi-property screens; single-property Owners see neither). Invoice and receipt names are unchanged.
+- **Model-aware menu**: the unit entry reads Rooms (Hotel / Lodge only), Apartments (only short-stay, serviced or extended), otherwise Units. When no hotel model is on, Front Desk and Bookings do not appear, because those pages are Hotel / Lodge only; no link leads to a workflow that does not exist.
+- **Two defects found by the browser sweep and fixed**: (1) Portfolio Analytics and the organization-wide Staff & Permissions redirect sat in the branch menu and silently dropped the property context (and, once the context was "all", made later pages fire 403s); they now live only in the Portfolio menu (Portfolio Analytics was added there; it was previously reachable from nowhere in portfolio view). (2) Housekeeping triggered two 403s (stock counts, inventory transfers) on the Accommodation Inventory page; the two panels now render only for people with `inventory_manage`, which is what the server requires.
+- **Property name for single-branch staff**: Front Desk and Housekeeping now see a read-only property chip in the header (and on the mobile bar). No switcher.
+
+### 14.2 Before and after (Owner or General Manager, one Accommodation property)
+- Before: about 35 to 46 entries across Overview, Branch, Business Units (about 18 inside one dropdown), Operations, Finance and Management.
+- After: 9 visible entries; the other 26 to 37 are one click away under More, grouped as before. Front Desk: 6 visible (Today, Bookings, Units/Rooms, Prices, Guests, Payments). Housekeeping: 2 (Rooms/Units, Housekeeping). Accounting: 5 (Units, Prices, Guests, Payments, Reports).
+- A manager's list is nine, one more than the aim of eight, because Today is the property overview for managers and the check-in and check-out page stays one click away as Front Desk.
+
+### 14.3 Browser verification (isolated stack: localhost:8083, 4002, hospitality_core_test)
+- Isolation re-verified before every restart: the backend's connections were only the test database port and Redis. A fictional second multi-property organization was registered in the disposable database; a plan with a one-branch limit correctly refused a second property server-side.
+- Roles: Owner (single-property and multi-property), General Manager, Front Desk, Housekeeping, Accounting. Every menu link was visited. General Manager: 35 links, all landed where intended, no failed API requests. Multi-property Owner: portfolio menu has nine portfolio entries and no More; entering a branch shows the nine daily destinations; property context stayed on the chosen branch for every link after the fixes above. No console errors in the final runs.
+- 375px: drawer shows the correct menu per role, More toggles by keyboard, the last item scrolls into view, no horizontal overflow, the property is visible in the header.
+- Environment notes: restarting the test backend gives it a new random signing key, so test sessions had to be recreated; the test sessions were created by signing in from a script, and only session cookies were saved (deleted afterwards).
+
+### 14.4 Automated results
+- Frontend: 255 pass, 0 fail; `tsc --noEmit` clean; production build succeeds.
+- Backend: `tsc --noEmit` clean; accommodation folder 10 files, 113 tests pass on the disposable test database.
+- New: `tests/nav/ux4-navigation.test.ts` (navigation by role, installed Business Unit and enabled model, terminology, property context, nothing lost, nothing added), reading the real Accommodation menu from the backend definition. UX-0 to UX-3 suites still pass.
+
+### 14.5 Remaining UX defects
+- Owner and General Manager land on the analytics Dashboard (`/dashboard`), which sits under More, while Today is the property overview.
+- The Accommodation group in More still lists a few overlapping pages (Accommodation Overview, Finance, Reports, Staff beside the platform-wide versions).
+- A multi-property Owner with several models sees "Units"; when a short-stay-only property is added, the Bookings page for that model does not exist yet, so it is correctly absent.
+- A one-time "same key" React warning appeared once during a rapid sweep and did not reproduce in clean reruns; not root-caused.
+- Development database migrations remain unapplied (decision pending); the quote-booking-for-Coming-soon-models decision remains open.

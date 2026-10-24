@@ -285,7 +285,7 @@ export async function getModelConfiguration(tenantId: string, propertyId: string
       propertyOverrides,
       catalog: ALL_MODELS.map((model) => ({ model, ...MODEL_CATALOG[model] })),
       resolutionRule:
-        "Property rows, when any exist, replace the organization default; otherwise the organization default applies; with no configuration at all, Hotel & Lodge is active.",
+        "Property rows, when any exist, replace the organization default; otherwise the organization default applies; with no configuration at all, Hotel / Lodge is active.",
     };
   });
 }
