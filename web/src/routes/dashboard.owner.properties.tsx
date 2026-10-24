@@ -1,11 +1,12 @@
 import { useMemo } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { AlertCircle, ArrowRight, Building2, Loader2, MapPin, Plus, RefreshCw } from "lucide-react";
 import { OpsShell, Panel } from "@/components/ops/OpsShell";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { listProperties, listRoomTypes, listRooms } from "@/lib/api/tenants";
+import { getMyBusinessUnits } from "@/lib/api/businessUnits";
 import { useNavForRole } from "@/lib/role-nav";
 import { currency } from "@/lib/format";
 import { landingForBranch } from "@/lib/post-auth-routing";
@@ -21,21 +22,30 @@ function OwnerPropertiesPage() {
   const navigate = useNavigate();
   const { setSelectedPropertyId } = usePropertyContext();
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: isReady });
-  // Room inventory is supplementary on this portfolio page. A restaurant-
-  // only or not-yet-configured organization legitimately receives 403 from
-  // Accommodation routes, but its physical branches must still render.
-  const hasProperties = (properties.data?.length ?? 0) > 0;
-  const roomTypes = useQuery({ queryKey: ["room-types"], queryFn: () => listRoomTypes(), enabled: isReady && hasProperties });
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: () => listRooms(), enabled: isReady && hasProperties });
+  // Room inventory is supplementary on this portfolio page. Rooms and room types are served
+  // per branch (a portfolio-wide call is refused with 403), and only branches that run
+  // Accommodation have any, so ask per branch and only for those. Every branch still renders.
+  const propertyList = properties.data ?? [];
+  const unitsByProperty = useQueries({
+    queries: propertyList.map((p) => ({ queryKey: ["my-business-units", p.id], queryFn: () => getMyBusinessUnits(p.id), enabled: isReady })),
+  });
+  const runsAccommodation = (index: number) => (unitsByProperty[index]?.data ?? []).some((u) => u.id === "accommodation");
+  const roomTypeQueries = useQueries({
+    queries: propertyList.map((p, index) => ({ queryKey: ["room-types", p.id], queryFn: () => listRoomTypes(p.id), enabled: isReady && runsAccommodation(index) })),
+  });
+  const roomQueries = useQueries({
+    queries: propertyList.map((p, index) => ({ queryKey: ["rooms", p.id], queryFn: () => listRooms(p.id), enabled: isReady && runsAccommodation(index) })),
+  });
 
   const byProperty = useMemo(
     () =>
-      (properties.data ?? []).map((p) => ({
+      propertyList.map((p, index) => ({
         property: p,
-        roomTypes: (roomTypes.data ?? []).filter((t) => t.propertyId === p.id),
-        rooms: (rooms.data ?? []).filter((r) => r.propertyId === p.id),
+        roomTypes: roomTypeQueries[index]?.data ?? [],
+        rooms: roomQueries[index]?.data ?? [],
       })),
-    [properties.data, roomTypes.data, rooms.data],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [properties.data, roomTypeQueries.map((q) => q.dataUpdatedAt).join(","), roomQueries.map((q) => q.dataUpdatedAt).join(",")],
   );
 
   if (isLoading || !isReady) {

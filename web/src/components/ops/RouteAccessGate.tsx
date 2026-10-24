@@ -4,7 +4,7 @@ import { Loader2 } from "lucide-react";
 import { AccessDenied } from "@/components/ops/AccessDenied";
 import { useAuth } from "@/hooks/use-auth";
 import { ALL_PROPERTIES, useOptionalPropertyContext } from "@/hooks/use-property-context";
-import { useRouteAccess } from "@/hooks/use-capabilities";
+import { useAccessContext, useLandingPath, useRouteAccess } from "@/hooks/use-capabilities";
 import { ApiError } from "@/lib/api/client";
 
 const BRANCH_MANAGEMENT_PATHS: ReadonlySet<string> = new Set(["/dashboard/manage", "/dashboard/property"]);
@@ -46,10 +46,29 @@ export function RouteAccessGate({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needsBranch, onlyProperty?.id]);
 
+  // /dashboard is the Operations Dashboard, which needs the reports capability. Roles such as Front
+  // Desk and Housekeeping legitimately lack it, and a typed URL or bookmark used to dead-end on an
+  // access-denied page. For this one route, send them to the workspace their role does have (the same
+  // landing sign-in uses). The landing is always an allowed page or the restricted-access screen, so
+  // this cannot loop; every other denied page still explains itself in place.
+  //
+  // The landing must not be computed while the branch's Accommodation models are still loading:
+  // hotel-only workspaces (Front Desk, Reservations) evaluate as "loading", look unavailable, and
+  // the landing would fall through to an unrelated page. So wait until the models have settled.
+  const landing = useLandingPath();
+  const accessContext = useAccessContext();
+  const modelsSettled = !accessContext.propertySelected || accessContext.activeAccommodationModels !== null || Boolean(accessContext.accommodationModelsError);
+  const isDashboardHome = pathname === "/dashboard" || pathname === "/dashboard/";
+  const toWorkspace = isDashboardHome && modelsSettled && access.state === "denied" && access.reason === "permission" && landing !== null && landing !== "/dashboard" && landing !== "/dashboard/";
+  useEffect(() => {
+    if (toWorkspace && landing) navigate({ to: landing, replace: true });
+  }, [toWorkspace, landing, navigate]);
+
   // A page whose Accommodation model is not switched on at this branch used
   // to bounce silently to the Overview. It now renders the same in-place
   // explanation as every other denial (AccessDenied), which names the model
   // and offers a way back, so the user always learns why the page isn't open.
+  if (toWorkspace) return <div className="grid min-h-screen place-items-center bg-background" aria-busy="true" aria-label="Opening your workspace"><Loader2 className="h-6 w-6 animate-spin text-subtle" /></div>;
   if (needsBranch) return <div className="grid min-h-screen place-items-center bg-background" aria-busy="true" aria-label="Opening your branch"><Loader2 className="h-6 w-6 animate-spin text-subtle" /></div>;
   if (access.state === "allowed") return <>{children}</>;
   if (access.state === "denied" || access.state === "error") return <AccessDenied access={access} />;

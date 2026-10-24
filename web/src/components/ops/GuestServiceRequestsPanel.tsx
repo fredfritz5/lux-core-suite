@@ -5,6 +5,8 @@ import { Panel } from "@/components/ops/OpsShell";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { assignGuestServiceRequest, listGuestServiceRequests, updateGuestServiceRequestStatus } from "@/lib/api/guest-services";
 import { listStaff } from "@/lib/api/staff";
+import { useCapabilities } from "@/hooks/use-capabilities";
+import { can } from "@/lib/capabilities/model";
 import type { GuestServiceCategory, GuestServiceRequestStatus } from "@/lib/api/types";
 
 const UNASSIGNED = "UNASSIGNED";
@@ -26,7 +28,11 @@ export function GuestServiceRequestsPanel({
     queryKey: ["guest-service-requests", category],
     queryFn: () => listGuestServiceRequests(category),
   });
-  const staff = useQuery({ queryKey: ["staff"], queryFn: () => listStaff() });
+  // The staff list only feeds the "assign to" picker. GET /staff needs the staff capability, which
+  // roles such as Housekeeping lack, so ask only when the user can use it (otherwise it was a 403 on
+  // every load of this panel).
+  const capabilities = useCapabilities();
+  const staff = useQuery({ queryKey: ["staff"], queryFn: () => listStaff(), enabled: can(capabilities, "staff") });
 
   const updateStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: GuestServiceRequestStatus }) =>

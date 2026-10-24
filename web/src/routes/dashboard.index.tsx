@@ -20,6 +20,7 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { Button } from "@/components/ui/button";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
+import { useRouteAccess } from "@/hooks/use-capabilities";
 import { getDashboardReport } from "@/lib/api/reports";
 import { listReservations } from "@/lib/api/reservations";
 import { getMyTenant, listRooms } from "@/lib/api/tenants";
@@ -65,21 +66,25 @@ function AdminPage() {
   const navItems = useNavForRole();
   const { filterPropertyId, properties } = usePropertyContext();
   const queryClient = useQueryClient();
+  // This page can flash into view for a frame while a role without the dashboard capability is
+  // being redirected to its own workspace (the gate's path changes before the outlet swaps), and its
+  // queries used to fire and fail with 403 in that frame. Only ask for data the user may see.
+  const mayView = useRouteAccess("/dashboard").state === "allowed";
 
   const report = useQuery({
     queryKey: ["reports", "dashboard", filterPropertyId],
     queryFn: () => getDashboardReport(filterPropertyId),
-    enabled: isReady,
+    enabled: isReady && mayView,
   });
   const reservations = useQuery({
     queryKey: ["reservations", filterPropertyId],
     queryFn: () => listReservations(filterPropertyId),
-    enabled: isReady,
+    enabled: isReady && mayView,
   });
   const rooms = useQuery({
     queryKey: ["rooms", filterPropertyId],
     queryFn: () => listRooms(filterPropertyId),
-    enabled: isReady,
+    enabled: isReady && mayView,
   });
   const tenant = useQuery({ queryKey: ["tenants", "me"], queryFn: getMyTenant, enabled: isReady });
   const activeProperty = properties.find((property) => property.id === filterPropertyId);

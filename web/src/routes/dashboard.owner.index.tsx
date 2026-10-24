@@ -70,8 +70,13 @@ function OwnerPage() {
   });
   const unitIdsFor = (index: number) => (unitsByProperty[index]?.data ?? []).map((u) => u.id);
   const anyAccommodation = unitsByProperty.some((q) => (q.data ?? []).some((u) => u.id === "accommodation"));
-  // Rooms are an Accommodation concept: only asked for when a branch runs it.
-  const rooms = useQuery({ queryKey: ["rooms", "owner-portfolio"], queryFn: () => listRooms(), enabled: isReady && anyAccommodation });
+  // Rooms are an Accommodation concept and are served per branch (a portfolio-wide
+  // GET /rooms is refused with 403), so ask once per branch that runs Accommodation.
+  const accommodationBranches = propertyList.filter((_, index) => unitIdsFor(index).includes("accommodation"));
+  const roomQueries = useQueries({
+    queries: accommodationBranches.map((p) => ({ queryKey: ["rooms", p.id], queryFn: () => listRooms(p.id), enabled: isReady })),
+  });
+  const rooms = { data: anyAccommodation ? roomQueries.flatMap((q) => q.data ?? []) : undefined };
 
   const rows = useMemo(
     () =>
@@ -99,7 +104,7 @@ function OwnerPage() {
         };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [propertyList, unitsByProperty.map((q) => q.dataUpdatedAt).join(","), rooms.data, summary.data, staff.data, pendingLeave.data],
+    [propertyList, unitsByProperty.map((q) => q.dataUpdatedAt).join(","), roomQueries.map((q) => q.dataUpdatedAt).join(","), summary.data, staff.data, pendingLeave.data],
   );
 
   // Portfolio-wide revenue by Business Unit, from the same server summary.
