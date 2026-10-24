@@ -24,6 +24,7 @@ import { ApiError } from "@/lib/api/client";
 import { listRooms } from "@/lib/api/tenants";
 import {
   MODEL_LABEL,
+  MODEL_OPERATIONS_AVAILABLE,
   MODEL_ORDER,
   MODEL_SOURCE_LABEL,
   diffModels,
@@ -292,10 +293,20 @@ export function OperatingModelsSheet({
                     />
                     <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
                     <span className="min-w-0">
-                      <span className="block text-sm font-semibold text-ink">{entry.label}</span>
+                      <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
+                        {entry.label}
+                        {!MODEL_OPERATIONS_AVAILABLE[entry.model] && (
+                          <span className="rounded-full bg-surface-secondary px-2 py-0.5 text-[11px] font-semibold text-subtle">Coming soon</span>
+                        )}
+                      </span>
                       {entry.description && (
                         <span className="mt-0.5 block text-[13px] leading-5 text-subtle">
                           {entry.description}
+                        </span>
+                      )}
+                      {!MODEL_OPERATIONS_AVAILABLE[entry.model] && (
+                        <span className="mt-1 block text-[13px] leading-5 text-subtle">
+                          You can set up units and prices now. Taking bookings and running day-to-day operations for this model arrive in a later update.
                         </span>
                       )}
                     </span>

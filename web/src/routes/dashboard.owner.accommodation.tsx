@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Loader2, Settings2 } from "lucide-react";
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -8,7 +8,9 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { OperatingModelsSheet } from "@/components/accommodation/OperatingModelsSheet";
-import { getOwnerAccommodationPortfolio, setOwnerAccommodationModels, accommodationKeys } from "@/lib/api/accommodation";
+import { getOwnerAccommodationPortfolio, setOwnerAccommodationModels, getModelReadiness, accommodationKeys } from "@/lib/api/accommodation";
+import { ModelReadinessList } from "@/components/accommodation/ModelReadinessList";
+import { anyModelReady } from "@/lib/model-readiness";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
@@ -54,6 +56,10 @@ function OwnerAccommodationPage() {
   });
 
   const rows = portfolio.data?.branches ?? [];
+  // Server-derived readiness for each branch's enabled models (UX-2). Read-only; one request per branch.
+  const readinessQueries = useQueries({
+    queries: rows.map((row) => ({ queryKey: accommodationKeys.readiness(row.property.id), queryFn: () => getModelReadiness(row.property.id), enabled: isReady })),
+  });
   const activeBranch = rows.find((row) => row.property.id === activeBranchId);
   const totals = useMemo(() => ({
     branches: rows.length,
@@ -96,8 +102,9 @@ function OwnerAccommodationPage() {
               </div>
               {rows.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-hairline bg-card p-6"><h3 className="font-semibold text-ink">No active Accommodation branches</h3><p className="mt-1 text-sm text-subtle">Install Accommodation on a branch from Subscription & Business Units before managing its setup here.</p><Button className="mt-4" variant="outline" onClick={() => void navigate({ to: "/dashboard/subscription" })}>View business units <ArrowRight className="h-4 w-4" /></Button></div>
-              ) : rows.map(({ property, setup, models }) => {
+              ) : rows.map(({ property, setup, models }, rowIndex) => {
                 const done = setup.steps.filter((step) => step.status === "DONE" || step.status === "DEFAULTED").length;
+                const readiness = readinessQueries[rowIndex];
                 return (
                   <article key={property.id} className="overflow-hidden rounded-xl border border-hairline bg-card shadow-sm">
                     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline px-4 py-4 sm:px-5">
@@ -110,13 +117,17 @@ function OwnerAccommodationPage() {
                       <MiniStat label="Buildings" value={setup.buildings.active} />
                       <MiniStat label="Setup items" value={`${done}/${setup.steps.length}`} />
                     </div>
+                    <div className="border-t border-hairline">
+                      <p className="px-4 pt-3 text-[10px] font-semibold uppercase tracking-[.16em] text-text-muted sm:px-5">Models at this branch</p>
+                      <ModelReadinessList models={readiness?.data?.models} isLoading={readiness?.isLoading} isError={readiness?.isError} onRetry={() => void readiness?.refetch()} />
+                    </div>
                     <details className="border-t border-hairline px-4 py-3 sm:px-5">
                       <summary className="cursor-pointer text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Configuration and readiness details</summary>
                       <div className="mt-3 space-y-3">
                         <div className="grid gap-2 sm:grid-cols-3">
                           <div className="rounded-md bg-surface-secondary p-3"><p className="text-[10px] uppercase tracking-[.13em] text-text-muted">Configuration</p><p className="mt-1 text-sm font-medium text-ink">{models.effective.source === "LEGACY_DEFAULT" ? "Legacy Hotel & Lodge default" : "Saved"}</p></div>
                           <div className="rounded-md bg-surface-secondary p-3"><p className="text-[10px] uppercase tracking-[.13em] text-text-muted">Enabled models</p><p className="mt-1 text-sm font-medium text-ink">{models.effective.active.length ? models.effective.active.map((model) => MODEL_LABEL[model]).join(", ") : "None"}</p></div>
-                          <div className="rounded-md border border-gold/35 bg-gold-soft/50 p-3"><p className="text-[10px] uppercase tracking-[.13em] text-gold-dark">Operational readiness</p><p className="mt-1 text-sm font-semibold text-ink">Not certified</p><p className="mt-1 text-xs leading-4 text-subtle">Model attribution and transaction readiness gates are not yet implemented.</p></div>
+                          <div className="rounded-md border border-gold/35 bg-gold-soft/50 p-3"><p className="text-[10px] uppercase tracking-[.13em] text-gold-dark">Ready to take bookings</p><p className="mt-1 text-sm font-semibold text-ink">{readiness?.data ? (anyModelReady(readiness.data.models) ? "Yes" : "Not yet") : readiness?.isError ? "Unavailable" : "Checking…"}</p><p className="mt-1 text-xs leading-4 text-subtle">Worked out by the server from this branch's units, prices and the operations built for each model.</p></div>
                         </div>
                         <div><p className="text-xs font-semibold uppercase tracking-[.13em] text-subtle">Setup checklist snapshot</p><ul className="mt-2 grid gap-2 sm:grid-cols-2">{setup.steps.map((step) => <li key={step.key} className="flex items-center justify-between gap-3 rounded-md border border-hairline bg-card px-3 py-2 text-xs"><span className="text-ink">{step.label}</span><span className="shrink-0 text-text-muted">{setupLabel(step.status)}</span></li>)}</ul></div>
                         {setup.warnings.length > 0 && <ul className="list-disc space-y-1 pl-5 text-xs leading-5 text-subtle">{setup.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}

@@ -34,6 +34,19 @@ export const MODEL_LABEL: Record<AccommodationOperatingModel, string> = {
   RESIDENTIAL_RENTAL: "Residential Rental",
 };
 
+// Whether day-to-day operations (arrival, stay, billing, departure) are built for a model TODAY.
+// This mirrors MODEL_OPERATIONS in backend/src/modules/accommodation/modelReadiness.ts, which is the
+// source of truth; tests/accommodation/model-readiness.test.ts fails if the two disagree. It only
+// decides the "Coming soon" wording in the model picker; a branch's real stage always comes from the
+// server (GET /accommodation/model-readiness).
+export const MODEL_OPERATIONS_AVAILABLE: Record<AccommodationOperatingModel, boolean> = {
+  HOTEL_LODGE: true,
+  SHORT_STAY_RENTAL: false,
+  SERVICED_APARTMENT: false,
+  EXTENDED_STAY: false,
+  RESIDENTIAL_RENTAL: false,
+};
+
 // Short form for chips in dense rows (unit lists, review summary).
 export const MODEL_SHORT_LABEL: Record<AccommodationOperatingModel, string> = {
   HOTEL_LODGE: "Hotel & Lodge",

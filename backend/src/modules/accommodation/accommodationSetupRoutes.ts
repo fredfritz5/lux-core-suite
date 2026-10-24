@@ -18,6 +18,7 @@ import {
   TenantScopeNotAllowedError,
 } from "./accommodationModelService.js";
 import { getSetupStatus } from "./setupStatusService.js";
+import { getPropertyModelReadiness } from "./modelReadiness.js";
 import {
   BuildingCodeTakenError,
   BuildingHasCommitmentsError,
@@ -165,6 +166,23 @@ router.get(
   requirePermission("properties"),
   asyncHandler(async (req, res) => {
     res.json(await getSetupStatus(req.auth!.tenantId, req.propertyContext?.propertyId));
+  }),
+);
+
+// UX-2 — which stage each enabled model has really reached at this branch (enabled / set up / ready),
+// and exactly what is missing. Server-derived; read-only; same authority as setup-status.
+router.get(
+  "/accommodation/model-readiness",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("properties"),
+  asyncHandler(async (req, res) => {
+    const propertyId = req.propertyContext?.propertyId;
+    if (!propertyId) {
+      res.status(400).json({ error: "Select a branch to see which models are ready.", code: "BRANCH_REQUIRED" });
+      return;
+    }
+    res.json(await getPropertyModelReadiness(req.auth!.tenantId, propertyId));
   }),
 );
 

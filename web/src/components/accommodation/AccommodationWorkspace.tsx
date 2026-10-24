@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/button";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { useNavForRole } from "@/lib/role-nav";
-import { useRouteAccess } from "@/hooks/use-capabilities";
-import { accommodationKeys, getAccommodationModels, listBuildings } from "@/lib/api/accommodation";
+import { useCapabilities, useRouteAccess } from "@/hooks/use-capabilities";
+import { can } from "@/lib/capabilities/model";
+import { accommodationKeys, getAccommodationModels, getModelReadiness, listBuildings } from "@/lib/api/accommodation";
+import { ModelReadinessList } from "@/components/accommodation/ModelReadinessList";
 import { listRooms } from "@/lib/api/tenants";
 import { MODEL_LABEL, MODEL_SHORT_LABEL } from "@/lib/accommodation-taxonomy";
 import type { AccommodationOperatingModel, Room } from "@/lib/api/types";
@@ -41,6 +43,16 @@ export function AccommodationWorkspace({ model }: { model?: AccommodationOperati
     queryKey: accommodationKeys.buildings(filterPropertyId ?? ""),
     queryFn: () => listBuildings(filterPropertyId!),
     enabled: isReady && Boolean(filterPropertyId),
+  });
+
+  // UX-2 — which stage each enabled model has really reached here. The endpoint needs the properties
+  // capability (same as setup-status), so only ask for it when the user holds it.
+  const capabilities = useCapabilities();
+  const canSeeReadiness = can(capabilities, "properties");
+  const readiness = useQuery({
+    queryKey: accommodationKeys.readiness(filterPropertyId ?? ""),
+    queryFn: () => getModelReadiness(filterPropertyId!),
+    enabled: isReady && Boolean(filterPropertyId) && canSeeReadiness,
   });
 
   const activeModels = selected.data?.effective.active ?? [];
@@ -102,6 +114,12 @@ export function AccommodationWorkspace({ model }: { model?: AccommodationOperati
               <Link to="/dashboard/accommodation" className={`rounded-md border px-3 py-2 text-sm ${!model ? "border-primary bg-primary-soft text-primary" : "border-hairline hover:border-primary/50"}`}>Overview</Link>
               {activeModels.filter((active) => canOpenModel[active]).map((active) => <Link key={active} to={MODEL_PATH[active]} className={`rounded-md border px-3 py-2 text-sm ${model === active ? "border-primary bg-primary-soft text-primary" : "border-hairline hover:border-primary/50"}`}>{MODEL_SHORT_LABEL[active]}{active !== "HOTEL_LODGE" && <span className="ml-2 text-[10px] text-subtle">Setup / inventory</span>}</Link>)}
             </div>
+            {canSeeReadiness && (
+              <div className="-mx-4 mt-4 border-t border-hairline sm:-mx-5">
+                <p className="px-4 pt-3 text-[10px] font-semibold uppercase tracking-[.16em] text-text-muted sm:px-5">What is ready to run</p>
+                <ModelReadinessList models={readiness.data?.models} isLoading={readiness.isLoading} isError={readiness.isError} onRetry={() => void readiness.refetch()} />
+              </div>
+            )}
           </section>
 
           <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

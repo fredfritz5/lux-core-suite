@@ -32,6 +32,7 @@ export const accommodationKeys = {
   all: ["accommodation"] as const,
   models: (propertyId: string) => ["accommodation", "models", propertyId] as const,
   setupStatus: (propertyId: string) => ["accommodation", "setup-status", propertyId] as const,
+  readiness: (propertyId: string) => ["accommodation", "model-readiness", propertyId] as const,
   buildings: (propertyId: string) => ["accommodation", "buildings", propertyId] as const,
 };
 
@@ -70,6 +71,19 @@ const q = (propertyId: string) => `?propertyId=${encodeURIComponent(propertyId)}
 // GET /accommodation/models — any authenticated member behind the BU gate.
 export function getAccommodationModels(propertyId: string) {
   return api.get<AccommodationModelConfiguration>(`/accommodation/models${q(propertyId)}`);
+}
+
+// UX-2 — server-derived: which stage each enabled model has really reached at a branch.
+export type ModelStage = "ENABLED" | "CONFIGURED" | "READY";
+export interface ModelReadiness {
+  model: AccommodationOperatingModel;
+  label: string;
+  stage: ModelStage;
+  operationsAvailable: boolean;
+  blockers: Array<{ code: "NO_UNITS" | "NO_PRICE" | "OPERATIONS_PENDING"; text: string }>;
+}
+export function getModelReadiness(propertyId: string) {
+  return api.get<{ propertyId: string; models: ModelReadiness[] }>(`/accommodation/model-readiness${q(propertyId)}`);
 }
 
 // PUT /owner/accommodation/models — verified business Owner only. Without a

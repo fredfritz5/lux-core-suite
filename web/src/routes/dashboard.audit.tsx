@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useNavForRole } from "@/lib/role-nav";
+import { auditEntryTitle } from "@/lib/audit-label";
 import {
   getAuditCatalog,
   listAuditLogs,
@@ -238,7 +239,7 @@ function AuditPage() {
               {entries.map((entry) => (
                 <li key={entry.id} className="space-y-1.5 px-5 py-4">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{entry.actionLabel}</span>
+                    <span className="font-medium">{auditEntryTitle(entry)}</span>
                     <Badge variant={OUTCOME_VARIANT[entry.outcome]}>{entry.outcome}</Badge>
                     <time className="ml-auto text-xs tabular-nums text-subtle" dateTime={entry.createdAt}>
                       {new Date(entry.createdAt).toLocaleString()}

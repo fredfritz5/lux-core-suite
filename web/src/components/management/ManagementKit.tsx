@@ -14,6 +14,7 @@ import type { ManagementSummary, ManagementSummaryUnitRow, MoneyWindow } from "@
 import type { Property, Staff } from "@/lib/api/types";
 import { businessUnitName } from "@/lib/business-unit-names";
 import { currency, roleLabel } from "@/lib/format";
+import { auditEntryTitle } from "@/lib/audit-label";
 
 // P1 — shared building blocks of the three management workspaces (Owner
 // portfolio, General Manager overview, Branch/Property overview).
@@ -255,7 +256,7 @@ export function RecentAuditPanel({ limit = 6 }: { limit?: number }) {
             <ScrollText className="mt-0.5 h-4 w-4 shrink-0 text-subtle" aria-hidden="true" />
             <div className="min-w-0">
               <div className="text-sm font-medium">
-                {entry.actionLabel}
+                {auditEntryTitle(entry)}
                 {entry.outcome !== "SUCCESS" && (
                   <Badge variant="error" className="ml-2">
                     {entry.outcome}
