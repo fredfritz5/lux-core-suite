@@ -4,6 +4,7 @@ import { Building2, ChevronDown, LogOut, Menu } from "lucide-react";
 import { NotificationBell } from "./NotificationBell";
 import { HeaderSearch } from "./HeaderSearch";
 import { PropertySwitcher } from "./PropertySwitcher";
+import { accountInitial } from "@/lib/account-initial";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -144,7 +145,8 @@ export function OpsShell({
         >
           <div className="border-b border-sidebar-border px-6 py-5">
             {brandMark}
-            <div className={`mt-4 truncate rounded-md px-3 py-2 text-[11px] font-medium uppercase tracking-[0.1em] ${isDark ? "bg-white/5 text-white/60" : "bg-white/5 text-sidebar-foreground/60"}`}>{role}</div>
+            {/* wraps instead of truncating: the signed-in email is part of this label and used to be cut with an ellipsis */}
+            <div title={role} className={`mt-4 break-all rounded-md px-3 py-2 text-[11px] font-medium uppercase leading-snug tracking-[0.1em] ${isDark ? "bg-white/5 text-white/60" : "bg-white/5 text-sidebar-foreground/60"}`}>{role}</div>
           </div>
           <nav ref={navScroll.ref} onScroll={navScroll.onScroll} className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
             <NavList items={items} path={path} isDark={isDark} />
@@ -200,7 +202,7 @@ export function OpsShell({
             )}
             {notifications && <NotificationBell dark={isDark} />}
             <div className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm ring-1 ring-inset ${isDark ? "bg-white/10 text-white ring-white/10" : "bg-primary-soft text-primary ring-primary/10"} font-sans font-semibold`} title={role}>
-              {role.trim().charAt(0).toUpperCase() || "A"}
+              {accountInitial(role)}
             </div>
           </header>
           {/* UX-1 — the desktop switcher above is hidden below the sm
@@ -381,7 +383,7 @@ export function StatCard({ label, value, sub, tone = "default" }: { label: strin
 
 export function Panel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-hairline bg-card shadow-[var(--shadow-sm)] transition-shadow duration-200 hover:shadow-[var(--shadow-md)]">
+    <section className="min-w-0 max-w-full overflow-hidden rounded-xl border border-hairline bg-card shadow-[var(--shadow-sm)] transition-shadow duration-200 hover:shadow-[var(--shadow-md)]">
       <header className="flex min-h-14 items-center justify-between gap-3 border-b border-hairline bg-surface-secondary px-5 py-3">
         <h2 className="flex items-center gap-2.5 font-display text-lg leading-none tracking-[0.02em] text-ink">
           <span aria-hidden className="h-4 w-[3px] rounded-full bg-gold" />

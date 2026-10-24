@@ -85,7 +85,7 @@ export function RoleManager({ onShowHolders }: { onShowHolders?: (roleKey: strin
       ) : catalog.isError ? (
         <p className="p-6 text-sm text-destructive">{catalog.error instanceof ApiError ? catalog.error.message : "Could not load roles."}</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">Roles</caption>
             <thead>

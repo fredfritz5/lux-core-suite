@@ -45,8 +45,10 @@ export function DomainModule({ tenant, canEditDomain }: { tenant: TenantSettings
       ),
   });
 
+  // minmax(0,1fr): a grid item otherwise refuses to shrink below its content, so the long
+  // guest-site URL pushed this whole block past its card on phones and the card clipped it.
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div>
         <div className="text-[11px] uppercase tracking-widest text-subtle">
           {liveLink ? "Live guest site" : "Preview link"}
@@ -57,7 +59,7 @@ export function DomainModule({ tenant, canEditDomain }: { tenant: TenantSettings
             : "Works right now, with no setup. Share it with guests until you connect your own domain."}
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <code className="flex-1 min-w-0 truncate border border-hairline bg-stone/40 px-3 py-2 text-sm">
+          <code className="min-w-0 flex-1 basis-full break-all border border-hairline bg-stone/40 px-3 py-2 text-sm sm:basis-0" title={liveLink ?? previewLink}>
             {liveLink ?? previewLink}
           </code>
           <button onClick={copyLink} className="btn-ghost text-xs" type="button">
@@ -82,7 +84,7 @@ export function DomainModule({ tenant, canEditDomain }: { tenant: TenantSettings
             onChange={(e) => setDomainInput(e.target.value)}
             placeholder="yourhotel.co.ke"
             disabled={!canEditDomain}
-            className="max-w-xs"
+            className="w-full max-w-xs"
           />
           {canEditDomain && (
             <button

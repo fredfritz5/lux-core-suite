@@ -5,6 +5,7 @@ import { Loader2, Search } from "lucide-react";
 import { searchReservations } from "@/lib/api/reservations";
 import { useActiveBusinessUnits, useCapabilities } from "@/hooks/use-capabilities";
 import { can } from "@/lib/capabilities/model";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 // WP-8A2 — the header search reads GET /reservations/search, which the
 // backend gates with accommodation.reservations.view behind the
@@ -22,6 +23,7 @@ export function HeaderSearch({ dark }: { dark?: boolean }) {
 }
 
 function ReservationSearch({ dark }: { dark?: boolean }) {
+  const isMobile = useIsMobile();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const trimmed = query.trim();
@@ -45,7 +47,8 @@ function ReservationSearch({ dark }: { dark?: boolean }) {
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           className="min-w-0 flex-1 bg-transparent text-sm outline-none"
-          placeholder="Search reservations, guests, rooms…"
+          placeholder={isMobile ? "Search…" : "Search bookings, guests, rooms"}
+          title="Search reservations, guests and rooms"
           aria-label="Search reservations, guests, and rooms"
         />
       </div>

@@ -180,7 +180,7 @@ function OtaRevenuePanel() {
           Connect a channel above to start seeing its revenue, commission, and cancellation rate here.
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-[10px] uppercase tracking-widest text-subtle border-b border-hairline">

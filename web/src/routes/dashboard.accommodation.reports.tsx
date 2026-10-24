@@ -96,8 +96,9 @@ function ReportsPage() {
           <TrendingUp className="h-5 w-5 text-primary" />
           <h1 className="font-sans text-2xl font-semibold tracking-tight">Reports</h1>
         </div>
-        <div className="flex items-end gap-3">
-          <div className="flex items-center gap-2 border border-hairline px-3 h-8 w-48">
+        {/* wraps on narrow screens: a 610px single row used to push the To date and Export CSV off-screen */}
+        <div className="flex w-full flex-wrap items-end gap-3 sm:w-auto">
+          <div className="flex h-8 w-full items-center gap-2 border border-hairline px-3 sm:w-48">
             <Search className="h-3.5 w-3.5 text-subtle" />
             <input
               value={query}
@@ -106,11 +107,11 @@ function ReportsPage() {
               className="bg-transparent outline-none text-xs flex-1"
             />
           </div>
-          <div>
+          <div className="min-w-0 flex-1 sm:flex-none">
             <Label className="text-[11px]">From</Label>
             <Input type="date" className="mt-1 h-8 text-xs" value={from} onChange={(e) => setFrom(e.target.value)} />
           </div>
-          <div>
+          <div className="min-w-0 flex-1 sm:flex-none">
             <Label className="text-[11px]">To</Label>
             <Input type="date" className="mt-1 h-8 text-xs" value={to} onChange={(e) => setTo(e.target.value)} />
           </div>

@@ -209,7 +209,7 @@ function ReservationsPage() {
           ) : filtered.length === 0 ? (
             <p className="p-8 text-center text-sm text-subtle">No reservations in this view.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-[10px] uppercase tracking-widest text-subtle border-b border-hairline">

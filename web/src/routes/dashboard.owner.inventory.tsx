@@ -116,7 +116,7 @@ function OwnerInventoryPage() {
               {byProperty.length === 0 ? (
                 <p className="p-8 text-center text-sm text-subtle">No branches yet.</p>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="relative overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="text-left text-[10px] uppercase tracking-widest text-subtle border-b border-hairline">
@@ -145,7 +145,7 @@ function OwnerInventoryPage() {
               {byBusinessUnit.length === 0 ? (
                 <p className="p-8 text-center text-sm text-subtle">No inventory items yet.</p>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="relative overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="text-left text-[10px] uppercase tracking-widest text-subtle border-b border-hairline">
@@ -174,7 +174,7 @@ function OwnerInventoryPage() {
               {lowStockItems.length === 0 ? (
                 <p className="p-8 text-center text-sm text-subtle">Nothing below par level right now.</p>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="relative overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="text-left text-[10px] uppercase tracking-widest text-subtle border-b border-hairline">

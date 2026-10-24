@@ -335,7 +335,7 @@ function DataImportPage() {
               description="Every file you validate is listed here so you can reopen its preview."
             />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>

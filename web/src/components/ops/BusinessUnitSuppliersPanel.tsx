@@ -98,7 +98,8 @@ export function BusinessUnitSuppliersPanel({ businessUnitId, businessUnitLabel }
     <div className="mt-8">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <h2 className="font-sans text-lg font-semibold tracking-tight">{businessUnitLabel} suppliers</h2>
-        <div className="flex items-center gap-3">
+        {/* wraps: three buttons in one nowrap row were 456px wide and pushed Purchase Order off-screen on phones */}
+        <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={() => doBackfill.mutate()}
             disabled={doBackfill.isPending}

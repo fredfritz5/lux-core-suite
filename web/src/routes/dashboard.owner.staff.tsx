@@ -268,7 +268,7 @@ function OwnerStaffPage() {
               ) : filtered.length === 0 ? (
                 <p className="p-8 text-center text-sm text-subtle">{all.length === 0 ? "No staff yet. Add the first person above." : "Nobody matches these filters."}</p>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="relative overflow-x-auto">
                   <table className="w-full text-sm">
                     <caption className="sr-only">Staff across every branch and Business Unit</caption>
                     <thead>
@@ -358,7 +358,7 @@ function OwnerStaffPage() {
         <TabsContent value="attendance" className="mt-5">
           <div className="grid gap-5 xl:grid-cols-2">
             <ManagementSection title="Attendance today by branch" query={shiftsToday} isEmpty={shifts.length === 0} emptyTitle="No shifts scheduled today" emptyDescription="Shifts are scheduled per branch on the Staff page inside each branch.">
-              <div className="overflow-x-auto">
+              <div className="relative overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-hairline text-left text-[10px] uppercase tracking-widest text-subtle">
@@ -433,9 +433,10 @@ function OwnerStaffPage() {
 
 function FilterSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) {
   return (
-    <div>
+    <div className="min-w-0 max-w-full">
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger aria-label={label}><SelectValue /></SelectTrigger>
+        {/* min width so labels such as "All Business Units" or "General Manager (1)" are not clipped */}
+        <SelectTrigger aria-label={label} className="min-w-[10.5rem] max-w-full"><SelectValue /></SelectTrigger>
         <SelectContent>
           {options.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
         </SelectContent>

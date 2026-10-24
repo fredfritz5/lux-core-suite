@@ -132,7 +132,7 @@ export function CollectedBasisNote({ summary, showUnreconciled = true }: { summa
 
 export function RevenueByUnitTable({ rows }: { rows: ManagementSummaryUnitRow[] }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full text-sm">
         <caption className="sr-only">Collected by Business Unit</caption>
         <thead>
@@ -299,7 +299,7 @@ export function StaffRosterTable({
 }) {
   const branchName = (id: string | null) => (id ? (properties?.find((p) => p.id === id)?.name ?? "Unknown branch") : "No branch assigned");
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full text-sm">
         <caption className="sr-only">Staff</caption>
         <thead>
