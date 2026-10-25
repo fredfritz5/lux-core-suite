@@ -377,3 +377,80 @@ Scope stopped here. UX-5 has not been started. No push, merge, deploy or develop
 - A multi-property Owner with several models sees "Units"; when a short-stay-only property is added, the Bookings page for that model does not exist yet, so it is correctly absent.
 - A one-time "same key" React warning appeared once during a rapid sweep and did not reproduce in clean reruns; not root-caused.
 - Development database migrations remain unapplied (decision pending); the quote-booking-for-Coming-soon-models decision remains open.
+
+
+## 15. UX-5 — Simple Accommodation Units, and Accommodation Excel import (Import-II) (2026-10-25)
+
+**Status: Room Types and Rooms are complete end to end (manual and Excel). Buildings and unit eligibility are NOT importable (the approved template has no column for them) and are reported as partial. Nothing was pushed, merged, deployed, or run against the shared development database.** The client assessment is in `RAZZO_PILOT_CLIENT_ONBOARDING_READINESS.md`.
+
+### 15.1 Environment verified before any state-changing test
+- `db:identify` through the guarded helper (`.runtime/guarded-db.ps1`, which reads the dev/shadow/test identities into the process only): dev, shadow and test are classified `development` / `disposable-shadow` / `disposable-test` and are **independent by server-reported cluster id**. The worktree `.env` points the "dev" slot at the test database on purpose, so a bare `npm run db:identify` correctly **refuses** there; the guard was not changed.
+- The 4002 backend's live connections (not its `.env`): one to **5439** (`hospitality_core_test`) and Redis only. Re-checked after the restart: `:5439 x1`, Redis `x5`, nothing to 5437 or 5438.
+- The backend on **4001 is a different process connected to the development database (5437)**. It was not touched. It auto-reloads when files change, so it now runs this branch's code against a database that lacks the new migration (see 15.9).
+- Isolation of the 4002 launcher (`start-isolated-backend.ps1`): own Redis index, random signing secret, M-Pesa/Razzo Pay/Cloudinary placeholders, no e-mail credentials, background workers off.
+- The new migration was applied to the test database **only**, with a new narrow helper `.runtime/guarded-test-deploy.ps1` (hard-coded `--target test`, through the db-safety wrapper). `prisma generate` updated the generated client in the shared `node_modules`; its engine file is unchanged and was locked by running servers, which did not matter.
+
+### 15.2 Before and after: what an Owner does
+**Before:** a first-time Owner had to visit *Unit Types* to create types, then *Accommodation Units*, then add rooms one at a time or use *Bulk create* for one type at a time; the empty page only offered "Add the first unit" if a type already existed. There was no way to commit an Excel file at all (preview only).
+
+**After (manual):** Rooms, then **Add rooms or apartments**: choose or name a type, enter how many, optionally the numbering ("SR-" starting at 1). A live line shows "You will get 12: SR-1, SR-2, SR-3 … SR-12", then **Add 20 units**. Several types in one dialog, created together or not at all. The single-unit editor and one-type bulk dialog are under **More ways to add**. Buildings, furnishing, bedrooms, eligibility and composite units remain in the existing editors, one click after adding.
+
+**After (Excel):** Data Import, Accommodation, download the template (200), fill, upload, read the row-by-row preview (database unchanged), **Import N new records**, then the result panel (Created / Already existed / Not imported / Failed per row) with "View in Accommodation Units", a result `.csv`, and **Retry failed rows / Continue import**. The setup guide's units step offers both paths side by side and turns Done from the saved units either way (no separate progress logic).
+
+### 15.3 API and database changes
+| Change | Detail |
+|---|---|
+| `POST /rooms/quick-setup` | New. One transaction; groups of {existing type id **or** new name + rate, count 1–200, prefix, start}; at most 200 units per call. Reuses an exact-name existing type (never duplicates); refuses any label clash **before** writing; foreign-property type gives 400; forged `propertyId` gives 403; needs `accommodation.inventory.manage` (and `properties` to create a new type). |
+| `POST /imports/jobs/:id/confirm` | New. Re-authorizes, **re-validates every previewed row against current data**, exactly-once `VALIDATED → IMPORTING` conditional update, writes the ledger and audit event, then executes. Idempotent: a second call reports state and creates nothing. Needs `{acknowledgeExcludedRows:true}` if any row has errors. |
+| `POST /imports/jobs/:id/resume` | New. Explicit continue/retry; failed rows get up to 3 attempts. |
+| `GET /imports/jobs/:id/results.csv` | New. Formula-neutralized. `GET /imports/jobs/:id` now includes `execution` (counts and per-row results). |
+| Shared services | `createRoomType` extracted from the route (and now audited as `room_type.created`); `createUnits` accepts an optional transaction. Manual route, import executor and quick setup all call the same two functions. |
+| Registry | Rooms sheet declares its true permission `accommodation.inventory.manage`; the Accommodation workbook requires both. Accommodation is the only workbook with `execution: true`. |
+| Migration `20261025120000_import_ii_execution` | Additive: `ImportJobStatus` gains `IMPORTING`, `COMPLETED`, `COMPLETED_WITH_ERRORS`; new enum `ImportRowStatus`; `import_jobs` gains `confirmedByUserId`, `confirmedAt`, `completedAt`; new table `import_row_results` with the unique `(job, sheet, row)` idempotency key, FORCE RLS and the standard `tenant_isolation` policy. Applied to the **test database only**. |
+| Audit catalogue | `room_type.created`, `import.confirmed`, `import.completed`, `accommodation.quick_setup`. |
+
+Differences from the approval spec, on purpose: no `READY_FOR_CONFIRMATION` or `CANCELLED` status (a `VALIDATED` preview *is* the ready state; cancelling is simply not confirming); added row status `EXCLUDED` so rows left out are reported, not silently dropped; batch size 10 (the spec's 10–25 range, low end for Prisma's short transaction timeout); no dedicated `*.import` permission (the spec's recommendation).
+
+### 15.4 Import support
+| Data | Status |
+|---|---|
+| Room Types | **Importable** (create-only; existing same-name type skipped) |
+| Rooms / units (label, type, floor, wing) | **Importable** (create-only; existing label skipped) |
+| Buildings | Not supported by the template: **partial**, add manually |
+| Unit eligibility | Not supported: units default to Hotel / Lodge; set per unit |
+| Furnishing, bedrooms, bathrooms, composite parent | Not supported by the template or quick add |
+| Master onboarding workbook and the 12 other workbooks | Validate-only; confirm is refused (`NOT_EXECUTABLE`) |
+
+### 15.5 Defects found and fixed while doing this work
+1. **Execution order bug (caught by the new tests, not by reading).** I ordered pending rows by worksheet *name* assuming "Room Types" sorts before "Rooms". PostgreSQL's locale collation ignores spaces, so "Rooms" sorted first and every room failed with a missing-type error. Fixed: order comes from the registry's dependency order, both in the executor and in the result list. The 6-record browser run confirms the correct order.
+2. **Permission drift.** The registry said creating rooms needs `properties`; the live route needs `accommodation.inventory.manage` (since P2 A2). Without the fix a file could have created rooms for someone who cannot create them by hand. The workbook now requires both and a test pins it.
+3. **Mobile clipping.** The long "Download Master onboarding workbook template" button was 393 px wide at 375 px; it now wraps.
+4. **My own mistakes, found by running things:** a test expected a forged branch to be silently overridden (the real, correct behaviour is 403); zero-padding in generated labels (`098`) was removed because it surprises Owners; mixed line endings had inflated one file's diff to about 1,000 lines before I normalised it.
+
+### 15.6 Browser verification (isolated stack, fictional data)
+Journeys A (manual), B (Excel), C (repeat import, and a file with a bad row), D (second organization) and 375 px: see `RAZZO_PILOT_CLIENT_ONBOARDING_READINESS.md` §6 for the table and its stated gaps. Highlights: 12/8 units created and confirmed in the database with their typed rates; the Excel preview left the database unchanged and the confirm created exactly 6 records; a repeat upload offered no Import button; a second organization got 404 on every probe of the first one's job, issues, result file and confirm.
+
+### 15.7 Automated tests (actual)
+- New: `importExecution.integration.test.ts` (15 tests, real PostgreSQL, real middleware over HTTP, the real domain services); `quickSetup.integration.test.ts` (9, incl. label generation); `tests/accommodation/quick-add.test.ts` (3); registry assertions updated and extended (the old "no workbook executes" test now states that only Accommodation does).
+- Covered: single and bulk creation; room-type relationships; property and tenant isolation; duplicate labels; invalid rows; validation; confirmation; rollback on failure; idempotent and concurrent confirm; resume without duplicates; stale-preview re-validation; expired preview; suspended business unit; wrong permission/branch/tenant; result reporting; row-level security on the ledger; Hotel compatibility of manual creation.
+- Results: Full backend suite (`vitest run src`, 36 files in parallel, disposable test database): **638 tests passed, 29 skipped, 0 test failures; 1 suite failed to start** (`importMilestoneA.integration.test.ts`: its `beforeAll` fixture seeding took 6.2 s against Prisma's 5 s interactive-transaction limit under full-suite load, then the hook timed out). That is the load-contention failure class this repository already documents; it is not an assertion failure. **Re-run alone, the same file passes 19/19.** Earlier targeted runs of the import and accommodation folders: 264 passed with that file included. One pre-existing flaky test (`p2ModelsAndInventory` scenario 1, a `DELETE /rooms/:id` 500) failed once in the very first baseline run under load and passes alone; it did not fail in later runs.
+- Frontend: 258 pass, 0 fail (`bun test tests`); `tsc --noEmit` clean; `bun run build` succeeds. Backend `tsc --noEmit` clean.
+- UX-0 to UX-4 suites: included in the runs above.
+- Not run: the 500-row performance benchmark (limits remain provisional); roles other than Owner were not re-swept in a browser.
+
+### 15.8 Local commits
+| Commit | Content |
+|---|---|
+| `9465c1f` | Backend: Import-II execution, shared services, quick setup, migration, 24 integration tests |
+| `45d7fd7` | Frontend: Add rooms or apartments, Data Import confirm/result, setup-guide Excel path, 3 unit tests |
+| (this commit) | Reports |
+
+Left alone on purpose (pre-existing, not mine): modified `backend/src/server.ts` and `HOSPITALITY_CORE_P2_PACKAGE_1_IMPLEMENTATION_REPORT.md`, and the untracked planning documents.
+
+### 15.9 Remaining blockers
+- **The development database (5437) is not migrated**, and the 4001 backend that uses it now runs this branch's code: Import confirm will fail there (missing table). Applying the migration to development needs your approval.
+- Buildings/eligibility import, Room Type delete, a 500-row benchmark, and a deployment path: see the readiness document.
+- Financial and tenancy migration stays blocked by A5/A6 and the open client questions.
+
+### 15.10 Recommended next package
+**P-Pilot-1:** decide the branch/deploy path, stand up a private staging environment with a rehearsed restore, and have the client answer PQ-01/02/03/05/06/09/19 so the inventory can be loaded under supervision. Small code follow-ups that do not touch money: optional Building column and eligibility in the template (`ACCOMMODATION-2`), Room Type archive, and the benchmark.
