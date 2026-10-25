@@ -126,13 +126,20 @@ function SetupGuidePage() {
                         />
                       ) : (
                         step.action && (
-                          <div className="mt-3">
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
                             {step.action.kind === "link" ? (
                               <Button asChild variant={isNext || !done ? "default" : "outline"}>
                                 <Link to={step.action.path}>{step.action.label} <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
                               </Button>
                             ) : (
                               <Button variant={isNext || !done ? "default" : "outline"} onClick={() => runAction(step)}>{step.action.label}</Button>
+                            )}
+                            {/* UX-5: the second way in. Typing the units in and importing a spreadsheet end in the
+                                same validated inventory, and this step turns Done from the saved units either way. */}
+                            {step.key === "units" && (
+                              <Button asChild variant="outline">
+                                <Link to="/dashboard/data-import">Import from Excel instead</Link>
+                              </Button>
                             )}
                           </div>
                         )

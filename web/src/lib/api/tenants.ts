@@ -145,5 +145,29 @@ export function createRoomsBulk(input: {
   return api.post<Room[]>("/rooms/bulk", input);
 }
 
+// UX-5 — "12 Standard Rooms and 8 Deluxe Rooms": several room types and
+// their units in one all-or-nothing call. Each group is either an existing
+// room type (`roomTypeId`) or a new one (`name` + `basePrice`); a name that
+// already exists exactly is reused by the server, never duplicated.
+export interface QuickSetupGroupInput {
+  roomTypeId?: string;
+  name?: string;
+  basePrice?: number;
+  maxAdults?: number;
+  maxChildren?: number;
+  count: number;
+  labelPrefix?: string;
+  startNumber?: number;
+}
+
+export interface QuickSetupResult {
+  totalUnits: number;
+  groups: { roomTypeId: string; roomTypeName: string; createdType: boolean; count: number; labels: string[] }[];
+}
+
+export function quickSetupUnits(input: { propertyId: string; groups: QuickSetupGroupInput[] }) {
+  return api.post<QuickSetupResult>("/rooms/quick-setup", input);
+}
+
 // Staff (workforce) API moved to ./staff.ts — Phase D3.1, see that
 // file's header comment.

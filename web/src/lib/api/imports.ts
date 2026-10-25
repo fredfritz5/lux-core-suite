@@ -1,9 +1,10 @@
 import { api, API_URL, ApiError } from "./client";
 
-// Import-I / Milestone A — Excel template download (13 workbooks + the
-// master onboarding workbook) and upload validation/preview. There is
-// intentionally no "confirm"/"import" call here: nothing creates
-// operational records yet (see backend/src/modules/imports/importRoutes.ts).
+// Import-I / Milestone A / Import-II — Excel template download (13
+// workbooks + the master onboarding workbook), upload validation/preview,
+// and — for the workbooks the server marks `readiness.execution` (today:
+// Accommodation only) — confirm / resume, which create the records
+// (see backend/src/modules/imports/importRoutes.ts).
 
 export type ImportRowOutcome =
   | "WOULD_CREATE"
@@ -11,7 +12,34 @@ export type ImportRowOutcome =
   | "INVALID"
   | "AMBIGUOUS_REFERENCE"
   | "MISSING_DEPENDENCY";
-export type ImportJobStatus = "VALIDATED" | "FAILED" | "EXPIRED";
+export type ImportJobStatus =
+  | "VALIDATED"
+  | "FAILED"
+  | "EXPIRED"
+  | "IMPORTING"
+  | "COMPLETED"
+  | "COMPLETED_WITH_ERRORS";
+export type ImportRowStatus = "PENDING" | "SUCCEEDED" | "SKIPPED_DUPLICATE" | "FAILED" | "EXCLUDED";
+
+export interface ImportExecutionRow {
+  sheetId: string;
+  sheetName: string;
+  rowNumber: number;
+  targetEntity: string;
+  label: string;
+  status: ImportRowStatus;
+  createdRecordId: string | null;
+  attemptCount: number;
+  errorCode: string | null;
+  errorMessage: string | null;
+}
+
+export interface ImportExecutionSummary {
+  total: number;
+  counts: Record<ImportRowStatus, number>;
+  rows: ImportExecutionRow[];
+  rowsTruncated: boolean;
+}
 
 export interface ImportCatalogWorkbook {
   id: string;
@@ -105,6 +133,8 @@ export interface ImportJobSummary {
   warningCount: number;
   expiresAt: string;
   createdAt: string;
+  confirmedAt?: string | null;
+  completedAt?: string | null;
   property: { name: string } | null;
 }
 
@@ -118,6 +148,8 @@ export interface ImportJobDetail extends ImportJobSummary {
     sheets: ImportPreviewSheet[];
   } | null;
   issues: ImportIssue[];
+  // Null until the job is confirmed; then one entry per row.
+  execution?: ImportExecutionSummary | null;
 }
 
 function withProperty(path: string, propertyId: string | undefined): string {
@@ -183,6 +215,28 @@ export function downloadImportTemplate(workbookType: string, propertyId?: string
   return downloadBinary(
     withProperty(path, propertyId),
     `${workbookType.toLowerCase()}-template.xlsx`,
+  );
+}
+
+// Creates the previewed records. Safe to call twice: the server reports the
+// job's current state instead of repeating anything. When some rows have
+// errors, the server insists on `acknowledgeExcludedRows` (they are left out).
+export function confirmImport(jobId: string, options: { acknowledgeExcludedRows?: boolean }, propertyId?: string) {
+  return api.post<{ alreadyConfirmed: boolean; job: ImportJobDetail }>(
+    withProperty(`/imports/jobs/${encodeURIComponent(jobId)}/confirm`, propertyId),
+    { acknowledgeExcludedRows: options.acknowledgeExcludedRows === true },
+  );
+}
+
+// Explicit continue/retry for an interrupted or partly failed import.
+export function resumeImport(jobId: string, propertyId?: string) {
+  return api.post<{ job: ImportJobDetail }>(withProperty(`/imports/jobs/${encodeURIComponent(jobId)}/resume`, propertyId), {});
+}
+
+export function downloadImportResultsCsv(jobId: string, propertyId?: string) {
+  return downloadBinary(
+    withProperty(`/imports/jobs/${encodeURIComponent(jobId)}/results.csv`, propertyId),
+    "import-result.csv",
   );
 }
 

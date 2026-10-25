@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -10,6 +10,7 @@ import {
   FileSpreadsheet,
   Info,
   Loader2,
+  RotateCcw,
   ShieldCheck,
   UploadCloud,
   XCircle,
@@ -35,12 +36,15 @@ import { useRequireAuth } from "@/hooks/use-auth";
 import { usePropertyContext } from "@/hooks/use-property-context";
 import { ApiError } from "@/lib/api/client";
 import {
+  confirmImport,
   downloadImportIssuesCsv,
+  downloadImportResultsCsv,
   downloadImportTemplate,
   getImportCatalog,
   getImportJob,
   listImportJobs,
   MASTER_WORKBOOK_ID,
+  resumeImport,
   validateImportFile,
   type ImportCatalog,
   type ImportCatalogWorkbook,
@@ -49,6 +53,7 @@ import {
   type ImportJobStatus,
   type ImportPreviewSheet,
   type ImportRowOutcome,
+  type ImportRowStatus,
 } from "@/lib/api/imports";
 import { useNavForRole } from "@/lib/role-nav";
 
@@ -59,13 +64,13 @@ export const Route = createFileRoute("/dashboard/data-import")({
   component: DataImportPage,
 });
 
-// Import-I / Milestone A — the permanent Data Import workspace: the 13
-// business-unit templates plus the master onboarding workbook. This phase
-// supports template download, upload, validation, and a row-by-row
-// preview ONLY.
-// There is deliberately no "Import now" action anywhere on this page:
-// nothing here creates, changes, or deletes hotel records. Which workbooks
-// a user can use is decided server-side (permission + business unit +
+// Import-I / Milestone A / Import-II — the permanent Data Import workspace:
+// the 13 business-unit templates plus the master onboarding workbook.
+// Everything can be downloaded, uploaded, validated and previewed row by
+// row. Confirming (creating records) is offered ONLY where the server says
+// the workbook can execute (catalog readiness.execution — today
+// Accommodation); the page never decides that itself. Which workbooks a
+// user can use is decided server-side (permission + business unit +
 // property) and simply reflected here.
 
 const OUTCOME_META: Record<
@@ -86,6 +91,9 @@ const STATUS_META: Record<
   VALIDATED: { label: "Validated · not imported", variant: "success" },
   FAILED: { label: "File rejected", variant: "error" },
   EXPIRED: { label: "Preview expired", variant: "neutral" },
+  IMPORTING: { label: "Importing… (can be continued)", variant: "neutral" },
+  COMPLETED: { label: "Imported", variant: "success" },
+  COMPLETED_WITH_ERRORS: { label: "Imported with some rows left out", variant: "error" },
 };
 
 // Import-I payloads (formatVersion 1) carry no column labels, so their two
@@ -198,12 +206,12 @@ function DataImportPage() {
 
       <Alert className="mt-5 border-gold/40 bg-gold-soft/60">
         <ShieldCheck className="h-4 w-4" />
-        <AlertTitle>Validation and preview only</AlertTitle>
+        <AlertTitle>Check first, then import</AlertTitle>
         <AlertDescription className="text-subtle">
           Uploading a file checks it and shows, row by row, what would be created, skipped, or needs
-          fixing. No records of any kind — rooms, menus, staff, suppliers, stock, or anything else —
-          are created or changed in this phase. Every template is ready for data entry and
-          validation; importing (creating records) is not available yet.
+          fixing — nothing is created by checking. For the <strong className="font-semibold text-ink">Accommodation</strong>{" "}
+          template (room types and rooms) you can then confirm and create the records. Every other
+          template can be filled in and checked, but importing it is not available yet.
         </AlertDescription>
       </Alert>
 
@@ -314,13 +322,22 @@ function DataImportPage() {
             <JobPreview
               job={openJob.data}
               workbook={workbooks.find((w) => w.id === openJob.data!.workbookType)}
+              propertyId={filterPropertyId}
+              onJobUpdated={(job) => {
+                queryClient.setQueryData(["import-job", job.id, filterPropertyId ?? "all"], job);
+                void queryClient.invalidateQueries({ queryKey: ["import-jobs"] });
+                // What the import created is real inventory: refresh every list and the setup progress that read it.
+                void queryClient.invalidateQueries({ queryKey: ["rooms"] });
+                void queryClient.invalidateQueries({ queryKey: ["room-types"] });
+                void queryClient.invalidateQueries({ queryKey: ["accommodation"] });
+              }}
             />
           ) : null}
         </Panel>
       </div>
 
       <div className="mt-6">
-        <Panel title="Validation history">
+        <Panel title="Import history">
           {history.isLoading ? (
             <PanelSpinner />
           ) : history.isError ? (
@@ -406,9 +423,15 @@ function DataImportPage() {
             they are.
           </li>
           <li>
-            Importing (actually creating records) will arrive in a later release. When it does, your
-            file will be validated again against the live data and you will be asked to confirm
-            before anything is created.
+            When you confirm an Accommodation import, the file is checked <em>again</em> against
+            your live data first, and only rows that are still valid are created. Existing rooms are
+            never changed. If something went wrong part-way, nothing half-finished is left behind
+            and you can continue from where it stopped.
+          </li>
+          <li>
+            Imported rooms are ordinary rooms. If one was added by mistake, remove it from
+            Accommodation Units — a room that already has reservations cannot be deleted; mark it
+            Out of Service instead.
           </li>
           <li>
             Previews are kept for {catalog.data?.limits.retentionDays ?? 7} days; after that the
@@ -551,6 +574,9 @@ function UploadStep({
       <div>
         <Button
           variant="outline"
+          // The label can be long ("Master onboarding workbook"); let it wrap on a 375px phone
+          // instead of being clipped by the panel.
+          className="h-auto max-w-full whitespace-normal py-2 text-left"
           disabled={needsProperty || downloading}
           onClick={async () => {
             setDownloading(true);
@@ -627,13 +653,53 @@ function UploadStep({
   );
 }
 
+const ROW_RESULT_META: Record<ImportRowStatus, { label: string; variant: "success" | "neutral" | "error" | "warning" }> = {
+  SUCCEEDED: { label: "Created", variant: "success" },
+  SKIPPED_DUPLICATE: { label: "Already existed", variant: "neutral" },
+  EXCLUDED: { label: "Not imported", variant: "warning" },
+  FAILED: { label: "Failed", variant: "error" },
+  PENDING: { label: "Not yet done", variant: "neutral" },
+};
+
 function JobPreview({
   job,
   workbook,
+  propertyId,
+  onJobUpdated,
 }: {
   job: ImportJobDetail;
   workbook: ImportCatalogWorkbook | undefined;
+  propertyId: string | undefined;
+  onJobUpdated: (job: ImportJobDetail) => void;
 }) {
+  const [acknowledged, setAcknowledged] = useState(false);
+  // Whether this workbook can create records is the SERVER's answer
+  // (catalog readiness.execution); the page never decides that itself.
+  const canExecute = Boolean(workbook?.readiness?.execution) && job.workbookType !== MASTER_WORKBOOK_ID;
+
+  const confirm = useMutation({
+    mutationFn: () => confirmImport(job.id, { acknowledgeExcludedRows: acknowledged }, propertyId),
+    onSuccess: ({ job: updated, alreadyConfirmed }) => {
+      onJobUpdated(updated);
+      if (alreadyConfirmed) toast.info("This import was already confirmed. Showing its result.");
+      else if (updated.status === "COMPLETED") toast.success("Imported. The records now exist.");
+      else toast.warning("Imported, but some rows were left out or failed — see the result below.");
+    },
+    onError: (error) => toast.error(errorMessage(error, "Could not import. Nothing was changed.")),
+  });
+  const resume = useMutation({
+    mutationFn: () => resumeImport(job.id, propertyId),
+    onSuccess: ({ job: updated }) => {
+      onJobUpdated(updated);
+      toast.success(updated.status === "COMPLETED" ? "Finished. Every row is now imported." : "Continued. See the updated result below.");
+    },
+    onError: (error) => toast.error(errorMessage(error, "Could not continue the import.")),
+  });
+
+  const execution = job.execution ?? null;
+  const executed = job.status === "IMPORTING" || job.status === "COMPLETED" || job.status === "COMPLETED_WITH_ERRORS";
+  const retryable = execution ? execution.counts.FAILED > 0 || execution.counts.PENDING > 0 : false;
+
   // A rejected file has no row preview, so every issue is shown here;
   // otherwise only file/header-level issues (row-level ones sit in the
   // per-sheet tables below).
@@ -687,11 +753,123 @@ function JobPreview({
       )}
 
       {job.status === "VALIDATED" && (
-        <p className="flex items-start gap-2 text-sm text-subtle">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-          Validated successfully means the file was checked — it has{" "}
-          <strong className="font-semibold text-ink">not</strong> been imported.
-        </p>
+        <div className="space-y-3 rounded-lg border border-hairline bg-surface-secondary p-4" data-testid="confirm-import">
+          <p className="flex items-start gap-2 text-sm text-subtle">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+            <span>
+              The file was checked — it has <strong className="font-semibold text-ink">not</strong> been imported yet.
+            </span>
+          </p>
+          {!canExecute ? (
+            <p className="text-sm text-subtle">
+              Importing this kind of file is not available yet. You can fix and re-check it now, so it is ready when it is.
+            </p>
+          ) : job.createRows === 0 ? (
+            <p className="text-sm text-subtle">
+              There is nothing new to import: everything valid in this file already exists, and existing records are never changed.
+            </p>
+          ) : (
+            <>
+              {job.errorRows > 0 && (
+                <label className="flex items-start gap-2 text-sm text-ink">
+                  <input
+                    type="checkbox"
+                    className="mt-1 h-4 w-4"
+                    checked={acknowledged}
+                    onChange={(e) => setAcknowledged(e.target.checked)}
+                  />
+                  <span>
+                    {job.errorRows} {job.errorRows === 1 ? "row has" : "rows have"} errors and will be{" "}
+                    <strong>left out</strong>. Import the {job.createRows} valid {job.createRows === 1 ? "row" : "rows"} anyway.
+                  </span>
+                </label>
+              )}
+              <div className="flex flex-wrap items-center gap-3">
+                <Button onClick={() => confirm.mutate()} disabled={confirm.isPending || (job.errorRows > 0 && !acknowledged)}>
+                  {confirm.isPending ? <Loader2 className="animate-spin" /> : <CheckCircle2 />} Import {job.createRows} new{" "}
+                  {job.createRows === 1 ? "record" : "records"}
+                </Button>
+                <span className="text-xs text-subtle">
+                  We check the file again against your live data just before creating anything.
+                </span>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {executed && execution && (
+        <div className="space-y-4" data-testid="import-result">
+          <Alert variant={job.status === "COMPLETED" ? "default" : "destructive"}>
+            {job.status === "COMPLETED" ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
+            <AlertTitle>
+              {job.status === "COMPLETED"
+                ? `Imported — ${execution.counts.SUCCEEDED} ${execution.counts.SUCCEEDED === 1 ? "record" : "records"} created`
+                : job.status === "IMPORTING"
+                  ? "Import not finished"
+                  : "Imported, with some rows left out"}
+            </AlertTitle>
+            <AlertDescription className="text-subtle">
+              {job.status === "IMPORTING"
+                ? "It stopped before every row was done. Nothing is half-saved, and continuing will not repeat anything that was already created."
+                : job.status === "COMPLETED"
+                  ? "These records now exist and appear in your normal screens."
+                  : "Rows with errors were never written. Fix them in your file and upload it again; rooms that now exist are skipped, not duplicated."}
+            </AlertDescription>
+          </Alert>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Stat label="Created" value={execution.counts.SUCCEEDED} tone="success" />
+            <Stat label="Already existed" value={execution.counts.SKIPPED_DUPLICATE} />
+            <Stat label="Not imported (errors)" value={execution.counts.EXCLUDED} tone={execution.counts.EXCLUDED > 0 ? "error" : undefined} />
+            <Stat label="Failed" value={execution.counts.FAILED} tone={execution.counts.FAILED > 0 ? "error" : undefined} />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild>
+              <Link to="/dashboard/accommodation/units">View in Accommodation Units</Link>
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => downloadImportResultsCsv(job.id, propertyId).catch((e) => toast.error(errorMessage(e, "Download failed")))}
+            >
+              <Download /> Result (.csv)
+            </Button>
+            {retryable && (
+              <Button variant="outline" onClick={() => resume.mutate()} disabled={resume.isPending}>
+                {resume.isPending ? <Loader2 className="animate-spin" /> : <RotateCcw />}{" "}
+                {job.status === "IMPORTING" ? "Continue import" : "Retry failed rows"}
+              </Button>
+            )}
+          </div>
+          <div className="max-h-80 overflow-auto rounded-md border border-hairline">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Worksheet</TableHead>
+                  <TableHead className="w-16">Row</TableHead>
+                  <TableHead>Record</TableHead>
+                  <TableHead>Result</TableHead>
+                  <TableHead className="hidden md:table-cell">Details</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {execution.rows.map((r) => (
+                  <TableRow key={`${r.sheetId}:${r.rowNumber}`}>
+                    <TableCell className="whitespace-nowrap text-sm">{r.sheetName}</TableCell>
+                    <TableCell className="text-sm tabular-nums">{r.rowNumber}</TableCell>
+                    <TableCell className="text-sm font-medium">{r.label}</TableCell>
+                    <TableCell>
+                      <Badge variant={ROW_RESULT_META[r.status].variant}>{ROW_RESULT_META[r.status].label}</Badge>
+                    </TableCell>
+                    <TableCell className="hidden max-w-[28rem] text-sm text-subtle md:table-cell">{r.errorMessage ?? ""}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          {execution.rowsTruncated && (
+            <p className="text-xs text-subtle">Showing the first {execution.rows.length} rows. Download the result (.csv) for all of them.</p>
+          )}
+        </div>
       )}
 
       {fileIssues.length > 0 && <IssueList title="File and header checks" issues={fileIssues} />}
