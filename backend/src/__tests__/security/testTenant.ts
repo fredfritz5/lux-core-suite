@@ -120,6 +120,7 @@ export async function destroyTestTenant(tenantId: string): Promise<void> {
     // Import-I — preview metadata (import_jobs cascades to import_issues;
     // property-bound jobs would also cascade with their property below,
     // but an organization-wide job would otherwise block the tenant delete).
+    await tx.importRowResult.deleteMany({ where: { tenantId } });
     await tx.importIssue.deleteMany({ where: { tenantId } });
     await tx.importJob.deleteMany({ where: { tenantId } });
     // Pre-existing gap, first exposed by a WP-6 test run: the

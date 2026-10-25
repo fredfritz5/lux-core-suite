@@ -16,6 +16,8 @@ import {
   type UnitAttributes,
 } from "../../accommodation/unitService.js";
 import { InventoryValidationError, RoomStatusNotEditableError } from "../../accommodation/inventoryErrors.js";
+import { createRoomType } from "../../accommodation/roomTypeService.js";
+import { QuickSetupError, quickSetupUnits } from "../../accommodation/quickSetupService.js";
 
 function isNotFoundError(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
@@ -136,9 +138,9 @@ router.post(
     }
 
     const tenantId = req.auth!.tenantId;
-    const roomType = await withTenant(tenantId, (tx) =>
-      tx.roomType.create({ data: { tenantId, ...parsed.data, propertyId: req.propertyContext!.propertyId! } }),
-    );
+    // UX-5: the shared service the Excel import and quick setup also use.
+    const { propertyId: _ignoredBodyProperty, ...roomTypeData } = parsed.data;
+    const roomType = await createRoomType({ tenantId, propertyId: req.propertyContext.propertyId, data: roomTypeData });
     res.status(201).json(roomType);
   }),
 );
@@ -335,6 +337,77 @@ router.post(
       if (respondInventoryError(res, error)) return;
       if (isUniqueConstraintError(error)) {
         res.status(409).json({ error: "One or more of these room labels already exist at this property." });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+// UX-5 — "12 Standard Rooms and 8 Deluxe Rooms" in one all-or-nothing step.
+// Same domain services as every other writer (see quickSetupService.ts). The
+// property is the enforced req.propertyContext one, never the body's.
+const quickSetupSchema = z.object({
+  propertyId: z.string(),
+  groups: z
+    .array(
+      z
+        .object({
+          roomTypeId: z.string().min(1).optional(),
+          name: z.string().trim().min(1).max(120).optional(),
+          basePrice: z.coerce.number().positive().max(99999999.99).optional(),
+          maxAdults: z.coerce.number().int().positive().max(50).optional(),
+          maxChildren: z.coerce.number().int().nonnegative().max(50).optional(),
+          count: z.coerce.number().int().min(1).max(200),
+          // Printable label text only; control characters never reach a room label.
+          // eslint-disable-next-line no-control-regex
+          labelPrefix: z.string().max(20).regex(/^[^ -]*$/).optional(),
+          startNumber: z.coerce.number().int().min(0).max(99999).optional(),
+        })
+        .refine((g) => Boolean(g.roomTypeId) !== Boolean(g.name), { message: "Choose an existing room type or enter a name for a new one." })
+        .refine((g) => !g.name || g.basePrice !== undefined, { message: "A new room type needs a nightly rate." }),
+    )
+    .min(1)
+    .max(20),
+});
+
+router.post(
+  "/rooms/quick-setup",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("accommodation.inventory.manage"),
+  asyncHandler(async (req, res) => {
+    const parsed = quickSetupSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    if (!req.propertyContext?.propertyId) {
+      res.status(400).json({ error: "Select a property before adding rooms." });
+      return;
+    }
+    if (parsed.data.groups.reduce((n, g) => n + g.count, 0) > 200) {
+      res.status(400).json({ error: "Add at most 200 units at a time." });
+      return;
+    }
+    const tenantId = req.auth!.tenantId;
+    try {
+      const result = await quickSetupUnits({
+        tenantId,
+        propertyId: req.propertyContext.propertyId,
+        groups: parsed.data.groups,
+        actorStaffId: await resolveStaffIdForUser(tenantId, req.auth!.userId),
+        canCreateRoomTypes: await hasPermission(tenantId, req.auth!.role, "properties"),
+      });
+      res.status(201).json(result);
+    } catch (error) {
+      if (error instanceof QuickSetupError) {
+        res.status(error.status).json({ error: error.message, code: error.code, ...(error.conflicts ? { conflicts: error.conflicts } : {}) });
+        return;
+      }
+      if (respondInventoryError(res, error)) return;
+      if (isUniqueConstraintError(error)) {
+        res.status(409).json({ error: "One of these room numbers was taken a moment ago. Nothing was added; try again.", code: "LABEL_CONFLICT" });
         return;
       }
       throw error;

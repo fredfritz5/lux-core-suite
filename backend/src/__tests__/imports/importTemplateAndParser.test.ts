@@ -62,12 +62,18 @@ describe("Import-I — registry", () => {
     expect(IMPORT_WORKBOOKS.reduce((n, w) => n + w.plannedWorksheets.length, 0)).toBe(28);
   });
 
-  it("Milestone A: every workbook is AVAILABLE for data entry and validation, none for execution", () => {
+  it("every workbook is AVAILABLE for data entry and validation; ONLY Accommodation can execute (Import-II)", () => {
     expect(IMPORT_WORKBOOKS.filter(isAvailableWorkbook)).toHaveLength(13);
     for (const w of IMPORT_WORKBOOKS) {
-      expect(w.readiness).toEqual({ dataEntry: true, validation: true, execution: false });
+      expect(w.readiness).toEqual({ dataEntry: true, validation: true, execution: w.id === "ACCOMMODATION" });
       expect(w.templateVersion).toBeTruthy();
     }
+  });
+
+  it("the Accommodation workbook demands the permission of EVERY sheet it writes (Rooms is gated by inventory.manage, not just properties)", () => {
+    expect(ACCOMMODATION.permissions).toEqual(["properties", "accommodation.inventory.manage"]);
+    const bySheet = Object.fromEntries(ACCOMMODATION.sheets.map((s) => [s.id, s.permission]));
+    expect(bySheet).toEqual({ ROOM_TYPES: "properties", ROOMS: "accommodation.inventory.manage" });
   });
 
   it("no registry column is an internal/protected field", () => {

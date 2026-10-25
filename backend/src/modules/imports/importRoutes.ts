@@ -26,11 +26,15 @@ import {
   type AvailableWorkbookDef,
 } from "./importRegistry.js";
 import { generateMasterTemplate, generateTemplate, masterTemplateFileName, templateFileName } from "./importTemplate.js";
+import { confirmImport, getExecutionCsv, ImportExecutionError, resumeImport } from "./importExecutionService.js";
 
-// Import-I / Milestone A HTTP surface — template catalog/download (each of
-// the 13 workbooks plus the master onboarding workbook), upload-to-
-// validate, and preview/history retrieval. There is deliberately NO
-// confirm/execute endpoint: nothing here creates operational records.
+// Import-I / Milestone A / Import-II HTTP surface — template catalog/download
+// (each of the 13 workbooks plus the master onboarding workbook), upload-to-
+// validate, preview/history retrieval, and — for the Accommodation workbook
+// only — confirm / resume, which create records through the same domain
+// services the manual screens use (importExecutionService.ts). Every other
+// workbook, and the master workbook, is still validate-only: confirming one
+// is refused with NOT_EXECUTABLE.
 //
 // Platform-level (mounted in server.ts like inventory/suppliers), not
 // wrapped in a single Business Unit's gateRouter — the catalog spans many
@@ -75,7 +79,7 @@ router.get(
         worksheets: wb.plannedWorksheets,
         templateVersion: wb.templateVersion ?? null,
         // Ready for data entry / validation / execution (creating records).
-        // execution is false for every workbook in Milestone A.
+        // execution is true only for ACCOMMODATION (Import-II).
         readiness: wb.readiness,
         canUse: access.allowed,
         denialReason: access.allowed ? null : access.reason,
@@ -328,6 +332,85 @@ router.get(
       res.send(issuesToCsv(issues));
     } catch (error) {
       if (error instanceof ImportJobNotFoundError) return notFound(res);
+      throw error;
+    }
+  }),
+);
+
+// --------------------------------------------------------------------------
+// Import-II — confirm / resume / execution result.
+// --------------------------------------------------------------------------
+const confirmLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false });
+
+function respondExecutionError(res: Response, error: unknown): boolean {
+  if (error instanceof ImportJobNotFoundError) {
+    notFound(res);
+    return true;
+  }
+  if (error instanceof ImportExecutionError) {
+    res.status(error.status).json({ error: error.message, code: error.code, ...(error.details ?? {}) });
+    return true;
+  }
+  return false;
+}
+
+// Confirms a VALIDATED preview and creates its records. Safe to call twice:
+// a second call reports the job's current state and creates nothing.
+router.post(
+  "/imports/jobs/:id/confirm",
+  requireAuth,
+  attachPropertyContext,
+  confirmLimiter,
+  asyncHandler(async (req, res) => {
+    const body = z.object({ acknowledgeExcludedRows: z.boolean().optional() }).safeParse(req.body ?? {});
+    if (!body.success) {
+      res.status(400).json({ error: "Invalid request." });
+      return;
+    }
+    try {
+      const result = await confirmImport(actorFrom(req), req.params.id, { acknowledgeExcludedRows: body.data.acknowledgeExcludedRows === true });
+      res.status(result.alreadyConfirmed ? 200 : 201).json({ alreadyConfirmed: result.alreadyConfirmed, job: result.job });
+    } catch (error) {
+      if (respondExecutionError(res, error)) return;
+      throw error;
+    }
+  }),
+);
+
+// Explicit continue/retry for an interrupted or partly failed import. Never
+// automatic; rows already created are never touched.
+router.post(
+  "/imports/jobs/:id/resume",
+  requireAuth,
+  attachPropertyContext,
+  confirmLimiter,
+  asyncHandler(async (req, res) => {
+    try {
+      res.json({ job: await resumeImport(actorFrom(req), req.params.id) });
+    } catch (error) {
+      if (respondExecutionError(res, error)) return;
+      throw error;
+    }
+  }),
+);
+
+router.get(
+  "/imports/jobs/:id/results.csv",
+  requireAuth,
+  attachPropertyContext,
+  asyncHandler(async (req, res) => {
+    try {
+      const csv = await getExecutionCsv(actorFrom(req), req.params.id);
+      if (csv === null) {
+        res.status(404).json({ error: "This import has not been run yet." });
+        return;
+      }
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="import-result-${req.params.id.replace(/[^a-zA-Z0-9_-]/g, "")}.csv"`);
+      res.setHeader("Cache-Control", "no-store");
+      res.send(csv);
+    } catch (error) {
+      if (respondExecutionError(res, error)) return;
       throw error;
     }
   }),

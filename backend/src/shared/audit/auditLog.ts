@@ -91,6 +91,12 @@ export const AUDIT_ACTIONS = {
   "accommodation.channel_event.reviewed": { category: "accommodation", label: "Channel event review updated" },
   "accommodation.quote.created": { category: "accommodation", label: "Accommodation quote generated" },
   "reservation.pricing.accepted": { category: "accommodation", label: "Reservation pricing accepted" },
+  // UX-5 / Import-II — room types now have a shared service (manual and
+  // import paths), and a confirmed import is itself an auditable event.
+  "room_type.created": { category: "accommodation", label: "Room type created" },
+  "import.confirmed": { category: "organization", label: "Data import confirmed" },
+  "import.completed": { category: "organization", label: "Data import finished" },
+  "accommodation.quick_setup": { category: "accommodation", label: "Units added through quick setup" },
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;
@@ -105,6 +111,8 @@ export const AUDIT_RESOURCE_TYPES = [
   "accommodation_model",
   "building",
   "unit",
+  "room_type",
+  "import_job",
   "inventory_hold",
   "inventory_block",
   "rate_plan",

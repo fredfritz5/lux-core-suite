@@ -101,7 +101,7 @@ export type WorkbookAvailability = "AVAILABLE" | "COMING_LATER";
 // dataEntry: a template can be downloaded and filled in.
 // validation: an uploaded file is fully validated and previewed.
 // execution: confirmed records can actually be created. Always false in
-// Milestone A — no workbook creates operational records yet.
+// Milestone A — no workbook creates operational records yet. Import-II turns it on for ACCOMMODATION only.
 export interface WorkbookReadiness {
   dataEntry: boolean;
   validation: boolean;
@@ -533,7 +533,12 @@ const ROOMS_SHEET: ImportSheetDef = {
   dependsOn: ["ROOM_TYPES"],
   // rooms.@@unique([propertyId, label]) — a real database constraint.
   duplicateStrategy: { kind: "UNIQUE_CONSTRAINT", keyColumns: ["label"], constraint: "rooms(propertyId, label)" },
-  permission: "properties",
+  // POST /rooms has required accommodation.inventory.manage since P2 A2 (it
+  // was "properties" when this registry was written). Import-II calls the
+  // same createUnits service, so it must demand the same permission or a
+  // user holding only "properties" could create rooms through a file that
+  // they cannot create by hand.
+  permission: "accommodation.inventory.manage",
   columns: [
     textCol("label", "Room Label", true, 50, "The room number or label staff use, e.g. 101 or K1. Must be unique at this property.", "101", { width: 14 }),
     referenceCol("roomTypeName", "Room Type Name", true, { sheetId: "ROOM_TYPES", entityLabel: "room type", matchBy: "exact room type name" }, "Must exactly match a Room Type Name on the Room Types sheet, or an existing room type at this property.", "Deluxe King"),
@@ -982,8 +987,10 @@ const SUPPLIER_LINKS_SHEET: ImportSheetDef = {
 // The 13 workbooks, in the master workbook's section order (shared master
 // data first, so cross-workbook references always point backwards).
 // ---------------------------------------------------------------------------
-function workbook(def: Omit<ImportWorkbookDef, "availability" | "readiness" | "plannedWorksheets"> & { sheets: ImportSheetDef[] }): ImportWorkbookDef {
-  return { ...def, availability: "AVAILABLE", readiness: { ...NOT_EXECUTABLE_YET }, plannedWorksheets: def.sheets.map((s) => s.name) };
+function workbook(
+  def: Omit<ImportWorkbookDef, "availability" | "readiness" | "plannedWorksheets"> & { sheets: ImportSheetDef[]; readiness?: WorkbookReadiness },
+): ImportWorkbookDef {
+  return { ...def, availability: "AVAILABLE", readiness: { ...(def.readiness ?? NOT_EXECUTABLE_YET) }, plannedWorksheets: def.sheets.map((s) => s.name) };
 }
 
 export const IMPORT_WORKBOOKS: ImportWorkbookDef[] = [
@@ -1013,11 +1020,15 @@ export const IMPORT_WORKBOOKS: ImportWorkbookDef[] = [
     description: "Room types and rooms for one property.",
     scope: "PROPERTY",
     businessUnitId: "accommodation",
-    // Both accommodationPropertyRoutes.ts POST /room-types and POST /rooms
-    // are gated by requirePermission("properties").
-    permissions: ["properties"],
+    // accommodationPropertyRoutes.ts: POST /room-types requires "properties",
+    // POST /rooms requires "accommodation.inventory.manage". The workbook
+    // writes both, so it requires both (Import-II).
+    permissions: ["properties", "accommodation.inventory.manage"],
     templateVersion: "ACCOMMODATION-1",
     sheets: [ROOM_TYPES_SHEET, ROOMS_SHEET],
+    // The first workbook whose confirmed rows are actually created
+    // (importExecutionService). Every other workbook stays validate-only.
+    readiness: { dataEntry: true, validation: true, execution: true },
   }),
   workbook({
     id: "RESTAURANT",

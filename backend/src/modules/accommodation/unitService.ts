@@ -220,7 +220,11 @@ export interface CreateUnitsInput {
   actorStaffId?: string;
 }
 
-export async function createUnits(input: CreateUnitsInput): Promise<Room[]> {
+// `existingTx` (opt-in, same contract as withTenant): a caller already inside
+// a transaction — an Excel-import batch or quick setup — shares it, so the
+// units, their eligibility rows and the audit event commit or roll back with
+// the caller's own writes. Omitted, behaviour is exactly what it always was.
+export async function createUnits(input: CreateUnitsInput, existingTx?: Prisma.TransactionClient): Promise<Room[]> {
   return withInventoryErrors(() =>
     withTenant(input.tenantId, async (tx) => {
       await assertRoomTypeInProperty(tx, input.roomTypeId, input.propertyId);
@@ -259,7 +263,7 @@ export async function createUnits(input: CreateUnitsInput): Promise<Room[]> {
         metadata: rooms.length === 1 ? { label: rooms[0].label } : { bulk: true, count: rooms.length, labels: rooms.map((r) => r.label) },
       });
       return rooms;
-    }),
+    }, existingTx),
   );
 }
 

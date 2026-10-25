@@ -169,6 +169,7 @@ model Tenant {
   // Import-I (Excel import validation/preview) — see ImportJob below.
   importJobs                       ImportJob[]
   importIssues                     ImportIssue[]
+  importRowResults                 ImportRowResult[]
   // P2 Package 1 (A1/A2).
   accommodationModelActivations    AccommodationModelActivation[]
   buildings                        Building[]
@@ -6814,6 +6815,29 @@ enum ImportJobStatus {
   FAILED
   // A VALIDATED preview past expiresAt; previewPayload has been purged.
   EXPIRED
+  // Import-II. Confirmed and executing (or interrupted part-way: resumable).
+  // Reached only by an atomic VALIDATED -> IMPORTING conditional update, so a
+  // job can be confirmed exactly once.
+  IMPORTING
+  // Every candidate row reached a terminal state and nothing was left out.
+  COMPLETED
+  // Finished, but at least one row failed or was left out because it had
+  // errors. A distinct state so the UI never shows a partial result as green.
+  COMPLETED_WITH_ERRORS
+}
+
+// Import-II — outcome of one candidate row. PENDING is the only
+// non-terminal state; resume only ever touches PENDING and retryable FAILED.
+enum ImportRowStatus {
+  PENDING
+  SUCCEEDED
+  // The record already existed (same room label / room type name) and was
+  // deliberately left unchanged — import is create-only.
+  SKIPPED_DUPLICATE
+  FAILED
+  // Left out because it had errors in the preview (or became invalid by
+  // confirmation time). Never written; reported in the result.
+  EXCLUDED
 }
 
 enum ImportIssueSeverity {
@@ -6856,12 +6880,18 @@ model ImportJob {
   warningCount          Int             @default(0)
   previewPayload        Json?
   expiresAt             DateTime
+  // Import-II. Who confirmed (plain id, no FK, same reasoning as
+  // initiatedByUserId) and when execution started / finished.
+  confirmedByUserId     String?
+  confirmedAt           DateTime?
+  completedAt           DateTime?
   createdAt             DateTime        @default(now())
   updatedAt             DateTime        @updatedAt
 
-  tenant   Tenant        @relation(fields: [tenantId], references: [id])
-  property Property?     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  issues   ImportIssue[]
+  tenant     Tenant            @relation(fields: [tenantId], references: [id])
+  property   Property?         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  issues     ImportIssue[]
+  rowResults ImportRowResult[]
 
   @@index([tenantId, createdAt])
   @@index([tenantId, propertyId, createdAt])
@@ -6888,4 +6918,35 @@ model ImportIssue {
   @@index([tenantId])
   @@index([importJobId, sheetName, rowNumber])
   @@map("import_issues")
+}
+
+// Import-II — the per-row execution ledger (approval spec §7). The unique
+// (importJobId, sheetId, rowNumber) is the durable idempotency key: a row can
+// have at most one result, so a retried or resumed job can never create the
+// same record twice. Rows hold a display label (room number / type name) and
+// the created record's id, never the uploaded file's raw contents.
+model ImportRowResult {
+  id              String          @id @default(cuid())
+  tenantId        String
+  importJobId     String
+  sheetId         String
+  sheetName       String
+  rowNumber       Int
+  targetEntity    String
+  label           String
+  status          ImportRowStatus @default(PENDING)
+  createdRecordId String?
+  attemptCount    Int             @default(0)
+  errorCode       String?
+  errorMessage    String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  tenant Tenant    @relation(fields: [tenantId], references: [id])
+  job    ImportJob @relation(fields: [importJobId], references: [id], onDelete: Cascade)
+
+  @@unique([importJobId, sheetId, rowNumber])
+  @@index([tenantId])
+  @@index([importJobId, status])
+  @@map("import_row_results")
 }

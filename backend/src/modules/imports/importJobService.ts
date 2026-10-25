@@ -9,6 +9,7 @@ import { SHEET_DOMAINS } from "./importDomains.js";
 import { MASTER_PREFLIGHT_LIMITS, parseMasterWorkbook } from "./importMaster.js";
 import { canAccessMasterSections, checkMasterAccess, checkWorkbookAccess, type ImportActor } from "./importAuthorization.js";
 import { IMPORT_LIMITS, MASTER_TEMPLATE_VERSION, MASTER_WORKBOOK_ID, findWorkbook, type AvailableWorkbookDef } from "./importRegistry.js";
+import { loadExecutionSummary } from "./importExecutionReport.js";
 
 // Import-I / Milestone A — orchestration + persistence for one validation
 // run, for an individual workbook OR the master onboarding workbook:
@@ -16,8 +17,9 @@ import { IMPORT_LIMITS, MASTER_TEMPLATE_VERSION, MASTER_WORKBOOK_ID, findWorkboo
 //   relationship + business validation (one shared engine for all 28
 //   worksheets) -> persist ImportJob/ImportIssue.
 // READ-ONLY toward every operational table. The only writes anywhere in
-// this module are to import_jobs / import_issues (import metadata). There
-// is no confirm/execute path (Milestone B is not implemented).
+// this module are to import_jobs / import_issues (import metadata). Creating
+// operational records is a separate, deliberately isolated module:
+// importExecutionService.ts (Import-II), which reuses loadAuthorizedJob below.
 
 export class ImportJobNotFoundError extends Error {}
 
@@ -297,6 +299,9 @@ const JOB_SUMMARY_SELECT = {
   warningCount: true,
   expiresAt: true,
   createdAt: true,
+  confirmedByUserId: true,
+  confirmedAt: true,
+  completedAt: true,
   property: { select: { name: true } },
 } satisfies Prisma.ImportJobSelect;
 
@@ -307,7 +312,7 @@ const JOB_SUMMARY_SELECT = {
 // covers (all sections of a master job) at the job's own bound property.
 // Every denial is a 404 so a job id never confirms its own existence to
 // someone not allowed to see it.
-async function loadAuthorizedJob<T>(actor: ImportActor, jobId: string, run: (tx: Prisma.TransactionClient) => Promise<T>) {
+export async function loadAuthorizedJob<T>(actor: ImportActor, jobId: string, run: (tx: Prisma.TransactionClient) => Promise<T>) {
   const job = await withTenant(actor.tenantId, async (tx) => {
     await expireStaleJobs(tx);
     return tx.importJob.findUnique({ where: { id: jobId }, select: { id: true, propertyId: true, workbookType: true, includedWorkbookTypes: true } });
@@ -334,7 +339,9 @@ export async function getImportJob(actor: ImportActor, jobId: string) {
       orderBy: [{ sheetName: "asc" }, { rowNumber: "asc" }, { createdAt: "asc" }],
       select: { sheetName: true, rowNumber: true, columnName: true, cellRef: true, severity: true, code: true, message: true },
     });
-    return { ...job, issues };
+    // Import-II: null until the job is confirmed; then the per-row results.
+    const execution = await loadExecutionSummary(tx, jobId);
+    return { ...job, issues, execution };
   });
 }
 
