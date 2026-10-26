@@ -454,3 +454,58 @@ Left alone on purpose (pre-existing, not mine): modified `backend/src/server.ts`
 
 ### 15.10 Recommended next package
 **P-Pilot-1:** decide the branch/deploy path, stand up a private staging environment with a rehearsed restore, and have the client answer PQ-01/02/03/05/06/09/19 so the inventory can be loaded under supervision. Small code follow-ups that do not touch money: optional Building column and eligibility in the template (`ACCOMMODATION-2`), Room Type archive, and the benchmark.
+
+
+## 16. P-Pilot-1 — Private staging preparation and first-client data requirements (2026-10-26)
+
+**Status: release candidate prepared, rehearsed and verified locally. Nothing was pushed, merged, deployed, or migrated on any shared database; no production system or credential was touched.** Deliverables: `RAZZO_PRIVATE_STAGING_RELEASE_PLAN.md`, `RAZZO_PILOT_CLIENT_DATA_CONFIRMATION_CHECKLIST.md`, `RAZZO_PILOT_CLIENT_DATA_CONFIRMATION_WORKBOOK.xlsx` (client-facing), `RAZZO_PILOT_DEPLOYMENT_GO_NO_GO.md`, plus `backend/.env.staging.example` and `web/.env.staging.example` (placeholders only).
+
+### 16.1 Verified release baseline
+- New local branch **`release/accommodation-pilot-staging`**, based on `ea2b10e` (the latest commit with UX-0…UX-5 and Import-II). The production branch `origin/epic-1-business-platform` (`902fcab`) is an ancestor; the release is **59 commits ahead**, so the production deploy script cannot currently deliver it.
+- A separate clean worktree (`release-staging-worktree/`) was used for every release check, so the working branch's uncommitted files could not contaminate them.
+- **Excluded on purpose:** your uncommitted `backend/src/server.ts` background-worker guard (raised as an approval item), the untracked planning documents, and every unrelated branch. Nothing was cherry-picked or merged.
+- The P-Pilot-1 commit adds documents, one workbook and two env templates only; it changes **no** file under `backend/src`, `backend/prisma` or `web/src`.
+
+### 16.2 What was verified, and how
+| Check | Result |
+|---|---|
+| Release backend typecheck (clean worktree) | exit 0 |
+| Release frontend production build with staging-style `VITE_*` values (clean worktree) | build exit 0 (about 18 s transform) |
+| Migrations: 118 (production branch) + 7 new = 125; none of the 118 modified | confirmed from git |
+| Upgrade rehearsal (118 → 125 on a restored backup with fictional data) | 7 / 7 applied; backfills exact (7 rooms → 7 eligibility rows; 5 reservations → 5 segments + 5 ledger rows, 4 blocking); every pre-existing table unchanged; 18 new tables all FORCE-RLS; tenant isolation, no-double-booking and append-only audit all hold |
+| Legacy-data edge case (zero-night reservation before upgrade) | migration succeeds; row kept; constraint added `NOT VALID` as designed |
+| Fresh install (all 125 from empty) | 125 / 125; schema shape identical to the upgraded one |
+| Backup → restore | 148 / 148 tables identical; 142 RLS tables and policies preserved |
+| Release candidate boots and serves with fake integrations and no e-mail/LLM credentials | yes; workers start (idle) because no guard is committed |
+| Import acceptance on the release candidate (real HTTP, fresh database) | **20 / 20** — 30 units: preview 0.25 s, confirm 2.6 s; 500 rows: confirm 32 s; 501 rows rejected with a clear message; 6 MB refused (413); unsupported columns rejected per column; duplicate retry creates nothing; second organization sees nothing and gets 404 on every probe |
+
+### 16.3 Honest limits of that evidence
+1. The project's db-guard hook blocks a direct `prisma migrate deploy` outside its registered targets (correctly). The rehearsal therefore replayed the migration **SQL files in Prisma's order with `psql`** into a throwaway container I created. That proves the SQL, order and data effects, **not Prisma's runner**. The guard was not altered or worked around against any protected database.
+2. Fixture data is small and fictional; **production's real migration level and data were not queried.** A rehearsal on a restored real production backup is required before any production migration.
+3. The 32-second figure is one run on a fast machine; it is not a benchmark. It does show that 500-row confirmation is close to typical proxy timeouts on a small host.
+4. The release candidate was tested via HTTP; the browser journeys were done in the previous package. The one new defect found this time was in my **fictional file** (an invalid Category), not in the product.
+
+### 16.4 Findings that affect the launch
+- **Cookie/domain collision risk (R1):** the session cookie is always `hc_session` on `.${SITE_DOMAIN}`; staging under production's parent domain could exchange cookies with it. Needs a domain decision.
+- **Workers always start** in the release as committed.
+- The backend **will not start** without M-Pesa / Razzo Pay / Cloudinary variables, so staging needs explicit fake values (template provided).
+- Frontend `VITE_*` values are **compiled in** at build time.
+- CI only typechecks and builds; it runs no tests.
+- The `.env` in the repository's developer checkout holds live-looking third-party credentials; do not copy it to any shared environment.
+
+### 16.5 Client data requirements
+- The client's own empty check-in template lists **30 identifiers: 1–28, `29 A`, `29 B`** (with a space). Only that column was read for this work; no guest register, rent, deposit or payment data was opened or copied anywhere.
+- The client-facing workbook pre-fills **only** those 30 numbers; everything else is blank with dropdowns, and a "Questions" sheet. It contains no formulas.
+- Still unanswered (none has been assumed): which of the 30 are current (PQ-01/06), 25/26 (PQ-03), `RESTA`/`BAR` (PQ-04), conference room/executive suite (PQ-05), buildings (PQ-02), capacities and furnishing, current per-night prices (PQ-09), how each unit is let (PQ-19), and the spelling of `29 A`/`29 B`.
+- Import rule learned in testing: "Category" must be one of nine fixed words; "Studio" is a unit kind, not a category.
+
+### 16.6 Exact approvals needed (details in the release plan §8)
+A1 code delivery path (push of the release branch only) · A2 staging domain and tunnel/Access policy · A3 provision a ≥ 2 GB staging container and name an administrator · A4 include the worker guard · A5 staging secrets generated on the server by a named operator · A6 (optional) the shared development database migration, with the exact guarded command sequence in the plan · A7 data-protection basis · A8 sending the workbook to the client.
+
+### 16.7 Cleanup
+The rehearsal backend on port 4012 is stopped and the scratch PostgreSQL container is removed. **Left behind:** one anonymous Docker volume (name starts `218bb6b58bd5`) because the db-guard blocks volume deletion; remove it on your approval. The release worktree and branch were kept for your review (to remove the worktree later, first delete its two `node_modules` junctions with `cmd /c rmdir`, so the shared dependencies are not deleted). The previous package's 4002/8083 stack and the dev/test/shadow databases were not touched.
+
+### 16.8 Commits
+| Commit | Content |
+|---|---|
+| (this commit) | P-Pilot-1 documents, client workbook, env templates (on `codex/accommodation-completion`, and the same commit on `release/accommodation-pilot-staging`) |
