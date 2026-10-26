@@ -159,7 +159,6 @@ export async function convertHold(tenantId: string, holdId: string, contextPrope
           checkIn: hold.startDate,
           checkOut: hold.endDate,
           source: RESERVATION_SOURCE[hold.source],
-          enforceModelPricing: hold.operatingModel === null || hold.operatingModel === undefined || hold.operatingModel === "HOTEL_LODGE" ? "HOTEL_COMPAT" : "STRICT",
         });
         await tx.inventoryHold.update({ where: { id: holdId }, data: { convertedReservationId: reservation.id } });
         await recordAuditEvent(tx, tenantId, {

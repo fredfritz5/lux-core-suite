@@ -8,15 +8,7 @@ import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { hasPermission } from "../permissions/permissionService.js";
 import { attachPropertyContext, getUserBranchScope, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
-import { InvalidModelSettingsError } from "./accommodationModels.js";
-import {
-  clearAccommodationModelOverride,
-  getModelConfiguration,
-  ModelDeactivationBlockedError,
-  NoActiveModelError,
-  setAccommodationModels,
-  TenantScopeNotAllowedError,
-} from "./accommodationModelService.js";
+import { getModelConfiguration, MODELS_RETIRED_RESPONSE } from "./accommodationModelService.js";
 import { getSetupStatus } from "./setupStatusService.js";
 import { getPropertyModelReadiness } from "./modelReadiness.js";
 import { getGuidedSetup } from "./guidedSetup.js";
@@ -29,7 +21,6 @@ import {
   setBuildingActive,
   updateBuilding,
 } from "./buildingService.js";
-import { setUnitEligibility } from "./unitService.js";
 import { InventoryValidationError } from "./inventoryErrors.js";
 import { formatDate } from "./stayDates.js";
 
@@ -64,101 +55,14 @@ router.get(
   }),
 );
 
-const modelsSchema = z.object({
-  // PROPERTY = the selected (enforced) property; TENANT_DEFAULT = the
-  // organization default that properties without their own configuration
-  // inherit. Defaults to PROPERTY when a property is in context.
-  scope: z.enum(["PROPERTY", "TENANT_DEFAULT"]).optional(),
-  activeModels: z.array(z.nativeEnum(AccommodationOperatingModel)).min(1).max(5),
-  settings: z.record(z.nativeEnum(AccommodationOperatingModel), z.unknown()).optional(),
+// Retired (AC-S2): models are no longer configurable. Kept as an explicit 410 so an old client gets a clear answer.
+router.put("/accommodation/models", requireAuth, attachPropertyContext, requireVerifiedBusinessOwner, (_req, res) => {
+  res.status(410).json(MODELS_RETIRED_RESPONSE);
 });
 
-router.put(
-  "/accommodation/models",
-  requireAuth,
-  attachPropertyContext,
-  requireVerifiedBusinessOwner,
-  asyncHandler(async (req, res) => {
-    const parsed = modelsSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.flatten() });
-      return;
-    }
-    const tenantId = req.auth!.tenantId;
-    const propertyId = req.propertyContext?.propertyId;
-    const scope = parsed.data.scope ?? (propertyId ? "PROPERTY" : "TENANT_DEFAULT");
-    try {
-      if (scope === "PROPERTY" && !propertyId) {
-        res.status(400).json({ error: "Select a property to configure its operating models." });
-        return;
-      }
-      if (scope === "TENANT_DEFAULT") {
-        // The organization default affects every branch that inherits it,
-        // so only an organization-wide authority may change it — never a
-        // branch-restricted manager, whatever permissions their role holds.
-        const branchScope = await getUserBranchScope(req.auth!);
-        if (branchScope.kind !== "UNRESTRICTED") throw new TenantScopeNotAllowedError();
-      }
-      const effective = await setAccommodationModels({
-        tenantId,
-        scope,
-        propertyId: scope === "PROPERTY" ? propertyId : undefined,
-        activeModels: parsed.data.activeModels,
-        settings: parsed.data.settings as Partial<Record<AccommodationOperatingModel, unknown>> | undefined,
-        actorStaffId: await resolveStaffIdForUser(tenantId, req.auth!.userId),
-      });
-      res.json({ scope, effective });
-    } catch (error) {
-      if (error instanceof TenantScopeNotAllowedError) {
-        res.status(403).json({ error: error.message });
-        return;
-      }
-      if (error instanceof NoActiveModelError) {
-        res.status(400).json({ error: error.message });
-        return;
-      }
-      if (error instanceof InvalidModelSettingsError) {
-        res.status(400).json({ error: error.message, model: error.model, issues: error.issues });
-        return;
-      }
-      if (error instanceof ModelDeactivationBlockedError) {
-        res.status(409).json({ error: error.message, code: "MODEL_HAS_FUTURE_COMMITMENTS", propertyId: error.propertyId, commitments: describeCommitments(error.commitments) });
-        return;
-      }
-      throw error;
-    }
-  }),
-);
-
-router.delete(
-  "/accommodation/models/property-override",
-  requireAuth,
-  attachPropertyContext,
-  requireVerifiedBusinessOwner,
-  asyncHandler(async (req, res) => {
-    const propertyId = req.propertyContext?.propertyId;
-    if (!propertyId) {
-      res.status(400).json({ error: "Select a branch before clearing its model override." });
-      return;
-    }
-
-    try {
-      const effective = await clearAccommodationModelOverride({ tenantId: req.auth!.tenantId, propertyId });
-      res.json({ scope: "PROPERTY", effective });
-    } catch (error) {
-      if (error instanceof ModelDeactivationBlockedError) {
-        res.status(409).json({
-          error: error.message,
-          code: "MODEL_HAS_FUTURE_COMMITMENTS",
-          propertyId: error.propertyId,
-          commitments: describeCommitments(error.commitments),
-        });
-        return;
-      }
-      throw error;
-    }
-  }),
-);
+router.delete("/accommodation/models/property-override", requireAuth, attachPropertyContext, requireVerifiedBusinessOwner, (_req, res) => {
+  res.status(410).json(MODELS_RETIRED_RESPONSE);
+});
 
 router.get(
   "/accommodation/setup-status",
@@ -325,45 +229,9 @@ router.patch("/buildings/:id/reactivate", requireAuth, attachPropertyContext, re
 
 // -------------------------------------------------------- unit eligibility
 
-const eligibilitySchema = z.object({
-  models: z.array(z.nativeEnum(AccommodationOperatingModel)).max(5),
-  effectiveFrom: z.coerce.date().optional(),
+// Retired (AC-S2): unit eligibility no longer exists; every room is sellable. Explicit 410 for old clients.
+router.put("/rooms/:id/eligibility", requireAuth, attachPropertyContext, requirePermission("accommodation.inventory.manage"), (_req, res) => {
+  res.status(410).json(MODELS_RETIRED_RESPONSE);
 });
-
-router.put(
-  "/rooms/:id/eligibility",
-  requireAuth,
-  attachPropertyContext,
-  requirePermission("accommodation.inventory.manage"),
-  asyncHandler(async (req, res) => {
-    const parsed = eligibilitySchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.flatten() });
-      return;
-    }
-    const tenantId = req.auth!.tenantId;
-    try {
-      const result = await setUnitEligibility({
-        tenantId,
-        roomId: req.params.id,
-        contextPropertyId: req.propertyContext?.propertyId,
-        models: parsed.data.models,
-        effectiveFrom: parsed.data.effectiveFrom,
-        actorStaffId: await resolveStaffIdForUser(tenantId, req.auth!.userId),
-      });
-      res.json({ ...result, effectiveFrom: formatDate(result.effectiveFrom) });
-    } catch (error) {
-      if (isNotFound(error)) {
-        res.status(404).json({ error: "Room not found" });
-        return;
-      }
-      if (error instanceof InventoryValidationError) {
-        res.status(400).json({ error: error.message, code: error.code });
-        return;
-      }
-      throw error;
-    }
-  }),
-);
 
 export default router;

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { assertIntegrationEnabled, integrationsDisabled } from "../../config/integrations.js";
 import { prisma } from "../../shared/db/prisma.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
-import { createReservation, InvalidStayDatesError, ModelQuoteRequiredError, RoomNotAvailableError } from "../reservations/reservationService.js";
+import { createReservation, InvalidStayDatesError, RoomNotAvailableError } from "../reservations/reservationService.js";
 import { RoomLockError } from "../../shared/redis/roomLock.js";
 import { recordChannelEvent } from "./channelReconciliationService.js";
 import { AccommodationChannelEventStatus } from "@prisma/client";
@@ -70,7 +70,6 @@ export async function syncAllChannels(): Promise<void> {
               checkIn: event.start,
               checkOut: event.end,
               source: "EXTERNAL_CHANNEL",
-              enforceModelPricing: "STRICT",
               externalUid,
               channelId: channel.id,
             });
@@ -83,12 +82,6 @@ export async function syncAllChannels(): Promise<void> {
             if (error instanceof InvalidStayDatesError) {
               await recordChannelEvent({ tenantId, propertyId: channel.room.propertyId, channelId: channel.id, externalUid, checkIn: null, checkOut: null, payload, status: AccommodationChannelEventStatus.REJECTED, reason: error.message });
               console.warn(`[ota-sync] skipped ${externalUid} for room ${channel.room.label}: ${error.message}`);
-              continue;
-            }
-            if (error instanceof ModelQuoteRequiredError) {
-              modelPricingReviewRequired = true;
-              await recordChannelEvent({ tenantId, propertyId: channel.room.propertyId, channelId: channel.id, externalUid, checkIn: event.start, checkOut: event.end, payload, status: AccommodationChannelEventStatus.REVIEW_REQUIRED, reason: "Multiple operating models are active and this channel has no explicit model/rate-plan mapping." });
-              console.warn(`[ota-sync] deferred ${externalUid} for room ${channel.room.label}: model-specific priced confirmation is required`);
               continue;
             }
             // Already imported (externalUid unique constraint) or the

@@ -114,98 +114,15 @@ export async function loadEligibility(tx: Prisma.TransactionClient, roomIds: str
   return map;
 }
 
-// Models a unit may be sold under on `date`: its eligibility rows effective
-// that day, or — for a unit that has never had any eligibility row (every
-// room created before this package by a path that sets none) — HOTEL_LODGE.
-// Always intersected with the property's active models: eligibility for a
-// model the property has disabled is dormant, not lost.
+// AC-S2 — every room is sellable. The former per-unit eligibility rows (unit_model_eligibility) are dormant data and no
+// longer decide anything: a room tagged for an obsolete model must never become unbookable. The signature is unchanged so
+// existing callers keep working; the result is the single implicit stay type whenever it is active (it always is).
 export function eligibleModelsOn(
-  rows: UnitModelEligibility[],
-  date: Date,
+  _rows: UnitModelEligibility[],
+  _date: Date,
   activeModels: Set<AccommodationOperatingModel>,
 ): AccommodationOperatingModel[] {
-  const day = toUtcDateOnly(date).getTime();
-  const configured = rows.length === 0
-    ? [LEGACY_DEFAULT_MODEL]
-    : rows
-        .filter((r) => r.effectiveFrom.getTime() <= day && (!r.effectiveTo || r.effectiveTo.getTime() > day))
-        .map((r) => r.model);
-  return [...new Set(configured)].filter((m) => activeModels.has(m));
-}
-
-export interface SetEligibilityInput {
-  tenantId: string;
-  roomId: string;
-  contextPropertyId?: string;
-  models: AccommodationOperatingModel[];
-  effectiveFrom?: Date;
-  actorStaffId?: string;
-}
-
-// Replaces the unit's eligible models from `effectiveFrom` (default today).
-// History is preserved: an ended eligibility gets effectiveTo, it is never
-// deleted (unless it would only have started on that same day). Existing
-// commitments are never touched — eligibility governs what may be SOLD from
-// now on, not what is already committed; the response lists the unit's
-// future commitments so staff can see them.
-export async function setUnitEligibility(input: SetEligibilityInput) {
-  const from = toUtcDateOnly(input.effectiveFrom ?? todayUtcDate());
-  const desired = [...new Set(input.models)];
-  return withTenant(input.tenantId, async (tx) => {
-    const room = await tx.room.findUniqueOrThrow({ where: { id: input.roomId }, select: { id: true, propertyId: true, label: true } });
-    assertPropertyContextMatch(room.propertyId, input.contextPropertyId);
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"hc:unit-eligibility:" + room.id}, 0))`;
-    await assertModelsActive(tx, room.propertyId, desired);
-
-    const rows = (await loadEligibility(tx, [room.id])).get(room.id)!;
-    const activeAll = new Set(Object.keys(MODEL_CATALOG) as AccommodationOperatingModel[]);
-    const before = eligibleModelsOn(rows, from, activeAll);
-    // A unit with no rows was implicitly HOTEL_LODGE; make that explicit
-    // first so ending it is recorded like any other change.
-    if (rows.length === 0) {
-      rows.push(await tx.unitModelEligibility.create({
-        data: { tenantId: input.tenantId, propertyId: room.propertyId, roomId: room.id, model: LEGACY_DEFAULT_MODEL, effectiveFrom: new Date(Date.UTC(1970, 0, 1)), createdByStaffId: input.actorStaffId },
-      }));
-    }
-
-    for (const row of rows) {
-      const openAtFrom = row.effectiveFrom.getTime() <= from.getTime() && (!row.effectiveTo || row.effectiveTo.getTime() > from.getTime());
-      const startsLater = row.effectiveFrom.getTime() > from.getTime();
-      if (desired.includes(row.model)) continue;
-      if (openAtFrom) {
-        if (row.effectiveFrom.getTime() === from.getTime()) await tx.unitModelEligibility.delete({ where: { id: row.id } });
-        else await tx.unitModelEligibility.update({ where: { id: row.id }, data: { effectiveTo: from } });
-      } else if (startsLater) {
-        await tx.unitModelEligibility.delete({ where: { id: row.id } });
-      }
-    }
-    const remaining = await tx.unitModelEligibility.findMany({ where: { roomId: room.id } });
-    for (const model of desired) {
-      const covered = remaining.some((r) => r.model === model && r.effectiveFrom.getTime() <= from.getTime() && (!r.effectiveTo || r.effectiveTo.getTime() > from.getTime()));
-      if (covered) continue;
-      // Re-open an eligibility that ended exactly at `from` rather than
-      // stacking a second adjacent row.
-      const adjacent = remaining.find((r) => r.model === model && r.effectiveTo && r.effectiveTo.getTime() === from.getTime());
-      if (adjacent) await tx.unitModelEligibility.update({ where: { id: adjacent.id }, data: { effectiveTo: null } });
-      else await tx.unitModelEligibility.create({ data: { tenantId: input.tenantId, propertyId: room.propertyId, roomId: room.id, model, effectiveFrom: from, createdByStaffId: input.actorStaffId } });
-    }
-
-    const finalRows = (await loadEligibility(tx, [room.id])).get(room.id)!;
-    const after = eligibleModelsOn(finalRows, from, activeAll);
-    if (JSON.stringify([...before].sort()) !== JSON.stringify([...after].sort())) {
-      await recordAuditEvent(tx, input.tenantId, {
-        action: "unit.eligibility_changed",
-        resourceType: "unit",
-        resourceId: room.id,
-        propertyId: room.propertyId,
-        businessUnitId: "accommodation",
-        changes: [{ field: "eligibleModels", from: [...before].sort(), to: [...after].sort() }],
-        metadata: { effectiveFrom: from.toISOString().slice(0, 10), label: room.label },
-      });
-    }
-    const futureCommitments = await findFutureCommitments(tx, { roomIds: [room.id] }, from);
-    return { roomId: room.id, effectiveFrom: from, eligibleModels: after, rows: finalRows, futureCommitmentsUnaffected: futureCommitments.length };
-  });
+  return activeModels.has(LEGACY_DEFAULT_MODEL) ? [LEGACY_DEFAULT_MODEL] : [];
 }
 
 // ------------------------------------------------------------ create / update

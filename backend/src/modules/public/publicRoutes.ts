@@ -10,7 +10,6 @@ import {
   findAvailableRoomIds,
   NoRoomsAvailableError,
   InvalidStayDatesError,
-  ModelQuoteRequiredError,
 } from "../reservations/reservationService.js";
 import { RoomLockError, FacilityLockError } from "../../shared/redis/roomLock.js";
 import { initiateMpesaPayment, classifyReservationPaymentError } from "../payments/paymentService.js";
@@ -172,10 +171,6 @@ router.post(
       });
       res.status(201).json(sanitizeReservation(reservation));
     } catch (error) {
-      if (error instanceof ModelQuoteRequiredError) {
-        res.status(409).json({ error: "This accommodation model requires a model-specific quote. Please contact the property to complete this booking.", code: "MODEL_QUOTE_REQUIRED" });
-        return;
-      }
       // INV-03 — invalid ranges are a 400 here too (never a 500 or a
       // zero-night booking).
       if (error instanceof InvalidStayDatesError) {

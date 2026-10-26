@@ -17,7 +17,6 @@ import {
   markNoShow,
   restoreReservation,
   completeRegistration,
-  ModelQuoteRequiredError,
 } from "./reservationService.js";
 import { getReservationFolio, addReservationCharge } from "./folioService.js";
 import { InvalidStatusTransitionError } from "./reservationStateMachine.js";
@@ -99,14 +98,9 @@ router.post(
         tenantId: req.auth!.tenantId,
         ...parsed.data,
         propertyId: req.propertyContext.propertyId,
-        enforceModelPricing: "HOTEL_COMPAT",
       });
       res.status(201).json(sanitizeReservation(reservation));
     } catch (error) {
-      if (error instanceof ModelQuoteRequiredError) {
-        res.status(409).json({ error: error.message, code: "MODEL_QUOTE_REQUIRED" });
-        return;
-      }
       // P2 Package 1 — INV-03: a zero-night or inverted range is a
       // validation error (it used to reach Postgres: 500 or a silent
       // zero-night booking).
