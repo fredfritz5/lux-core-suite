@@ -4,7 +4,8 @@ import { env } from "../../config/env.js";
 import { validateSession } from "./authService.js";
 import { resolveRequestId, runWithRequestContext } from "../../shared/audit/requestContext.js";
 
-export const SESSION_COOKIE_NAME = "hc_session";
+// The prefix is empty in production (name unchanged); staging sets e.g. "stg_" so the two environments can never read each other's cookie.
+export const SESSION_COOKIE_NAME = `${env.sessionCookiePrefix}hc_session`;
 
 export interface AuthContext {
   userId: string;

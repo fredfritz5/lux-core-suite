@@ -1,4 +1,13 @@
 import "dotenv/config";
+import {
+  RuntimeConfigError,
+  assertStrongSigningSecret,
+  parseBackgroundWorkersEnabled,
+  parseBooleanFlag,
+  parseCookiePrefix,
+  parseEnvironmentName,
+  parseIntegrationsMode,
+} from "./runtimeMode.js";
 
 function required(name: string): string {
   const value = process.env[name];
@@ -8,7 +17,44 @@ function required(name: string): string {
   return value;
 }
 
+// P-Pilot-2 — runtime mode. All opt-in; unset means exactly today's behaviour (see runtimeMode.ts).
+const integrationsMode = parseIntegrationsMode(process.env.INTEGRATIONS_MODE);
+const live = integrationsMode === "live";
+const environmentName = parseEnvironmentName(process.env.RAZZO_ENVIRONMENT);
+const sessionCookiePrefix = parseCookiePrefix(process.env.SESSION_COOKIE_PREFIX);
+
+// An integration's credentials are demanded only when integrations are live. When they are disabled
+// nothing is demanded and nothing is read: no value is ever invented to imitate a working service.
+function requiredWhenLive(name: string): string {
+  return live ? required(name) : "";
+}
+
+// A staging deployment is the place a production .env is most likely to be copied into by mistake.
+// These checks make that mistake stop the process instead of reaching real customers or real money.
+if (environmentName === "staging") {
+  if (live) {
+    throw new RuntimeConfigError(
+      "RAZZO_ENVIRONMENT=staging requires INTEGRATIONS_MODE=disabled. Staging must not reach payments, e-mail, media storage or the AI provider.",
+    );
+  }
+  if (!sessionCookiePrefix) {
+    throw new RuntimeConfigError("RAZZO_ENVIRONMENT=staging requires SESSION_COOKIE_PREFIX (for example stg_) so its cookies can never be confused with production's.");
+  }
+  assertStrongSigningSecret(required("JWT_SECRET"));
+}
+
 export const env = {
+    environmentName,
+    integrationsMode,
+    // Explicit "false" switches the event dispatcher, subscribers, channel poller and hold sweeper off.
+    backgroundWorkersEnabled: parseBackgroundWorkersEnabled(process.env.BACKGROUND_WORKERS_ENABLED),
+    // Prepended to the staff, guest and super-admin session cookie names. Production leaves it unset
+    // (cookie names unchanged); staging sets e.g. "stg_" so the two environments' cookies can never
+    // collide even if their domains overlap.
+    sessionCookiePrefix,
+    // When true the session cookies carry no Domain attribute, so the browser sends them only to the
+    // exact host that set them (never to sibling or parent-domain hosts).
+    sessionCookieHostOnly: parseBooleanFlag("SESSION_COOKIE_HOST_ONLY", process.env.SESSION_COOKIE_HOST_ONLY),
     port: Number(process.env.PORT ?? 4000),
     databaseUrl: required("DATABASE_URL"),
     redisUrl: required("REDIS_URL"),
@@ -42,31 +88,31 @@ export const env = {
     // changes the session cookie's SameSite/Domain settings).
     crossSiteCookies: process.env.CROSS_SITE_COOKIES === "true",
     mpesa: {
-        consumerKey: required("MPESA_CONSUMER_KEY"),
-        consumerSecret: required("MPESA_CONSUMER_SECRET"),
-        shortcode: required("MPESA_SHORTCODE"),
-        passkey: required("MPESA_PASSKEY"),
-        environment: required("MPESA_ENVIRONMENT"),
-        callbackBaseUrl: required("MPESA_CALLBACK_BASE_URL"),
+        consumerKey: requiredWhenLive("MPESA_CONSUMER_KEY"),
+        consumerSecret: requiredWhenLive("MPESA_CONSUMER_SECRET"),
+        shortcode: requiredWhenLive("MPESA_SHORTCODE"),
+        passkey: requiredWhenLive("MPESA_PASSKEY"),
+        environment: requiredWhenLive("MPESA_ENVIRONMENT"),
+        callbackBaseUrl: requiredWhenLive("MPESA_CALLBACK_BASE_URL"),
     },
     // The one gateway MPESA and CARD payments now route through (see
     // razzoPayClient.ts) instead of calling Safaricom Daraja directly.
     // webhookSecret is intentionally optional here — it doesn't exist
     // yet on first setup (see razzoPayWebhookRoutes.ts for why).
     razzoPay: {
-        baseUrl: required("RAZZO_PAY_BASE_URL"),
-        environment: required("RAZZO_PAY_ENVIRONMENT"),
-        refreshToken: required("RAZZO_PAY_REFRESH_TOKEN"),
-        webhookSecret: process.env.RAZZO_PAY_WEBHOOK_SECRET ?? "",
+        baseUrl: requiredWhenLive("RAZZO_PAY_BASE_URL"),
+        environment: requiredWhenLive("RAZZO_PAY_ENVIRONMENT"),
+        refreshToken: requiredWhenLive("RAZZO_PAY_REFRESH_TOKEN"),
+        webhookSecret: live ? (process.env.RAZZO_PAY_WEBHOOK_SECRET ?? "") : "",
     },
     // Every uploaded photo/video goes straight to Cloudinary now, not local
     // disk — Render's filesystem is wiped on every redeploy, which was
     // silently destroying every previously uploaded file (see
     // uploadStorage.ts).
     cloudinary: {
-        cloudName: required("CLOUDINARY_CLOUD_NAME"),
-        apiKey: required("CLOUDINARY_API_KEY"),
-        apiSecret: required("CLOUDINARY_API_SECRET"),
+        cloudName: requiredWhenLive("CLOUDINARY_CLOUD_NAME"),
+        apiKey: requiredWhenLive("CLOUDINARY_API_KEY"),
+        apiSecret: requiredWhenLive("CLOUDINARY_API_SECRET"),
     },
     // Real transactional email (guest portal activation, password resets).
     // EMAIL_PROVIDER picks which one is live — the same one-line-env-change
@@ -78,7 +124,7 @@ export const env = {
     // back to "resend" (or to Brevo, once added) once a real domain is
     // verified is just changing this one var, no code change.
     email: {
-        provider: (process.env.EMAIL_PROVIDER ?? "gmail") as "gmail" | "resend" | "brevo",
+        provider: (live ? (process.env.EMAIL_PROVIDER ?? "gmail") : "disabled") as "gmail" | "resend" | "brevo" | "disabled",
         gmail: {
             user: process.env.GMAIL_USER,
             appPassword: process.env.GMAIL_APP_PASSWORD,
@@ -107,7 +153,7 @@ export const env = {
     // optional so setting up Gemini doesn't also demand a Groq/Anthropic key
     // nobody's using yet.
     llm: {
-        provider: (process.env.LLM_PROVIDER ?? "gemini") as "gemini" | "groq" | "anthropic",
+        provider: (live ? (process.env.LLM_PROVIDER ?? "gemini") : "disabled") as "gemini" | "groq" | "anthropic" | "disabled",
         gemini: {
             apiKey: process.env.GEMINI_API_KEY,
             model: process.env.GEMINI_MODEL ?? "gemini-2.5-flash",

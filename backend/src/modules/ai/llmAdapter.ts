@@ -29,6 +29,11 @@ export async function getActiveLlmAdapter(): Promise<LlmAdapter> {
   if (cachedAdapter) return cachedAdapter;
 
   const { env } = await import("../../config/env.js");
+  // Fail closed: never build a provider adapter (and so never read a provider key) when integrations are off.
+  if (env.integrationsMode === "disabled") {
+    const { IntegrationDisabledError } = await import("../../config/runtimeMode.js");
+    throw new IntegrationDisabledError("llm");
+  }
 
   switch (env.llm.provider) {
     case "gemini": {

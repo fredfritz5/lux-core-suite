@@ -1,5 +1,6 @@
 import ical from "node-ical";
 import { createHash } from "node:crypto";
+import { assertIntegrationEnabled, integrationsDisabled } from "../../config/integrations.js";
 import { prisma } from "../../shared/db/prisma.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { createReservation, InvalidStayDatesError, ModelQuoteRequiredError, RoomNotAvailableError } from "../reservations/reservationService.js";
@@ -25,6 +26,7 @@ function placeholderGuestName(platform: string): string {
 // RLS, same bootstrapping reason logins need it) and scope each tenant's
 // own channels correctly through withTenant.
 export async function syncAllChannels(): Promise<void> {
+  assertIntegrationEnabled("channelSync");
   const tenants = await prisma.tenant.findMany({ select: { id: true } });
 
   for (const { id: tenantId } of tenants) {
@@ -131,6 +133,12 @@ export async function syncAllChannels(): Promise<void> {
 }
 
 export function startOtaSyncPoller(): void {
+  // This poller makes outbound requests to external calendar feeds, so it never starts in a disabled environment
+  // even if the other background workers are switched on.
+  if (integrationsDisabled()) {
+    console.log("[ota-sync] poller NOT started: integrations are disabled");
+    return;
+  }
   setInterval(() => {
     syncAllChannels().catch((err) => console.error("[ota-sync] poll cycle error", err));
   }, POLL_INTERVAL_MS);

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { assertIntegrationEnabled } from "../../config/integrations.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { createRazzoPayPayment, getRazzoPayPayment, type RazzoPayPayment } from "../payments/razzoPayClient.js";
 
@@ -64,6 +65,9 @@ export async function startSubscriptionCheckout(
   invoiceId: string,
   input: { method: "MPESA" | "CARD"; customerName?: string; customerEmail?: string; customerPhone?: string },
 ) {
+  // Refuse BEFORE anything is written: with the gateway disabled, a payment attempt and a PAYMENT_PENDING invoice
+  // would otherwise be created for a charge that can never be attempted.
+  assertIntegrationEnabled("razzoPay");
   const attempt = await withTenant(tenantId, async (tx) => {
     const invoice = await tx.subscriptionInvoice.findFirst({ where: { id: invoiceId, tenantId } });
     if (!invoice) throw new SubscriptionBillingError("Invoice not found");

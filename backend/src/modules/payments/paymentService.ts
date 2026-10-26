@@ -1,4 +1,5 @@
 import { withTenant } from "../../shared/db/tenantContext.js";
+import { assertIntegrationEnabled } from "../../config/integrations.js";
 import { publishEvent } from "../../shared/events/outbox.js";
 import { createRazzoPayPayment, getRazzoPayPayment, refundRazzoPayPayment, toLocalPaymentStatus, type RazzoPayPayment, type RazzoPayStatus } from "./razzoPayClient.js";
 import { toSafeGuest } from "../guests/guestService.js";
@@ -319,6 +320,9 @@ interface InitiateMpesaPaymentInput {
 // creates the PENDING Payment row, before Razzo Pay is ever called; a
 // rejected payment therefore never reaches the gateway and leaves no row.
 export async function initiateMpesaPayment(input: InitiateMpesaPaymentInput) {
+  // Refuse BEFORE anything is written: with the gateway disabled, a PENDING payment row and its audit event
+  // would otherwise be created for a charge that can never be attempted.
+  assertIntegrationEnabled("razzoPay");
   const method = input.method ?? "MPESA";
 
   const payment = await withTenant(input.tenantId, async (tx) => {
@@ -543,6 +547,9 @@ interface InitiateGatewayPaymentInput {
 // treat the order as unsettled until the webhook (or a /verify poll)
 // confirms COMPLETED, exactly like MPESA already worked.
 export async function initiateGatewayPayment(input: InitiateGatewayPaymentInput) {
+  // Refuse BEFORE anything is written: with the gateway disabled, a PENDING payment row and its audit event
+  // would otherwise be created for a charge that can never be attempted.
+  assertIntegrationEnabled("razzoPay");
   const payment = await withTenant(input.tenantId, async (tx) => {
     const created = await tx.payment.create({
       data: {

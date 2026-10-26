@@ -1,4 +1,6 @@
 import multer from "multer";
+import { assertIntegrationEnabled, integrationsDisabled } from "../../config/integrations.js";
+import { IntegrationDisabledError } from "../../config/runtimeMode.js";
 import { v2 as cloudinary } from "cloudinary";
 import { env } from "../../config/env.js";
 
@@ -49,6 +51,7 @@ export function uploadBufferToCloudinary(
   tenantId: string,
   category: string,
 ): Promise<CloudinaryUploadResult> {
+  assertIntegrationEnabled("cloudinary");
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
       { folder: `hospitality-core/${tenantId}/${category.toLowerCase()}`, resource_type: "auto" },
@@ -65,5 +68,8 @@ export function uploadBufferToCloudinary(
 }
 
 export function deleteCloudinaryAsset(publicId: string): Promise<void> {
+  // Returns a REJECTED promise (not a synchronous throw): the one caller ignores a failed remote delete with
+  // .catch(), so the local row is still removed and the remote store is simply never contacted.
+  if (integrationsDisabled()) return Promise.reject(new IntegrationDisabledError("cloudinary"));
   return cloudinary.uploader.destroy(publicId).then(() => undefined);
 }

@@ -1,4 +1,5 @@
 import { Router, type Request } from "express";
+import { integrationsDisabled } from "../../config/integrations.js";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { env } from "../../config/env.js";
 import { handleRazzoPayPaymentUpdate } from "./paymentService.js";
@@ -53,6 +54,12 @@ function verifySignature(req: Request): void {
 // credentials first, so even a somehow-forged delivery couldn't inject
 // a fake amount/status, only trigger a real re-check.
 router.post("/payments/razzo-pay/webhook", async (req, res) => {
+  // With integrations disabled the webhook secret is blank, and an HMAC keyed with an empty string can be
+  // computed by anyone. Refuse before any signature logic so a blank secret can never authenticate a delivery.
+  if (integrationsDisabled()) {
+    res.status(503).json({ received: false, error: "Payments are turned off in this environment.", code: "INTEGRATION_DISABLED" });
+    return;
+  }
   try {
     verifySignature(req);
   } catch (error) {

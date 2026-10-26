@@ -1,5 +1,6 @@
 import { env } from "../../config/env.js";
 import { prisma } from "../../shared/db/prisma.js";
+import { assertIntegrationEnabled } from "../../config/integrations.js";
 
 const BASE_URL = env.razzoPay.baseUrl;
 
@@ -9,6 +10,7 @@ const BASE_URL = env.razzoPay.baseUrl;
 // column is always the current one; env.razzoPay.refreshToken only
 // seeds the row the first time this ever runs.
 async function getCredentialRow() {
+  assertIntegrationEnabled("razzoPay");
   const existing = await prisma.razzoPayCredential.findFirst();
   if (existing) return existing;
   return prisma.razzoPayCredential.create({ data: { refreshToken: env.razzoPay.refreshToken } });
@@ -22,6 +24,7 @@ interface RefreshResponse {
 }
 
 async function refreshTokens(refreshToken: string): Promise<{ access: string; refresh: string }> {
+  assertIntegrationEnabled("razzoPay");
   const response = await fetch(`${BASE_URL}/api/v1/auth/token/refresh/`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -76,6 +79,7 @@ interface RazzoPayEnvelope<T> {
 }
 
 async function request<T>(path: string, init: RequestInit): Promise<T> {
+  assertIntegrationEnabled("razzoPay");
   const token = await getAccessToken();
   const response = await fetch(`${BASE_URL}${path}`, {
     ...init,
@@ -134,6 +138,7 @@ export interface CreatePaymentInput {
 // (there's no STK push without a phone to push to) but meaningless for
 // CARD (a hosted Pesapal page collects it there instead).
 export async function createRazzoPayPayment(input: CreatePaymentInput): Promise<RazzoPayPayment> {
+  assertIntegrationEnabled("razzoPay");
   return request<RazzoPayPayment>("/api/v1/payments/", {
     method: "POST",
     body: JSON.stringify({

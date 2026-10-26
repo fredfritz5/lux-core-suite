@@ -1,4 +1,5 @@
 import express from "express";
+import { errorHandler } from "./shared/http/errorHandler.js";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { env } from "./config/env.js";
@@ -133,7 +134,15 @@ async function main() {
 
   app.get("/health", async (_req, res) => {
     await prisma.$queryRaw`SELECT 1`;
-    res.json({ ok: true, postgres: "connected", redis: redis.status });
+    // environment / integrations / workers contain no secrets; they let a smoke test prove which mode this process is in.
+    res.json({
+      ok: true,
+      postgres: "connected",
+      redis: redis.status,
+      environment: env.environmentName,
+      integrations: env.integrationsMode,
+      workers: env.backgroundWorkersEnabled ? "enabled" : "disabled",
+    });
   });
 
   app.use(authRoutes);
@@ -220,20 +229,27 @@ async function main() {
   // modules/imports/importAuthorization.ts).
   app.use(importRoutes);
 
-  startEventDispatcher();
-  await startReservationEventSubscriber();
-  await startNotificationEventSubscriber();
-  await startCheckoutPasswordExpirySubscriber();
-  await startAutomationEventSubscriber();
-  startOtaSyncPoller();
-  // P2 Package 1 (A3a) — housekeeping only; hold expiry is already enforced
-  // inside every claiming transaction.
-  startHoldExpirySweeper();
+  // A deployment that shares a database or an outbox with another process (a second local API, a staging
+  // environment) can switch every background consumer off with BACKGROUND_WORKERS_ENABLED=false, so outbox events
+  // and pollers are never processed twice or acted on by the wrong environment. Unset means ON, exactly as before,
+  // so production behaviour is unchanged. The value is parsed strictly (see config/runtimeMode.ts): a misspelling
+  // stops the server instead of silently leaving the workers on.
+  if (env.backgroundWorkersEnabled) {
+    startEventDispatcher();
+    await startReservationEventSubscriber();
+    await startNotificationEventSubscriber();
+    await startCheckoutPasswordExpirySubscriber();
+    await startAutomationEventSubscriber();
+    // Outbound calendar polling; refuses to start by itself when integrations are disabled.
+    startOtaSyncPoller();
+    // P2 Package 1 (A3a) — housekeeping only; hold expiry is already enforced
+    // inside every claiming transaction.
+    startHoldExpirySweeper();
+  } else {
+    console.log("[server] background workers disabled by BACKGROUND_WORKERS_ENABLED=false");
+  }
 
-  app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-    console.error("[server] unhandled error", err);
-    res.status(500).json({ error: "Internal server error" });
-  });
+  app.use(errorHandler);
 
   app.listen(env.port, () => {
     console.log(`[server] listening on port ${env.port}`);

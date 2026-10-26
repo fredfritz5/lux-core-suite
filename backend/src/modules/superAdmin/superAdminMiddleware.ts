@@ -6,7 +6,8 @@ import { env } from "../../config/env.js";
 // login and a super-admin login can coexist in the same browser without
 // either overwriting the other, and so a leaked staff token can never be
 // replayed here even by accident.
-export const SUPER_SESSION_COOKIE_NAME = "hc_super_session";
+// The prefix is empty in production (name unchanged); staging sets e.g. "stg_" so the two environments can never read each other's cookie.
+export const SUPER_SESSION_COOKIE_NAME = `${env.sessionCookiePrefix}hc_super_session`;
 
 export interface SuperAdminContext {
   superAdminId: string;

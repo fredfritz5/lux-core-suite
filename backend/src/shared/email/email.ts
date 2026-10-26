@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { integrationsDisabled } from "../../config/integrations.js";
 import nodemailer from "nodemailer";
 import { env } from "../../config/env.js";
 
@@ -85,6 +86,11 @@ export async function sendEmail(input: { to: string; subject: string; html: stri
   delivered: boolean;
   error?: string;
 }> {
+  // Fail closed: nothing is built, no transport is created, nothing is sent. Same contract callers already
+  // handle for any send failure ({ delivered: false }), so no caller needs to change.
+  if (integrationsDisabled()) {
+    return { delivered: false, error: "E-mail is turned off in this environment. Nothing was sent." };
+  }
   const text = htmlToPlainText(input.html);
 
   try {

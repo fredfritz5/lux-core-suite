@@ -41,6 +41,16 @@ export function sessionCookieOptions() {
       sameSite: "lax" as const,
     };
   }
+  // Host-only mode (staging): no Domain attribute, so the browser returns the cookie ONLY to the exact host
+  // that set it. It is then never sent to a parent domain or a sibling host, whatever the production cookie
+  // domain happens to be. Production leaves SESSION_COOKIE_HOST_ONLY unset and keeps the shared-domain cookie.
+  if (env.sessionCookieHostOnly) {
+    return {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax" as const,
+    };
+  }
   return {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

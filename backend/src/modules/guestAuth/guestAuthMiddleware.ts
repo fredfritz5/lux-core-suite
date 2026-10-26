@@ -10,7 +10,8 @@ import { resolveRequestId, runWithRequestContext } from "../../shared/audit/requ
 // owner previewing their own guest site while still logged into /admin in
 // another tab) without any of the three sessions colliding or overwriting
 // each other.
-export const GUEST_SESSION_COOKIE_NAME = "hc_guest_session";
+// The prefix is empty in production (name unchanged); staging sets e.g. "stg_" so the two environments can never read each other's cookie.
+export const GUEST_SESSION_COOKIE_NAME = `${env.sessionCookiePrefix}hc_guest_session`;
 
 export interface GuestAuthContext {
   guestId: string;

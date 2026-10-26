@@ -1,4 +1,5 @@
 import { env } from "../../config/env.js";
+import { assertIntegrationEnabled } from "../../config/integrations.js";
 
 const BASE_URL =
   env.mpesa.environment === "production"
@@ -18,6 +19,7 @@ interface OAuthResponse {
 }
 
 async function getAccessToken(): Promise<string> {
+  assertIntegrationEnabled("mpesa");
   if (cachedToken && cachedToken.expiresAt > Date.now()) {
     return cachedToken.token;
   }
@@ -85,6 +87,7 @@ interface StkPushResponse {
 }
 
 export async function initiateStkPush(input: StkPushInput): Promise<StkPushResult> {
+  assertIntegrationEnabled("mpesa");
   const token = await getAccessToken();
   const timestamp = buildTimestamp();
   const password = Buffer.from(`${env.mpesa.shortcode}${env.mpesa.passkey}${timestamp}`).toString(
