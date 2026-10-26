@@ -16,6 +16,7 @@ import { getUnitAvailability } from "./availabilityService.js";
 import { lockUnitFamily } from "./occupancy.js";
 import { addDays, assertValidStayDates, formatDate, toUtcDateOnly } from "./stayDates.js";
 import { priceAccommodationStay, applyAgreedPricing, flatTotalBreakdown, AccommodationPricingError, type AccommodationPriceBreakdown, type AgreedPricing, type AgreedPricingSnapshot } from "./accommodationPricing.js";
+import { LEGACY_DEFAULT_MODEL } from "./accommodationModels.js";
 import { applyCommercialPolicy, commercialPolicyRulesSchema, isIsoCurrency } from "./commercialPolicy.js";
 
 const QUOTE_TTL_MS = 15 * 60_000;
@@ -39,9 +40,10 @@ function revisionOf(plan: { id: string; updatedAt: Date; prices: { id: string; u
   return createHash("sha256").update(value).digest("hex");
 }
 
-async function assertModelActive(tx: Prisma.TransactionClient, propertyId: string, model: AccommodationOperatingModel) {
+// AC-S2: there is one way of selling rooms, so the model tag a plan carries (older plans may carry another one) never blocks it.
+async function assertModelActive(tx: Prisma.TransactionClient, propertyId: string, _model: AccommodationOperatingModel) {
   const effective = await resolveEffectiveModels(tx, propertyId);
-  if (!effective.active.includes(model)) throw new AccommodationModelUnavailableError(`${model} is not active at this branch.`);
+  if (!effective.active.includes(LEGACY_DEFAULT_MODEL)) throw new AccommodationModelUnavailableError("Accommodation is not available at this branch.");
 }
 
 export async function listAccommodationRatePlans(tenantId: string, propertyId?: string) {
@@ -217,17 +219,17 @@ export async function createAccommodationQuote(input: {
   tenantId: string; propertyId: string; roomId: string; operatingModel: AccommodationOperatingModel;
   ratePlanId: string; checkIn: Date; checkOut: Date; discountCode?: string; feeCodes?: string[]; actorStaffId?: string; agreed?: AgreedPricing;
 }) {
-  if (input.operatingModel === "RESIDENTIAL_RENTAL") throw new InvalidRatePlanError("Residential rental pricing is not a hospitality quote. Use the A5 tenancy workflow.");
+  const model = LEGACY_DEFAULT_MODEL; // what is checked; the quote itself stores its plan's tag because the database ties the two together
   const stay = assertValidStayDates(input.checkIn, input.checkOut);
-  const available = await getUnitAvailability({ tenantId: input.tenantId, propertyId: input.propertyId, roomIds: [input.roomId], model: input.operatingModel, from: stay.checkIn, to: stay.checkOut, sellableOnly: true });
+  const available = await getUnitAvailability({ tenantId: input.tenantId, propertyId: input.propertyId, roomIds: [input.roomId], model, from: stay.checkIn, to: stay.checkOut, sellableOnly: true });
   if (!available[0]?.available) throw new AccommodationUnitUnavailableError("This unit is not available and eligible for the selected model for the full stay.");
 
   return withTenant(input.tenantId, async (tx) => {
-    await assertModelActive(tx, input.propertyId, input.operatingModel);
+    await assertModelActive(tx, input.propertyId, model);
     const unit = await tx.room.findFirst({ where: { id: input.roomId, propertyId: input.propertyId }, select: { id: true, roomTypeId: true } });
     if (!unit) throw new RatePlanNotFoundError("Unit not found in this branch.");
     const plan = await tx.accommodationRatePlan.findFirst({
-      where: { id: input.ratePlanId, propertyId: input.propertyId, model: input.operatingModel, status: AccommodationRatePlanStatus.ACTIVE,
+      where: { id: input.ratePlanId, propertyId: input.propertyId, status: AccommodationRatePlanStatus.ACTIVE,
         AND: [{ OR: [{ roomId: unit.id }, { roomTypeId: unit.roomTypeId }] }, { OR: [{ validFrom: null }, { validFrom: { lte: stay.checkIn } }] }, { OR: [{ validTo: null }, { validTo: { gte: stay.checkOut } }] }] },
       include: { prices: { orderBy: [{ priority: "desc" }, { startDate: "asc" }] } },
     });
@@ -235,7 +237,7 @@ export async function createAccommodationQuote(input: {
     const eligibility = (await loadEligibility(tx, [unit.id])).get(unit.id)!;
     const active = new Set((await resolveEffectiveModels(tx, input.propertyId)).active);
     for (let night = stay.checkIn; night < stay.checkOut; night = addDays(night, 1)) {
-      if (!eligibleModelsOn(eligibility, night, active).includes(input.operatingModel)) throw new UnitNotEligibleForModelError(`This unit is not eligible for ${input.operatingModel} on ${formatDate(night)}.`);
+      if (!eligibleModelsOn(eligibility, night, active).includes(model)) throw new UnitNotEligibleForModelError(`This room cannot be sold on ${formatDate(night)}.`);
     }
     let priced: AccommodationPriceBreakdown;
     let agreedSnapshot: AgreedPricingSnapshot | null = null;
@@ -298,7 +300,7 @@ export async function createAccommodationQuote(input: {
     const rateRevision = revisionOf(plan);
     const quote = await tx.accommodationQuote.create({
       data: {
-        tenantId: input.tenantId, propertyId: input.propertyId, roomId: unit.id, operatingModel: input.operatingModel, ratePlanId: plan.id, commercialPolicyId: policy?.id,
+        tenantId: input.tenantId, propertyId: input.propertyId, roomId: unit.id, operatingModel: plan.model, ratePlanId: plan.id, commercialPolicyId: policy?.id,
         checkIn: stay.checkIn, checkOut: stay.checkOut, currency: plan.currency,
         accommodationTotal: priced.subtotal, discountTotal: commercial.discountTotal, feeTotal: commercial.feeTotal, taxTotal: commercial.taxTotal, taxAddedToTotal: commercial.taxAddedToTotal, total: commercial.total, requiredDeposit: commercial.requiredDeposit,
         rateBreakdown: allBreakdown,
@@ -332,7 +334,7 @@ export async function listPublicAccommodationRatePlans(input: {
     const roomIds = (await tx.room.findMany({ where: { propertyId: input.propertyId, roomTypeId: type.id, isSellable: true }, select: { id: true } })).map((row) => row.id);
     if (!roomIds.length) return [];
     const plans = await tx.accommodationRatePlan.findMany({ where: {
-      propertyId: input.propertyId, status: AccommodationRatePlanStatus.ACTIVE, model: { in: models.active.filter((model) => model !== "RESIDENTIAL_RENTAL") },
+      propertyId: input.propertyId, status: AccommodationRatePlanStatus.ACTIVE, 
       AND: [{ OR: [{ roomTypeId: type.id }, { roomId: { in: roomIds } }] }, { OR: [{ validFrom: null }, { validFrom: { lte: stay.checkIn } }] }, { OR: [{ validTo: null }, { validTo: { gte: stay.checkOut } }] }],
     }, select: { id: true, code: true, name: true, model: true, basis: true, currency: true, roomTypeId: true, roomId: true, minStayNights: true, maxStayNights: true, prices: { select: { id: true, startDate: true, endDate: true, daysOfWeek: true, priority: true, amount: true } } } });
     const results = [];
@@ -342,7 +344,7 @@ export async function listPublicAccommodationRatePlans(input: {
       if ((plan.minStayNights !== null && nights < plan.minStayNights) || (plan.maxStayNights !== null && nights > plan.maxStayNights)) continue;
       const candidates = plan.roomId ? [plan.roomId] : roomIds;
       for (const roomId of candidates) {
-        const available = await getUnitAvailability({ tenantId: input.tenantId, propertyId: input.propertyId, roomIds: [roomId], model: plan.model, from: stay.checkIn, to: stay.checkOut, sellableOnly: true });
+        const available = await getUnitAvailability({ tenantId: input.tenantId, propertyId: input.propertyId, roomIds: [roomId], model: LEGACY_DEFAULT_MODEL, from: stay.checkIn, to: stay.checkOut, sellableOnly: true });
         if (!available[0]?.available) continue;
         try { priceAccommodationStay({ plan: plan as never, rules: plan.prices as never, checkIn: stay.checkIn, checkOut: stay.checkOut }); }
         catch { continue; }
@@ -364,13 +366,13 @@ export async function createPublicAccommodationQuote(input: {
   tenantId: string; propertyId: string; roomTypeId: string; ratePlanId: string; checkIn: Date; checkOut: Date; discountCode?: string; feeCodes?: string[];
 }) {
   const plan = await withTenant(input.tenantId, (tx) => tx.accommodationRatePlan.findFirst({ where: { id: input.ratePlanId, propertyId: input.propertyId, status: AccommodationRatePlanStatus.ACTIVE } }));
-  if (!plan || plan.model === "RESIDENTIAL_RENTAL") throw new RatePlanNotFoundError("Public accommodation rate plan not found.");
+  if (!plan) throw new RatePlanNotFoundError("Public accommodation rate plan not found.");
   const type = await withTenant(input.tenantId, (tx) => tx.roomType.findFirst({ where: { id: input.roomTypeId, propertyId: input.propertyId }, select: { id: true } }));
   if (!type) throw new RatePlanNotFoundError("Unit type not found in this branch.");
   const targetRooms = await withTenant(input.tenantId, (tx) => tx.room.findMany({ where: { propertyId: input.propertyId, roomTypeId: type.id, isSellable: true, ...(plan.roomId ? { id: plan.roomId } : {}) }, select: { id: true }, orderBy: { label: "asc" } }));
   if (plan.roomTypeId !== type.id && !targetRooms.some((room) => room.id === plan.roomId)) throw new RatePlanNotFoundError("Rate plan does not match the selected unit type.");
   for (const room of targetRooms) {
-    try { return await createAccommodationQuote({ ...input, roomId: room.id, operatingModel: plan.model }); }
+    try { return await createAccommodationQuote({ ...input, roomId: room.id, operatingModel: LEGACY_DEFAULT_MODEL }); }
     catch (error) { if (error instanceof AccommodationUnitUnavailableError || error instanceof UnitNotEligibleForModelError) continue; throw error; }
   }
   throw new AccommodationUnitUnavailableError("No unit is available for this model and rate plan for the selected dates.");
@@ -398,13 +400,13 @@ export async function acceptAccommodationQuote(input: {
     if (quote.ratePlan.status !== AccommodationRatePlanStatus.ACTIVE || revisionOf(quote.ratePlan) !== quote.rateRevision) throw new AccommodationQuoteChangedError("The rate plan changed after this quote was issued. Request a fresh quote.");
     if (quote.currency !== "KES") throw new SettlementCurrencyUnsupportedError(`Reservations in ${quote.currency} cannot yet be confirmed because the folio and reporting ledger settle in KES. The rate plan can be saved and quoted, but settlement support is not configured.`);
     if (quote.requiredDeposit.greaterThan(0)) throw new SettlementCurrencyUnsupportedError("This policy requires a booking deposit, but deposit collection is not yet connected to the booking hold and payment state machine. The quote is saved; confirmation is blocked safely.");
-    await assertModelActive(tx, quote.propertyId, quote.operatingModel);
+    await assertModelActive(tx, quote.propertyId, LEGACY_DEFAULT_MODEL);
     const unit = await tx.room.findFirst({ where: { id: quote.roomId, propertyId: quote.propertyId }, select: { isSellable: true, status: true, roomTypeId: true } });
     if (!unit || !unit.isSellable || unit.status === "OUT_OF_ORDER" || unit.status === "OUT_OF_SERVICE") throw new AccommodationUnitUnavailableError("This unit is no longer sellable.");
     const eligibility = (await loadEligibility(tx, [quote.roomId])).get(quote.roomId)!;
     const active = new Set((await resolveEffectiveModels(tx, quote.propertyId)).active);
     for (let night = quote.checkIn; night < quote.checkOut; night = addDays(night, 1)) {
-      if (!eligibleModelsOn(eligibility, night, active).includes(quote.operatingModel)) throw new UnitNotEligibleForModelError("This unit is no longer eligible for the quote's operating model.");
+      if (!eligibleModelsOn(eligibility, night, active).includes(LEGACY_DEFAULT_MODEL)) throw new UnitNotEligibleForModelError("This room can no longer be sold on these dates.");
     }
     await tx.inventoryHold.updateMany({ where: { roomId: { in: family.familyIds }, status: "ACTIVE", expiresAt: { lte: new Date() } }, data: { status: "EXPIRED", releasedAt: new Date() } });
     const occupancy = await tx.unitOccupancy.findMany({ where: { roomId: { in: family.familyIds }, blocking: true, startDate: { lt: quote.checkOut }, OR: [{ endDate: null }, { endDate: { gt: quote.checkIn } }] }, select: { roomId: true, sourceType: true, sourceId: true } });

@@ -122,6 +122,21 @@ describe("P2-A3b rate plans and accepted reservation pricing", { timeout: 90_000
     expect((await refused.json()).code).toBe("AGREED_PRICE_NOT_ALLOWED");
   });
 
+  it("AC-S2: a plan saved with an older operating-model tag is still quoted and sold like any other plan", async () => {
+    const headers = { "x-property-id": propertyId };
+    const created = await h.call(gm, "POST", "/accommodation/rate-plans", { model: "SHORT_STAY_RENTAL", code: uniq("OLDTAG").slice(0, 30), name: "Older tagged plan", basis: "NIGHTLY", currency: "KES", roomTypeId }, headers);
+    expect(created.status).toBe(201);
+    const plan = await created.json();
+    expect((await h.call(gm, "POST", `/accommodation/rate-plans/${plan.id}/prices`, { startDate: isoDate(5), daysOfWeek: 127, amount: "3000", priority: 0 }, headers)).status).toBe(201);
+    expect((await h.call(gm, "PATCH", `/accommodation/rate-plans/${plan.id}/status`, { status: "ACTIVE" }, headers)).status).toBe(200);
+    const quote = await h.call(gm, "POST", "/accommodation/quotes", { roomId, operatingModel: "SHORT_STAY_RENTAL", ratePlanId: plan.id, checkIn: isoDate(300), checkOut: isoDate(302) }, headers);
+    expect(quote.status).toBe(201);
+    const body = await quote.json();
+    expect(Number(body.total)).toBe(6000);
+    const accepted = await h.call(gm, "POST", `/accommodation/quotes/${body.id}/accept`, { guest: { name: uniq("Older tag guest"), email: `${uniq("oldtag")}@example.test` } }, headers);
+    expect(accepted.status).toBe(201);
+  });
+
   it("prevents a branch-restricted manager from viewing another branch's rates", async () => {
     const foreignPlan = await withTenant(tenant.tenantId, async (tx) => tx.accommodationRatePlan.create({
       data: { tenantId: tenant.tenantId, propertyId: otherPropertyId, roomTypeId: otherRoomTypeId, model: "HOTEL_LODGE", code: uniq("OTHER"), name: "Other branch", basis: "NIGHTLY", currency: "KES" },
