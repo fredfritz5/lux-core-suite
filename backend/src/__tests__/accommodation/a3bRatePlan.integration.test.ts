@@ -137,6 +137,36 @@ describe("P2-A3b rate plans and accepted reservation pricing", { timeout: 90_000
     expect(accepted.status).toBe(201);
   });
 
+  it("AC-S4 regression: Bar and Restaurant charges posted to a room still land on the stay's folio next to an agreed room price", async () => {
+    const headers = { "x-property-id": propertyId };
+    const planResponse = await h.call(gm, "POST", "/accommodation/rate-plans", { model: "HOTEL_LODGE", code: uniq("FOLIO").slice(0, 30), name: "Folio base", basis: "NIGHTLY", currency: "KES", roomTypeId }, headers);
+    const plan = await planResponse.json();
+    await h.call(gm, "POST", `/accommodation/rate-plans/${plan.id}/prices`, { startDate: isoDate(5), daysOfWeek: 127, amount: "2000", priority: 0 }, headers);
+    await h.call(gm, "PATCH", `/accommodation/rate-plans/${plan.id}/status`, { status: "ACTIVE" }, headers);
+    const quote = await (await h.call(gm, "POST", "/accommodation/quotes", { roomId, operatingModel: "HOTEL_LODGE", ratePlanId: plan.id, checkIn: isoDate(320), checkOut: isoDate(322), agreed: { kind: "FLAT_TOTAL", amount: "3500", reason: "Folio regression" } }, headers)).json();
+    const reservation = await (await h.call(gm, "POST", `/accommodation/quotes/${quote.id}/accept`, { guest: { name: uniq("Folio guest"), email: `${uniq("folio")}@example.test` } }, headers)).json();
+
+    await withTenant(tenant.tenantId, async (tx) => {
+      await tx.barOrder.create({ data: { tenantId: tenant.tenantId, propertyId, roomId, reservationId: reservation.id, guestName: "Folio guest", items: { create: [{ tenantId: tenant.tenantId, comboName: "Two sodas", quantity: 2, unitPrice: 150 }] } } });
+      await tx.kitchenOrder.create({ data: { tenantId: tenant.tenantId, propertyId, roomId, reservationId: reservation.id, guestName: "Folio guest", orderType: "ROOM_SERVICE", items: { create: [{ tenantId: tenant.tenantId, quantity: 1, unitPrice: 800 }] } } });
+    });
+
+    const folio = await getReservationFolio(tenant.tenantId, reservation.id);
+    expect(folio.charges.room.amount).toBe(3500);
+    expect(folio.charges.bar.map((line) => line.amount)).toEqual([300]);
+    expect(folio.charges.kitchen.map((line) => line.amount)).toEqual([800]);
+    expect(folio.totalCharges).toBe(4600);
+    expect(folio.outstanding).toBe(4600);
+
+    // The test tenant is deleted in afterAll; orders reference the property, so they must go first.
+    await withTenant(tenant.tenantId, async (tx) => {
+      await tx.barOrderItem.deleteMany({ where: { barOrder: { reservationId: reservation.id } } });
+      await tx.barOrder.deleteMany({ where: { reservationId: reservation.id } });
+      await tx.kitchenOrderItem.deleteMany({ where: { kitchenOrder: { reservationId: reservation.id } } });
+      await tx.kitchenOrder.deleteMany({ where: { reservationId: reservation.id } });
+    });
+  });
+
   it("prevents a branch-restricted manager from viewing another branch's rates", async () => {
     const foreignPlan = await withTenant(tenant.tenantId, async (tx) => tx.accommodationRatePlan.create({
       data: { tenantId: tenant.tenantId, propertyId: otherPropertyId, roomTypeId: otherRoomTypeId, model: "HOTEL_LODGE", code: uniq("OTHER"), name: "Other branch", basis: "NIGHTLY", currency: "KES" },
