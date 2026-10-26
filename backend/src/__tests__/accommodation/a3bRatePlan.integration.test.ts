@@ -167,6 +167,38 @@ describe("P2-A3b rate plans and accepted reservation pricing", { timeout: 90_000
     });
   });
 
+  it("AC-S3: a staff booking can carry a flat agreed price or a negotiated discount, audited, manager-only, and all-or-nothing", async () => {
+    const headers = { "x-property-id": propertyId };
+    const booking = (extra: Record<string, unknown>, from: number, to: number) => ({ propertyId, roomId, guest: { name: uniq("Agreed stay"), email: `${uniq("agreedstay")}@example.test` }, checkIn: isoDate(from), checkOut: isoDate(to), ...extra });
+
+    const flat = await h.call(gm, "POST", "/reservations", booking({ agreedPrice: { kind: "FLAT_TOTAL", amount: "100000", reason: "Thirty-day corporate stay" } }, 400, 430), headers);
+    expect(flat.status).toBe(201);
+    const flatId = (await flat.json()).id;
+    expect((await getReservationFolio(tenant.tenantId, flatId)).charges.room.amount).toBe(100000);
+
+    const discounted = await h.call(gm, "POST", "/reservations", booking({ agreedPrice: { kind: "NEGOTIATED", percentOff: "10", reason: "Repeat guest" } }, 440, 443), headers);
+    expect(discounted.status).toBe(201);
+    const discountedId = (await discounted.json()).id;
+    const nightly = (await withTenant(tenant.tenantId, (tx) => tx.reservation.findUniqueOrThrow({ where: { id: discountedId } }))).bookedRoomRate!.toNumber();
+    const discountedFolio = await getReservationFolio(tenant.tenantId, discountedId);
+    expect(discountedFolio.charges.room.amount).toBeCloseTo(nightly * 3 * 0.9, 2);
+
+    const audit = await withTenant(tenant.tenantId, (tx) => tx.auditLog.findMany({ where: { tenantId: tenant.tenantId, action: "accommodation.quote.agreed_price", resourceId: { in: [flatId, discountedId] } } }));
+    expect(audit).toHaveLength(2);
+
+    const frontDesk = await login(tenant.tenantId, "FRONT_DESK", { propertyId });
+    const refused = await h.call(frontDesk, "POST", "/reservations", booking({ agreedPrice: { kind: "FLAT_TOTAL", amount: "1", reason: "Friend" } }, 450, 452), headers);
+    expect(refused.status).toBe(403);
+
+    const overlap = await h.call(gm, "POST", "/reservations", booking({ agreedPrice: { kind: "FLAT_TOTAL", amount: "5000", reason: "Overlap attempt" } }, 405, 407), headers);
+    expect(overlap.status).toBe(409);
+    const stray = await withTenant(tenant.tenantId, (tx) => tx.accommodationReservationRateLine.count({ where: { tenantId: tenant.tenantId, description: { contains: "Agreed price" }, periodStart: { gte: new Date(`${isoDate(405)}T00:00:00.000Z`), lt: new Date(`${isoDate(407)}T00:00:00.000Z`) } } }));
+    expect(stray).toBe(0);
+
+    const noReason = await h.call(gm, "POST", "/reservations", booking({ agreedPrice: { kind: "FLAT_TOTAL", amount: "5000", reason: "" } }, 460, 462), headers);
+    expect(noReason.status).toBe(400);
+  });
+
   it("prevents a branch-restricted manager from viewing another branch's rates", async () => {
     const foreignPlan = await withTenant(tenant.tenantId, async (tx) => tx.accommodationRatePlan.create({
       data: { tenantId: tenant.tenantId, propertyId: otherPropertyId, roomTypeId: otherRoomTypeId, model: "HOTEL_LODGE", code: uniq("OTHER"), name: "Other branch", basis: "NIGHTLY", currency: "KES" },

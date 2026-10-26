@@ -1,4 +1,5 @@
 import { api } from "./client";
+import type { AgreedPrice } from "./accommodationRates";
 import type { IdType, Reservation, ReservationFolio, ReservationSource } from "./types";
 
 export function listReservations(propertyId?: string) {
@@ -77,6 +78,8 @@ export interface CreateReservationInput {
   checkIn: string;
   checkOut: string;
   source?: ReservationSource;
+  // Only accepted from people who may manage rates; the server refuses it for everyone else.
+  agreedPrice?: AgreedPrice;
 }
 
 export function createReservation(input: CreateReservationInput) {

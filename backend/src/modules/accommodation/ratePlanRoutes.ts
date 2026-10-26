@@ -27,13 +27,9 @@ import {
   SettlementCurrencyUnsupportedError,
 } from "./ratePlanService.js";
 import { createCommercialPolicy, InvalidCommercialPolicyError, listCommercialPolicies, setCommercialPolicyStatus } from "./commercialPolicyService.js";
-import { AccommodationPricingError } from "./accommodationPricing.js";
+import { AccommodationPricingError, agreedPricingSchema } from "./accommodationPricing.js";
 
 const router = Router();
-const agreedPricingSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("FLAT_TOTAL"), amount: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), reason: z.string().trim().min(3).max(300) }),
-  z.object({ kind: z.literal("NEGOTIATED"), percentOff: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/).optional(), amountOff: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/).optional(), reason: z.string().trim().min(3).max(300) }),
-]);
 const money = z.string().regex(/^\d{1,10}(\.\d{1,2})?$/, "Enter a non-negative amount with up to two decimal places.");
 
 function respondPricingError(res: Response, error: unknown): boolean {

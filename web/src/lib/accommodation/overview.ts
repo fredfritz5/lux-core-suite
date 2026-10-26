@@ -39,3 +39,11 @@ export function todaysMovements(rows: readonly StayRow[], today: string): Todays
   }
   return result;
 }
+
+// The room price of a booking as the list shows it: the accepted or agreed price lines when the booking has them,
+// otherwise the room type's price for each night.
+export function roomTotal(reservation: { room?: { roomType?: { basePrice?: string | number } | null } | null; accommodationRateLines?: { amount: string | number }[] }, nights: number): number {
+  const lines = reservation.accommodationRateLines;
+  if (lines && lines.length > 0) return lines.reduce((sum, line) => sum + Number(line.amount), 0);
+  return Number(reservation.room?.roomType?.basePrice ?? 0) * nights;
+}

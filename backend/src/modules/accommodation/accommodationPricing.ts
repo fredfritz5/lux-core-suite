@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { AccommodationRateBasis, Prisma, type AccommodationRatePrice, type AccommodationRatePlan } from "@prisma/client";
 import { addDays, formatDate, nightsBetweenDates, toUtcDateOnly } from "./stayDates.js";
 
@@ -244,3 +245,8 @@ export function applyAgreedPricing(priced: AccommodationPriceBreakdown, agreed: 
     snapshot: { kind: agreed.kind, reason, rateCardSubtotal: subtotal.toFixed(2), agreedSubtotal: target.toFixed(2), percentOff: hasPercent ? agreed.percentOff! : null, amountOff: hasAmount ? off.toFixed(2) : null },
   };
 }
+
+export const agreedPricingSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("FLAT_TOTAL"), amount: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), reason: z.string().trim().min(3).max(300) }),
+  z.object({ kind: z.literal("NEGOTIATED"), percentOff: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/).optional(), amountOff: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/).optional(), reason: z.string().trim().min(3).max(300) }),
+]);

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { Prisma, ReservationSource, type Guest } from "@prisma/client";
 import {
   createReservation,
+  createReservationWithAgreedPrice,
   RoomNotAvailableError,
   UnitNotAvailableError,
   UnitNotSellableError,
@@ -29,6 +30,8 @@ import { withTenant } from "../../shared/db/tenantContext.js";
 import { env } from "../../config/env.js";
 import { toSafeGuest } from "../guests/guestService.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
+import { hasPermission } from "../permissions/permissionService.js";
+import { AccommodationPricingError, agreedPricingSchema } from "../accommodation/accommodationPricing.js";
 import {
   activateGuestPortal,
   deactivateGuestPortal,
@@ -65,6 +68,8 @@ const createReservationSchema = z.object({
   checkIn: z.coerce.date(),
   checkOut: z.coerce.date(),
   source: z.nativeEnum(ReservationSource).default(ReservationSource.DIRECT),
+  // Only staff who may manage rates can set one; checked in the handler.
+  agreedPrice: agreedPricingSchema.optional(),
 });
 
 router.post(
@@ -93,17 +98,26 @@ router.post(
       return;
     }
 
+    const { agreedPrice, ...bookingFields } = parsed.data;
+    if (agreedPrice && !(await hasPermission(req.auth!.tenantId, req.auth!.role, "accommodation.rates.manage"))) {
+      res.status(403).json({ error: "Your role cannot set an agreed price. Ask a manager.", code: "AGREED_PRICE_NOT_ALLOWED" });
+      return;
+    }
+
     try {
-      const reservation = await createReservation({
-        tenantId: req.auth!.tenantId,
-        ...parsed.data,
-        propertyId: req.propertyContext.propertyId,
-      });
+      const bookingInput = { tenantId: req.auth!.tenantId, ...bookingFields, propertyId: req.propertyContext.propertyId };
+      const reservation = agreedPrice
+        ? await createReservationWithAgreedPrice(bookingInput, agreedPrice, await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId))
+        : await createReservation(bookingInput);
       res.status(201).json(sanitizeReservation(reservation));
     } catch (error) {
       // P2 Package 1 — INV-03: a zero-night or inverted range is a
       // validation error (it used to reach Postgres: 500 or a silent
       // zero-night booking).
+      if (error instanceof AccommodationPricingError) {
+        res.status(400).json({ error: error.message, code: error.code });
+        return;
+      }
       if (error instanceof InvalidStayDatesError) {
         res.status(400).json({ error: error.message, code: "INVALID_DATE_RANGE" });
         return;
@@ -147,7 +161,7 @@ router.get(
     const reservations = await withTenant(tenantId, (tx) =>
       tx.reservation.findMany({
         where: propertyId ? { propertyId } : undefined,
-        include: { guest: true, room: { include: { roomType: true } }, property: true },
+        include: { guest: true, room: { include: { roomType: true } }, property: true, accommodationRateLines: { select: { amount: true } } },
         orderBy: { checkIn: "desc" },
       }),
     );

@@ -1,5 +1,6 @@
-import { Prisma, ReservationSource, ReservationStatus, type AccommodationOperatingModel } from "@prisma/client";
+import { AccommodationRateBasis, Prisma, ReservationSource, ReservationStatus, type AccommodationOperatingModel } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
+import { recordAuditEvent } from "../../shared/audit/auditLog.js";
 import { withRoomLock, RoomLockError } from "../../shared/redis/roomLock.js";
 import { assertValidTransition, InvalidStatusTransitionError } from "./reservationStateMachine.js";
 import { publishEvent } from "../../shared/events/outbox.js";
@@ -8,7 +9,8 @@ import { findOrCreateGuest, type GuestInput } from "../guests/guestService.js";
 import { markOccupied, markDirty } from "../housekeeping/roomStatusService.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { getReservationFolio } from "./folioService.js";
-import { assertValidStayDates } from "../accommodation/stayDates.js";
+import { addDays, assertValidStayDates, formatDate, nightsBetweenDates } from "../accommodation/stayDates.js";
+import { AccommodationPricingError, applyAgreedPricing, flatTotalBreakdown, type AgreedPricing } from "../accommodation/accommodationPricing.js";
 import {
   describeConflicts,
   isExclusionViolation,
@@ -145,6 +147,44 @@ export async function createReservation(input: CreateReservationInput) {
   try {
     return await withRoomLock(input.roomId, () =>
       withTenant(input.tenantId, (tx) => createReservationInTx(tx, { ...input, checkIn: dates.checkIn, checkOut: dates.checkOut })),
+    );
+  } catch (error) {
+    if (error instanceof StayConflictMarker) {
+      throw new UnitNotAvailableError(error.roomLabel, await describeConflicts(input.tenantId, input.roomId, dates.checkIn, dates.checkOut));
+    }
+    throw error;
+  }
+}
+
+// AC-S3 — a staff booking at an agreed price: one flat amount for the stay, or a negotiated reduction of the room
+// price. The reservation and its price lines commit together or not at all. CreateReservationInput still has no price
+// field; the agreed price arrives only here, from a route that has checked the rate-management permission, and the
+// written reason is audited. Lines are ordinary ROOM lines, so folio, accounting and reports read them unchanged.
+export async function createReservationWithAgreedPrice(input: CreateReservationInput, agreed: AgreedPricing, actorStaffId?: string) {
+  const dates = assertValidStayDates(input.checkIn, input.checkOut);
+  try {
+    return await withRoomLock(input.roomId, () =>
+      withTenant(input.tenantId, async (tx) => {
+        const reservation = await createReservationInTx(tx, { ...input, checkIn: dates.checkIn, checkOut: dates.checkOut });
+        const nights = nightsBetweenDates(dates.checkIn, dates.checkOut);
+        const nightly = reservation.bookedRoomRate ?? new Prisma.Decimal(0);
+        const cardLines = Array.from({ length: nights }, (_, i) => {
+          const start = addDays(dates.checkIn, i);
+          return { kind: "ROOM" as const, basis: AccommodationRateBasis.NIGHTLY, description: `Accommodation — ${formatDate(start)}`, startDate: start, endDate: addDays(start, 1), serviceDate: start, amount: nightly, ratePriceId: null };
+        });
+        const cardPrice = { currency: "KES", basis: AccommodationRateBasis.NIGHTLY, nights, subtotal: nightly.times(nights), lines: cardLines };
+        const flat = agreed.kind === "FLAT_TOTAL" ? flatTotalBreakdown({ plan: { basis: AccommodationRateBasis.NIGHTLY, currency: "KES" }, checkIn: dates.checkIn, checkOut: dates.checkOut, amount: new Prisma.Decimal(agreed.amount) }) : null;
+        if (flat && flat.subtotal.lessThanOrEqualTo(0)) throw new AccommodationPricingError("NEGOTIATION_INVALID", "The agreed price must be above 0.");
+        const { priced, snapshot } = flat ? applyAgreedPricing(flat, agreed, cardPrice.subtotal) : applyAgreedPricing(cardPrice, agreed, null);
+        await tx.accommodationReservationRateLine.createMany({
+          data: priced.lines.map((line) => ({
+            tenantId: input.tenantId, propertyId: input.propertyId, reservationId: reservation.id, kind: line.kind, basis: line.basis, description: line.description,
+            serviceDate: line.serviceDate ?? null, periodStart: line.startDate, periodEnd: line.endDate, amount: line.amount, currency: priced.currency,
+          })),
+        });
+        await recordAuditEvent(tx, input.tenantId, { action: "accommodation.quote.agreed_price", resourceType: "accommodation_quote", resourceId: reservation.id, propertyId: input.propertyId, businessUnitId: "accommodation", metadata: { reservationId: reservation.id, ...snapshot, actorStaffId: actorStaffId ?? null } });
+        return reservation;
+      }),
     );
   } catch (error) {
     if (error instanceof StayConflictMarker) {

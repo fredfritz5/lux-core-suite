@@ -1,4 +1,6 @@
+import { roomTotal } from "@/lib/accommodation/overview";
 import { useEffect, useMemo, useState } from "react";
+import { AgreedPriceFields, buildAgreedPrice, emptyAgreedPrice, type AgreedPriceDraft } from "@/components/accommodation/AgreedPriceFields";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -227,7 +229,7 @@ function ReservationsPage() {
                 <tbody className="divide-y divide-hairline">
                   {filtered.map((r) => {
                     const n = nights(r.checkIn, r.checkOut);
-                    const basePrice = Number(r.room?.roomType?.basePrice ?? 0);
+                    const roomPrice = roomTotal(r, n);
                     return (
                       <tr key={r.id} className="hover:bg-stone/60 transition">
                         <td className="px-6 py-3">
@@ -251,7 +253,7 @@ function ReservationsPage() {
                             {r.status.replace(/_/g, " ")}
                           </Badge>
                         </td>
-                        <td className="px-6 py-3 text-right font-semibold tabular-nums">{currency(basePrice * n)}</td>
+                        <td className="px-6 py-3 text-right font-semibold tabular-nums">{currency(roomPrice)}</td>
                         <td className="px-6 py-3">
                           {canManageReservations && (
                           <DropdownMenu>
@@ -318,6 +320,8 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
   const [email, setEmail] = useState("");
   const [checkIn, setCheckIn] = useState("");
   const [checkOut, setCheckOut] = useState("");
+  const [agreed, setAgreed] = useState<AgreedPriceDraft>(emptyAgreedPrice);
+  const canAgreePrice = canPerform(useCapabilities(), "accommodation.manageRates");
 
   // Deliberately its own property picker, not the page-level filter —
   // that filter defaults to "All properties" (and, for a single-property
@@ -354,6 +358,7 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
       setEmail("");
       setCheckIn("");
       setCheckOut("");
+      setAgreed(emptyAgreedPrice);
     },
     onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not create reservation."),
   });
@@ -363,6 +368,11 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
       toast.error("Fill in property, room, guest name, email, and both dates.");
       return;
     }
+    const agreedPrice = canAgreePrice ? buildAgreedPrice(agreed) : {};
+    if (agreedPrice.problem) {
+      toast.error(agreedPrice.problem);
+      return;
+    }
     create.mutate({
       propertyId,
       roomId,
@@ -370,6 +380,7 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
       checkIn,
       checkOut,
       source: "WALK_IN",
+      ...(agreedPrice.price ? { agreedPrice: agreedPrice.price } : {}),
     });
   };
 
@@ -439,6 +450,7 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
               <Input required type="email" className="mt-1.5" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Needed for guest portal access" />
             </div>
           </div>
+          {canAgreePrice && <AgreedPriceFields draft={agreed} onChange={setAgreed} />}
           <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create reservation"}
           </button>

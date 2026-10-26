@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { localDateIso, todaysMovements, type StayRow } from "../../src/lib/accommodation/overview";
+import { localDateIso, roomTotal, todaysMovements, type StayRow } from "../../src/lib/accommodation/overview";
 
 const stay = (status: StayRow["status"], checkIn: string, checkOut: string): StayRow => ({ status, checkIn, checkOut });
 
@@ -30,5 +30,18 @@ describe("Accommodation overview numbers (AC-S3)", () => {
   test("today is the local calendar date, zero-padded", () => {
     expect(localDateIso(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
     expect(localDateIso(new Date(2026, 10, 3, 0, 1))).toBe("2026-11-03");
+  });
+});
+
+describe("the room price shown for a booking (AC-S3)", () => {
+  const room = { roomType: { basePrice: "5000" } };
+  test("price lines win over the room price, so an agreed price shows as agreed", () => {
+    expect(roomTotal({ room, accommodationRateLines: [{ amount: "120000.00" }] }, 30)).toBe(120000);
+    expect(roomTotal({ room, accommodationRateLines: [{ amount: 4500 }, { amount: "4500.50" }] }, 2)).toBe(9000.5);
+  });
+  test("without price lines it is the room type price for each night", () => {
+    expect(roomTotal({ room }, 2)).toBe(10000);
+    expect(roomTotal({ room, accommodationRateLines: [] }, 3)).toBe(15000);
+    expect(roomTotal({}, 3)).toBe(0);
   });
 });

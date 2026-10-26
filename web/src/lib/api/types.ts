@@ -436,6 +436,8 @@ export interface Reservation {
   keyReturnedAt: string | null;
   guest?: Guest;
   room?: Room;
+  // Present on the reservation list: the accepted or agreed price lines, which override the room price when any exist.
+  accommodationRateLines?: { amount: string | number }[];
   property?: Property;
   payments?: Payment[];
 }

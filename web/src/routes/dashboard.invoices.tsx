@@ -1,3 +1,4 @@
+import { roomTotal } from "@/lib/accommodation/overview";
 import { useMemo } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -41,7 +42,7 @@ function InvoicesPage() {
       .filter((r) => r.status !== "CANCELLED" && r.status !== "NO_SHOW")
       .map((r) => {
         const n = nights(r.checkIn, r.checkOut);
-        const estimatedTotal = Number(r.room?.roomType?.basePrice ?? 0) * n;
+        const estimatedTotal = roomTotal(r, n);
         const paid = (payments.data ?? [])
           .filter((p) => p.reservationId === r.id && p.status === "COMPLETED")
           .reduce((sum, p) => sum + Number(p.amount), 0);

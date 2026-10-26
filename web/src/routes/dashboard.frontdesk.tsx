@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { AgreedPriceFields, buildAgreedPrice, emptyAgreedPrice, type AgreedPriceDraft } from "@/components/accommodation/AgreedPriceFields";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -685,6 +686,8 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
   const [email, setEmail] = useState("");
   const [checkIn, setCheckIn] = useState("");
   const [checkOut, setCheckOut] = useState("");
+  const [agreed, setAgreed] = useState<AgreedPriceDraft>(emptyAgreedPrice);
+  const canAgreePrice = canPerform(useCapabilities(), "accommodation.manageRates");
   const [pickedGuestId, setPickedGuestId] = useState<string | null>(null);
   // EPIC1 Phase 10 gap-closure — the returning-guest dropdown below had no
   // way to dismiss it: it stayed open (overlapping the Phone/Email fields
@@ -751,6 +754,7 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
       setEmail("");
       setCheckIn("");
       setCheckOut("");
+      setAgreed(emptyAgreedPrice);
       setPickedGuestId(null);
     },
     onError: (error: unknown) => toast.error(error instanceof Error ? error.message : "Could not create reservation."),
@@ -761,6 +765,11 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
       toast.error("Fill in property, room, guest name, email, and both dates.");
       return;
     }
+    const agreedPrice = canAgreePrice ? buildAgreedPrice(agreed) : {};
+    if (agreedPrice.problem) {
+      toast.error(agreedPrice.problem);
+      return;
+    }
     create.mutate({
       propertyId,
       roomId,
@@ -768,6 +777,7 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
       checkIn,
       checkOut,
       source: "WALK_IN",
+      ...(agreedPrice.price ? { agreedPrice: agreedPrice.price } : {}),
     });
   };
 
@@ -871,6 +881,7 @@ function NewReservationDialog({ onCreated }: { onCreated: () => void }) {
               <Input required type="email" className="mt-1.5" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Needed for guest portal access" />
             </div>
           </div>
+          {canAgreePrice && <AgreedPriceFields draft={agreed} onChange={setAgreed} />}
           <button onClick={submit} disabled={create.isPending} className="btn-primary mt-2 justify-center">
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create reservation"}
           </button>
