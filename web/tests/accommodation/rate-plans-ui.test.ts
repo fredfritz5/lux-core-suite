@@ -33,10 +33,14 @@ describe("A3b Pricing & Rate Plans UI contract", () => {
     expect(api).not.toContain("localStorage");
   });
 
-  test("Residential Rental is absent from hospitality rate-plan model options", () => {
+  test("the rates page has no operating-model picker, and offers an audited agreed price only to rate managers", () => {
     const route = read("routes/dashboard.accommodation.rates.tsx");
-    expect(route).toContain('"EXTENDED_STAY", label: "Extended Stay"');
-    expect(route).not.toContain('"RESIDENTIAL_RENTAL", label: "Residential Rental"');
+    expect(route).not.toContain("Operating model");
+    expect(route).not.toContain("SHORT_STAY_RENTAL");
+    expect(route).toContain("canManage && <fieldset");
+    for (const mode of ["FLAT_TOTAL", "PERCENT_OFF", "AMOUNT_OFF"]) expect(route).toContain(mode);
+    expect(route).toContain("priceReason");
+    expect(read("lib/api/accommodationRates.ts")).toContain("agreed?: AgreedPrice");
     expect(read("lib/capabilities/route-registry.ts")).toContain('path: "/dashboard/accommodation/rates"');
   });
 });

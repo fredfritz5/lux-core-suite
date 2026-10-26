@@ -90,8 +90,13 @@ export function setAccommodationRatePlanStatus(propertyId: string, id: string, s
   return api.patch<AccommodationRatePlan>(`/accommodation/rate-plans/${id}/status${q(propertyId)}`, { status });
 }
 
+// A price agreed with the guest for one quote; the server needs the rate-management permission and keeps the reason on record.
+export type AgreedPrice =
+  | { kind: "FLAT_TOTAL"; amount: string; reason: string }
+  | { kind: "NEGOTIATED"; percentOff?: string; amountOff?: string; reason: string };
+
 export function createAccommodationQuote(propertyId: string, input: {
-  roomId: string; operatingModel: AccommodationOperatingModel; ratePlanId: string; checkIn: string; checkOut: string; discountCode?: string; feeCodes?: string[];
+  roomId: string; operatingModel: AccommodationOperatingModel; ratePlanId: string; checkIn: string; checkOut: string; discountCode?: string; feeCodes?: string[]; agreed?: AgreedPrice;
 }) {
   return api.post<AccommodationQuote>(`/accommodation/quotes${q(propertyId)}`, input);
 }
