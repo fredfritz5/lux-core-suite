@@ -2,8 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { installUnit } from "../../modules/businessUnits/businessUnitService.js";
 import { getReservationFolio } from "../../modules/reservations/folioService.js";
-import { createPublicReservation, createReservation, ModelQuoteRequiredError } from "../../modules/reservations/reservationService.js";
-import { setAccommodationModels } from "../../modules/accommodation/accommodationModelService.js";
+import { createPublicReservation, createReservation } from "../../modules/reservations/reservationService.js";
 import { createTestTenant, destroyTestTenant, type TestTenant } from "../security/testTenant.js";
 import { createRoom, createRoomType, isoDate, login, startHarness, uniq, type Actor, type Harness } from "./p2Harness.js";
 
@@ -92,19 +91,22 @@ describe("P2-A3b rate plans and accepted reservation pricing", { timeout: 90_000
     expect(otherRoomId).toBeTruthy();
   });
 
-  it("preserves legacy Hotel pricing but refuses an unpriced non-Hotel direct booking", async () => {
-    await setAccommodationModels({ tenantId: tenant.tenantId, scope: "PROPERTY", propertyId: otherPropertyId, activeModels: ["SHORT_STAY_RENTAL"] });
-    await expect(createReservation({ tenantId: tenant.tenantId, propertyId: otherPropertyId, roomId: otherRoomId, guest: { name: "Unpriced short stay", email: `${uniq("unpriced")}@example.test` }, checkIn: new Date(`${isoDate(90)}T00:00:00.000Z`), checkOut: new Date(`${isoDate(92)}T00:00:00.000Z`), source: "DIRECT", enforceModelPricing: "STRICT" })).rejects.toBeInstanceOf(ModelQuoteRequiredError);
-    await expect(createPublicReservation({ tenantId: tenant.tenantId, propertyId: otherPropertyId, roomTypeId: otherRoomTypeId, guest: { name: "Public short stay", email: `${uniq("public-unpriced")}@example.test` }, checkIn: new Date(`${isoDate(90)}T00:00:00.000Z`), checkOut: new Date(`${isoDate(92)}T00:00:00.000Z`) })).rejects.toBeInstanceOf(ModelQuoteRequiredError);
+  it("every property sells rooms the same way: an unpriced booking is accepted and the retired model endpoints answer 410", async () => {
     const headers = { "x-property-id": otherPropertyId };
-    const blockedStaffWrite = await h.call(owner, "POST", "/reservations", { propertyId: otherPropertyId, roomId: otherRoomId, guest: { name: "Staff short stay", email: `${uniq("staff-unpriced")}@example.test` }, checkIn: isoDate(90), checkOut: isoDate(92) }, headers);
-    expect(blockedStaffWrite.status).toBe(403);
-
-    await setAccommodationModels({ tenantId: tenant.tenantId, scope: "PROPERTY", propertyId: otherPropertyId, activeModels: ["HOTEL_LODGE"] });
-    const legacyHotel = await h.call(owner, "POST", "/reservations", { propertyId: otherPropertyId, roomId: otherRoomId, guest: { name: "Legacy Hotel guest", email: `${uniq("legacy")}@example.test` }, checkIn: isoDate(93), checkOut: isoDate(95) }, headers);
-    expect(legacyHotel.status).toBe(201);
-    const saved = await legacyHotel.json();
+    const staff = await h.call(owner, "POST", "/reservations", { propertyId: otherPropertyId, roomId: otherRoomId, guest: { name: "Unpriced stay", email: `${uniq("staff-unpriced")}@example.test` }, checkIn: isoDate(90), checkOut: isoDate(92) }, headers);
+    expect(staff.status).toBe(201);
+    const saved = await staff.json();
     expect(saved.operatingModel).toBeNull();
     expect(saved.ratePlanId).toBeNull();
+    const direct = await createReservation({ tenantId: tenant.tenantId, propertyId: otherPropertyId, roomId: otherRoomId, guest: { name: "Direct stay", email: `${uniq("direct")}@example.test` }, checkIn: new Date(`${isoDate(93)}T00:00:00.000Z`), checkOut: new Date(`${isoDate(95)}T00:00:00.000Z`), source: "DIRECT" });
+    expect(direct.id).toBeTruthy();
+    const publicStay = await createPublicReservation({ tenantId: tenant.tenantId, propertyId: otherPropertyId, roomTypeId: otherRoomTypeId, guest: { name: "Public stay", email: `${uniq("public")}@example.test` }, checkIn: new Date(`${isoDate(96)}T00:00:00.000Z`), checkOut: new Date(`${isoDate(98)}T00:00:00.000Z`) });
+    expect(publicStay.id).toBeTruthy();
+
+    for (const [method, path, body] of [["PUT", "/accommodation/models", { activeModels: ["SHORT_STAY_RENTAL"] }], ["DELETE", "/accommodation/models/property-override", undefined], ["PUT", `/rooms/${otherRoomId}/eligibility`, { eligibleModels: ["SHORT_STAY_RENTAL"] }]] as const) {
+      const retired = await h.call(owner, method, path, body, headers);
+      expect(retired.status).toBe(410);
+      expect((await retired.json()).code).toBe("MODELS_RETIRED");
+    }
   });
 });

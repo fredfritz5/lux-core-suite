@@ -40,23 +40,4 @@ describe("Owner Accommodation portfolio API (real Postgres)", { timeout: 60_000 
     expect(body.organizationModels.effective.propertyId).toBeNull();
   });
 
-  it("changes organization defaults and one branch override, then safely resets inheritance", async () => {
-    const defaultResponse = await h.call(owner, "PUT", "/owner/accommodation/models", { activeModels: ["HOTEL_LODGE", "SERVICED_APARTMENT"] });
-    expect(defaultResponse.status).toBe(200);
-    expect((await defaultResponse.json()).effective.source).toBe("TENANT_DEFAULT");
-
-    const propertyId = tenant.propertyIds[0];
-    const overrideResponse = await h.call(owner, "PUT", `/owner/accommodation/models?propertyId=${propertyId}`, { activeModels: ["HOTEL_LODGE"] });
-    expect(overrideResponse.status).toBe(200);
-    expect((await overrideResponse.json()).effective.source).toBe("PROPERTY");
-
-    const reset = await h.call(owner, "DELETE", `/owner/accommodation/models/property-override?propertyId=${propertyId}`);
-    expect(reset.status).toBe(200);
-    expect((await reset.json()).effective.source).toBe("TENANT_DEFAULT");
-  });
-
-  it("refuses a branch id from another tenant", async () => {
-    const response = await h.call(owner, "PUT", `/owner/accommodation/models?propertyId=${otherTenant.propertyIds[0]}`, { activeModels: ["HOTEL_LODGE"] });
-    expect(response.status).toBe(404);
-  });
 });

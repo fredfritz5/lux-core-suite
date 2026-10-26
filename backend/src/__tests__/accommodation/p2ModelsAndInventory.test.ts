@@ -77,114 +77,18 @@ describe("P2 Package 1 — models, buildings, units, INV-01, INV-02 (real Postgr
       expect(body.catalog).toHaveLength(5);
     });
 
-    it("reservation routes enforce the effective model and the existing property-scoped installation gate", async () => {
-      const legacyHotel = await h.call(ownerA, "GET", "/reservations", undefined, asP1);
-      expect(legacyHotel.status).toBe(200);
-
-      const noBranch = await h.call(ownerA, "GET", "/reservations");
-      // Accommodation is installed at P1/P2, not tenant-wide. The existing
-      // Business Unit gate therefore requires an explicit branch context.
-      expect(noBranch.status).toBe(403);
-
-      const shortStayOnly = await h.call(ownerA, "PUT", "/accommodation/models", { activeModels: ["SHORT_STAY_RENTAL"] }, asP1);
-      expect(shortStayOnly.status).toBe(200);
-      const refused = await h.call(ownerA, "GET", "/reservations", undefined, asP1);
-      expect(refused.status).toBe(403);
-      expect((await refused.json()).code).toBe("MODEL_NOT_ACTIVE");
-      const refusedChannels = await h.call(ownerA, "GET", "/channels", undefined, asP1);
-      expect(refusedChannels.status).toBe(403);
-      expect((await refusedChannels.json()).code).toBe("MODEL_NOT_ACTIVE");
-      const mixedPortfolio = await h.call(ownerA, "GET", "/reservations");
-      expect(mixedPortfolio.status).toBe(403);
-
-      const restored = await h.call(ownerA, "PUT", "/accommodation/models", { activeModels: ["HOTEL_LODGE"] }, asP1);
-      expect(restored.status).toBe(200);
-    });
-
-    it("only the verified owner can change operating models; activation is audited", async () => {
-      const priorActivationIds = new Set((await auditRows(A.tenantId, { action: "accommodation.model.activated", propertyId: P1 })).map((row) => row.id));
-      const denied = await h.call(fdP1, "PUT", "/accommodation/models", { activeModels: ["HOTEL_LODGE"] });
-      expect(denied.status).toBe(403);
-      const managerDenied = await h.call(gmP1, "PUT", "/accommodation/models", { activeModels: ["HOTEL_LODGE", "SERVICED_APARTMENT"] });
-      expect(managerDenied.status).toBe(403);
-
-      const r = await h.call(ownerA, "PUT", "/accommodation/models", {
-        activeModels: ["HOTEL_LODGE", "SERVICED_APARTMENT", "RESIDENTIAL_RENTAL"],
-        settings: { SERVICED_APARTMENT: { housekeepingCadence: "WEEKLY" } },
-      }, asP1);
-      expect(r.status).toBe(200);
-      const body = await r.json();
-      expect(body.scope).toBe("PROPERTY");
-      expect(body.effective.source).toBe("PROPERTY");
-      expect(body.effective.active.sort()).toEqual(["HOTEL_LODGE", "RESIDENTIAL_RENTAL", "SERVICED_APARTMENT"]);
-
-      const activated = (await auditRows(A.tenantId, { action: "accommodation.model.activated", propertyId: P1 }))
-        .filter((row) => !priorActivationIds.has(row.id));
-      expect(activated.map((a) => a.resourceId).sort()).toEqual(["RESIDENTIAL_RENTAL", "SERVICED_APARTMENT"]);
-      expect(activated[0].actorUserId).toBe(ownerA.userId);
-      const settings = await auditRows(A.tenantId, { action: "accommodation.model.settings_changed", propertyId: P1 });
-      expect(settings.map((a) => a.resourceId)).toContain("SERVICED_APARTMENT");
-    });
-
-    it("invalid per-model settings are refused before anything is written", async () => {
-      const r = await h.call(ownerA, "PUT", "/accommodation/models", {
-        activeModels: ["HOTEL_LODGE"],
-        settings: { HOTEL_LODGE: { madeUpSetting: true } },
-      }, asP1);
-      expect(r.status).toBe(400);
-      const after = await (await h.call(ownerA, "GET", "/accommodation/models", undefined, asP1)).json();
-      expect(after.effective.active).toContain("SERVICED_APARTMENT");
-    });
-
-    it("tenant default vs property override is deterministic; only an organization-wide owner may change the default", async () => {
-      const gmTry = await h.call(gmP1, "PUT", "/accommodation/models", { scope: "TENANT_DEFAULT", activeModels: ["SHORT_STAY_RENTAL"] });
-      expect(gmTry.status).toBe(403);
-
-      const r = await h.call(ownerA, "PUT", "/accommodation/models", { scope: "TENANT_DEFAULT", activeModels: ["HOTEL_LODGE", "SHORT_STAY_RENTAL"] }, { "x-property-id": P2 });
-      expect(r.status).toBe(200);
-
-      // P2 has no rows of its own -> inherits the tenant default.
-      const p2 = await (await h.call(ownerA, "GET", "/accommodation/models", undefined, { "x-property-id": P2 })).json();
-      expect(p2.effective.source).toBe("TENANT_DEFAULT");
-      expect(p2.effective.active.sort()).toEqual(["HOTEL_LODGE", "SHORT_STAY_RENTAL"]);
-      // P1 has its own rows -> they replace (not merge with) the default.
-      const p1 = await (await h.call(ownerA, "GET", "/accommodation/models", undefined, asP1)).json();
-      expect(p1.effective.source).toBe("PROPERTY");
-      expect(p1.effective.active).not.toContain("SHORT_STAY_RENTAL");
-
-      const cleared = await h.call(ownerA, "DELETE", "/accommodation/models/property-override", undefined, asP1);
-      expect(cleared.status).toBe(200);
-      expect((await cleared.json()).effective.source).toBe("TENANT_DEFAULT");
-      const clearAudit = await auditRows(A.tenantId, { action: "accommodation.model.override_cleared", propertyId: P1 });
-      expect(clearAudit).toHaveLength(1);
-
-      // Later unit scenarios in this file rely on P1 having the same active
-      // models it had before the reset assertion. Keep this test isolated by
-      // restoring that configuration after proving inheritance took effect.
-      const restored = await h.call(ownerA, "PUT", "/accommodation/models", {
-        activeModels: ["HOTEL_LODGE", "SERVICED_APARTMENT", "RESIDENTIAL_RENTAL"],
-      }, asP1);
-      expect(restored.status).toBe(200);
-    });
-
-    it("disabling the last hospitality model is refused while a future stay depends on it", async () => {
-      const room = await createRoom(A.tenantId, P2, typeP2);
-      const res = await futureReservation(A.tenantId, P2, room);
-      const refused = await h.call(ownerA, "PUT", "/accommodation/models", { scope: "TENANT_DEFAULT", activeModels: ["RESIDENTIAL_RENTAL"] }, { "x-property-id": P2 });
-      expect(refused.status).toBe(409);
-      const body = await refused.json();
-      expect(body.code).toBe("MODEL_HAS_FUTURE_COMMITMENTS");
-      expect(body.propertyId).toBe(P2);
-      // Keeping a hospitality model is fine: the stay stays covered.
-      const ok = await h.call(ownerA, "PUT", "/accommodation/models", { scope: "TENANT_DEFAULT", activeModels: ["SHORT_STAY_RENTAL", "RESIDENTIAL_RENTAL"] }, { "x-property-id": P2 });
-      expect(ok.status).toBe(200);
-      const still = await withTenant(A.tenantId, (tx) => tx.reservation.findUniqueOrThrow({ where: { id: res.id } }));
-      expect(still.status).toBe("CONFIRMED");
-    });
-
-    it("at least one model must stay active", async () => {
-      const r = await h.call(ownerA, "PUT", "/accommodation/models", { activeModels: [] }, asP1);
-      expect(r.status).toBe(400);
+    it("AC-S2: stale activation rows are ignored; the property is always one implicit Hotel / Lodge and every room stays sellable", async () => {
+      const propertyId = A.propertyIds[0];
+      const row = await migrator.accommodationModelActivation.create({ data: { tenantId: A.tenantId, propertyId, model: "SHORT_STAY_RENTAL" } });
+      try {
+        const body = await (await h.call(fdP1, "GET", "/accommodation/models")).json();
+        expect(body.effective.source).toBe("LEGACY_DEFAULT");
+        expect(body.effective.active).toEqual(["HOTEL_LODGE"]);
+        const rooms = await (await h.call(fdP1, "GET", "/rooms")).json();
+        expect(Array.isArray(rooms)).toBe(true);
+      } finally {
+        await migrator.accommodationModelActivation.delete({ where: { id: row.id } });
+      }
     });
 
     it("activation rows are tenant-isolated (RLS) and cannot point at another tenant's property (DB guard)", async () => {
@@ -282,61 +186,6 @@ describe("P2 Package 1 — models, buildings, units, INV-01, INV-02 (real Postgr
       expect(listed.eligibleModels).toEqual(["HOTEL_LODGE"]);
       expect(listed.roomType.id).toBe(typeP1);
       expect((await h.call(gmP1, "DELETE", `/rooms/${room.id}`)).status).toBe(204);
-    });
-
-    it("scenarios 2–4: one serviced-apartment building, several buildings in one property, scattered addresses — all one property", async () => {
-      const buildings = [];
-      for (const [code, city] of [["NBI", "Nairobi"], ["MSA", "Mombasa"], ["KSM", "Kisumu"]]) {
-        const b = await (await h.call(gmP1, "POST", "/buildings", { name: `${city} Apartments`, code: `${code}-${uniq("b").slice(-4)}`, city, country: "KE" })).json();
-        buildings.push(b.id);
-      }
-      const bulk = await h.call(gmP1, "POST", "/rooms/bulk", {
-        propertyId: P1,
-        roomTypeId: typeP1,
-        labels: [uniq("A1"), uniq("A2")],
-        buildingId: buildings[0],
-        unitKind: "APARTMENT",
-        furnishing: "FURNISHED",
-        bedrooms: 2,
-        bathrooms: 1.5,
-        sizeSqm: 72.5,
-        eligibleModels: ["SERVICED_APARTMENT"],
-      });
-      expect(bulk.status).toBe(201);
-      const created = await bulk.json();
-      expect(created).toHaveLength(2);
-      expect(created[0]).toMatchObject({ unitKind: "APARTMENT", furnishing: "FURNISHED", bedrooms: 2, buildingId: buildings[0] });
-      for (const b of buildings.slice(1)) {
-        expect((await h.call(gmP1, "POST", "/rooms", { propertyId: P1, roomTypeId: typeP1, label: uniq("S"), buildingId: b, unitKind: "STUDIO" })).status).toBe(201);
-      }
-      const status = await (await h.call(gmP1, "GET", "/accommodation/setup-status")).json();
-      const p1 = status.properties.find((p: { propertyId: string }) => p.propertyId === P1);
-      expect(p1.buildings.active).toBeGreaterThanOrEqual(4);
-      expect(p1.units.inBuildings).toBeGreaterThanOrEqual(4);
-      expect(p1.units.byKind.APARTMENT).toBeGreaterThanOrEqual(2);
-      // Buildings never consume subscription property slots: still 2 properties.
-      expect(await withTenant(A.tenantId, (tx) => tx.property.count())).toBe(2);
-    });
-
-    it("scenario 5: a unit eligible for short-stay-type and residential models at once; eligibility respects active models", async () => {
-      const unit = await createRoom(A.tenantId, P1, typeP1, { unitKind: "APARTMENT", furnishing: "UNFURNISHED" });
-      const notActive = await h.call(gmP1, "PUT", `/rooms/${unit}/eligibility`, { models: ["SHORT_STAY_RENTAL"] });
-      expect(notActive.status).toBe(400);
-      expect((await notActive.json()).code).toBe("MODEL_NOT_ACTIVE");
-
-      const res = await futureReservation(A.tenantId, P1, unit, 20, 3);
-      const r = await h.call(gmP1, "PUT", `/rooms/${unit}/eligibility`, { models: ["SERVICED_APARTMENT", "RESIDENTIAL_RENTAL"] });
-      expect(r.status).toBe(200);
-      const body = await r.json();
-      expect(body.eligibleModels.sort()).toEqual(["RESIDENTIAL_RENTAL", "SERVICED_APARTMENT"]);
-      // The committed stay is untouched by an eligibility change.
-      expect(body.futureCommitmentsUnaffected).toBe(1);
-      expect((await withTenant(A.tenantId, (tx) => tx.reservation.findUniqueOrThrow({ where: { id: res.id } }))).status).toBe("CONFIRMED");
-      // HOTEL_LODGE (implicit before) was ended, not deleted: history kept.
-      const rows = await withTenant(A.tenantId, (tx) => tx.unitModelEligibility.findMany({ where: { roomId: unit } }));
-      expect(rows.find((x) => x.model === "HOTEL_LODGE")?.effectiveTo).not.toBeNull();
-      expect((await auditRows(A.tenantId, { action: "unit.eligibility_changed", resourceId: unit })).length).toBe(1);
-      expect((await h.call(fdP1, "PUT", `/rooms/${unit}/eligibility`, { models: ["HOTEL_LODGE"] })).status).toBe(403);
     });
 
     it("eligibility rows are bound to the unit's own property and tenant (DB guard)", async () => {

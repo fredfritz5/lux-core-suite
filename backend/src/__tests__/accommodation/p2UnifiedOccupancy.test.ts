@@ -446,27 +446,6 @@ describe("P2 Package 1 — unified occupancy ledger, INV-03, INV-04 (real Postgr
       expect(again.status).toBe(409);
     });
 
-    it("availability honours model eligibility (residential-only unit is not sold on the public site)", async () => {
-      await h.call(ownerA, "PUT", "/accommodation/models", { activeModels: ["HOTEL_LODGE", "RESIDENTIAL_RENTAL"] }, { "x-property-id": P1 });
-      const type = await createRoomType(A.tenantId, P1);
-      const residential = await createRoom(A.tenantId, P1, type);
-      const hotel = await createRoom(A.tenantId, P1, type);
-      expect((await h.call(gmP1, "PUT", `/rooms/${residential}/eligibility`, { models: ["RESIDENTIAL_RENTAL"] })).status).toBe(200);
-      expect(await findAvailableRoomIds(A.tenantId, type, dateOnly(340), dateOnly(341))).toEqual([hotel]);
-      const res = await (await h.call(gmP1, "GET", `/accommodation/availability?from=${isoDate(340)}&to=${isoDate(341)}&roomTypeId=${type}&model=RESIDENTIAL_RENTAL`)).json();
-      expect(res.units.find((u: { roomId: string }) => u.roomId === residential).available).toBe(true);
-      expect(res.units.find((u: { roomId: string }) => u.roomId === hotel).reasons).toContain("NOT_ELIGIBLE");
-    });
-
-    it("model deactivation now reads the ledger: a future hold sold under a model blocks disabling that model", async () => {
-      await h.call(ownerA, "PUT", "/accommodation/models", { activeModels: ["HOTEL_LODGE", "SHORT_STAY_RENTAL", "RESIDENTIAL_RENTAL"] }, { "x-property-id": P1 });
-      const room = await unit();
-      await h.call(gmP1, "PUT", `/rooms/${room}/eligibility`, { models: ["SHORT_STAY_RENTAL"] });
-      await hold(room, 350, 2, { operatingModel: "SHORT_STAY_RENTAL", ttlMinutes: 60 });
-      const refused = await h.call(ownerA, "PUT", "/accommodation/models", { activeModels: ["HOTEL_LODGE", "RESIDENTIAL_RENTAL"] }, { "x-property-id": P1 });
-      expect(refused.status).toBe(409);
-      expect((await refused.json()).commitments[0].kind).toBe("HOLD");
-    });
   });
 
   // ================================================================ isolation

@@ -60,38 +60,12 @@ describe("P2 Package 1 — acceptance scenarios 1–16 (HTTP, real Postgres)", {
     expect(rooms.find((x: { id: string }) => x.id === legacyRoom)).toMatchObject({ unitKind: "ROOM", isSellable: true, eligibleModels: ["HOTEL_LODGE"] });
   });
 
-  it("2. one serviced-apartment building", async () => {
-    expect((await h.call(owner, "PUT", "/accommodation/models", { activeModels: ["HOTEL_LODGE", "SHORT_STAY_RENTAL", "SERVICED_APARTMENT", "RESIDENTIAL_RENTAL"] }, { "x-property-id": P1 })).status).toBe(200);
-    const b = await newBuilding("Nairobi");
-    const res = await h.call(gm, "POST", "/rooms/bulk", { propertyId: P1, roomTypeId: typeP1, labels: [uniq("SA1"), uniq("SA2"), uniq("SA3")], buildingId: b, unitKind: "APARTMENT", furnishing: "FURNISHED", bedrooms: 1, eligibleModels: ["SERVICED_APARTMENT"] });
-    expect(res.status).toBe(201);
-    const units = await res.json();
-    expect(units.every((u: { buildingId: string }) => u.buildingId === b)).toBe(true);
-  });
-
-  it("3. multiple buildings within one property", async () => {
-    const [a, b] = [await newBuilding("Westlands"), await newBuilding("Westlands")];
-    await newUnit({ buildingId: a, unitKind: "APARTMENT" });
-    await newUnit({ buildingId: b, unitKind: "APARTMENT" });
-    const list = await (await h.call(gm, "GET", "/buildings")).json();
-    expect(list.filter((x: { propertyId: string }) => x.propertyId === P1).length).toBeGreaterThanOrEqual(3);
-  });
-
   it("4. apartments in different physical locations under one property (no extra subscription property)", async () => {
     const cities = ["Mombasa", "Kisumu", "Nakuru"];
     for (const c of cities) await newUnit({ buildingId: await newBuilding(c), unitKind: "APARTMENT" });
     const list = await (await h.call(gm, "GET", "/buildings")).json();
     for (const c of cities) expect(list.some((x: { city: string }) => x.city === c)).toBe(true);
     expect(await withTenant(T.tenantId, (tx) => tx.property.count())).toBe(2);
-  });
-
-  it("5. a unit eligible for short-stay and residential models", async () => {
-    const u = await newUnit({ unitKind: "APARTMENT", furnishing: "FURNISHED" });
-    const r = await h.call(gm, "PUT", `/rooms/${u}/eligibility`, { models: ["SHORT_STAY_RENTAL", "RESIDENTIAL_RENTAL"] });
-    expect(r.status).toBe(200);
-    expect((await r.json()).eligibleModels.sort()).toEqual(["RESIDENTIAL_RENTAL", "SHORT_STAY_RENTAL"]);
-    const avail = await (await h.call(gm, "GET", `/accommodation/availability?from=${isoDate(5)}&to=${isoDate(6)}&model=RESIDENTIAL_RENTAL`)).json();
-    expect(avail.units.find((x: { roomId: string }) => x.roomId === u).available).toBe(true);
   });
 
   it("6. two accommodation units combined into one sellable offering", async () => {
