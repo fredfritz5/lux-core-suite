@@ -2,7 +2,7 @@
 
 **Purpose:** establish, with the client, exactly what their rooms and apartments are *before* anything is loaded into Razzo, and define how a confirmed answer becomes an import file.
 **Scope:** physical inventory only (units, unit types, buildings, capacities, furnishing, how units are let, current list prices). **No** guest identities, rent balances, arrears, deposits, historical transactions or reservations are collected, imported or copied anywhere.
-**Companion file:** `RAZZO_PILOT_CLIENT_DATA_CONFIRMATION_WORKBOOK.xlsx` — the client-facing workbook to send (plain language, dropdowns, no formulas). Only the 30 unit numbers are pre-filled.
+**Companion files:** `RAZZO_PILOT_CLIENT_DATA_CONFIRMATION_WORKBOOK.xlsx` — the client-facing workbook (6 sheets: READ ME FIRST, 1 Units, 2 Unit types, 3 Buildings, 4 Questions, 5 What we will load; plain language, dropdowns, no formulas; only the 30 unit numbers are pre-filled) and `RAZZO_PILOT_CLIENT_EXPLAINER.md` — a one-page plain-language note on what Razzo can show today and what is still being built. **Neither has been sent.**
 
 Evidence labels used below: **[C]** confirmed in the client's own files · **[I]** inferred, *not* to be treated as fact · **[Q]** open question for the client.
 
@@ -40,11 +40,13 @@ Evidence labels used below: **[C]** confirmed in the client's own files · **[I]
 | 1 Units · C *Kind of unit* | Unit kind (Room/Suite/Apartment/…) | **No** — set per unit afterwards |
 | 1 Units · E *Building*, G *Address if different* | Buildings & Locations | **No** — created by hand, then units assigned |
 | 1 Units · H, I *Bedrooms, bathrooms*; L *Furnishing* | Unit details | **No** — per unit afterwards |
-| 1 Units · M *How is it rented today?* | Which operating model(s) the unit is eligible for | **No** — per unit afterwards, and only Hotel / Lodge can take bookings today |
+| 1 Units · M *How is it rented today?* (Short stays / Extended stays / Residential rental / More than one / Not rented now / Not sure — each explained in plain words on the first sheet) | Which operating model(s) the unit is eligible for | **No** — recorded per unit afterwards. Only hotel-style booking is operational today; extended-stay, short-stay-rental and residential workflows are still in development |
+| 1 Units · Q *Is this price correct and approved by you today?* | Gate for the price | A price is loaded **only** where this is **Yes** |
 | 1 Units · N *Joined to another unit?* | Composite unit (parent/components) | **No** — by hand, only after question 4 is answered |
 | **2 Unit types** · all columns | Room Types sheet (name, **Category**, nightly price, adults, children, description) | **Yes** |
 | **3 Buildings** | Buildings & Locations | **No** (no building column in the approved template) |
-| **4 Questions** | Resolves the open items above | — |
+| **4 Questions** | Resolves the open items above (12 questions, none answered by us) | — |
+| **5 What we will load** | The client approves, item by item (Yes / No / Ask me), exactly what may be loaded; the recommended first four are units, types, capacities and approved prices; everything personal or financial is listed as "We will NOT load" | — (it is the approval record) |
 
 ---
 
@@ -85,22 +87,28 @@ Guest names, phone numbers, ID/passport numbers, vehicle registrations, national
 
 ---
 
-## 6. Outstanding client questions (from the full list in the reconciliation report)
+## 6. The finalised client questions (workbook sheet "4 Questions") and what each unblocks
 
-| ID | Question (plain language is in workbook sheet 4) | Needed for | Blocks the import? |
+None has been answered, and none has been answered by inference.
+
+| # | Question (plain-language wording is in the workbook) | Unblocks | Blocks the import? |
 |---|---|---|---|
-| PQ-01 | Authoritative unit list: still used? type, building, floor, bedrooms, bathrooms, furnishing | Every unit row | **Yes** for any unit not answered |
-| (new) | Spell the two suites `29 A`/`29 B` or `29A`/`29B`? | Room labels | Yes for those two |
-| PQ-02 | One compound or several; which units where | Buildings / property structure | No for the import; **yes** for buildings |
-| PQ-03 | Units 25/26: combined, sometimes-combined or separate | Whether to create two units or a composite | **Yes** for 25 and 26 |
-| PQ-04 | What are `RESTA` and `BAR` | Whether they are inventory | Excluded until answered |
-| PQ-05 | Do the conference room and executive suite exist; numbers | Inventory completeness | Excluded until answered |
-| PQ-06 | Why "21 rooms" vs 30 numbers | Which units are current | **Yes** (could change the count) |
-| PQ-09 | Current nightly (and weekly/monthly) prices; what they include | Room type prices | **Yes** for prices; types can be created without a verified price only if the client agrees a placeholder is acceptable (we recommend not) |
-| PQ-19 / PQ-07 | Which units are nightly, which monthly, which both | Eligibility / operating models | No for the import; yes for configuring models |
-| PQ-10, 11, 12–18, 20–28 | Abbreviations, privacy policy, tenancy and money questions, roles | A4/A5/A6 and later | Not for this load; see the reconciliation report §9 |
+| 1 | Which rooms and apartments exist today; is the list of 30 exactly right | The unit list (PQ-01, PQ-06) | **Yes** for any unit not confirmed |
+| 2 | Spell the two suites `29 A`/`29 B` or `29A`/`29B` | Their room labels | Yes for those two |
+| 3 | Units 25 and 26: combined, sometimes together, or separate | One composite or two units (PQ-03) | **Yes** for 25 and 26 |
+| 4 | For each unit: short stay, extended stay or residential rental (and any change this year) | Eligibility / model choice (PQ-19, PQ-07, PQ-20, PQ-21) | No for the import; yes for configuring models |
+| 5 | Where the units are: one compound or several; buildings, blocks, floors | Buildings & locations (PQ-02) | No for the import; yes for buildings |
+| 6 | Current prices, per night/week/month, what they include — only prices confirmed correct today | Room type prices (PQ-09) | **Yes** for prices; do not load an unconfirmed price |
+| 7 | What `RESTA` and `BAR` are; who runs the restaurant and bar | Whether they are inventory (PQ-04) | Excluded until answered |
+| 8 | Whether the conference room and the executive suite still exist and are used; their numbers | Inventory completeness (PQ-05) | Excluded until answered |
+| 9 | Why "21 rooms" in one report vs 30 numbers | Which units are current (PQ-06) | **Yes** (could change the count) |
+| 10 | Which items on sheet 5 the client is happy for us to load first | Scope of the load; the client's recorded approval | **Yes** — nothing is loaded without it |
+| 11 | Who at the business can confirm the list and prices, and approve what is loaded | The approver (name and role) | **Yes** — we need a named approver |
+| 12 | Anything else about the units we should know (unsellable, being renovated) | Completeness | No |
 
-**Current state: none of these has been answered.** No unit has been entered for the real client.
+Questions not in the workbook because they belong to later work (abbreviations PQ-10, privacy PQ-11, tenancy and money PQ-12 to PQ-18, PQ-20 to PQ-28) remain in the reconciliation report §9; they are **not** needed for the inventory load and must not be asked of the client as a condition of it.
+
+**Current state: no unit has been entered for the real client, and nothing has been sent to them.**
 
 ---
 
