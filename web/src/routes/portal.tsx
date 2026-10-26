@@ -137,7 +137,7 @@ function SignupPage() {
         {
           onSuccess: async () => {
             toast.success("Your business is ready. Let's set it up");
-            navigate({ to: runsAccommodation ? "/dashboard/setup" : await routeAfterAuth() });
+            navigate({ to: runsAccommodation ? "/dashboard/help" : await routeAfterAuth() });
           },
           onError: () => {
             toast.success("Account created. Please sign in");

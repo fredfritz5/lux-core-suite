@@ -6,7 +6,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api/client";
-import { accommodationKeys } from "@/lib/api/accommodation";
 import { quickSetupUnits, type QuickSetupGroupInput } from "@/lib/api/tenants";
 import type { RoomType } from "@/lib/api/types";
 import { previewLabels, suggestPrefix, summarizeLabels } from "@/lib/accommodation/quickAdd";
@@ -114,9 +113,6 @@ export function QuickAddUnitsDialog({
       toast.success(`${result.totalUnits} ${result.totalUnits === 1 ? "unit" : "units"} added.`);
       void queryClient.invalidateQueries({ queryKey: ["rooms"] });
       void queryClient.invalidateQueries({ queryKey: ["room-types"] });
-      void queryClient.invalidateQueries({ queryKey: accommodationKeys.setupStatus(propertyId) });
-      void queryClient.invalidateQueries({ queryKey: accommodationKeys.guidedSetup(propertyId) });
-      void queryClient.invalidateQueries({ queryKey: accommodationKeys.readiness(propertyId) });
       setOpen(false);
       reset();
       onDone?.();

@@ -1,29 +1,48 @@
 import { describe, expect, test } from "bun:test";
-import { filterAccommodationUnits, pageAccommodationUnits } from "../../src/lib/accommodation/inventory";
+import { filterRooms, pageRooms, ROOM_STATUS_LABEL, summariseRooms } from "../../src/lib/accommodation/inventory";
 import type { Room } from "../../src/lib/api/types";
 
+const room = (label: string, roomTypeId: string, status: Room["status"], extra: Partial<Room> = {}) =>
+  ({ id: label, label, roomTypeId, status, name: null, ...extra }) as unknown as Room;
+
 const rows = [
-  { label: "A101", name: "Garden Flat", roomType: { name: "Apartment" }, property: { name: "North" }, building: { name: "Palm Block" }, buildingId: "b1", unitKind: "APARTMENT", eligibleModels: ["SERVICED_APARTMENT"], status: "READY", furnishing: "FURNISHED" },
-  { label: "105", name: null, roomType: { name: "Standard" }, property: { name: "North" }, building: null, buildingId: null, unitKind: "ROOM", eligibleModels: ["HOTEL_LODGE"], status: "OCCUPIED", furnishing: null },
-  { label: "B202", name: "Hill House", roomType: { name: "House" }, property: { name: "South" }, building: null, buildingId: null, unitKind: "HOUSE", eligibleModels: ["RESIDENTIAL_RENTAL"], status: "OUT_OF_SERVICE", furnishing: "UNFURNISHED" },
-] as unknown as Room[];
+  room("101", "t1", "READY"),
+  room("102", "t1", "OCCUPIED"),
+  room("103", "t2", "DIRTY", { name: "Garden view" }),
+  room("104", "t2", "CLEANING"),
+  room("105", "t2", "INSPECTION"),
+  room("106", "t1", "OUT_OF_SERVICE"),
+  room("107", "t1", "READY", { isSellable: false }),
+];
 
-const all = { search: "", kind: "ALL", building: "ALL", model: "ALL", status: "ALL", furnishing: "ALL" };
+describe("rooms page helpers (AC-S3)", () => {
+  test("search matches room number or name, case-insensitively", () => {
+    expect(filterRooms(rows, { search: "garden", typeId: "ALL", status: "ALL" }).map((r) => r.label)).toEqual(["103"]);
+    expect(filterRooms(rows, { search: "10", typeId: "ALL", status: "ALL" })).toHaveLength(7);
+  });
 
-describe("unified accommodation inventory", () => {
-  test("searches unit, type, property, and building fields case-insensitively", () => {
-    expect(filterAccommodationUnits(rows, { ...all, search: "palm" }).map((r) => r.label)).toEqual(["A101"]);
-    expect(filterAccommodationUnits(rows, { ...all, search: "standard" }).map((r) => r.label)).toEqual(["105"]);
+  test("filters by room type and by status, and combines them", () => {
+    expect(filterRooms(rows, { search: "", typeId: "t2", status: "ALL" })).toHaveLength(3);
+    expect(filterRooms(rows, { search: "", typeId: "ALL", status: "READY" })).toHaveLength(2);
+    expect(filterRooms(rows, { search: "", typeId: "t1", status: "OCCUPIED" }).map((r) => r.label)).toEqual(["102"]);
   });
-  test("combines kind, building, model, status and furnishing filters", () => {
-    expect(filterAccommodationUnits(rows, { ...all, kind: "APARTMENT", building: "b1", model: "SERVICED_APARTMENT", status: "READY", furnishing: "FURNISHED" }).map((r) => r.label)).toEqual(["A101"]);
-    expect(filterAccommodationUnits(rows, { ...all, building: "NONE" }).map((r) => r.label)).toEqual(["105", "B202"]);
-    expect(filterAccommodationUnits(rows, { ...all, model: "HOTEL_LODGE" }).map((r) => r.label)).toEqual(["105"]);
-    expect(filterAccommodationUnits(rows, { ...all, furnishing: "NONE" }).map((r) => r.label)).toEqual(["105"]);
+
+  test("every room status has plain wording", () => {
+    for (const status of ["READY", "OCCUPIED", "DIRTY", "CLEANING", "INSPECTION", "OUT_OF_SERVICE", "OUT_OF_ORDER"] as const) {
+      expect(ROOM_STATUS_LABEL[status].length).toBeGreaterThan(0);
+    }
+    expect(ROOM_STATUS_LABEL.DIRTY).toBe("Needs cleaning");
   });
+
+  test("the at-a-glance counts: a room that is ready but not for sale is not ready to sell", () => {
+    expect(summariseRooms(rows)).toEqual({ occupied: 1, available: 1, needsCleaning: 3, outOfService: 1 });
+  });
+
   test("paginates with safe positive page values and leaves the input untouched", () => {
-    expect(pageAccommodationUnits(rows, 2, 2).map((r) => r.label)).toEqual(["B202"]);
-    expect(pageAccommodationUnits(rows, 0, 0)).toEqual([rows[0]]);
-    expect(rows).toHaveLength(3);
+    const copy = [...rows];
+    expect(pageRooms(rows, 1, 3).map((r) => r.label)).toEqual(["101", "102", "103"]);
+    expect(pageRooms(rows, 3, 3).map((r) => r.label)).toEqual(["107"]);
+    expect(pageRooms(rows, -5, 0).map((r) => r.label)).toEqual(["101"]);
+    expect(rows).toEqual(copy);
   });
 });

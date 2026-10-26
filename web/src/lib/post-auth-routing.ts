@@ -1,7 +1,6 @@
 import { listProperties } from "@/lib/api/tenants";
 import { getPermissionCatalog } from "@/lib/api/permissions";
 import { getMyBusinessUnits } from "@/lib/api/businessUnits";
-import { getAccommodationModels } from "@/lib/api/accommodation";
 import { hasDerived, snapshotFromCatalog } from "@/lib/capabilities/model";
 import { RESTRICTED_LANDING, resolveLanding } from "@/lib/capabilities/landing";
 
@@ -65,26 +64,10 @@ export async function landingForBranch(propertyId: string, catalog?: Awaited<Ret
   try {
     const snapshot = snapshotFromCatalog(catalog ?? (await getPermissionCatalog()));
     const units = await getMyBusinessUnits(propertyId);
-    // Hotel-only workspaces (Front Desk, Reservations) are judged against the branch's ACTIVE Accommodation
-    // models. Leaving the models out made those pages evaluate as "still loading", so the landing skipped
-    // them and a Front Desk user was sent to Kitchen. Load the models so the landing sees what the route
-    // gate will see.
-    const hasAccommodation = units.some((u) => u.id === "accommodation");
-    let activeAccommodationModels: Set<string> = new Set();
-    let accommodationModelsError = false;
-    if (hasAccommodation) {
-      try {
-        activeAccommodationModels = new Set((await getAccommodationModels(propertyId)).effective.active);
-      } catch {
-        accommodationModelsError = true;
-      }
-    }
     return resolveLanding(snapshot, {
       activeUnits: new Set(units.map((u) => u.id)),
       propertySelected: true,
       canSelectBranch: false,
-      activeAccommodationModels,
-      accommodationModelsError,
     });
   } catch {
     return RESTRICTED_LANDING;

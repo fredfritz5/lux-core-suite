@@ -44,8 +44,7 @@ describe("Accommodation layout route renders child routes", () => {
 
   test("the audited child routes all exist as files", () => {
     for (const name of [
-      "units", "unit-types", "buildings", "eligibility", "rates", "hotel", "short-stay",
-      "serviced-apartment", "extended-stay", "residential", "staff", "finance", "reports", "inventory",
+      "units", "unit-types", "rates", "staff", "finance", "reports", "inventory",
     ]) {
       expect(children).toContain(`dashboard.accommodation.${name}.tsx`);
     }
@@ -85,10 +84,16 @@ describe("Closed model pages explain themselves instead of redirecting", () => {
     expect(gate).not.toContain("modelDisabled");
   });
 
-  test("the denial copy names the model and offers the Overview", () => {
+  test("the retired model, eligibility, building and setup pages no longer exist as files (AC-S2)", () => {
+    for (const name of ["buildings", "eligibility", "hotel", "short-stay", "serviced-apartment", "extended-stay", "residential", "setup"]) {
+      expect(children).not.toContain(`dashboard.accommodation.${name}.tsx`);
+    }
+  });
+
+  test("the access-denied screen has no operating-model explanation any more", () => {
     const denied = readFileSync(join(import.meta.dir, "../../src/components/ops/AccessDenied.tsx"), "utf8");
-    expect(denied).toContain("is not switched on at this branch");
-    expect(denied).toContain("MODEL_LABEL");
-    expect(denied).toContain("Open Accommodation Overview");
+    expect(denied).not.toContain("is not switched on at this branch");
+    expect(denied).not.toContain("MODEL_LABEL");
+    expect(denied).not.toContain("operating-model");
   });
 });

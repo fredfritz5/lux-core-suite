@@ -38,11 +38,11 @@ describe("requests are only made for data the user may see", () => {
 });
 
 describe("the sign-in landing sees the branch's Accommodation models", () => {
-  test("landingForBranch loads the active models so hotel-only workspaces are not skipped", () => {
+  test("the landing no longer loads branch models: nothing about a landing depends on them (AC-S2)", () => {
     const s = src("lib/post-auth-routing.ts");
-    expect(s).toContain("getAccommodationModels(propertyId)");
-    expect(s).toContain("activeAccommodationModels,");
-    expect(s).toContain("accommodationModelsError,");
+    expect(s).not.toContain("getAccommodationModels");
+    expect(s).not.toContain("activeAccommodationModels");
+    expect(s).not.toContain("accommodationModelsError");
   });
 });
 
@@ -57,10 +57,10 @@ describe("/dashboard no longer dead-ends roles without the reports capability", 
     expect(gate).toContain('pathname === "/dashboard" || pathname === "/dashboard/"');
     expect(gate).toContain('landing !== "/dashboard"');
   });
-  test("waits for the branch's Accommodation models before choosing a landing (no wrong-page race)", () => {
-    expect(gate).toContain("useAccessContext");
-    expect(gate).toContain("modelsSettled");
-    expect(gate).toContain("isDashboardHome && modelsSettled");
+  test("the dashboard-home redirect no longer waits for branch models (AC-S2)", () => {
+    expect(gate).not.toContain("modelsSettled");
+    expect(gate).not.toContain("useAccessContext");
+    expect(gate).toContain("isDashboardHome && access.state");
   });
   test("every other denied page still explains itself in place", () => {
     expect(gate).toContain("<AccessDenied access={access} />");

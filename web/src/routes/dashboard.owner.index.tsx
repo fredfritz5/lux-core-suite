@@ -29,7 +29,6 @@ import { listWorkAssignments } from "@/lib/api/workAssignments";
 import { useNavForRole } from "@/lib/role-nav";
 import { businessUnitName } from "@/lib/business-unit-names";
 import { landingForBranch } from "@/lib/post-auth-routing";
-import { SetupBanner } from "@/components/accommodation/SetupBanner";
 
 gsap.registerPlugin(useGSAP);
 
@@ -189,7 +188,6 @@ function OwnerPage() {
 
   return (
     <OpsShell brand="Portfolio" role={`Ownership · ${user!.email}`} items={navItems} propertySwitcher>
-      <SetupBanner />
       <div ref={pageRef}>
         <section data-owner-reveal className="relative overflow-hidden rounded-xl bg-[#123D32] px-6 py-6 text-[#F7F2E8] shadow-[var(--shadow-lg)] sm:px-8 sm:py-7">
           <div className="absolute -right-16 -top-20 h-64 w-64 rounded-full border border-[#D5AA5A]/20" aria-hidden="true" />

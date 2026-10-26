@@ -173,9 +173,9 @@ export const NAV: NavEntry[] = [
   { label: "Portfolio Inventory", to: "/dashboard/owner/inventory", icon: <Boxes className="h-4 w-4" />, section: "Portfolio" },
   { label: "Accommodation Portfolio", to: "/dashboard/owner/accommodation", icon: <BedDouble className="h-4 w-4" />, section: "Portfolio" },
 
-  // UX-3 — the guided Accommodation setup, for the Owner. Shown only when the registry allows
-  // /dashboard/setup (Owner administration + Accommodation installed).
-  { label: "Setup guide", to: "/dashboard/setup", icon: <ListChecks className="h-4 w-4" />, section: "Overview" },
+  // AC-S3 — Help & Getting Started: short lessons, never a prerequisite. Shown only when the registry allows
+  // /dashboard/help (any signed-in member of an Accommodation branch).
+  { label: "Help & Getting Started", to: "/dashboard/help", icon: <ListChecks className="h-4 w-4" />, section: "Overview" },
 
   // P1-B — the branch management overview (every active unit). Shown only
   // when the registry allows /dashboard/manage (reports + staff).
@@ -224,10 +224,6 @@ export const NAV: NavEntry[] = [
   // P1-C — property-oriented overview of the current branch.
   { label: "Property Overview", to: "/dashboard/property", icon: <MapPin className="h-4 w-4" />, section: "Branch" },
   { label: "Branches", to: "/dashboard/properties", icon: <Building2 className="h-4 w-4" />, section: "Branch", resource: "properties" },
-  // P2 UI-1 (D-04) — setup is branch configuration, so it sits with the
-  // branch entries. Visible only when the registry allows the route
-  // (`properties` + Accommodation active at the selected branch).
-  { label: "Buildings & Locations", to: "/dashboard/accommodation/buildings", icon: <Building2 className="h-4 w-4" />, section: "Branch" },
   { label: "Prices", to: "/dashboard/accommodation/rates", icon: <BadgeDollarSign className="h-4 w-4" />, section: "Branch" },
 
   // Finance
@@ -353,7 +349,7 @@ export function useNavForRole(): RenderedNavItem[] {
       // Cross-property analytics is a portfolio page; opening it resets the property context to "all", so it
       // belongs here and not in a branch's menu.
       "/dashboard/owner/analytics",
-      "/dashboard/setup",
+      "/dashboard/help",
       "/dashboard/subscription",
       // "/dashboard/permissions" is not listed: in the portfolio it is the
       // Roles tab of Staff & Permissions, already in the Portfolio section.
@@ -368,7 +364,7 @@ export function useNavForRole(): RenderedNavItem[] {
       .map((item) => ({
         ...item,
         label: portfolioLabels[item.to] ?? item.label,
-        section: item.to.startsWith("/dashboard/owner") || item.to === "/dashboard/setup" ? "Portfolio" : "Organization",
+        section: item.to.startsWith("/dashboard/owner") || item.to === "/dashboard/help" ? "Portfolio" : "Organization",
       }));
   }
 
@@ -376,5 +372,5 @@ export function useNavForRole(): RenderedNavItem[] {
   // Accommodation installed keeps the grouped menu of its own units.
   const branchItems = items.filter(isBranchMenuItem);
   const hasAccommodation = (units ?? []).some((u) => u.id === "accommodation");
-  return hasAccommodation ? arrangeBranchNav(branchItems, context.activeAccommodationModels) : branchItems;
+  return hasAccommodation ? arrangeBranchNav(branchItems) : branchItems;
 }

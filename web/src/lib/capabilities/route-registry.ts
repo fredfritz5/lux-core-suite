@@ -50,7 +50,8 @@ export interface RouteRule {
   businessUnits?: readonly string[];
   // Pages that are a sensible place to LAND after login (see landing.ts).
   workspace?: WorkspaceKind;
-  operatingModel?: string;
+  // The page only works inside one concrete branch: a portfolio-scope user is asked to pick a branch first.
+  needsBranch?: boolean;
 }
 
 const any = (...keys: string[]): Requirement => ({ anyOf: keys });
@@ -117,11 +118,11 @@ export const ROUTE_RULES: readonly RouteRule[] = [
 
   // ---------------- Accommodation (backend gateRouter("accommodation")) ----------------
   // GET /reports/dashboard (reports) + rooms/reservations behind the Accommodation gate.
-  { path: "/dashboard", label: "Dashboard", requirement: any("reports"), businessUnits: ["accommodation"], workspace: "management", operatingModel: "HOTEL_LODGE" },
+  { path: "/dashboard", label: "Dashboard", requirement: any("reports"), businessUnits: ["accommodation"], workspace: "management", needsBranch: true },
   // Check-in/out, walk-ins, registration, portal: POST/PATCH /reservations/* -> `reservations`.
-  { path: "/dashboard/frontdesk", label: "Front Desk", requirement: any("reservations"), businessUnits: ["accommodation"], workspace: "front-office", operatingModel: "HOTEL_LODGE" },
+  { path: "/dashboard/frontdesk", label: "Front Desk", requirement: any("reservations"), businessUnits: ["accommodation"], workspace: "front-office", needsBranch: true },
   // GET /reservations -> accommodation.reservations.view; actions on the page check `reservations`.
-  { path: "/dashboard/reservations", label: "Reservations", requirement: any("accommodation.reservations.view"), businessUnits: ["accommodation"], workspace: "reservations", operatingModel: "HOTEL_LODGE" },
+  { path: "/dashboard/reservations", label: "Reservations", requirement: any("accommodation.reservations.view"), businessUnits: ["accommodation"], workspace: "reservations", needsBranch: true },
   // GET /rooms has no resource key (PF-09c); writes need `properties`. Opened to the
   // room-operational capabilities the backend uses around rooms rather than to anyone.
   {
@@ -137,30 +138,18 @@ export const ROUTE_RULES: readonly RouteRule[] = [
     businessUnits: ["accommodation"],
   },
   { path: "/dashboard/accommodation", label: "Accommodation Overview", requirement: any("properties", "reservations", "accommodation.reservations.view", "housekeeping", "housekeeping_assign", "maintenance_report", "reports"), businessUnits: ["accommodation"], workspace: "unit-operations" },
-  { path: "/dashboard/accommodation/hotel", label: "Hotel / Lodge", requirement: any("properties", "reservations", "accommodation.reservations.view", "housekeeping", "housekeeping_assign", "reports"), businessUnits: ["accommodation"], workspace: "unit-operations", operatingModel: "HOTEL_LODGE" },
-  { path: "/dashboard/accommodation/short-stay", label: "Short-Stay Rental", requirement: any("properties", "reservations", "accommodation.reservations.view", "housekeeping", "housekeeping_assign"), businessUnits: ["accommodation"], workspace: "unit-operations", operatingModel: "SHORT_STAY_RENTAL" },
-  { path: "/dashboard/accommodation/serviced-apartment", label: "Serviced Apartment", requirement: any("properties", "reservations", "accommodation.reservations.view", "housekeeping", "housekeeping_assign"), businessUnits: ["accommodation"], workspace: "unit-operations", operatingModel: "SERVICED_APARTMENT" },
-  { path: "/dashboard/accommodation/extended-stay", label: "Extended Stay", requirement: any("properties", "reservations", "accommodation.reservations.view", "housekeeping", "housekeeping_assign"), businessUnits: ["accommodation"], workspace: "unit-operations", operatingModel: "EXTENDED_STAY" },
-  { path: "/dashboard/accommodation/residential", label: "Residential Rental", requirement: any("properties", "accommodation.inventory.manage", "accommodation.availability.view"), businessUnits: ["accommodation"], workspace: "unit-operations", operatingModel: "RESIDENTIAL_RENTAL" },
   { path: "/dashboard/accommodation/unit-types", label: "Unit Types", requirement: any("properties", "accommodation.inventory.manage", "accommodation.reservations.view"), businessUnits: ["accommodation"] },
-  { path: "/dashboard/accommodation/eligibility", label: "Where this unit can be rented", requirement: any("properties", "accommodation.inventory.manage", "accommodation.reservations.view", "housekeeping"), businessUnits: ["accommodation"] },
   // Room status transitions (housekeeping), assignment (housekeeping_assign).
   { path: "/dashboard/housekeeping", label: "Housekeeping", requirement: any("housekeeping", "housekeeping_assign"), businessUnits: ["accommodation"], workspace: "housekeeping" },
-  { path: "/dashboard/channels", label: "OTA Channels", requirement: any("channels"), businessUnits: ["accommodation"], operatingModel: "HOTEL_LODGE" },
+  { path: "/dashboard/channels", label: "OTA Channels", requirement: any("channels"), businessUnits: ["accommodation"], needsBranch: true },
   // Lists reservations (accommodation.reservations.view) and payments (payments).
-  { path: "/dashboard/invoices", label: "Invoices", requirement: all("payments", "accommodation.reservations.view"), businessUnits: ["accommodation"], operatingModel: "HOTEL_LODGE" },
+  { path: "/dashboard/invoices", label: "Invoices", requirement: all("payments", "accommodation.reservations.view"), businessUnits: ["accommodation"], needsBranch: true },
   { path: "/dashboard/accommodation/finance", label: "Accommodation · Finance", requirement: any("accounting"), businessUnits: ["accommodation"] },
   { path: "/dashboard/accommodation/inventory", label: "Accommodation · Inventory", requirement: any("inventory_report"), businessUnits: ["accommodation"] },
   { path: "/dashboard/accommodation/reports", label: "Accommodation · Reports", requirement: any("reports"), businessUnits: ["accommodation"] },
   { path: "/dashboard/accommodation/staff", label: "Accommodation · Staff", requirement: any("staff"), businessUnits: ["accommodation"] },
-  // Legacy setup URL redirects into the Owner portfolio. The live setup
-  // workspace is platform-level because it spans Accommodation branches.
-  { path: "/dashboard/accommodation/setup", label: "Accommodation Setup", requirement: { derived: "platform.ownerAdministration" } },
-  // UX-3 — the guided setup. Owner-only (it includes choosing the accommodation type, which is Owner-only
-  // authority) and per branch, so a business with one property opens it directly and a multi-property
-  // Owner is asked to pick the property.
-  { path: "/dashboard/setup", label: "Setup guide", requirement: { derived: "platform.ownerAdministration" }, businessUnits: ["accommodation"] },
-  { path: "/dashboard/accommodation/buildings", label: "Buildings & Locations", requirement: any("properties", "accommodation.inventory.manage", "accommodation.availability.view"), businessUnits: ["accommodation"] },
+  // Help & Getting Started: static lessons for any signed-in member of an Accommodation branch; never a prerequisite for anything.
+  { path: "/dashboard/help", label: "Help & Getting Started", requirement: AUTHENTICATED, businessUnits: ["accommodation"] },
   { path: "/dashboard/accommodation/rates", label: "Prices", requirement: any("accommodation.rates.view", "accommodation.rates.manage"), businessUnits: ["accommodation"] },
 
   // ---------------- Platform-level guest-facing operations (backend NOT BU-gated) ----------------
@@ -326,10 +315,6 @@ export interface AccessContext {
   // The user could pick a specific branch to unlock a branch-installed unit
   // (multi-branch tenant + portfolio scope).
   canSelectBranch: boolean;
-  // Effective model set for a concrete Accommodation branch. null means
-  // the authorized branch configuration is still loading.
-  activeAccommodationModels?: ReadonlySet<string> | null;
-  accommodationModelsError?: boolean;
 }
 
 export type RouteAccess =
@@ -340,8 +325,7 @@ export type RouteAccess =
   | { state: "denied"; reason: "unregistered"; rule?: undefined }
   | { state: "denied"; reason: "permission"; rule: RouteRule; missing: string[] }
   | { state: "denied"; reason: "select-branch"; rule: RouteRule; units: readonly string[] }
-  | { state: "denied"; reason: "business-unit"; rule: RouteRule; units: readonly string[] }
-  | { state: "denied"; reason: "operating-model"; rule: RouteRule; model: string };
+  | { state: "denied"; reason: "business-unit"; rule: RouteRule; units: readonly string[] };
 
 // The single decision every dashboard page, the nav and the landing
 // resolver share. Order: authentication -> registration -> permission ->
@@ -374,19 +358,10 @@ export function evaluateRouteAccess(pathname: string, snapshot: CapabilitySnapsh
     }
   }
 
-  if (rule.operatingModel) {
-    // A model-gated page can only be evaluated against ONE branch's models,
-    // and those models can't be loaded without a selected property. A
-    // portfolio-scope user (bypass) with no branch selected therefore gets the
-    // select-branch answer — not "loading", which never ends. This used to
-    // test canSelectBranch (more than one property), so an Owner with exactly
-    // one property sat on "Checking access" forever at /dashboard (the blank
-    // page). RouteAccessGate selects the only property automatically; with
-    // several it shows the choose-a-branch prompt.
-    if (!context.propertySelected && (context.canSelectBranch || snapshot.bypass)) return { state: "denied", reason: "select-branch", rule, units: rule.businessUnits ?? ["accommodation"] };
-    if (context.accommodationModelsError) return { state: "error" };
-    if (context.activeAccommodationModels === null || context.activeAccommodationModels === undefined) return { state: "loading" };
-    if (!context.activeAccommodationModels.has(rule.operatingModel)) return { state: "denied", reason: "operating-model", rule, model: rule.operatingModel };
+  // Pages that only work inside one branch: a portfolio-scope user (bypass, or several branches) is asked to pick one
+  // rather than being left on a loading state that never ends. RouteAccessGate selects the only branch automatically.
+  if (rule.needsBranch && !context.propertySelected && (context.canSelectBranch || snapshot.bypass)) {
+    return { state: "denied", reason: "select-branch", rule, units: rule.businessUnits ?? ["accommodation"] };
   }
 
   return { state: "allowed", rule };

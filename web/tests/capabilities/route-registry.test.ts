@@ -57,7 +57,7 @@ describe("route registry coverage (no page can silently fail open or lock out)",
 });
 
 describe("route decisions", () => {
-  const allUnits = context(ALL_UNITS, { activeAccommodationModels: new Set(["HOTEL_LODGE", "SHORT_STAY_RENTAL", "SERVICED_APARTMENT", "EXTENDED_STAY", "RESIDENTIAL_RENTAL"]) });
+  const allUnits = context(ALL_UNITS);
 
   test("unregistered /dashboard path is denied, never allowed", () => {
     expect(evaluateRouteAccess("/dashboard/not-a-page", owner(), allUnits)).toEqual({ state: "denied", reason: "unregistered" });
@@ -107,25 +107,25 @@ describe("route decisions", () => {
     expect(evaluateRouteAccess("/dashboard/spa/appointments", withoutKey, allUnits).state).toBe("denied");
   });
 
-  test("Hotel-only screens require the effective Hotel model after the role permission check", () => {
+  test("the front desk and Accommodation pages are decided by role and installed Business Unit alone, and the retired model pages are gone", () => {
     const gm = systemRole("GM");
-    const shortStayOnly = context(["accommodation"], { activeAccommodationModels: new Set(["SHORT_STAY_RENTAL"]) });
-    expect(evaluateRouteAccess("/dashboard/frontdesk", gm, shortStayOnly)).toMatchObject({ state: "denied", reason: "operating-model", model: "HOTEL_LODGE" });
-    expect(evaluateRouteAccess("/dashboard/accommodation", gm, shortStayOnly).state).toBe("allowed");
-    expect(evaluateRouteAccess("/dashboard/accommodation/short-stay", gm, shortStayOnly).state).toBe("allowed");
+    const hotel = context(["accommodation"]);
+    expect(evaluateRouteAccess("/dashboard/frontdesk", gm, hotel).state).toBe("allowed");
+    expect(evaluateRouteAccess("/dashboard/accommodation", gm, hotel).state).toBe("allowed");
+    for (const retired of ["hotel", "short-stay", "serviced-apartment", "extended-stay", "residential", "eligibility", "buildings", "setup"]) {
+      expect(evaluateRouteAccess(`/dashboard/accommodation/${retired}`, gm, hotel)).toMatchObject({ state: "denied", reason: "unregistered" });
+    }
+    expect(evaluateRouteAccess("/dashboard/setup", gm, hotel)).toMatchObject({ state: "denied", reason: "unregistered" });
   });
 
-  test("UX-1: a one-property Owner in portfolio scope is asked to select a branch on model-gated pages, never left loading", () => {
+  test("UX-1: an Owner in portfolio scope is asked to select a branch on pages that need one, never left loading", () => {
     // propertySelected false + canSelectBranch false = exactly one property, portfolio view.
-    // Models cannot load without a property, so this used to evaluate to "loading" forever
-    // (the blank /dashboard page).
-    // The fixture's `??` default would turn null into a hotel set, so null is applied after construction.
-    const portfolioOneProperty = { ...context(["accommodation"], { propertySelected: false, canSelectBranch: false }), activeAccommodationModels: null };
-    for (const path of ["/dashboard", "/dashboard/frontdesk", "/dashboard/reservations", "/dashboard/accommodation/hotel"]) {
+    const portfolioOneProperty = context(["accommodation"], { propertySelected: false, canSelectBranch: false });
+    for (const path of ["/dashboard", "/dashboard/frontdesk", "/dashboard/reservations"]) {
       expect(evaluateRouteAccess(path, owner(), portfolioOneProperty)).toMatchObject({ state: "denied", reason: "select-branch" });
     }
-    // A restricted (non-portfolio) user is unaffected: still waits for their own branch's models.
-    expect(evaluateRouteAccess("/dashboard/frontdesk", systemRole("GM"), portfolioOneProperty).state).toBe("loading");
+    // A branch-restricted manager is not held on a loading state: nothing waits for a branch configuration any more.
+    expect(evaluateRouteAccess("/dashboard/frontdesk", systemRole("GM"), portfolioOneProperty).state).toBe("allowed");
   });
 
   test("explicit vs implied: an existing tenant's Front Desk (implied view keys) keeps Reservations and Guests", () => {

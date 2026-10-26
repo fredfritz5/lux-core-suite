@@ -76,7 +76,7 @@ export const LANDING_PRIORITY: readonly string[] = [
 
 // Never chosen as a landing page even if allowed: they are utility
 // screens, not workspaces.
-const NOT_A_LANDING = new Set(["/dashboard/access-unavailable", "/dashboard/branches", "/dashboard/data-import"]);
+const NOT_A_LANDING = new Set(["/dashboard/access-unavailable", "/dashboard/branches", "/dashboard/data-import", "/dashboard/help"]);
 
 export const RESTRICTED_LANDING = "/dashboard/access-unavailable";
 

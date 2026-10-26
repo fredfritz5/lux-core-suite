@@ -4,7 +4,7 @@ import { Loader2 } from "lucide-react";
 import { AccessDenied } from "@/components/ops/AccessDenied";
 import { useAuth } from "@/hooks/use-auth";
 import { ALL_PROPERTIES, useOptionalPropertyContext } from "@/hooks/use-property-context";
-import { useAccessContext, useLandingPath, useRouteAccess } from "@/hooks/use-capabilities";
+import { useLandingPath, useRouteAccess } from "@/hooks/use-capabilities";
 import { ApiError } from "@/lib/api/client";
 
 const BRANCH_MANAGEMENT_PATHS: ReadonlySet<string> = new Set(["/dashboard/manage", "/dashboard/property"]);
@@ -51,15 +51,9 @@ export function RouteAccessGate({ children }: { children: ReactNode }) {
   // access-denied page. For this one route, send them to the workspace their role does have (the same
   // landing sign-in uses). The landing is always an allowed page or the restricted-access screen, so
   // this cannot loop; every other denied page still explains itself in place.
-  //
-  // The landing must not be computed while the branch's Accommodation models are still loading:
-  // hotel-only workspaces (Front Desk, Reservations) evaluate as "loading", look unavailable, and
-  // the landing would fall through to an unrelated page. So wait until the models have settled.
   const landing = useLandingPath();
-  const accessContext = useAccessContext();
-  const modelsSettled = !accessContext.propertySelected || accessContext.activeAccommodationModels !== null || Boolean(accessContext.accommodationModelsError);
   const isDashboardHome = pathname === "/dashboard" || pathname === "/dashboard/";
-  const toWorkspace = isDashboardHome && modelsSettled && access.state === "denied" && access.reason === "permission" && landing !== null && landing !== "/dashboard" && landing !== "/dashboard/";
+  const toWorkspace = isDashboardHome && access.state === "denied" && access.reason === "permission" && landing !== null && landing !== "/dashboard" && landing !== "/dashboard/";
   useEffect(() => {
     if (toWorkspace && landing) navigate({ to: landing, replace: true });
   }, [toWorkspace, landing, navigate]);

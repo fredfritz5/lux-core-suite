@@ -33,7 +33,6 @@ import { listGuestRequestsQueue } from "@/lib/api/guestRequests";
 import { listInventoryItems } from "@/lib/api/inventory";
 import { useNavForRole } from "@/lib/role-nav";
 import { BUSINESS_UNIT_REPORTS, businessUnitName } from "@/lib/business-unit-names";
-import { SetupBanner } from "@/components/accommodation/SetupBanner";
 
 export const Route = createFileRoute("/dashboard/manage")({
   head: () => ({ meta: [{ title: "Management Overview | Razzo Stay" }, { name: "robots", content: "noindex" }] }),
@@ -130,7 +129,6 @@ function ManagementOverviewPage() {
 
   return (
     <OpsShell brand="Hospitality" role={`Management · ${user!.email}`} items={navItems} propertySwitcher>
-      <SetupBanner />
       <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">

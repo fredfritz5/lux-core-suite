@@ -68,8 +68,8 @@ describe("the registration page", () => {
     // The draft type itself omits both password fields.
     expect(portal).toContain('interface SignupDraft extends Omit<SignupValues, "password" | "confirmPassword">');
   });
-  test("sends the owner straight to the guided setup after registering for Accommodation", () => {
-    expect(portal).toContain('navigate({ to: runsAccommodation ? "/dashboard/setup" : await routeAfterAuth() })');
+  test("sends the owner to Help & Getting Started after registering for Accommodation", () => {
+    expect(portal).toContain('navigate({ to: runsAccommodation ? "/dashboard/help" : await routeAfterAuth() })');
   });
   test("still goes through the same server signup (validation, entitlements, tenant isolation)", () => {
     expect(portal).toContain("registerTenant({");
@@ -86,57 +86,15 @@ describe("the registration page", () => {
   });
 });
 
-describe("the setup guide is Owner-only and per property", () => {
-  test("Owner can open it; a General Manager cannot", () => {
-    const withUnits = context(["accommodation"]);
-    expect(evaluateRouteAccess("/dashboard/setup", owner(), withUnits).state).toBe("allowed");
-    expect(evaluateRouteAccess("/dashboard/setup", systemRole("GM"), withUnits)).toMatchObject({ state: "denied", reason: "permission" });
-    expect(evaluateRouteAccess("/dashboard/setup", systemRole("FRONT_DESK"), withUnits).state).toBe("denied");
+describe("the retired setup guide", () => {
+  test("is gone: no route, page or banner, and the Owner home no longer shows a setup banner", () => {
+    expect(evaluateRouteAccess("/dashboard/setup", owner(), context(["accommodation"])).state).not.toBe("allowed");
+    expect(() => src("routes/dashboard.setup.tsx")).toThrow();
+    expect(src("routes/dashboard.owner.index.tsx")).not.toContain("SetupBanner");
+    expect(src("routes/dashboard.manage.tsx")).not.toContain("SetupBanner");
   });
-  test("a business without Accommodation has nothing to set up", () => {
-    expect(evaluateRouteAccess("/dashboard/setup", owner(), context(["spa"])).state).toBe("denied");
-  });
-  test("in portfolio view it asks for a property (or auto-selects the only one)", () => {
-    expect(evaluateRouteAccess("/dashboard/setup", owner(), context([], { propertySelected: false, canSelectBranch: true }))).toMatchObject({ state: "denied", reason: "select-branch" });
-  });
-});
-
-describe("the guide page and navigation", () => {
-  const page = src("routes/dashboard.setup.tsx");
-  test("reads progress from the server and stores none of its own", () => {
-    expect(page).toContain("getGuidedSetup(filterPropertyId!)");
-    expect(page).not.toMatch(/localStorage|sessionStorage/);
-  });
-  test("single-property owners get the simple picker without organization-default wording", () => {
-    expect(page).toContain("simple={singleProperty}");
-    const sheet = src("components/accommodation/OperatingModelsSheet.tsx");
-    expect(sheet).toContain("simple = false");
-    expect(sheet).toContain("canSetOrgDefault && !simple");
-    expect(sheet).toContain("!simple && (");
-  });
-  test("a single-property Owner can confirm the starting default, and the guide refreshes after saving", () => {
-    const sheet = src("components/accommodation/OperatingModelsSheet.tsx");
-    expect(sheet).toContain('simple && scope === "PROPERTY" && config.effective.source === "LEGACY_DEFAULT"');
-    expect(sheet).toContain("!canSave || selected.length === 0");
-    expect(sheet).toContain("accommodationKeys.guidedSetup(propertyId)");
-    expect(sheet).toContain('simple ? "What kind of accommodation do you run?"');
-  });
-  test("the guide uses plain words, not branch, override or enum wording", () => {
-    const visible = page.replace(/\/\/.*$/gm, "");
-    for (const jargon of ["override", "organization default", "eligib", "enum"]) expect(visible.toLowerCase()).not.toContain(jargon);
-  });
-  test("guided steps link to the existing screens instead of rebuilding them", () => {
-    const backend = readFileSync(join(import.meta.dir, "../../../backend/src/modules/accommodation/guidedSetup.ts"), "utf8");
-    for (const path of ["/dashboard/accommodation/units", "/dashboard/accommodation/unit-types", "/dashboard/accommodation/rates", "/dashboard/owner/staff", "/dashboard/manage"]) expect(backend).toContain(path);
-  });
-  test("the resume banner is on the Owner home and the Management overview and shows nothing once complete", () => {
-    expect(src("routes/dashboard.owner.index.tsx")).toContain("<SetupBanner />");
-    expect(src("routes/dashboard.manage.tsx")).toContain("<SetupBanner />");
-    expect(src("components/accommodation/SetupBanner.tsx")).toContain("setup.data.complete");
-  });
-  test("Setup guide is in the menu, in the portfolio view as well as inside a property", () => {
-    const nav = src("lib/role-nav.tsx");
-    expect(nav).toContain('to: "/dashboard/setup"');
-    expect(nav).toContain('"/dashboard/setup",');
+  test("Help & Getting Started replaces it and any signed-in Accommodation user can open it", () => {
+    expect(evaluateRouteAccess("/dashboard/help", systemRole("FRONT_DESK"), context(["accommodation"])).state).toBe("allowed");
+    expect(src("lib/role-nav.tsx")).toContain('to: "/dashboard/help"');
   });
 });
