@@ -15,7 +15,7 @@ import { eligibleModelsOn, loadEligibility } from "./unitService.js";
 import { getUnitAvailability } from "./availabilityService.js";
 import { lockUnitFamily } from "./occupancy.js";
 import { addDays, assertValidStayDates, formatDate, toUtcDateOnly } from "./stayDates.js";
-import { priceAccommodationStay, AccommodationPricingError } from "./accommodationPricing.js";
+import { priceAccommodationStay, applyAgreedPricing, flatTotalBreakdown, AccommodationPricingError, type AccommodationPriceBreakdown, type AgreedPricing, type AgreedPricingSnapshot } from "./accommodationPricing.js";
 import { applyCommercialPolicy, commercialPolicyRulesSchema, isIsoCurrency } from "./commercialPolicy.js";
 
 const QUOTE_TTL_MS = 15 * 60_000;
@@ -215,7 +215,7 @@ export async function setAccommodationRatePlanStatus(tenantId: string, propertyI
 
 export async function createAccommodationQuote(input: {
   tenantId: string; propertyId: string; roomId: string; operatingModel: AccommodationOperatingModel;
-  ratePlanId: string; checkIn: Date; checkOut: Date; discountCode?: string; feeCodes?: string[]; actorStaffId?: string;
+  ratePlanId: string; checkIn: Date; checkOut: Date; discountCode?: string; feeCodes?: string[]; actorStaffId?: string; agreed?: AgreedPricing;
 }) {
   if (input.operatingModel === "RESIDENTIAL_RENTAL") throw new InvalidRatePlanError("Residential rental pricing is not a hospitality quote. Use the A5 tenancy workflow.");
   const stay = assertValidStayDates(input.checkIn, input.checkOut);
@@ -237,7 +237,19 @@ export async function createAccommodationQuote(input: {
     for (let night = stay.checkIn; night < stay.checkOut; night = addDays(night, 1)) {
       if (!eligibleModelsOn(eligibility, night, active).includes(input.operatingModel)) throw new UnitNotEligibleForModelError(`This unit is not eligible for ${input.operatingModel} on ${formatDate(night)}.`);
     }
-    const priced = priceAccommodationStay({ plan, rules: plan.prices, checkIn: stay.checkIn, checkOut: stay.checkOut });
+    let priced: AccommodationPriceBreakdown;
+    let agreedSnapshot: AgreedPricingSnapshot | null = null;
+    if (input.agreed?.kind === "FLAT_TOTAL") {
+      // The agreed amount replaces the rate card for these dates, so the rate card does not have to cover them. When it can price them it is kept as a reference.
+      const amount = new Prisma.Decimal(input.agreed.amount);
+      if (amount.lessThanOrEqualTo(0)) throw new AccommodationPricingError("NEGOTIATION_INVALID", "The agreed price must be above 0.");
+      let reference: Prisma.Decimal | null = null;
+      try { reference = priceAccommodationStay({ plan, rules: plan.prices, checkIn: stay.checkIn, checkOut: stay.checkOut }).subtotal; } catch { reference = null; }
+      ({ priced, snapshot: agreedSnapshot } = applyAgreedPricing(flatTotalBreakdown({ plan, checkIn: stay.checkIn, checkOut: stay.checkOut, amount }), input.agreed, reference));
+    } else {
+      priced = priceAccommodationStay({ plan, rules: plan.prices, checkIn: stay.checkIn, checkOut: stay.checkOut });
+      if (input.agreed) ({ priced, snapshot: agreedSnapshot } = applyAgreedPricing(priced, input.agreed, priced.subtotal));
+    }
     const policy = await tx.accommodationCommercialPolicy.findFirst({ where: {
       propertyId: input.propertyId, status: "ACTIVE",
       OR: [{ effectiveFrom: null }, { effectiveFrom: { lte: stay.checkIn } }],
@@ -290,11 +302,12 @@ export async function createAccommodationQuote(input: {
         checkIn: stay.checkIn, checkOut: stay.checkOut, currency: plan.currency,
         accommodationTotal: priced.subtotal, discountTotal: commercial.discountTotal, feeTotal: commercial.feeTotal, taxTotal: commercial.taxTotal, taxAddedToTotal: commercial.taxAddedToTotal, total: commercial.total, requiredDeposit: commercial.requiredDeposit,
         rateBreakdown: allBreakdown,
-        policySnapshot: { quoteValidityMinutes: 15, commercialPolicyId: policy?.id ?? null, commercialPolicyVersion: policy?.version ?? null, currencyCodes: policy?.currencyCodes ?? [plan.currency], rules: rulesResult.data, cancellationTerms: rulesResult.data.cancellation ?? plan.cancellationTerms ?? null, calculationOrder: rulesResult.data.calculationOrder, rounding: rulesResult.data.rounding, settlementSupported: plan.currency === "KES", requiredDeposit: commercial.requiredDeposit.toFixed(2), taxAddedToTotal: commercial.taxAddedToTotal.toFixed(2), taxIncluded: commercial.taxIncluded.toFixed(2) },
+        policySnapshot: { quoteValidityMinutes: 15, commercialPolicyId: policy?.id ?? null, commercialPolicyVersion: policy?.version ?? null, currencyCodes: policy?.currencyCodes ?? [plan.currency], rules: rulesResult.data, cancellationTerms: rulesResult.data.cancellation ?? plan.cancellationTerms ?? null, calculationOrder: rulesResult.data.calculationOrder, rounding: rulesResult.data.rounding, settlementSupported: plan.currency === "KES", requiredDeposit: commercial.requiredDeposit.toFixed(2), taxAddedToTotal: commercial.taxAddedToTotal.toFixed(2), taxIncluded: commercial.taxIncluded.toFixed(2), agreedPricing: agreedSnapshot ? { ...agreedSnapshot } : null },
         rateRevision, expiresAt, createdByStaffId: input.actorStaffId,
       },
     });
-    await recordAuditEvent(tx, input.tenantId, { action: "accommodation.quote.created", resourceType: "accommodation_quote", resourceId: quote.id, propertyId: input.propertyId, businessUnitId: "accommodation", metadata: { roomId: unit.id, ratePlanId: plan.id, checkIn: formatDate(stay.checkIn), checkOut: formatDate(stay.checkOut), total: quote.total.toString(), currency: quote.currency, expiresAt: expiresAt.toISOString() } });
+    await recordAuditEvent(tx, input.tenantId, { action: "accommodation.quote.created", resourceType: "accommodation_quote", resourceId: quote.id, propertyId: input.propertyId, businessUnitId: "accommodation", metadata: { roomId: unit.id, ratePlanId: plan.id, checkIn: formatDate(stay.checkIn), checkOut: formatDate(stay.checkOut), total: quote.total.toString(), currency: quote.currency, expiresAt: expiresAt.toISOString(), ...(agreedSnapshot ? { agreedPricing: agreedSnapshot } : {}) } });
+    if (agreedSnapshot) await recordAuditEvent(tx, input.tenantId, { action: "accommodation.quote.agreed_price", resourceType: "accommodation_quote", resourceId: quote.id, propertyId: input.propertyId, businessUnitId: "accommodation", metadata: { kind: agreedSnapshot.kind, reason: agreedSnapshot.reason, rateCardSubtotal: agreedSnapshot.rateCardSubtotal, agreedSubtotal: agreedSnapshot.agreedSubtotal, actorStaffId: input.actorStaffId ?? null } });
     return quote;
   });
 }

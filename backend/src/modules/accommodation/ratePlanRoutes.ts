@@ -5,6 +5,7 @@ import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { attachPropertyContext } from "../../shared/http/propertyContext.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
+import { hasPermission } from "../permissions/permissionService.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
 import {
   acceptAccommodationQuote,
@@ -29,6 +30,10 @@ import { createCommercialPolicy, InvalidCommercialPolicyError, listCommercialPol
 import { AccommodationPricingError } from "./accommodationPricing.js";
 
 const router = Router();
+const agreedPricingSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("FLAT_TOTAL"), amount: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), reason: z.string().trim().min(3).max(300) }),
+  z.object({ kind: z.literal("NEGOTIATED"), percentOff: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/).optional(), amountOff: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/).optional(), reason: z.string().trim().min(3).max(300) }),
+]);
 const money = z.string().regex(/^\d{1,10}(\.\d{1,2})?$/, "Enter a non-negative amount with up to two decimal places.");
 
 function respondPricingError(res: Response, error: unknown): boolean {
@@ -141,9 +146,14 @@ router.patch("/accommodation/rate-plans/:id/status", requireAuth, attachProperty
 }));
 
 router.post("/accommodation/quotes", requireAuth, attachPropertyContext, requirePermission("accommodation.rates.view"), asyncHandler(async (req, res) => {
-  const parsed = z.object({ roomId: z.string().min(1), operatingModel: z.nativeEnum(AccommodationOperatingModel), ratePlanId: z.string().min(1), checkIn: z.coerce.date(), checkOut: z.coerce.date(), discountCode: z.string().trim().max(32).optional(), feeCodes: z.array(z.string().max(32)).max(20).optional() }).safeParse(req.body);
+  const parsed = z.object({ roomId: z.string().min(1), operatingModel: z.nativeEnum(AccommodationOperatingModel), ratePlanId: z.string().min(1), checkIn: z.coerce.date(), checkOut: z.coerce.date(), discountCode: z.string().trim().max(32).optional(), feeCodes: z.array(z.string().max(32)).max(20).optional(), agreed: agreedPricingSchema.optional() }).safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.flatten() }); return; }
   if (!req.propertyContext?.propertyId) { res.status(400).json({ error: "Select a branch before requesting a quote." }); return; }
+  // An agreed price changes what the guest pays, so it needs the same permission as editing rates, not just viewing them.
+  if (parsed.data.agreed && !(await hasPermission(req.auth!.tenantId, req.auth!.role, "accommodation.rates.manage"))) {
+    res.status(403).json({ error: "Your role cannot set an agreed price. Ask a manager.", code: "AGREED_PRICE_NOT_ALLOWED" });
+    return;
+  }
   try {
     const quote = await createAccommodationQuote({ tenantId: req.auth!.tenantId, propertyId: req.propertyContext.propertyId, ...parsed.data, actorStaffId: await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId) });
     res.status(201).json(quote);

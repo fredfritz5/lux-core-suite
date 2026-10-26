@@ -81,6 +81,47 @@ describe("P2-A3b rate plans and accepted reservation pricing", { timeout: 90_000
     expect(await duplicateAccept.json()).toMatchObject({ id: reservation.id });
   });
 
+  it("AC-S3: a manager can quote a flat agreed price or a negotiated discount with an audited reason; front desk cannot", async () => {
+    const headers = { "x-property-id": propertyId };
+    const created = await h.call(gm, "POST", "/accommodation/rate-plans", { model: "HOTEL_LODGE", code: uniq("AGREE").slice(0, 30), name: "Agreed price base", basis: "NIGHTLY", currency: "KES", roomTypeId }, headers);
+    expect(created.status).toBe(201);
+    const plan = await created.json();
+    expect((await h.call(gm, "POST", `/accommodation/rate-plans/${plan.id}/prices`, { startDate: isoDate(5), daysOfWeek: 127, amount: "5000", priority: 0 }, headers)).status).toBe(201);
+    expect((await h.call(gm, "PATCH", `/accommodation/rate-plans/${plan.id}/status`, { status: "ACTIVE" }, headers)).status).toBe(200);
+    const base = { roomId, operatingModel: "HOTEL_LODGE", ratePlanId: plan.id, checkIn: isoDate(200), checkOut: isoDate(214) };
+
+    const flatResponse = await h.call(gm, "POST", "/accommodation/quotes", { ...base, agreed: { kind: "FLAT_TOTAL", amount: "45000", reason: "Two-week contractor stay" } }, headers);
+    expect(flatResponse.status).toBe(201);
+    const flat = await flatResponse.json();
+    expect(Number(flat.total)).toBe(45000);
+    expect(flat.rateBreakdown).toHaveLength(1);
+    expect(flat.policySnapshot.agreedPricing).toMatchObject({ kind: "FLAT_TOTAL", reason: "Two-week contractor stay", rateCardSubtotal: "70000.00", agreedSubtotal: "45000.00" });
+
+    const negotiatedResponse = await h.call(gm, "POST", "/accommodation/quotes", { ...base, agreed: { kind: "NEGOTIATED", percentOff: "20", reason: "Corporate account" } }, headers);
+    expect(negotiatedResponse.status).toBe(201);
+    const negotiated = await negotiatedResponse.json();
+    expect(Number(negotiated.total)).toBe(56000);
+    expect(negotiated.rateBreakdown).toHaveLength(14);
+
+    const accepted = await h.call(gm, "POST", `/accommodation/quotes/${flat.id}/accept`, { guest: { name: uniq("Agreed guest"), email: `${uniq("agreed")}@example.test` } }, headers);
+    expect(accepted.status).toBe(201);
+    const reservation = await accepted.json();
+    expect((await getReservationFolio(tenant.tenantId, reservation.id)).charges.room.amount).toBe(45000);
+
+    const audit = await withTenant(tenant.tenantId, (tx) => tx.auditLog.findMany({ where: { tenantId: tenant.tenantId, action: "accommodation.quote.agreed_price" } }));
+    expect(audit.map((row) => row.resourceId).sort()).toEqual([flat.id, negotiated.id].sort());
+
+    const noReason = await h.call(gm, "POST", "/accommodation/quotes", { ...base, agreed: { kind: "FLAT_TOTAL", amount: "1000", reason: "" } }, headers);
+    expect(noReason.status).toBe(400);
+    const tooMuch = await h.call(gm, "POST", "/accommodation/quotes", { ...base, checkIn: isoDate(230), checkOut: isoDate(232), agreed: { kind: "NEGOTIATED", amountOff: "99999", reason: "Nonsense" } }, headers);
+    expect(tooMuch.status).toBe(400);
+
+    const frontDesk = await login(tenant.tenantId, "FRONT_DESK", { propertyId });
+    const refused = await h.call(frontDesk, "POST", "/accommodation/quotes", { ...base, checkIn: isoDate(240), checkOut: isoDate(242), agreed: { kind: "NEGOTIATED", percentOff: "50", reason: "Friend" } }, headers);
+    expect(refused.status).toBe(403);
+    expect((await refused.json()).code).toBe("AGREED_PRICE_NOT_ALLOWED");
+  });
+
   it("prevents a branch-restricted manager from viewing another branch's rates", async () => {
     const foreignPlan = await withTenant(tenant.tenantId, async (tx) => tx.accommodationRatePlan.create({
       data: { tenantId: tenant.tenantId, propertyId: otherPropertyId, roomTypeId: otherRoomTypeId, model: "HOTEL_LODGE", code: uniq("OTHER"), name: "Other branch", basis: "NIGHTLY", currency: "KES" },

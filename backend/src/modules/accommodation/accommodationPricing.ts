@@ -19,7 +19,7 @@ export interface AccommodationPriceLine {
   endDate: Date;
   serviceDate?: Date;
   amount: Prisma.Decimal;
-  ratePriceId: string;
+  ratePriceId: string | null;
 }
 
 export interface AccommodationPriceBreakdown {
@@ -169,4 +169,78 @@ export function priceAccommodationStay(input: {
 
   const subtotal = roundMoney(lines.reduce((sum, line) => sum.plus(line.amount), ZERO));
   return { currency: input.plan.currency, basis: input.plan.basis, nights, subtotal, lines };
+}
+
+/**
+ * A price the manager agreed with the guest instead of the plain rate-card result. It never changes the rate plan; it
+ * only changes what one quote charges, and the reason is kept in the quote's snapshot and audit trail.
+ *
+ *  - FLAT_TOTAL: one agreed amount for exactly the quoted dates, whatever the rate card would have said.
+ *  - NEGOTIATED: a percentage or a fixed amount taken off the rate-card result (never below zero).
+ */
+export type AgreedPricing =
+  | { kind: "FLAT_TOTAL"; amount: string; reason: string }
+  | { kind: "NEGOTIATED"; percentOff?: string; amountOff?: string; reason: string };
+
+export interface AgreedPricingSnapshot {
+  kind: AgreedPricing["kind"];
+  reason: string;
+  rateCardSubtotal: string | null;
+  agreedSubtotal: string;
+  percentOff: string | null;
+  amountOff: string | null;
+}
+
+export function flatTotalBreakdown(input: { plan: Pick<AccommodationRatePlan, "basis" | "currency">; checkIn: Date; checkOut: Date; amount: Prisma.Decimal }): AccommodationPriceBreakdown {
+  const start = toUtcDateOnly(input.checkIn);
+  const end = toUtcDateOnly(input.checkOut);
+  const nights = nightsBetweenDates(start, end);
+  if (nights < 1) throw new AccommodationPricingError("INVALID_DATE_RANGE", "Check-out must be after check-in.");
+  const amount = roundMoney(input.amount);
+  return {
+    currency: input.plan.currency, basis: input.plan.basis, nights, subtotal: amount,
+    lines: [{ kind: "ROOM", basis: input.plan.basis, description: `Agreed price — ${formatDate(start)} to ${formatDate(end)}`, startDate: start, endDate: end, amount, ratePriceId: null }],
+  };
+}
+
+function cleanReason(reason: string): string {
+  const trimmed = reason.trim();
+  if (trimmed.length < 3) throw new AccommodationPricingError("AGREED_PRICE_REASON_REQUIRED", "Write a short reason for the agreed price.");
+  return trimmed.slice(0, 300);
+}
+
+/**
+ * Returns the stay's price after the agreement. For NEGOTIATED the reduced total is spread over the existing room lines in
+ * proportion (the last line absorbs the rounding), so every downstream consumer keeps seeing ordinary ROOM lines that add up.
+ */
+export function applyAgreedPricing(priced: AccommodationPriceBreakdown, agreed: AgreedPricing, rateCardSubtotal: Prisma.Decimal | null): { priced: AccommodationPriceBreakdown; snapshot: AgreedPricingSnapshot } {
+  const reason = cleanReason(agreed.reason);
+  if (agreed.kind === "FLAT_TOTAL") {
+    return { priced, snapshot: { kind: agreed.kind, reason, rateCardSubtotal: rateCardSubtotal?.toFixed(2) ?? null, agreedSubtotal: priced.subtotal.toFixed(2), percentOff: null, amountOff: null } };
+  }
+  const hasPercent = agreed.percentOff !== undefined && agreed.percentOff !== "";
+  const hasAmount = agreed.amountOff !== undefined && agreed.amountOff !== "";
+  if (hasPercent === hasAmount) throw new AccommodationPricingError("NEGOTIATION_INVALID", "Give either a percentage off or an amount off, not both.");
+  const subtotal = priced.subtotal;
+  let off: Prisma.Decimal;
+  if (hasPercent) {
+    const percent = new Prisma.Decimal(agreed.percentOff!);
+    if (percent.lessThanOrEqualTo(0) || percent.greaterThan(100)) throw new AccommodationPricingError("NEGOTIATION_INVALID", "The percentage off must be above 0 and at most 100.");
+    off = roundMoney(subtotal.times(percent).div(100));
+  } else {
+    off = roundMoney(new Prisma.Decimal(agreed.amountOff!));
+    if (off.lessThanOrEqualTo(0)) throw new AccommodationPricingError("NEGOTIATION_INVALID", "The amount off must be above 0.");
+  }
+  if (off.greaterThan(subtotal)) throw new AccommodationPricingError("NEGOTIATION_INVALID", "The reduction cannot be more than the room price.");
+  const target = subtotal.minus(off);
+  let allocated = ZERO;
+  const lines = priced.lines.map((line, index) => {
+    const amount = index === priced.lines.length - 1 ? target.minus(allocated) : roundMoney(subtotal.isZero() ? ZERO : line.amount.times(target).div(subtotal));
+    allocated = allocated.plus(amount);
+    return { ...line, amount };
+  });
+  return {
+    priced: { ...priced, subtotal: target, lines },
+    snapshot: { kind: agreed.kind, reason, rateCardSubtotal: subtotal.toFixed(2), agreedSubtotal: target.toFixed(2), percentOff: hasPercent ? agreed.percentOff! : null, amountOff: hasAmount ? off.toFixed(2) : null },
+  };
 }

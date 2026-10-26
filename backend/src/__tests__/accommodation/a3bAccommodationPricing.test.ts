@@ -1,6 +1,6 @@
 import { AccommodationRateBasis, Prisma } from "@prisma/client";
 import { describe, expect, it } from "vitest";
-import { priceAccommodationStay, AccommodationPricingError } from "../../modules/accommodation/accommodationPricing.js";
+import { applyAgreedPricing, flatTotalBreakdown, priceAccommodationStay, AccommodationPricingError } from "../../modules/accommodation/accommodationPricing.js";
 
 const date = (value: string) => new Date(`${value}T00:00:00.000Z`);
 
@@ -123,5 +123,82 @@ describe("A3b accommodation pricing arithmetic", () => {
       checkIn: date("2026-10-01"),
       checkOut: date("2026-10-02"),
     })).toThrowError(expect.objectContaining<Partial<AccommodationPricingError>>({ code: "MINIMUM_STAY_NOT_MET" }));
+  });
+});
+
+describe("AC-S3 flexible pricing: partial periods and agreed prices", () => {
+  const monthly = (checkIn: string, checkOut: string) => priceAccommodationStay({
+    plan: plan({ basis: AccommodationRateBasis.MONTHLY }),
+    rules: [rule({ id: "m", amount: "31000", startDate: "2026-01-01" })],
+    checkIn: date(checkIn),
+    checkOut: date(checkOut),
+  });
+
+  it("a partial month is prorated over that month's real number of days, never an assumed 30", () => {
+    expect(monthly("2026-03-01", "2026-03-16").subtotal.toFixed(2)).toBe("15000.00");
+    expect(monthly("2026-02-01", "2026-02-15").subtotal.toFixed(2)).toBe("15500.00");
+    expect(monthly("2026-03-01", "2026-04-01").subtotal.toFixed(2)).toBe("31000.00");
+  });
+
+  it("a stay across two months is two lines, each over its own month length", () => {
+    const priced = monthly("2026-01-25", "2026-02-05");
+    expect(priced.lines.map((line) => line.amount.toFixed(2))).toEqual(["7000.00", "4428.57"]);
+  });
+
+  it("a weekly plan refuses leftover nights unless a nightly remainder price is approved", () => {
+    expect(() => priceAccommodationStay({
+      plan: plan({ basis: AccommodationRateBasis.WEEKLY }),
+      rules: [rule({ id: "w", amount: "21000", startDate: "2026-01-01" })],
+      checkIn: date("2026-10-01"),
+      checkOut: date("2026-10-11"),
+    })).toThrowError(expect.objectContaining<Partial<AccommodationPricingError>>({ code: "WEEKLY_REMAINDER_UNDEFINED" }));
+    const priced = priceAccommodationStay({
+      plan: plan({ basis: AccommodationRateBasis.WEEKLY, weeklyRemainderNightlyAmount: new Prisma.Decimal("3500") }),
+      rules: [rule({ id: "w", amount: "21000", startDate: "2026-01-01" })],
+      checkIn: date("2026-10-01"),
+      checkOut: date("2026-10-11"),
+    });
+    expect(priced.subtotal.toFixed(2)).toBe("31500.00");
+  });
+
+  it("a flat agreed total is one room line for exactly the quoted dates", () => {
+    const flat = flatTotalBreakdown({ plan: plan(), checkIn: date("2026-10-01"), checkOut: date("2026-10-15"), amount: new Prisma.Decimal("50000") });
+    expect(flat.nights).toBe(14);
+    expect(flat.lines).toHaveLength(1);
+    expect(flat.lines[0].ratePriceId).toBeNull();
+    const { priced, snapshot } = applyAgreedPricing(flat, { kind: "FLAT_TOTAL", amount: "50000", reason: "Two-week contract" }, new Prisma.Decimal("63000"));
+    expect(priced.subtotal.toFixed(2)).toBe("50000.00");
+    expect(snapshot).toMatchObject({ kind: "FLAT_TOTAL", reason: "Two-week contract", rateCardSubtotal: "63000.00", agreedSubtotal: "50000.00" });
+  });
+
+  const nightly = () => priceAccommodationStay({
+    plan: plan(),
+    rules: [rule({ id: "n", amount: "1000", startDate: "2026-01-01" })],
+    checkIn: date("2026-10-01"),
+    checkOut: date("2026-10-04"),
+  });
+
+  it("a negotiated percentage keeps the room lines adding up to the reduced total", () => {
+    const { priced, snapshot } = applyAgreedPricing(nightly(), { kind: "NEGOTIATED", percentOff: "10", reason: "Repeat guest" }, null);
+    expect(priced.subtotal.toFixed(2)).toBe("2700.00");
+    expect(priced.lines.reduce((sum, line) => sum.plus(line.amount), new Prisma.Decimal(0)).toFixed(2)).toBe("2700.00");
+    expect(snapshot).toMatchObject({ rateCardSubtotal: "3000.00", agreedSubtotal: "2700.00", percentOff: "10", amountOff: null });
+  });
+
+  it("a negotiated fixed amount that does not divide evenly still adds up to the cent", () => {
+    const { priced } = applyAgreedPricing(nightly(), { kind: "NEGOTIATED", amountOff: "100.01", reason: "Goodwill" }, null);
+    expect(priced.subtotal.toFixed(2)).toBe("2899.99");
+    expect(priced.lines.reduce((sum, line) => sum.plus(line.amount), new Prisma.Decimal(0)).toFixed(2)).toBe("2899.99");
+  });
+
+  it("refuses a missing reason, both or neither reduction, and a reduction larger than the price", () => {
+    const code = (input: Parameters<typeof applyAgreedPricing>[1]) => {
+      try { applyAgreedPricing(nightly(), input, null); return "none"; } catch (error) { return (error as AccommodationPricingError).code; }
+    };
+    expect(code({ kind: "NEGOTIATED", percentOff: "10", reason: " " })).toBe("AGREED_PRICE_REASON_REQUIRED");
+    expect(code({ kind: "NEGOTIATED", percentOff: "10", amountOff: "5", reason: "Both" })).toBe("NEGOTIATION_INVALID");
+    expect(code({ kind: "NEGOTIATED", reason: "Neither" })).toBe("NEGOTIATION_INVALID");
+    expect(code({ kind: "NEGOTIATED", percentOff: "101", reason: "Too much" })).toBe("NEGOTIATION_INVALID");
+    expect(code({ kind: "NEGOTIATED", amountOff: "3000.01", reason: "Too much" })).toBe("NEGOTIATION_INVALID");
   });
 });

@@ -90,6 +90,7 @@ export const AUDIT_ACTIONS = {
   "accommodation.channel.mapping.changed": { category: "accommodation", label: "Channel model and rate mapping changed" },
   "accommodation.channel_event.reviewed": { category: "accommodation", label: "Channel event review updated" },
   "accommodation.quote.created": { category: "accommodation", label: "Accommodation quote generated" },
+  "accommodation.quote.agreed_price": { category: "accommodation", label: "Agreed price set on a quote" },
   "reservation.pricing.accepted": { category: "accommodation", label: "Reservation pricing accepted" },
   // UX-5 / Import-II — room types now have a shared service (manual and
   // import paths), and a confirmed import is itself an auditable event.
