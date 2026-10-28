@@ -180,6 +180,15 @@ export async function destroyTestTenant(tenantId: string): Promise<void> {
     await tx.staffShift.deleteMany({ where: { tenantId } });
     await tx.businessUnitInstallation.deleteMany({ where: { tenantId } });
     await tx.maintenanceTask.deleteMany({ where: { tenantId } });
+    await tx.staffActivityLog.deleteMany({ where: { tenantId } });
+    await tx.menuItemOption.deleteMany({ where: { tenantId } });
+    await tx.menuItemOptionGroup.deleteMany({ where: { tenantId } });
+    await tx.kitchenOrderItem.deleteMany({ where: { tenantId } });
+    await tx.kitchenOrder.deleteMany({ where: { tenantId } });
+    await tx.kitchenStation.deleteMany({ where: { tenantId } });
+    await tx.menuItem.deleteMany({ where: { tenantId } });
+    await tx.menuCategory.deleteMany({ where: { tenantId } });
+    await tx.barOrder.deleteMany({ where: { tenantId } });
     await tx.userRoleAssignment.deleteMany({ where: { tenantId } });
     await tx.staff.deleteMany({ where: { tenantId } });
     await tx.property.deleteMany({ where: { tenantId } });

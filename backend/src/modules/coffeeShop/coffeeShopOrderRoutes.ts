@@ -87,7 +87,7 @@ router.post(
   "/coffee-shop/orders",
   requireAuth,
   attachPropertyContext,
-  requirePermission("coffeeShop.orders.manage"),
+  requirePermission("coffeeShop.orders.take"),
   asyncHandler(async (req, res) => {
     const parsed = createCoffeeShopOrderSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -125,7 +125,7 @@ router.post(
   "/coffee-shop/orders/:id/items",
   requireAuth,
   attachPropertyContext,
-  requirePermission("coffeeShop.orders.manage"),
+  requirePermission("coffeeShop.orders.take"),
   asyncHandler(async (req, res) => {
     const parsed = addCoffeeShopOrderItemsSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -165,7 +165,7 @@ function transitionRoute(path: string, action: (tenantId: string, orderId: strin
     path,
     requireAuth,
     attachPropertyContext,
-    requirePermission("coffeeShop.orders.manage"),
+    requirePermission("coffeeShop.orders.take"),
     asyncHandler(async (req, res) => {
       try {
         const order = await action(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
@@ -253,7 +253,7 @@ router.patch(
   "/coffee-shop/orders/:id/pay",
   requireAuth,
   attachPropertyContext,
-  requirePermission("coffeeShop.orders.manage"),
+  requirePermission("coffeeShop.orders.settle"),
   asyncHandler(async (req, res) => {
     const parsed = payCoffeeShopOrderSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -324,7 +324,7 @@ router.patch(
   "/coffee-shop/orders/:id/split",
   requireAuth,
   attachPropertyContext,
-  requirePermission("coffeeShop.orders.manage"),
+  requirePermission("coffeeShop.orders.settle"),
   asyncHandler(async (req, res) => {
     const parsed = splitCoffeeShopOrderSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -354,7 +354,7 @@ router.patch(
   "/coffee-shop/orders/:id/hold",
   requireAuth,
   attachPropertyContext,
-  requirePermission("coffeeShop.orders.view"),
+  requirePermission("coffeeShop.orders.take"),
   asyncHandler(async (req, res) => {
     const parsed = holdCoffeeShopOrderSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
@@ -382,7 +382,7 @@ router.patch(
   "/coffee-shop/orders/:id/resume",
   requireAuth,
   attachPropertyContext,
-  requirePermission("coffeeShop.orders.view"),
+  requirePermission("coffeeShop.orders.take"),
   asyncHandler(async (req, res) => {
     try {
       const order = await resumeCoffeeShopOrder(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);

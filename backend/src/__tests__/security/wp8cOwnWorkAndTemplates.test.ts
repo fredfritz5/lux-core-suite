@@ -64,9 +64,13 @@ describe("WP-8C — role templates (catalogue integrity)", () => {
 
   it("a template never substitutes a broader existing key for a missing one", () => {
     const waiter = ROLE_TEMPLATES.find((t) => t.key === "WAITER")!;
-    expect(waiter.pendingKeys).toContain("restaurant.orders.take");
-    expect(waiter.readiness).toBe("PARTIAL");
-    expect(waiter.resources).not.toContain("kitchen_manage"); // the broad pay/void/discount bundle
+    // Phase 1(b): the narrow take key now exists, so the Waiter template is complete and carries NONE of the broad keys.
+    expect(waiter.pendingKeys).toEqual([]);
+    expect(waiter.readiness).toBe("READY");
+    expect(waiter.resources).toContain("restaurant.orders.take");
+    for (const broad of ["kitchen_manage", "kitchen_orders", "restaurant.orders.settle", "restaurant.pos.void", "restaurant.pos.discount", "restaurant.pos.refund"]) expect(waiter.resources).not.toContain(broad);
+    // A template that still depends on a later feature says so (the Host needs the table-seating key).
+    expect(ROLE_TEMPLATES.find((t) => t.key === "HOST")!.readiness).toBe("PARTIAL");
     const therapist = ROLE_TEMPLATES.find((t) => t.key === "THERAPIST")!;
     expect(therapist.resources).not.toContain("spa.appointments.manage");
     // Financial authority is flagged, not hidden.

@@ -85,10 +85,14 @@ export async function setMenuItemAvailability(tenantId: string, menuItemId: stri
 export async function createMenuItemOptionGroup(
   tenantId: string,
   input: { menuItemId: string; name: string; minSelect: number; maxSelect: number },
+  contextPropertyId?: string,
 ) {
-  return withTenant(tenantId, (tx) =>
-    tx.menuItemOptionGroup.create({ data: { tenantId, ...input }, include: { options: true } }),
-  );
+  return withTenant(tenantId, async (tx) => {
+    // Phase 1(b): the target menu item must belong to the authorized branch (it used to be accepted unchecked).
+    const item = await tx.menuItem.findUniqueOrThrow({ where: { id: input.menuItemId }, select: { propertyId: true } });
+    assertPropertyContextMatch(item.propertyId, contextPropertyId);
+    return tx.menuItemOptionGroup.create({ data: { tenantId, ...input }, include: { options: true } });
+  });
 }
 
 export async function deleteMenuItemOptionGroup(tenantId: string, groupId: string, contextPropertyId?: string) {
@@ -103,8 +107,13 @@ export async function deleteMenuItemOptionGroup(tenantId: string, groupId: strin
 export async function createMenuItemOption(
   tenantId: string,
   input: { groupId: string; name: string; priceDelta: number },
+  contextPropertyId?: string,
 ) {
-  return withTenant(tenantId, (tx) => tx.menuItemOption.create({ data: { tenantId, ...input } }));
+  return withTenant(tenantId, async (tx) => {
+    const group = await tx.menuItemOptionGroup.findUniqueOrThrow({ where: { id: input.groupId }, include: { menuItem: { select: { propertyId: true } } } });
+    assertPropertyContextMatch(group.menuItem.propertyId, contextPropertyId);
+    return tx.menuItemOption.create({ data: { tenantId, ...input } });
+  });
 }
 
 export async function deleteMenuItemOption(tenantId: string, optionId: string, contextPropertyId?: string) {
@@ -118,10 +127,11 @@ export async function deleteMenuItemOption(tenantId: string, optionId: string, c
   });
 }
 
-export async function listKitchenOrders(tenantId: string, propertyId?: string) {
+export async function listKitchenOrders(tenantId: string, propertyId?: string, takenByStaffId?: string) {
   return withTenant(tenantId, (tx) =>
     tx.kitchenOrder.findMany({
-      where: propertyId ? { propertyId } : undefined,
+      // takenByStaffId: Phase 1(b) — a login that may only see its own orders (the Waiter) is limited to the orders it took.
+      where: { ...(propertyId ? { propertyId } : {}), ...(takenByStaffId ? { takenByStaffId } : {}) },
       include: {
         room: true,
         restaurantTable: { select: { id: true, name: true } },

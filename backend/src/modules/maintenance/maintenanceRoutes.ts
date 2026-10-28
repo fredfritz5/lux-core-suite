@@ -171,7 +171,7 @@ router.patch(
   "/maintenance-tasks/:id/my/start",
   requireAuth,
   attachPropertyContext,
-  requirePermission("maintenance_report"),
+  requirePermission("maintenance.tasks.work"),
   asyncHandler(async (req, res) => {
     try {
       const staffId = await resolveActingStaffId(req.auth!);
@@ -191,7 +191,7 @@ router.patch(
   "/maintenance-tasks/:id/my/complete",
   requireAuth,
   attachPropertyContext,
-  requirePermission("maintenance_report"),
+  requirePermission("maintenance.tasks.work"),
   asyncHandler(async (req, res) => {
     const parsed = z.object({ resolutionNotes: z.string().optional(), cost: z.coerce.number().nonnegative().optional() }).safeParse(req.body);
     if (!parsed.success) {

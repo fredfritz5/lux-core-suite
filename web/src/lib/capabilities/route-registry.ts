@@ -171,7 +171,8 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: "/dashboard/properties", label: "Branches", requirement: any("properties") },
   // Kitchen orders / POS: POST /kitchen-orders (kitchen_orders), board actions (kitchen_manage).
   // Platform kitchen router, not BU-gated server-side.
-  { path: "/dashboard/kitchen", label: "Orders (POS)", requirement: any("kitchen_orders", "kitchen_manage"), workspace: "food-beverage" },
+  // Phase 1(b) / DEC-13 (a): the kitchen POS is the Restaurant unit's order engine; the backend now gates it by the Restaurant installation.
+  { path: "/dashboard/kitchen", label: "Orders (POS)", requirement: any("kitchen_orders", "kitchen_manage", "restaurant.orders.take", "restaurant.orders.settle", "kitchen.orders.progress"), businessUnits: ["restaurant"], workspace: "food-beverage" },
   { path: "/dashboard/facilities", label: "Facilities", requirement: any("facilities_manage") },
   { path: "/dashboard/automation", label: "Automation", requirement: any("automation") },
   // Domain/facility types need `settings`; the staff list needs `staff`.

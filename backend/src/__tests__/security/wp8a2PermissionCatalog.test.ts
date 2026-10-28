@@ -187,8 +187,10 @@ describe("WP-8A2 — read-only permission catalog (real Postgres, real router)",
 
     it("a custom role with no operational keys gets an accurate, minimal effective set", async () => {
       const { me } = (await (await get(customA, "/permissions/catalog")).json()) as CatalogBody;
-      expect(me.effective).toEqual(["lost_found_report", "maintenance_report"]);
-      expect(me.impliedBy).toEqual({});
+      // Phase 1(b): maintenance_report implies maintenance.tasks.work (the key the own-task routes now use), so existing
+      // reporters keep exactly the access they had. Nothing else is implied.
+      expect(me.effective).toEqual(["lost_found_report", "maintenance.tasks.work", "maintenance_report"]);
+      expect(me.impliedBy).toEqual({ "maintenance.tasks.work": [["maintenance_report"]] });
     });
   });
 

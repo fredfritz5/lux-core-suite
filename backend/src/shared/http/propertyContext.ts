@@ -162,6 +162,8 @@ export async function getUserBranchScope(auth: AuthContext): Promise<UserBranchS
 }
 
 export class BranchAccessDeniedError extends Error {}
+// Phase 1(b): a login with SEVERAL branches must name the branch it is changing data in.
+export class BranchRequiredError extends Error {}
 export class NoBranchAssignedError extends Error {}
 
 // Must run after requireAuth. Resolves and validates the request's
@@ -198,7 +200,10 @@ export async function attachPropertyContext(req: Request, res: Response, next: N
       const allowed = accessiblePropertyIds(snapshot);
       if (allowed.length === 0) throw new NoBranchAssignedError();
       if (requested && !allowed.includes(requested)) throw new BranchAccessDeniedError();
-      // No explicit choice: the primary branch, else the oldest assignment's branch.
+      // No explicit choice. READS default to the primary branch (else the oldest assignment's branch). A WRITE by a login that
+      // may operate in several branches is ambiguous and is refused: it must say which branch it is changing. Single-branch
+      // logins (every pre-WP-8C login, and legacy or server-generated clients acting for one) are unaffected.
+      if (!requested && allowed.length > 1 && !(["GET", "HEAD", "OPTIONS"] as string[]).includes(req.method)) throw new BranchRequiredError();
       effectiveRequested = requested ?? allowed[0];
     }
     const property = await resolveProperty(req.auth.tenantId, effectiveRequested);
@@ -214,6 +219,10 @@ export async function attachPropertyContext(req: Request, res: Response, next: N
   } catch (error) {
     if (error instanceof PropertyNotFoundError) {
       res.status(404).json({ error: "Property not found" });
+      return;
+    }
+    if (error instanceof BranchRequiredError) {
+      res.status(400).json({ error: "Select a branch before making changes.", code: "BRANCH_REQUIRED" });
       return;
     }
     if (error instanceof BranchAccessDeniedError) {

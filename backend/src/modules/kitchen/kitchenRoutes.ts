@@ -68,9 +68,33 @@ import {
 } from "./kitchenStationService.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
-import { requirePermission, requireAnyPermission } from "../permissions/permissionMiddleware.js";
+import { requirePermission, requireAnyPermission, requestHasPermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, resolvePropertyOrRespond, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
+import { requireDeliveryAccess, requireOrderAccess, requireStationAccess } from "./orderAccess.js";
+import type { Resource } from "../permissions/permissionCatalog.js";
+
+// Phase 1(b) (SEC-05 / DEC-13) — kitchen READS were authenticated-only: any login with a branch, including
+// housekeeping, laundry or security, could list orders (guest names, rooms, balances). Reads now need at least one
+// kitchen/restaurant order key. Every key listed here was already held by the roles that legitimately read.
+const KITCHEN_READ: Resource[] = [
+  "kitchen_orders",
+  "kitchen_manage",
+  "kitchen_menu",
+  "restaurant.orders.take",
+  "restaurant.orders.settle",
+  "kitchen.orders.progress",
+  "restaurant.tables.view",
+];
+// Stations and their queues are kitchen information: order takers / hosts have no business there.
+const KITCHEN_STATION_READ: Resource[] = ["kitchen_orders", "kitchen_manage", "kitchen_menu", "kitchen.orders.progress"];
+// Who may SEE every order of the branch: the kitchen (queue), cashiers (bills) and supervisors. A login that holds only the
+// narrow order-taking key (the Waiter) sees only the orders it took: other employees' guests, rooms and totals are not its business.
+const SEE_ALL_ORDERS: Resource[] = ["kitchen_orders", "kitchen_manage", "kitchen_menu", "kitchen.orders.progress", "restaurant.orders.settle"];
+// Supervisory authority over ANY order (everything else is own-order / own-station).
+const ANY_ORDER: Resource[] = ["kitchen_manage"];
+// Hold/resume of ANY order was always allowed to kitchen_orders holders: keep that, so only the narrow waiter key is own-order-limited.
+const HOLD_ANY_ORDER: Resource[] = ["kitchen_manage", "kitchen_orders"];
 
 // attachPropertyContext is added per-route below (requireAuth,
 // attachPropertyContext, ...), never via a bare router.use() — this
@@ -91,6 +115,7 @@ router.get(
   "/kitchen-stations",
   requireAuth,
   attachPropertyContext,
+  requireAnyPermission(...KITCHEN_STATION_READ),
   asyncHandler(async (req, res) => {
     res.json(await listKitchenStations(req.auth!.tenantId, req.propertyContext?.propertyId));
   }),
@@ -197,6 +222,7 @@ router.get(
   "/kitchen-stations/:id/queue",
   requireAuth,
   attachPropertyContext,
+  requireAnyPermission(...KITCHEN_STATION_READ),
   asyncHandler(async (req, res) => {
     try {
       res.json(await getKitchenStationQueue(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId));
@@ -214,6 +240,7 @@ router.get(
   "/menu-items",
   requireAuth,
   attachPropertyContext,
+  requireAnyPermission(...KITCHEN_READ),
   asyncHandler(async (req, res) => {
     res.json(await listMenuItems(req.auth!.tenantId, req.propertyContext?.propertyId));
   }),
@@ -259,6 +286,7 @@ const createOptionGroupSchema = z.object({
 router.post(
   "/menu-items/option-groups",
   requireAuth,
+  attachPropertyContext,
   requirePermission("kitchen_menu"),
   asyncHandler(async (req, res) => {
     const parsed = createOptionGroupSchema.safeParse(req.body);
@@ -270,8 +298,16 @@ router.post(
       res.status(400).json({ error: "maxSelect must be at least minSelect." });
       return;
     }
-    const group = await createMenuItemOptionGroup(req.auth!.tenantId, parsed.data);
-    res.status(201).json(group);
+    try {
+      const group = await createMenuItemOptionGroup(req.auth!.tenantId, parsed.data, req.propertyContext?.propertyId);
+      res.status(201).json(group);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Menu item not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -303,6 +339,7 @@ const createOptionSchema = z.object({
 router.post(
   "/menu-items/options",
   requireAuth,
+  attachPropertyContext,
   requirePermission("kitchen_menu"),
   asyncHandler(async (req, res) => {
     const parsed = createOptionSchema.safeParse(req.body);
@@ -310,8 +347,16 @@ router.post(
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
-    const option = await createMenuItemOption(req.auth!.tenantId, parsed.data);
-    res.status(201).json(option);
+    try {
+      const option = await createMenuItemOption(req.auth!.tenantId, parsed.data, req.propertyContext?.propertyId);
+      res.status(201).json(option);
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Option group not found" });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -338,8 +383,16 @@ router.get(
   "/kitchen-orders",
   requireAuth,
   attachPropertyContext,
+  requireAnyPermission(...KITCHEN_READ),
   asyncHandler(async (req, res) => {
-    res.json(await listKitchenOrders(req.auth!.tenantId, req.propertyContext?.propertyId));
+    let seeAll = false;
+    for (const key of SEE_ALL_ORDERS) if (await requestHasPermission(req, key)) seeAll = true;
+    if (seeAll) {
+      res.json(await listKitchenOrders(req.auth!.tenantId, req.propertyContext?.propertyId));
+      return;
+    }
+    const staffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
+    res.json(staffId ? await listKitchenOrders(req.auth!.tenantId, req.propertyContext?.propertyId, staffId) : []);
   }),
 );
 
@@ -376,7 +429,7 @@ router.post(
   "/kitchen-orders",
   requireAuth,
   attachPropertyContext,
-  requirePermission("kitchen_orders"),
+  requirePermission("restaurant.orders.take"),
   asyncHandler(async (req, res) => {
     const parsed = createKitchenOrderSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -420,7 +473,8 @@ router.post(
   "/kitchen-orders/:id/items",
   requireAuth,
   attachPropertyContext,
-  requirePermission("kitchen_manage"),
+  requireAnyPermission("kitchen_manage", "restaurant.orders.take"),
+  requireOrderAccess(ANY_ORDER),
   asyncHandler(async (req, res) => {
     const parsed = addKitchenOrderItemsSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -448,12 +502,22 @@ router.post(
   }),
 );
 
-function registerTransitionRoute(path: string, transition: (tenantId: string, id: string, contextPropertyId?: string) => Promise<unknown>) {
+function registerTransitionRoute(
+  path: string,
+  transition: (tenantId: string, id: string, contextPropertyId?: string) => Promise<unknown>,
+  kind: "progress" | "delivered" | "cancel",
+) {
+  const gate =
+    kind === "progress"
+      ? [requirePermission("kitchen.orders.progress"), requireStationAccess(ANY_ORDER)]
+      : kind === "delivered"
+        ? [requireAnyPermission("kitchen.orders.progress", "restaurant.orders.take"), requireDeliveryAccess(ANY_ORDER, "kitchen.orders.progress")]
+        : [requireAnyPermission("kitchen_manage", "restaurant.orders.take"), requireOrderAccess(ANY_ORDER)];
   router.patch(
     path,
     requireAuth,
     attachPropertyContext,
-    requirePermission("kitchen_manage"),
+    ...gate,
     asyncHandler(async (req, res) => {
       try {
         const order = await transition(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
@@ -479,7 +543,7 @@ router.patch(
   "/kitchen-orders/:id/split",
   requireAuth,
   attachPropertyContext,
-  requirePermission("kitchen_manage"),
+  requirePermission("restaurant.orders.settle"),
   asyncHandler(async (req, res) => {
     const parsed = splitKitchenOrderSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -503,15 +567,17 @@ router.patch(
   }),
 );
 
-registerTransitionRoute("/kitchen-orders/:id/start-preparing", startPreparing);
-registerTransitionRoute("/kitchen-orders/:id/mark-ready", markReady);
-registerTransitionRoute("/kitchen-orders/:id/mark-delivered", markDelivered);
-registerTransitionRoute("/kitchen-orders/:id/cancel", cancelOrder);
+registerTransitionRoute("/kitchen-orders/:id/start-preparing", startPreparing, "progress");
+registerTransitionRoute("/kitchen-orders/:id/mark-ready", markReady, "progress");
+registerTransitionRoute("/kitchen-orders/:id/mark-delivered", markDelivered, "delivered");
+registerTransitionRoute("/kitchen-orders/:id/cancel", cancelOrder, "cancel");
 
 router.get(
   "/kitchen-orders/:id/balance",
   requireAuth,
   attachPropertyContext,
+  requireAnyPermission(...KITCHEN_READ),
+  requireOrderAccess(SEE_ALL_ORDERS),
   asyncHandler(async (req, res) => {
     try {
       res.json(await getOrderBalance(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId));
@@ -565,7 +631,7 @@ router.patch(
   "/kitchen-orders/:id/apply-promo",
   requireAuth,
   attachPropertyContext,
-  requirePermission("kitchen_manage"),
+  requireAnyPermission("kitchen_manage", "restaurant.pos.discount"),
   asyncHandler(async (req, res) => {
     const parsed = applyPromoCodeSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -615,7 +681,7 @@ router.patch(
   "/kitchen-orders/:id/pay",
   requireAuth,
   attachPropertyContext,
-  requirePermission("kitchen_manage"),
+  requirePermission("restaurant.orders.settle"),
   asyncHandler(async (req, res) => {
     const parsed = payKitchenOrderSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -719,7 +785,8 @@ router.patch(
   "/kitchen-orders/:id/hold",
   requireAuth,
   attachPropertyContext,
-  requirePermission("kitchen_orders"),
+  requirePermission("restaurant.orders.take"),
+  requireOrderAccess(HOLD_ANY_ORDER),
   asyncHandler(async (req, res) => {
     const parsed = holdOrderSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
@@ -747,7 +814,8 @@ router.patch(
   "/kitchen-orders/:id/resume",
   requireAuth,
   attachPropertyContext,
-  requirePermission("kitchen_orders"),
+  requirePermission("restaurant.orders.take"),
+  requireOrderAccess(HOLD_ANY_ORDER),
   asyncHandler(async (req, res) => {
     try {
       const order = await resumeOrder(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);

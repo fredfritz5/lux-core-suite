@@ -56,6 +56,7 @@ import importRoutes from "./modules/imports/importRoutes.js";
 import { requireGuestAuth } from "./modules/guestAuth/guestAuthMiddleware.js";
 import { requireGuestPortalAccess, requireGuestBusinessUnitActive } from "./modules/guestAuth/guestPortalAccessMiddleware.js";
 import { gateRouterPaths } from "./shared/http/scopedGate.js";
+import { gateRouter } from "./modules/businessUnits/businessUnitMiddleware.js";
 import restaurantGuestRoutes from "./modules/restaurant/restaurantGuestRoutes.js";
 import { startEventDispatcher } from "./shared/events/dispatcher.js";
 import { startReservationEventSubscriber } from "./modules/housekeeping/reservationEventSubscriber.js";
@@ -169,7 +170,9 @@ async function main() {
   app.use(guestRoutes);
   app.use(reportingRoutes);
   app.use(publicRoutes);
-  app.use(kitchenRoutes);
+  // Phase 1(b) / DEC-13 (a): the platform kitchen POS is the Restaurant unit's order engine, so it is gated by the
+  // Restaurant installation + entitlement at the request's branch (it used to be reachable by any authenticated login).
+  app.use(gateRouter("restaurant", kitchenRoutes));
   app.use(securityRoutes);
   app.use(supplierRoutes);
   app.use(accountingRoutes);

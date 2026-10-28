@@ -21,7 +21,8 @@ import { startCleaning, submitForInspection } from "./roomStatusService.js";
 //   - the two updates (start cleaning, submit for inspection) re-verify
 //     ownership on the server from the session; pass/fail inspection,
 //     out-of-service and reassignment stay supervisory (no self-inspection).
-// Gate: the same `housekeeping` key attendants already hold.
+// Gate: housekeeping.rooms.work (Phase 1(b); implied by the `housekeeping` key every existing attendant holds, so nobody loses access,
+// while a strict Room Attendant role can be built from this key alone).
 
 const router = Router();
 
@@ -33,7 +34,7 @@ router.get(
   "/rooms/mine",
   requireAuth,
   attachPropertyContext,
-  requirePermission("housekeeping"),
+  requirePermission("housekeeping.rooms.work"),
   asyncHandler(async (req, res) => {
     try {
       const staffId = await resolveActingStaffId(req.auth!);
@@ -60,7 +61,7 @@ function ownRoomTransition(path: string, transition: (tenantId: string, roomId: 
     path,
     requireAuth,
     attachPropertyContext,
-    requirePermission("housekeeping"),
+    requirePermission("housekeeping.rooms.work"),
     asyncHandler(async (req, res) => {
       try {
         const staffId = await resolveActingStaffId(req.auth!);

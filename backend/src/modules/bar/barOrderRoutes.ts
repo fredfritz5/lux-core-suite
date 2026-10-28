@@ -87,7 +87,7 @@ router.post(
   "/bar/orders",
   requireAuth,
   attachPropertyContext,
-  requirePermission("bar.orders.manage"),
+  requirePermission("bar.orders.take"),
   asyncHandler(async (req, res) => {
     const parsed = createBarOrderSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -125,7 +125,7 @@ router.post(
   "/bar/orders/:id/items",
   requireAuth,
   attachPropertyContext,
-  requirePermission("bar.orders.manage"),
+  requirePermission("bar.orders.take"),
   asyncHandler(async (req, res) => {
     const parsed = addBarOrderItemsSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -165,7 +165,7 @@ function transitionRoute(path: string, action: (tenantId: string, orderId: strin
     path,
     requireAuth,
     attachPropertyContext,
-    requirePermission("bar.orders.manage"),
+    requirePermission("bar.orders.take"),
     asyncHandler(async (req, res) => {
       try {
         const order = await action(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
@@ -248,7 +248,7 @@ router.patch(
   "/bar/orders/:id/pay",
   requireAuth,
   attachPropertyContext,
-  requirePermission("bar.orders.manage"),
+  requirePermission("bar.orders.settle"),
   asyncHandler(async (req, res) => {
     const parsed = payBarOrderSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -319,7 +319,7 @@ router.patch(
   "/bar/orders/:id/split",
   requireAuth,
   attachPropertyContext,
-  requirePermission("bar.orders.manage"),
+  requirePermission("bar.orders.settle"),
   asyncHandler(async (req, res) => {
     const parsed = splitBarOrderSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -349,7 +349,7 @@ router.patch(
   "/bar/orders/:id/hold",
   requireAuth,
   attachPropertyContext,
-  requirePermission("bar.orders.view"),
+  requirePermission("bar.orders.take"),
   asyncHandler(async (req, res) => {
     const parsed = holdBarOrderSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
@@ -377,7 +377,7 @@ router.patch(
   "/bar/orders/:id/resume",
   requireAuth,
   attachPropertyContext,
-  requirePermission("bar.orders.view"),
+  requirePermission("bar.orders.take"),
   asyncHandler(async (req, res) => {
     try {
       const order = await resumeBarOrder(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);

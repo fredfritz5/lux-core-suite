@@ -28,6 +28,8 @@ export const RESOURCES = [
   "guest_requests_queue",
   "housekeeping",
   "housekeeping_assign",
+  "housekeeping.rooms.work",
+  "housekeeping.rooms.inspect",
   "inventory_report",
   "inventory_manage",
   "kitchen_menu",
@@ -39,6 +41,7 @@ export const RESOURCES = [
   "lost_found_manage",
   "maintenance_report",
   "maintenance_manage",
+  "maintenance.tasks.work",
   "media",
   "payments",
   "properties",
@@ -79,6 +82,9 @@ export const RESOURCES = [
   "restaurant.pos.void",
   "restaurant.pos.refund",
   "restaurant.pos.discount",
+  "restaurant.orders.take",
+  "restaurant.orders.settle",
+  "kitchen.orders.progress",
   "spa.dashboard.view",
   "spa.treatments.view",
   "spa.treatments.manage",
@@ -129,6 +135,8 @@ export const RESOURCES = [
   "coffeeShop.modifiers.manage",
   "coffeeShop.orders.view",
   "coffeeShop.orders.manage",
+  "coffeeShop.orders.take",
+  "coffeeShop.orders.settle",
   "coffeeShop.pos.void",
   "coffeeShop.pos.refund",
   "coffeeShop.pos.discount",
@@ -143,6 +151,8 @@ export const RESOURCES = [
   "bar.modifiers.manage",
   "bar.orders.view",
   "bar.orders.manage",
+  "bar.orders.take",
+  "bar.orders.settle",
   "bar.pos.void",
   "bar.pos.refund",
   "bar.pos.discount",
@@ -258,6 +268,30 @@ export const LEGACY_IMPLIED_RESOURCES: Partial<Record<Resource, Resource[][]>> =
   // rate plans replaces the existing properties-gated Room Type price edit.
   "accommodation.rates.view": [["reservations"]],
   "accommodation.rates.manage": [["properties"]],
+
+  // ---- Phase 1(b): granular order / work keys -------------------------------
+  // Every key below SPLITS a power that an older, broader key already carried.
+  // Each is implied by exactly the older key(s) whose routes previously gated
+  // that power, so no existing role gains or loses anything. Narrow roles (the
+  // Waiter, Bartender, Barista and Room Attendant templates) are built from the
+  // new keys alone and therefore do NOT receive the broader powers.
+  //
+  // Restaurant / kitchen: kitchen_orders used to cover create + hold + resume;
+  // kitchen_manage covered everything else (items, status, pay, split, merge,
+  // assign, transfer, promo, void, discount).
+  "restaurant.orders.take": [["kitchen_orders"], ["kitchen_manage"]],
+  "restaurant.orders.settle": [["kitchen_manage"]],
+  "kitchen.orders.progress": [["kitchen_manage"]],
+  // Bar / Coffee: *.orders.manage covered take + settle + supervise.
+  "bar.orders.take": [["bar.orders.manage"]],
+  "bar.orders.settle": [["bar.orders.manage"]],
+  "coffeeShop.orders.take": [["coffeeShop.orders.manage"]],
+  "coffeeShop.orders.settle": [["coffeeShop.orders.manage"]],
+  // Housekeeping: `housekeeping` covered cleaning AND inspecting any room.
+  "housekeeping.rooms.work": [["housekeeping"]],
+  "housekeeping.rooms.inspect": [["housekeeping"], ["housekeeping_assign"]],
+  // Maintenance: own-task progress was gated by maintenance_report in WP-8C.
+  "maintenance.tasks.work": [["maintenance_report"], ["maintenance_manage"]],
 };
 
 // Effective = explicit grants ∪ every key whose requirement set is fully

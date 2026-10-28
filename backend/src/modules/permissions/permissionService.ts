@@ -35,6 +35,7 @@ type UserRole = string;
 const RESOURCE_UNIT_PREFIXES: Record<string, string> = {
   accommodation: "accommodation",
   restaurant: "restaurant",
+  kitchen: "restaurant", // kitchen.orders.* (Phase 1(b)) belong to the Restaurant unit
   spa: "spa",
   gym: "gym",
   bar: "bar",
