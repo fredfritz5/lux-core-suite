@@ -6,6 +6,7 @@ import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
+import { InvalidOwnTransitionError, NotYourWorkError, resolveActingStaffId, updateMyWorkAssignmentStatus } from "./ownWork.js";
 import { listMyWorkAssignments, listWorkAssignments, updateWorkAssignmentStatus } from "./workAssignmentService.js";
 
 const router = Router();
@@ -72,6 +73,36 @@ router.patch(
     } catch (error) {
       if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Work assignment not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+// WP-8C — a worker moves THEIR OWN assignment forward (start, then finish).
+// No permission key beyond a signed-in login linked to Staff: ownership of
+// the record, resolved from the session, is the authorization. Supervisors
+// keep PATCH /work-assignments/:id/status (needs `staff`) for anything else.
+router.patch(
+  "/work-assignments/:id/my-status",
+  requireAuth,
+  attachPropertyContext,
+  asyncHandler(async (req, res) => {
+    const parsed = updateStatusSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const staffId = await resolveActingStaffId(req.auth!);
+      res.json(await updateMyWorkAssignmentStatus(req.auth!.tenantId, req.params.id, staffId, parsed.data.status, req.propertyContext?.propertyId));
+    } catch (error) {
+      if (error instanceof NotYourWorkError) {
+        res.status(404).json({ error: "Work assignment not found" });
+        return;
+      }
+      if (error instanceof InvalidOwnTransitionError) {
+        res.status(409).json({ error: error.message });
         return;
       }
       throw error;

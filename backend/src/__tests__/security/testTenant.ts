@@ -179,6 +179,7 @@ export async function destroyTestTenant(tenantId: string): Promise<void> {
     await tx.leaveRequest.deleteMany({ where: { tenantId } });
     await tx.staffShift.deleteMany({ where: { tenantId } });
     await tx.businessUnitInstallation.deleteMany({ where: { tenantId } });
+    await tx.maintenanceTask.deleteMany({ where: { tenantId } });
     await tx.userRoleAssignment.deleteMany({ where: { tenantId } });
     await tx.staff.deleteMany({ where: { tenantId } });
     await tx.property.deleteMany({ where: { tenantId } });

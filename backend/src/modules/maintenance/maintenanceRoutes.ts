@@ -14,6 +14,7 @@ import { requireAuth } from "../auth/authMiddleware.js";
 import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
+import { assertMaintenanceTaskAssignedTo, NotYourWorkError, resolveActingStaffId } from "../workAssignments/ownWork.js";
 
 const router = Router();
 
@@ -155,6 +156,54 @@ router.patch(
       res.json(task);
     } catch (error) {
       if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Maintenance task not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+// WP-8C — a technician advances a task ASSIGNED TO THEM. Gate: the same
+// `maintenance_report` key every reporter already holds + ownership resolved
+// from the session. It can never touch another person's task, cancel, or
+// assign; those stay `maintenance_manage`.
+router.patch(
+  "/maintenance-tasks/:id/my/start",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("maintenance_report"),
+  asyncHandler(async (req, res) => {
+    try {
+      const staffId = await resolveActingStaffId(req.auth!);
+      await assertMaintenanceTaskAssignedTo(req.auth!.tenantId, req.params.id, staffId, req.propertyContext?.propertyId);
+      res.json(await startMaintenanceTask(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId));
+    } catch (error) {
+      if (error instanceof NotYourWorkError || isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Maintenance task not found" });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.patch(
+  "/maintenance-tasks/:id/my/complete",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("maintenance_report"),
+  asyncHandler(async (req, res) => {
+    const parsed = z.object({ resolutionNotes: z.string().optional(), cost: z.coerce.number().nonnegative().optional() }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const staffId = await resolveActingStaffId(req.auth!);
+      await assertMaintenanceTaskAssignedTo(req.auth!.tenantId, req.params.id, staffId, req.propertyContext?.propertyId);
+      res.json(await completeMaintenanceTask(req.auth!.tenantId, req.params.id, parsed.data, req.propertyContext?.propertyId));
+    } catch (error) {
+      if (error instanceof NotYourWorkError || isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Maintenance task not found" });
         return;
       }
