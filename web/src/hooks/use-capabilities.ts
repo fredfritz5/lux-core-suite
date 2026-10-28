@@ -17,6 +17,7 @@ import {
 import { capabilityQueryKey, deriveSnapshot } from "@/lib/capabilities/session";
 import { evaluateRouteAccess, type AccessContext, type RouteAccess } from "@/lib/capabilities/route-registry";
 import { resolveLanding } from "@/lib/capabilities/landing";
+import { listWorkspaces, type Workspace } from "@/lib/capabilities/workspaces";
 
 // WP-8A2 — the ONE place the frontend loads "what can the signed-in user
 // do". Every page guard, nav entry, landing decision and action-level
@@ -42,9 +43,10 @@ function errorStatus(error: unknown): number | null {
 export function useCapabilities(): CapabilitySnapshot {
   const auth = useAuth();
   const userId = auth.data?.user.id;
+  const branchId = useOptionalPropertyContext()?.filterPropertyId;
 
   const catalog = useQuery({
-    queryKey: capabilityQueryKey(userId),
+    queryKey: capabilityQueryKey(userId, branchId),
     queryFn: getPermissionCatalog,
     enabled: Boolean(userId),
     staleTime: 30_000,
@@ -130,4 +132,12 @@ export function useLandingPath(): string | null {
   const context = useAccessContext();
   if (snapshot.status !== "ready" || context.activeUnits === null) return null;
   return resolveLanding(snapshot, context);
+}
+
+// WP-8C — every workspace the signed-in login may open at the selected branch
+// (see lib/capabilities/workspaces.ts). Null while units are still resolving.
+export function useWorkspaces(): Workspace[] | null {
+  const snapshot = useCapabilities();
+  const context = useAccessContext();
+  return useMemo(() => (snapshot.status !== "ready" || context.activeUnits === null ? null : listWorkspaces(snapshot, context)), [snapshot, context]);
 }

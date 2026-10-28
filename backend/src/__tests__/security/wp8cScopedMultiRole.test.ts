@@ -19,6 +19,7 @@ import type { Resource } from "../../modules/permissions/permissionCatalog.js";
 import { assignRole, changePrimaryRole, revokeAssignment } from "../../modules/staff/roleAssignmentService.js";
 import roleAssignmentRoutes from "../../modules/staff/roleAssignmentRoutes.js";
 import permissionRoutes from "../../modules/permissions/permissionRoutes.js";
+import propertyRoutes from "../../modules/properties/propertyRoutes.js";
 import { createTestTenant, createTestStaff, createTestUser, destroyTestTenant, type TestTenant } from "./testTenant.js";
 
 // WP-8C — scoped multi-role assignment. Same discipline as WP-8A1: real
@@ -146,6 +147,7 @@ describe("WP-8C — scoped multi-role assignment (real Postgres, real middleware
     probe("/probe/bar", "bar.orders.manage", "bar");
     app.use(roleAssignmentRoutes);
     app.use(permissionRoutes);
+    app.use(propertyRoutes);
     app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
       res.status(500).json({ error: String(err) });
     });
@@ -350,6 +352,14 @@ describe("WP-8C — scoped multi-role assignment (real Postgres, real middleware
     const access = await (await call(waiterR, "GET", "/my-access")).json();
     expect(access.branches).toHaveLength(1);
     expect(access.branches[0].roles[0].roleKey).toBe("WAITER");
+  });
+
+  it("the branch list offers exactly the branches a login may operate in (primary + active assignments), never others", async () => {
+    const names = async (a: Actor) => ((await (await call(a, "GET", "/properties")).json()) as { id: string }[]).map((p) => p.id).sort();
+    expect(await names(mary)).toEqual([P1]);
+    expect(await names(peter)).toEqual([P1, P2].sort());
+    expect(await names(owner)).toEqual([P1, P2].sort());
+    expect(await names(ownerU)).not.toContain(P1);
   });
 
   // ------------------------------------------------------------------ 20

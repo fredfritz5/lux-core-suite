@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
+import { accessiblePropertyIds, loadAccessSnapshot } from "../permissions/accessSnapshot.js";
 import { recordAuditEvent, summarizeChanges, type FieldTreatment } from "../../shared/audit/auditLog.js";
 
 const PROPERTY_AUDIT_FIELDS: Record<string, FieldTreatment> = {
@@ -96,14 +97,20 @@ router.get(
     // the PropertySwitcher and every "which branch" dropdown reads this
     // list directly, so filtering here is what keeps them from being
     // offered a branch attachPropertyContext would then reject anyway.
-    const scope = await getUserBranchScope(req.auth!);
-    if (scope.kind === "NO_ACCESS") {
+    // WP-8C — a restricted login sees every branch it may operate in: its
+    // primary branch plus each branch where it holds an active role assignment
+    // (and none other). Offering a branch here never authorizes it; the server
+    // re-checks the branch and the role on every request.
+    const snapshot = await loadAccessSnapshot(req.auth!);
+    const restricted = snapshot.primaryScope.kind !== "UNRESTRICTED";
+    const allowedIds = restricted ? accessiblePropertyIds(snapshot) : undefined;
+    if (restricted && allowedIds!.length === 0) {
       res.json([]);
       return;
     }
     const properties = await withTenant(tenantId, (tx) =>
       tx.property.findMany({
-        where: scope.restricted ? { id: scope.ownPropertyId! } : undefined,
+        where: allowedIds ? { id: { in: allowedIds } } : undefined,
         orderBy: { createdAt: "asc" },
       }),
     );

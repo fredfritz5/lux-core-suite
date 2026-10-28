@@ -6,7 +6,7 @@ import { businessUnitForPermissionResource, describeAuthority, getExplicitResour
 import { LEGACY_IMPLIED_RESOURCES, RESOURCES } from "./permissionCatalog.js";
 import { countRoleHolders, getRole, listRolesForTenant } from "../roles/roleService.js";
 import { getUserBranchScope, readRequestedPropertyId } from "../../shared/http/propertyContext.js";
-import { pickBranchForDisplay, resourcesInContext } from "./accessControl.js";
+import { describeMyAccess, pickBranchForDisplay, resourcesInContext } from "./accessControl.js";
 import { isBusinessUnitActiveAnywhere, listCatalog } from "../businessUnits/businessUnitService.js";
 import { listEntitledBusinessUnitIds } from "../subscriptions/subscriptionService.js";
 
@@ -44,6 +44,14 @@ router.get(
     const explicit = (await getExplicitResourcesByRole(tenantId)).get(role) ?? [];
     const authority = describeAuthority(explicit, bypassesPermissionChecks);
     const scope = await getUserBranchScope(req.auth!);
+    // WP-8C — `effective` is what this login can do at the branch the request
+    // is looking at: the primary role where it applies plus every active role
+    // assignment at that branch (display only; the gates decide). `explicit` /
+    // `impliedBy` still describe the primary role, which is what the Owner grid shows.
+    const branchId = await pickBranchForDisplay(req.auth!, readRequestedPropertyId(req));
+    const effective = (await resourcesInContext(req.auth!, branchId)).slice().sort();
+    const access = await describeMyAccess(req.auth!);
+    const roles = access.branches.find((b) => b.propertyId === branchId)?.roles ?? [];
     res.json({
       resources: [...RESOURCES],
       legacyImplications: LEGACY_IMPLIED_RESOURCES,
@@ -53,6 +61,9 @@ router.get(
         bypassesPermissionChecks,
         branchScope: scope.kind,
         ...authority,
+        effective,
+        branchId: branchId ?? null,
+        roles,
       },
     });
   }),

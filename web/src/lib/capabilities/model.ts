@@ -28,7 +28,20 @@ export interface PermissionCatalogResponse {
     explicit: string[];
     effective: string[];
     impliedBy: Record<string, string[][]>;
+    // WP-8C — the branch these capabilities were computed for and the role
+    // assignments in force there (primary first). Optional: older servers
+    // omit them and the snapshot then describes the primary role only.
+    branchId?: string | null;
+    roles?: ActiveRole[];
   };
+}
+
+export interface ActiveRole {
+  roleKey: string;
+  roleName: string;
+  source: "PRIMARY" | "ASSIGNMENT";
+  assignmentId: string | null;
+  businessUnitId: string | null;
 }
 
 // Platform rules the backend enforces by something other than a resource
@@ -57,6 +70,8 @@ export interface CapabilitySnapshot {
   bypass: boolean;
   branchScope: "UNRESTRICTED" | "OWN_BRANCH" | "NO_ACCESS" | null;
   effective: ReadonlySet<string>;
+  branchId: string | null;
+  activeRoles: readonly ActiveRole[];
   explicit: ReadonlySet<string>;
   impliedBy: Readonly<Record<string, string[][]>>;
   derived: ReadonlySet<DerivedCapability>;
@@ -74,6 +89,8 @@ export function emptySnapshot(status: CapabilityStatus): CapabilitySnapshot {
     bypass: false,
     branchScope: null,
     effective: EMPTY,
+    branchId: null,
+    activeRoles: [],
     explicit: EMPTY,
     impliedBy: {},
     derived: new Set(),
@@ -95,6 +112,8 @@ export function snapshotFromCatalog(response: PermissionCatalogResponse): Capabi
     bypass: me.bypassesPermissionChecks,
     branchScope: me.branchScope,
     effective: new Set(me.effective),
+    branchId: me.branchId ?? null,
+    activeRoles: me.roles ?? [],
     explicit: new Set(me.explicit),
     impliedBy: me.impliedBy ?? {},
     derived,

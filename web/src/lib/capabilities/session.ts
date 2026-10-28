@@ -7,8 +7,11 @@ import { emptySnapshot, snapshotFromCatalog, type CapabilitySnapshot, type Permi
 // Capabilities are cached PER USER: a different account on the same
 // browser never reads the previous account's entry (and login/logout also
 // clear the whole cache — hooks/use-auth.ts).
-export function capabilityQueryKey(userId: string | undefined): readonly unknown[] {
-  return ["capabilities", userId ?? "anonymous"];
+// WP-8C — also per BRANCH: the effective capabilities of a login with role
+// assignments differ by branch, so switching branch must not reuse another
+// branch's entry. With no branch the key is exactly the pre-WP-8C one.
+export function capabilityQueryKey(userId: string | undefined, propertyId?: string): readonly unknown[] {
+  return propertyId ? ["capabilities", userId ?? "anonymous", propertyId] : ["capabilities", userId ?? "anonymous"];
 }
 
 export interface CapabilityQueryState {
