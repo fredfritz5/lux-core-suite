@@ -1,4 +1,4 @@
-import { hasPermission } from "../permissions/permissionService.js";
+import { hasPermissionInContext } from "../permissions/accessControl.js";
 import { isBusinessUnitActiveForRequest } from "../businessUnits/businessUnitService.js";
 import { isBusinessUnitEntitled } from "../subscriptions/subscriptionService.js";
 import {
@@ -45,9 +45,14 @@ export type WorkbookAccess =
   | { allowed: true; propertyId: string | null }
   | { allowed: false; reason: WorkbookAccessDenial; message: string; status: 403 | 404 | 400 };
 
-export async function hasWorkbookPermissions(actor: ImportActor, workbook: ImportWorkbookDef): Promise<boolean> {
+// WP-8C — evaluated at the branch the import will act on (scoped resolver):
+// the primary role where it applies there plus role assignments held there,
+// and a role/assignment limited to a business unit only covers that unit's
+// workbooks. With no assignments this is identical to the previous check.
+export async function hasWorkbookPermissions(actor: ImportActor, workbook: ImportWorkbookDef, propertyId?: string): Promise<boolean> {
+  const auth = { userId: actor.userId, tenantId: actor.tenantId, role: actor.role };
   for (const resource of workbook.permissions) {
-    if (!(await hasPermission(actor.tenantId, actor.role, resource))) return false;
+    if (!(await hasPermissionInContext(auth, propertyId, resource, { businessUnitId: workbook.businessUnitId ?? null }))) return false;
   }
   return true;
 }
@@ -64,7 +69,7 @@ export async function checkWorkbookAccess(
   if ((options.requireAvailable ?? true) && !isAvailableWorkbook(workbook)) {
     return { allowed: false, reason: "COMING_LATER", message: `${workbook.displayName} import is not available yet.`, status: 404 };
   }
-  if (!(await hasWorkbookPermissions(actor, workbook))) {
+  if (!(await hasWorkbookPermissions(actor, workbook, options.forPropertyId ?? actor.contextPropertyId ?? undefined))) {
     return {
       allowed: false,
       reason: "NO_PERMISSION",

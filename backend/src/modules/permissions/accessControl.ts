@@ -22,11 +22,25 @@ async function roleGrants(tenantId: string, roleKey: string, roleRow: RoleRow, r
   return (await getGrantedResources(tenantId, roleKey)).has(resource);
 }
 
-async function assignmentGrants(tenantId: string, a: AssignmentRecord, resource: string): Promise<boolean> {
+// WP-8C (integration) — when the operation acts on a record that belongs to ONE
+// business unit (a payment, an import into a unit), a role or assignment that is
+// limited to a unit may only act on records of THAT unit, even through a shared
+// key such as payments.refund. Unlimited roles/assignments are unaffected.
+export interface RecordUnitScope {
+  businessUnitId: string | null | undefined;
+}
+
+function unitAllows(limit: string | null | undefined, recordUnit: string | null | undefined): boolean {
+  return !limit || !recordUnit || limit === recordUnit;
+}
+
+async function assignmentGrants(tenantId: string, a: AssignmentRecord, resource: string, record?: RecordUnitScope): Promise<boolean> {
   const roleRow = await getRole(tenantId, a.roleKey);
   // A revoked/deleted role, or a bypass role (never assignable) grants nothing here.
   if (!roleRow || roleRow.bypassesPermissionChecks) return false;
   if (!resourceFitsAssignmentUnit(a.businessUnitId, resource)) return false;
+  if (!unitAllows(a.businessUnitId, record?.businessUnitId)) return false;
+  if (roleRow.scope === "BUSINESS_UNIT" && !unitAllows(roleRow.businessUnitId, record?.businessUnitId)) return false;
   return roleGrants(tenantId, a.roleKey, roleRow, resource);
 }
 
@@ -34,17 +48,23 @@ async function assignmentGrants(tenantId: string, a: AssignmentRecord, resource:
 // or undefined for a route that carries no branch context. With no branch
 // context only the primary role (legacy behaviour) can answer yes: an
 // assignment is a branch-scoped grant and has no meaning without a branch.
-export async function hasPermissionInContext(auth: AuthContext, propertyId: string | undefined, resource: Resource): Promise<boolean> {
+export async function hasPermissionInContext(
+  auth: AuthContext,
+  propertyId: string | undefined,
+  resource: Resource,
+  record?: RecordUnitScope,
+): Promise<boolean> {
   const primaryRole = await getRole(auth.tenantId, auth.role);
   if (primaryRole?.bypassesPermissionChecks) return true;
 
   const snapshot = await loadAccessSnapshot(auth);
-  if (primaryCovers(snapshot, propertyId) && (await roleGrants(auth.tenantId, auth.role, primaryRole, resource))) return true;
+  const primaryUnitOk = primaryRole?.scope !== "BUSINESS_UNIT" || unitAllows(primaryRole.businessUnitId, record?.businessUnitId);
+  if (primaryUnitOk && primaryCovers(snapshot, propertyId) && (await roleGrants(auth.tenantId, auth.role, primaryRole, resource))) return true;
 
   if (propertyId === undefined) return false;
   for (const a of snapshot.assignments) {
     if (a.propertyId !== propertyId) continue;
-    if (await assignmentGrants(auth.tenantId, a, resource)) return true;
+    if (await assignmentGrants(auth.tenantId, a, resource, record)) return true;
   }
   return false;
 }

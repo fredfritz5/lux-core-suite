@@ -110,6 +110,7 @@ router.patch(
         { ...parsed.data, refundedByStaffId },
         req.propertyContext?.propertyId,
         req.auth!.role,
+        req.auth!.userId,
       );
       res.json(payment);
     } catch (error) {

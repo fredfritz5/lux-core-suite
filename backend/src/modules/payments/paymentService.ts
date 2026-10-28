@@ -7,6 +7,7 @@ import { settleReferencedOrderIfApplicable } from "./orderSettlementRegistry.js"
 import type { Prisma, PaymentStatus } from "@prisma/client";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { hasPermission } from "../permissions/permissionService.js";
+import { hasPermissionInContext } from "../permissions/accessControl.js";
 import type { Resource } from "../permissions/permissionCatalog.js";
 import { getReservationFolio } from "../reservations/folioService.js";
 import { recordAuditEvent, recordDeniedAuditEvent, type AuditActorInput } from "../../shared/audit/auditLog.js";
@@ -122,9 +123,29 @@ export class RefundNotAuthorizedError extends Error {}
 //      including accommodation.payments.refund).
 // A BU with no dedicated refund key can only be refunded via 1 or 2. An
 // unrecognized businessUnitId still fails closed for everyone except 1/2.
-export async function assertRefundAuthorized(tenantId: string, role: string, businessUnitId: string): Promise<void> {
-  if (await hasPermission(tenantId, role, "payments.refund")) return;
+//
+// WP-8C — when the caller supplies `scope` (the acting login and the PAYMENT's
+// own branch), authority is evaluated by the scoped resolver: the primary role
+// where it applies at that branch plus any role ASSIGNMENT held at that branch,
+// each judged as (role grants key) AND (branch) AND (unit), and a role or
+// assignment limited to a business unit can only refund that unit's payments
+// — even via the shared payments.refund key. Without `scope` the legacy
+// primary-role-only check applies unchanged.
+export async function assertRefundAuthorized(
+  tenantId: string,
+  role: string,
+  businessUnitId: string,
+  scope?: { userId: string; propertyId: string | null },
+): Promise<void> {
   const buResource = BU_REFUND_RESOURCE[businessUnitId];
+  if (scope) {
+    const auth = { userId: scope.userId, tenantId, role };
+    const at = scope.propertyId ?? undefined;
+    if (await hasPermissionInContext(auth, at, "payments.refund", { businessUnitId })) return;
+    if (buResource && (await hasPermissionInContext(auth, at, buResource, { businessUnitId }))) return;
+    throw new RefundNotAuthorizedError();
+  }
+  if (await hasPermission(tenantId, role, "payments.refund")) return;
   if (buResource && (await hasPermission(tenantId, role, buResource))) return;
   throw new RefundNotAuthorizedError();
 }
@@ -615,6 +636,7 @@ export async function refundPayment(
   input: { reason?: string; refundedByStaffId?: string },
   contextPropertyId: string | undefined,
   actorRole: string,
+  actorUserId?: string,
 ) {
   // Read + validate first, same short-transaction-then-slow-external-call
   // split initiateGatewayPayment already uses — a Prisma interactive
@@ -636,7 +658,7 @@ export async function refundPayment(
   // call immediately following). A denial here throws before either the
   // gateway call or the local status/audit write happens.
   try {
-    await assertRefundAuthorized(tenantId, actorRole, payment.businessUnitId);
+    await assertRefundAuthorized(tenantId, actorRole, payment.businessUnitId, actorUserId ? { userId: actorUserId, propertyId: payment.propertyId } : undefined);
   } catch (error) {
     // WP-8B — a refused refund never commits anything, so the refusal is
     // recorded in its own write (recordDeniedAuditEvent) before the 403.

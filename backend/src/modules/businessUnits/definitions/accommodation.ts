@@ -1,5 +1,6 @@
 import reservationRoutes from "../../reservations/reservationRoutes.js";
 import roomStatusRoutes from "../../housekeeping/roomStatusRoutes.js";
+import myRoomsRoutes from "../../housekeeping/myRoomsRoutes.js";
 import channelRoutes from "../../channels/channelRoutes.js";
 import accommodationPropertyRoutes from "./accommodationPropertyRoutes.js";
 import accommodationSetupRoutes from "../../accommodation/accommodationSetupRoutes.js";
@@ -76,6 +77,8 @@ export const accommodationBusinessUnit: BusinessUnitDefinition = {
   ],
   routers: [
     gateHotelRouter(reservationRoutes),
+    // WP-8C — own-room view/updates; first among the room routers so /rooms/mine is never read as /rooms/:id.
+    gateRouter("accommodation", myRoomsRoutes),
     gateRouter("accommodation", roomStatusRoutes),
     gateRouter("accommodation", channelRoutes),
     gateRouter("accommodation", accommodationPropertyRoutes),
