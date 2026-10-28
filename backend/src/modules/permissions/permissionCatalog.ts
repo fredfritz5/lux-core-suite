@@ -47,6 +47,7 @@ export const RESOURCES = [
   "cashier.session.view",
   "cashier.session.supervise",
   "cashier.session.review",
+  "approvals.policy.manage",
   "media",
   "payments",
   "properties",

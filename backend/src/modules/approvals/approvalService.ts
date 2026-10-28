@@ -1,0 +1,654 @@
+import { Prisma } from "@prisma/client";
+import { withTenant } from "../../shared/db/tenantContext.js";
+import { recordAuditEvent, recordDeniedAuditEvent, type AuditAction } from "../../shared/audit/auditLog.js";
+import { assertPropertyContextMatch, getUserBranchScope, PropertyMismatchError } from "../../shared/http/propertyContext.js";
+import type { AuthContext } from "../auth/authMiddleware.js";
+import { hasPermissionInContext } from "../permissions/accessControl.js";
+import { resolveStaffIdForUser } from "../staff/staffService.js";
+import { APPROVAL_OPERATIONS, type ApprovalOperation, type ApprovalScope } from "./approvalOperations.js";
+
+// P2-02 — the ONE shared approval service. It records requests, applies configurable policy, enforces who may decide, and
+// drives a controlled lifecycle:
+//
+//   decision:   PENDING -> APPROVED | REJECTED | CANCELLED | EXPIRED          (APPROVED -> EXPIRED while unexecuted)
+//   execution:  NOT_EXECUTED -> EXECUTING -> EXECUTED | EXECUTION_FAILED -> (retry) EXECUTING
+//
+// An approval is permission to ATTEMPT the operation. Approving never changes a balance: execution is a separate, explicit,
+// re-validated call into the operation's own authoritative service (see approvalOperations.ts), and its outcome is stored
+// separately. The database enforces the frozen states, write-once decisions, no self-decision and one live request per subject.
+
+// Safety bound, not a business threshold: how long an approval stays usable when no policy says otherwise. A policy's
+// expiresAfterHours overrides it. Flagged in the P2-02 report as a decision for the business to confirm.
+export const DEFAULT_APPROVAL_VALIDITY_HOURS = 24;
+
+// Injectable clock: the only time source the approval lifecycle reads, so expiry can be exercised without privileged database edits.
+export const approvalClock = { now: (): Date => new Date() };
+
+export class ApprovalError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+    public readonly status: number,
+    public readonly details?: Record<string, unknown>,
+  ) {
+    super(message);
+  }
+}
+const fail = (code: string, message: string, status: number, details?: Record<string, unknown>): never => {
+  throw new ApprovalError(code, message, status, details);
+};
+
+type Tx = Prisma.TransactionClient;
+const HOUR_MS = 3_600_000;
+
+function operationOrFail(type: string): ApprovalOperation {
+  const op = APPROVAL_OPERATIONS[type];
+  if (!op) return fail("UNKNOWN_OPERATION", `"${type}" cannot be put behind an approval (not integrated).`, 400);
+  return op;
+}
+
+async function authFor(tenantId: string, userId: string): Promise<AuthContext | null> {
+  const user = await withTenant(tenantId, (tx) => tx.user.findFirst({ where: { id: userId }, select: { id: true, role: true } }));
+  return user ? { userId: user.id, tenantId, role: user.role } : null;
+}
+
+// Authority depends only on (login, property, unit), so one answer serves every row sharing that scope in a listing.
+function scopeCache(op: (auth: AuthContext, scope: ApprovalScope) => Promise<boolean>, auth: AuthContext) {
+  const memo = new Map<string, Promise<boolean>>();
+  return (scope: ApprovalScope) => {
+    const key = `${scope.propertyId}|${scope.businessUnitId}`;
+    let hit = memo.get(key);
+    if (!hit) memo.set(key, (hit = op(auth, scope)));
+    return hit;
+  };
+}
+
+// ----------------------------------------------------------------------------------------------- presentation
+type RequestRow = Prisma.ApprovalRequestGetPayload<object>;
+
+export function presentApproval(r: RequestRow, now = approvalClock.now()) {
+  const lapsed = r.expiresAt <= now && (r.status === "PENDING" || (r.status === "APPROVED" && r.executionStatus !== "EXECUTED" && r.executionStatus !== "EXECUTING"));
+  return {
+    id: r.id,
+    operationType: r.operationType,
+    subjectType: r.subjectType,
+    subjectId: r.subjectId,
+    propertyId: r.propertyId,
+    businessUnitId: r.businessUnitId,
+    requestedByUserId: r.requestedByUserId,
+    reason: r.reason,
+    amount: r.amount ? r.amount.toFixed(2) : null,
+    currency: r.currency,
+    policyId: r.policyId,
+    policyVersion: r.policyVersion,
+    status: r.status,
+    // What a client should show: a lapsed request reads EXPIRED even before the lazy sweep persists it.
+    effectiveStatus: lapsed ? "EXPIRED" : r.status,
+    version: r.version,
+    createdAt: r.createdAt,
+    expiresAt: r.expiresAt,
+    decidedAt: r.decidedAt,
+    decidedByUserId: r.decidedByUserId,
+    decisionNote: r.decisionNote,
+    execution: {
+      status: r.executionStatus,
+      attempts: r.executionAttempts,
+      executedAt: r.executedAt,
+      executedByUserId: r.executedByUserId,
+      error: r.executionError,
+      resultResourceId: r.resultResourceId,
+    },
+  };
+}
+
+async function writeEvent(tx: Tx, tenantId: string, approvalRequestId: string, action: string, actorUserId: string | null, note?: string | null, metadata?: Record<string, unknown>) {
+  await tx.approvalEvent.create({ data: { tenantId, approvalRequestId, action, actorUserId, note: note ?? null, metadata: (metadata ?? undefined) as Prisma.InputJsonValue | undefined } });
+}
+
+async function audit(tx: Tx, tenantId: string, action: AuditAction, r: RequestRow, extra: { reason?: string | null; metadata?: Record<string, unknown> } = {}) {
+  await recordAuditEvent(tx, tenantId, {
+    action,
+    resourceType: "approval_request",
+    resourceId: r.id,
+    propertyId: r.propertyId,
+    businessUnitId: r.businessUnitId,
+    reason: extra.reason ?? null,
+    metadata: { operationType: r.operationType, subjectType: r.subjectType, subjectId: r.subjectId, amount: r.amount?.toFixed(2) ?? null, ...(extra.metadata ?? {}) },
+  });
+}
+
+async function denyAudit(tenantId: string, action: AuditAction, r: { id?: string; propertyId: string | null; businessUnitId: string | null }, metadata: Record<string, unknown>) {
+  await recordDeniedAuditEvent(tenantId, { action, resourceType: "approval_request", resourceId: r.id ?? null, propertyId: r.propertyId, businessUnitId: r.businessUnitId, metadata });
+}
+
+// ----------------------------------------------------------------------------------------------- policies (matching)
+export async function findApplicablePolicy(tx: Tx, tenantId: string, operationType: string, scope: ApprovalScope & { amount: string | null }) {
+  const policies = await tx.approvalPolicy.findMany({
+    where: {
+      tenantId,
+      operationType,
+      status: "ACTIVE",
+      AND: [
+        { OR: [{ propertyId: null }, ...(scope.propertyId ? [{ propertyId: scope.propertyId }] : [])] },
+        { OR: [{ businessUnitId: null }, ...(scope.businessUnitId ? [{ businessUnitId: scope.businessUnitId }] : [])] },
+      ],
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  });
+  const amount = scope.amount === null ? null : new Prisma.Decimal(scope.amount);
+  const applicable = policies.filter((p) => {
+    if (p.minAmount === null && p.maxAmount === null) return true;
+    if (amount === null) return false; // a band needs an amount to compare
+    return (p.minAmount === null || amount.gte(p.minAmount)) && (p.maxAmount === null || amount.lte(p.maxAmount));
+  });
+  // Most specific wins: property, then unit, then a bounded band; ties fall to the newest policy (query order).
+  const score = (p: (typeof policies)[number]) => (p.propertyId ? 4 : 0) + (p.businessUnitId ? 2 : 0) + (p.minAmount !== null || p.maxAmount !== null ? 1 : 0);
+  return applicable.sort((a, b) => score(b) - score(a))[0] ?? null;
+}
+
+// Used by the direct (non-approval) refund route: with NO policy, or a policy that allows direct execution, nothing changes.
+export async function directExecutionRequiresApproval(auth: AuthContext, operationType: string, subjectId: string, contextPropertyId?: string): Promise<boolean> {
+  const tenantId = auth.tenantId;
+  const op = APPROVAL_OPERATIONS[operationType];
+  if (!op) return false;
+  return withTenant(tenantId, async (tx) => {
+    const subject = await op.loadSubject(tx, subjectId);
+    if (!subject) return false;
+    // A caller outside the record's branch gets the operation's normal not-found, not a policy hint.
+    if (contextPropertyId && subject.propertyId !== contextPropertyId) return false;
+    const policy = await findApplicablePolicy(tx, tenantId, operationType, subject);
+    if (policy?.directExecution !== "REQUIRE_APPROVAL") return false;
+    // Only someone who could otherwise run the operation is told to use approval; everyone else keeps the normal refusal.
+    return op.canDecide(auth, subject);
+  });
+}
+
+// ----------------------------------------------------------------------------------------------- lazy expiry
+// Persists PENDING -> EXPIRED (and unexecuted APPROVED -> EXPIRED) once expiresAt passes, so a lapsed request is never
+// executable and its one-live-per-subject slot is freed. Compare-and-swap per row; each winner writes its own history.
+async function expireDue(tx: Tx, tenantId: string, extraWhere: Prisma.ApprovalRequestWhereInput = {}) {
+  const now = approvalClock.now();
+  const due = await tx.approvalRequest.findMany({
+    where: {
+      tenantId,
+      expiresAt: { lte: now },
+      OR: [{ status: "PENDING" }, { status: "APPROVED", executionStatus: { in: ["NOT_EXECUTED", "EXECUTION_FAILED"] } }],
+      ...extraWhere,
+    },
+    take: 100,
+  });
+  for (const r of due) {
+    const swapped = await tx.approvalRequest.updateMany({
+      where: { id: r.id, status: r.status, executionStatus: r.executionStatus },
+      data: { status: "EXPIRED", expiredAt: now, version: { increment: 1 } },
+    });
+    if (swapped.count === 1) {
+      await writeEvent(tx, tenantId, r.id, "EXPIRED", null, null, { from: r.status });
+      await audit(tx, tenantId, "approval.expired", r, { metadata: { from: r.status } });
+    }
+  }
+}
+
+// Own transaction: the sweep must commit even when the caller then refuses the request because it has just expired.
+const sweepExpired = (tenantId: string, extraWhere: Prisma.ApprovalRequestWhereInput) => withTenant(tenantId, (tx) => expireDue(tx, tenantId, extraWhere));
+
+// ----------------------------------------------------------------------------------------------- request
+export async function requestApproval(auth: AuthContext, contextPropertyId: string | undefined, input: { operationType: string; subjectId: string; reason: string }) {
+  const op = operationOrFail(input.operationType);
+  const reason = input.reason?.trim() ?? "";
+  if (reason.length < 3 || reason.length > 500) fail("REASON_REQUIRED", "Give a reason of 3 to 500 characters.", 400);
+
+  const subject = await withTenant(auth.tenantId, (tx) => op.loadSubject(tx, input.subjectId));
+  const notFound = () => fail("SUBJECT_NOT_FOUND", "That record was not found.", 404);
+  if (!subject) return notFound();
+  try {
+    assertPropertyContextMatch(subject.propertyId, contextPropertyId);
+  } catch (error) {
+    if (error instanceof PropertyMismatchError) return notFound();
+    throw error;
+  }
+  // Authorization against the SUBJECT's own scope. Refused callers cannot tell the record exists.
+  if (!(await op.canRequest(auth, subject))) {
+    await denyAudit(auth.tenantId, "approval.request_denied", { propertyId: subject.propertyId, businessUnitId: subject.businessUnitId }, { operationType: op.type, subjectId: input.subjectId });
+    return notFound();
+  }
+  const ineligible = op.eligibility(subject);
+  if (ineligible) fail(ineligible, "This record cannot be the target of that operation in its current state.", 409);
+
+  const requestedByStaffId = await resolveStaffIdForUser(auth.tenantId, auth.userId);
+  try {
+    return await withTenant(auth.tenantId, async (tx) => {
+      // Free the slot of any lapsed request for this subject before the one-live-per-subject rule is applied.
+      await expireDue(tx, auth.tenantId, { operationType: op.type, subjectType: op.subjectType, subjectId: input.subjectId });
+      const policy = await findApplicablePolicy(tx, auth.tenantId, op.type, subject);
+      const hours = policy?.expiresAfterHours ?? DEFAULT_APPROVAL_VALIDITY_HOURS;
+      const created = await tx.approvalRequest.create({
+        data: {
+          tenantId: auth.tenantId,
+          propertyId: subject.propertyId,
+          businessUnitId: subject.businessUnitId,
+          operationType: op.type,
+          subjectType: op.subjectType,
+          subjectId: input.subjectId,
+          requestedByUserId: auth.userId,
+          requestedByStaffId,
+          reason,
+          amount: subject.amount === null ? null : new Prisma.Decimal(subject.amount),
+          currency: subject.currency,
+          subjectSnapshot: subject.snapshot as Prisma.InputJsonValue,
+          policyId: policy?.id ?? null,
+          policyVersion: policy?.version ?? null,
+          expiresAt: new Date(approvalClock.now().getTime() + hours * HOUR_MS),
+        },
+      });
+      await writeEvent(tx, auth.tenantId, created.id, "REQUESTED", auth.userId, reason, { policyId: policy?.id ?? null, policyVersion: policy?.version ?? null });
+      await audit(tx, auth.tenantId, "approval.requested", created, { reason, metadata: { policyId: policy?.id ?? null, policyVersion: policy?.version ?? null } });
+      return presentApproval(created);
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const existing = await withTenant(auth.tenantId, (tx) =>
+        tx.approvalRequest.findFirst({
+          where: { operationType: op.type, subjectType: op.subjectType, subjectId: input.subjectId, OR: [{ status: "PENDING" }, { status: "APPROVED", executionStatus: { not: "EXECUTED" } }] },
+          select: { id: true, status: true, requestedByUserId: true },
+        }),
+      );
+      return fail("APPROVAL_ALREADY_OPEN", "An approval for this record is already open.", 409, existing ? { existingId: existing.id, status: existing.status, requestedByMe: existing.requestedByUserId === auth.userId } : undefined);
+    }
+    throw error;
+  }
+}
+
+// ----------------------------------------------------------------------------------------------- read
+async function loadVisible(auth: AuthContext, tx: Tx, id: string, contextPropertyId: string | undefined): Promise<RequestRow> {
+  const row = await tx.approvalRequest.findUnique({ where: { id } });
+  const notFound = () => fail("APPROVAL_NOT_FOUND", "Approval request not found.", 404);
+  if (!row) return notFound();
+  try {
+    assertPropertyContextMatch(row.propertyId, contextPropertyId);
+  } catch (error) {
+    if (error instanceof PropertyMismatchError) return notFound();
+    throw error;
+  }
+  if (row.requestedByUserId === auth.userId) return row;
+  const op = APPROVAL_OPERATIONS[row.operationType];
+  if (op && (await op.canDecide(auth, row))) return row;
+  return notFound();
+}
+
+export async function getApproval(auth: AuthContext, id: string, contextPropertyId: string | undefined) {
+  return withTenant(auth.tenantId, async (tx) => {
+    await expireDue(tx, auth.tenantId, { id });
+    const row = await loadVisible(auth, tx, id, contextPropertyId);
+    const events = await tx.approvalEvent.findMany({ where: { approvalRequestId: id }, orderBy: { createdAt: "asc" } });
+    return {
+      ...presentApproval(row),
+      history: events.map((e) => ({ id: e.id, action: e.action, actorUserId: e.actorUserId, note: e.note, createdAt: e.createdAt, metadata: e.metadata })),
+    };
+  });
+}
+
+export async function listMine(auth: AuthContext, contextPropertyId: string | undefined) {
+  return withTenant(auth.tenantId, async (tx) => {
+    await expireDue(tx, auth.tenantId, { requestedByUserId: auth.userId });
+    const rows = await tx.approvalRequest.findMany({
+      where: { requestedByUserId: auth.userId, ...(contextPropertyId ? { propertyId: contextPropertyId } : {}) },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 100,
+    });
+    return { items: rows.map((r) => presentApproval(r)) };
+  });
+}
+
+// The approver's queue: PENDING requests whose own scope the caller may decide, never their own.
+export async function listPending(auth: AuthContext, contextPropertyId: string | undefined) {
+  return withTenant(auth.tenantId, async (tx) => {
+    await expireDue(tx, auth.tenantId);
+    const rows = await tx.approvalRequest.findMany({
+      where: { status: "PENDING", requestedByUserId: { not: auth.userId }, ...(contextPropertyId ? { propertyId: contextPropertyId } : {}) },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take: 300,
+    });
+    const items = [];
+    const decide = new Map<string, ReturnType<typeof scopeCache>>();
+    for (const r of rows) {
+      const op = APPROVAL_OPERATIONS[r.operationType];
+      if (!op) continue;
+      let can = decide.get(r.operationType);
+      if (!can) decide.set(r.operationType, (can = scopeCache(op.canDecide, auth)));
+      if (await can(r)) items.push(presentApproval(r));
+    }
+    return { items };
+  });
+}
+
+export async function listHistory(
+  auth: AuthContext,
+  contextPropertyId: string | undefined,
+  q: { status?: string; operationType?: string; cursor?: string; limit?: number },
+) {
+  const limit = Math.min(Math.max(q.limit ?? 25, 1), 100);
+  return withTenant(auth.tenantId, async (tx) => {
+    await expireDue(tx, auth.tenantId);
+    const items: ReturnType<typeof presentApproval>[] = [];
+    const decideBy = new Map<string, ReturnType<typeof scopeCache>>();
+    let cursor = q.cursor;
+    let exhausted = false;
+    scan: for (let batch = 0; batch < 5; batch++) {
+      const rows = await tx.approvalRequest.findMany({
+        where: {
+          ...(q.status ? { status: q.status as Prisma.ApprovalRequestWhereInput["status"] } : {}),
+          ...(q.operationType ? { operationType: q.operationType } : {}),
+          ...(contextPropertyId ? { propertyId: contextPropertyId } : {}),
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 100,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      });
+      for (const r of rows) {
+        if (items.length >= limit) break scan;
+        cursor = r.id;
+        let visible = r.requestedByUserId === auth.userId;
+        if (!visible) {
+          const op = APPROVAL_OPERATIONS[r.operationType];
+          if (op) {
+            let can = decideBy.get(r.operationType);
+            if (!can) decideBy.set(r.operationType, (can = scopeCache(op.canDecide, auth)));
+            visible = await can(r);
+          }
+        }
+        if (visible) items.push(presentApproval(r));
+      }
+      if (rows.length < 100) {
+        exhausted = true;
+        break;
+      }
+    }
+    return { items, nextCursor: exhausted ? null : cursor ?? null };
+  });
+}
+
+// ----------------------------------------------------------------------------------------------- decide / cancel
+async function decide(auth: AuthContext, contextPropertyId: string | undefined, id: string, outcome: "APPROVED" | "REJECTED", note: string | undefined) {
+  const trimmed = note?.trim();
+  if (outcome === "REJECTED" && (!trimmed || trimmed.length < 3)) fail("REASON_REQUIRED", "Say why the request is rejected (at least 3 characters).", 400);
+  const deniedAction: AuditAction = "approval.decision_denied";
+  await sweepExpired(auth.tenantId, { id });
+  return withTenant(auth.tenantId, async (tx) => {
+    const row = await tx.approvalRequest.findUnique({ where: { id } });
+    const notFound = () => fail("APPROVAL_NOT_FOUND", "Approval request not found.", 404);
+    if (!row) return notFound();
+    try {
+      assertPropertyContextMatch(row.propertyId, contextPropertyId);
+    } catch (error) {
+      if (error instanceof PropertyMismatchError) return notFound();
+      throw error;
+    }
+    // Maker-checker: the requester can see their own request but can never decide it, whatever else they hold.
+    if (row.requestedByUserId === auth.userId) {
+      await denyAudit(auth.tenantId, deniedAction, row, { reason: "SELF_DECISION", outcome });
+      return fail("SELF_APPROVAL_FORBIDDEN", "You cannot decide your own request.", 403);
+    }
+    const op = APPROVAL_OPERATIONS[row.operationType];
+    if (!op || !(await op.canDecide(auth, row))) {
+      await denyAudit(auth.tenantId, deniedAction, row, { reason: "NOT_AUTHORIZED", outcome });
+      return notFound();
+    }
+    if (row.status !== "PENDING") {
+      return fail(row.status === "EXPIRED" ? "APPROVAL_EXPIRED" : "APPROVAL_NOT_PENDING", "This request is no longer pending.", 409, { status: row.status });
+    }
+    if (outcome === "APPROVED") {
+      // The resource must still be what was requested: approving a refund of a payment that is already refunded is refused.
+      const subject = await op.loadSubject(tx, row.subjectId);
+      const code = !subject ? "SUBJECT_CHANGED" : op.changedSince(subject, (row.subjectSnapshot ?? {}) as Record<string, unknown>);
+      if (code) return fail(code, "The record changed after the request was made.", 409);
+    }
+    const now = new Date();
+    const swapped = await tx.approvalRequest.updateMany({
+      where: { id, status: "PENDING" },
+      data: { status: outcome, decidedAt: now, decidedByUserId: auth.userId, decisionNote: trimmed ?? null, version: { increment: 1 } },
+    });
+    if (swapped.count === 0) return fail("APPROVAL_NOT_PENDING", "This request is no longer pending.", 409);
+    const updated = await tx.approvalRequest.findUniqueOrThrow({ where: { id } });
+    await writeEvent(tx, auth.tenantId, id, outcome, auth.userId, trimmed);
+    await audit(tx, auth.tenantId, outcome === "APPROVED" ? "approval.approved" : "approval.rejected", updated, { reason: trimmed ?? null });
+    return presentApproval(updated);
+  });
+}
+
+export const approveRequest = (auth: AuthContext, ctx: string | undefined, id: string, note?: string) => decide(auth, ctx, id, "APPROVED", note);
+export const rejectRequest = (auth: AuthContext, ctx: string | undefined, id: string, note?: string) => decide(auth, ctx, id, "REJECTED", note);
+
+export async function cancelRequest(auth: AuthContext, contextPropertyId: string | undefined, id: string, note?: string) {
+  await sweepExpired(auth.tenantId, { id });
+  return withTenant(auth.tenantId, async (tx) => {
+    const row = await tx.approvalRequest.findUnique({ where: { id } });
+    const notFound = () => fail("APPROVAL_NOT_FOUND", "Approval request not found.", 404);
+    if (!row || row.requestedByUserId !== auth.userId) return notFound(); // only the requester may withdraw it
+    try {
+      assertPropertyContextMatch(row.propertyId, contextPropertyId);
+    } catch (error) {
+      if (error instanceof PropertyMismatchError) return notFound();
+      throw error;
+    }
+    if (row.status !== "PENDING") return fail("APPROVAL_NOT_PENDING", "Only a pending request can be cancelled.", 409, { status: row.status });
+    const swapped = await tx.approvalRequest.updateMany({
+      where: { id, status: "PENDING" },
+      data: { status: "CANCELLED", decidedAt: new Date(), decidedByUserId: auth.userId, decisionNote: note?.trim() || null, version: { increment: 1 } },
+    });
+    if (swapped.count === 0) return fail("APPROVAL_NOT_PENDING", "This request is no longer pending.", 409);
+    const updated = await tx.approvalRequest.findUniqueOrThrow({ where: { id } });
+    await writeEvent(tx, auth.tenantId, id, "CANCELLED", auth.userId, note?.trim());
+    await audit(tx, auth.tenantId, "approval.cancelled", updated, { reason: note?.trim() ?? null });
+    return presentApproval(updated);
+  });
+}
+
+// ----------------------------------------------------------------------------------------------- execute
+// Explicit, re-validated, single-winner. Three short steps so no database transaction is held open across the operation's
+// own (possibly slow, external) work:
+//   1. gate + claim (one transaction): live authority of the executor AND of the recorded approver, resource unchanged,
+//      then compare-and-swap NOT_EXECUTED|EXECUTION_FAILED -> EXECUTING. Exactly one concurrent caller wins.
+//   2. run the operation through its authoritative service (outside any approval transaction).
+//   3. record the outcome (EXECUTED or EXECUTION_FAILED) with its own history and audit row.
+// If the process dies between 2 and 3 the request stays EXECUTING for investigation: the operation's own compare-and-swap
+// (e.g. refundPayment's status flip) still prevents a second execution.
+export async function executeApproval(auth: AuthContext, contextPropertyId: string | undefined, id: string) {
+  await sweepExpired(auth.tenantId, { id });
+  const claimed = await withTenant(auth.tenantId, async (tx) => {
+    const row = await tx.approvalRequest.findUnique({ where: { id } });
+    const notFound = () => fail("APPROVAL_NOT_FOUND", "Approval request not found.", 404);
+    if (!row) return notFound();
+    try {
+      assertPropertyContextMatch(row.propertyId, contextPropertyId);
+    } catch (error) {
+      if (error instanceof PropertyMismatchError) return notFound();
+      throw error;
+    }
+    const op = APPROVAL_OPERATIONS[row.operationType];
+    if (!op) return fail("UNKNOWN_OPERATION", "This operation is no longer integrated.", 409);
+    const isRequester = row.requestedByUserId === auth.userId;
+    const mayExecute = await op.canDecide(auth, row);
+    if (!isRequester && !mayExecute) return notFound();
+    if (!mayExecute) {
+      await denyAudit(auth.tenantId, "approval.execution_denied", row, { reason: "EXECUTOR_NOT_AUTHORIZED" });
+      return fail("NOT_AUTHORIZED_TO_EXECUTE", "You do not have authority to carry out this operation.", 403);
+    }
+    if (row.status === "EXPIRED") return fail("APPROVAL_EXPIRED", "This approval has expired. Request it again.", 409);
+    if (row.status !== "APPROVED") return fail("APPROVAL_NOT_APPROVED", "This request has not been approved.", 409, { status: row.status });
+    if (row.executionStatus === "EXECUTED") return fail("ALREADY_EXECUTED", "This approval has already been carried out.", 409, { resultResourceId: row.resultResourceId });
+    if (row.executionStatus === "EXECUTING") return fail("EXECUTION_IN_PROGRESS", "This approval is being carried out.", 409);
+
+    // The approver of record must STILL hold the authority they approved with (revocation during the workflow).
+    const approver = row.decidedByUserId ? await authFor(auth.tenantId, row.decidedByUserId) : null;
+    if (!approver || !(await op.canDecide(approver, row))) {
+      await denyAudit(auth.tenantId, "approval.execution_denied", row, { reason: "APPROVER_AUTHORITY_REVOKED" });
+      return fail("APPROVER_AUTHORITY_REVOKED", "The person who approved this no longer holds that authority.", 409);
+    }
+
+    const subject = await op.loadSubject(tx, row.subjectId);
+    const changed = !subject ? "SUBJECT_CHANGED" : op.changedSince(subject, (row.subjectSnapshot ?? {}) as Record<string, unknown>);
+    const swapped = await tx.approvalRequest.updateMany({
+      where: { id, status: "APPROVED", executionStatus: { in: ["NOT_EXECUTED", "EXECUTION_FAILED"] } },
+      data: { executionStatus: "EXECUTING", executionAttempts: { increment: 1 }, version: { increment: 1 } },
+    });
+    if (swapped.count === 0) return fail("EXECUTION_IN_PROGRESS", "This approval is being carried out or already finished.", 409);
+    await writeEvent(tx, auth.tenantId, id, "EXECUTION_STARTED", auth.userId, null, { attempt: row.executionAttempts + 1 });
+    if (changed) {
+      // Resource changed since approval: durable failure record, nothing executed.
+      await tx.approvalRequest.updateMany({ where: { id, executionStatus: "EXECUTING" }, data: { executionStatus: "EXECUTION_FAILED", executionError: changed, version: { increment: 1 } } });
+      const failedRow = await tx.approvalRequest.findUniqueOrThrow({ where: { id } });
+      await writeEvent(tx, auth.tenantId, id, "EXECUTION_FAILED", auth.userId, changed);
+      await audit(tx, auth.tenantId, "approval.execution_failed", failedRow, { reason: changed });
+      return { op, row, preFailed: changed };
+    }
+    return { op, row, preFailed: null as string | null };
+  });
+
+  if (claimed.preFailed) return fail(claimed.preFailed, "The record changed after approval; nothing was executed.", 409);
+
+  let resultResourceId: string | undefined;
+  let failure: { code: string; message: string } | null = null;
+  try {
+    ({ resultResourceId } = await claimed.op.execute({ auth, subjectId: claimed.row.subjectId, reason: claimed.row.reason }));
+  } catch (error) {
+    failure = { code: error instanceof Error && error.name !== "Error" ? error.name : "EXECUTION_ERROR", message: (error instanceof Error ? error.message : String(error)).slice(0, 300) };
+  }
+
+  return withTenant(auth.tenantId, async (tx) => {
+    if (failure) {
+      await tx.approvalRequest.updateMany({
+        where: { id, executionStatus: "EXECUTING" },
+        data: { executionStatus: "EXECUTION_FAILED", executionError: `${failure.code}: ${failure.message}`.slice(0, 400), version: { increment: 1 } },
+      });
+      const failedRow = await tx.approvalRequest.findUniqueOrThrow({ where: { id } });
+      await writeEvent(tx, auth.tenantId, id, "EXECUTION_FAILED", auth.userId, failure.code, { message: failure.message });
+      await audit(tx, auth.tenantId, "approval.execution_failed", failedRow, { reason: failure.code, metadata: { message: failure.message } });
+      return { outcome: "FAILED" as const, approval: presentApproval(failedRow) };
+    }
+    await tx.approvalRequest.updateMany({
+      where: { id, executionStatus: "EXECUTING" },
+      data: { executionStatus: "EXECUTED", executedAt: new Date(), executedByUserId: auth.userId, resultResourceId: resultResourceId ?? null, executionError: null, version: { increment: 1 } },
+    });
+    const done = await tx.approvalRequest.findUniqueOrThrow({ where: { id } });
+    await writeEvent(tx, auth.tenantId, id, "EXECUTED", auth.userId, null, { resultResourceId: resultResourceId ?? null });
+    await audit(tx, auth.tenantId, "approval.executed", done, { metadata: { resultResourceId: resultResourceId ?? null } });
+    return { outcome: "EXECUTED" as const, approval: presentApproval(done) };
+  });
+}
+
+// ----------------------------------------------------------------------------------------------- policy administration
+async function assertPolicyAuthority(auth: AuthContext, propertyId: string | null) {
+  // A property-scoped policy needs the key at that property. A tenant-wide one needs the key AND an organization-wide
+  // (unrestricted) login: a branch-restricted manager must not be able to set policy for branches that are not theirs
+  // (the resolver treats "no property" as "legacy, branch-agnostic", so the branch scope is checked explicitly here).
+  if (propertyId === null && (await getUserBranchScope(auth)).kind !== "UNRESTRICTED") fail("NOT_AUTHORIZED", "Organization-wide policies need an organization-wide login.", 403);
+  if (!(await hasPermissionInContext(auth, propertyId ?? undefined, "approvals.policy.manage"))) fail("NOT_AUTHORIZED", "You cannot manage approval policies here.", 403);
+}
+
+export interface PolicyInput {
+  operationType: string;
+  propertyId?: string | null;
+  businessUnitId?: string | null;
+  minAmount?: string | number | null;
+  maxAmount?: string | number | null;
+  directExecution?: "ALLOW" | "REQUIRE_APPROVAL";
+  expiresAfterHours?: number | null;
+  status?: "ACTIVE" | "INACTIVE";
+}
+
+function money(v: string | number | null | undefined, field: string): Prisma.Decimal | null {
+  if (v === null || v === undefined || v === "") return null;
+  const s = String(v).trim();
+  if (!/^\d{1,10}(\.\d{1,2})?$/.test(s)) return fail("INVALID_AMOUNT", `${field} must be a non-negative amount with at most 2 decimals.`, 400);
+  return new Prisma.Decimal(s);
+}
+
+const presentPolicy = (p: Prisma.ApprovalPolicyGetPayload<object>) => ({
+  id: p.id,
+  operationType: p.operationType,
+  propertyId: p.propertyId,
+  businessUnitId: p.businessUnitId,
+  minAmount: p.minAmount?.toFixed(2) ?? null,
+  maxAmount: p.maxAmount?.toFixed(2) ?? null,
+  directExecution: p.directExecution,
+  expiresAfterHours: p.expiresAfterHours,
+  status: p.status,
+  version: p.version,
+  createdAt: p.createdAt,
+  updatedAt: p.updatedAt,
+});
+
+export async function createPolicy(auth: AuthContext, input: PolicyInput) {
+  operationOrFail(input.operationType);
+  const propertyId = input.propertyId ?? null;
+  await assertPolicyAuthority(auth, propertyId);
+  const min = money(input.minAmount, "minAmount");
+  const max = money(input.maxAmount, "maxAmount");
+  if (min && max && max.lt(min)) fail("INVALID_AMOUNT", "maxAmount must not be below minAmount.", 400);
+  if (input.expiresAfterHours != null && (!Number.isInteger(input.expiresAfterHours) || input.expiresAfterHours < 1 || input.expiresAfterHours > 8760)) fail("INVALID_REQUEST", "expiresAfterHours must be a whole number of hours (1-8760).", 400);
+  return withTenant(auth.tenantId, async (tx) => {
+    if (propertyId && !(await tx.property.findUnique({ where: { id: propertyId }, select: { id: true } }))) return fail("PROPERTY_NOT_FOUND", "Property not found.", 404);
+    const created = await tx.approvalPolicy.create({
+      data: {
+        tenantId: auth.tenantId,
+        operationType: input.operationType,
+        propertyId,
+        businessUnitId: input.businessUnitId ?? null,
+        minAmount: min,
+        maxAmount: max,
+        directExecution: input.directExecution ?? "ALLOW",
+        expiresAfterHours: input.expiresAfterHours ?? null,
+        status: input.status ?? "ACTIVE",
+        createdByUserId: auth.userId,
+      },
+    });
+    await recordAuditEvent(tx, auth.tenantId, {
+      action: "approval_policy.created",
+      resourceType: "approval_policy",
+      resourceId: created.id,
+      propertyId: created.propertyId,
+      businessUnitId: created.businessUnitId,
+      metadata: presentPolicy(created) as unknown as Record<string, unknown>,
+    });
+    return presentPolicy(created);
+  });
+}
+
+export async function updatePolicy(auth: AuthContext, id: string, input: Partial<Omit<PolicyInput, "operationType" | "propertyId" | "businessUnitId">> & { expectedVersion: number }) {
+  const current = await withTenant(auth.tenantId, (tx) => tx.approvalPolicy.findUnique({ where: { id } }));
+  if (!current) return fail("POLICY_NOT_FOUND", "Policy not found.", 404);
+  await assertPolicyAuthority(auth, current.propertyId);
+  const data: Prisma.ApprovalPolicyUpdateManyMutationInput = { updatedByUserId: auth.userId, version: { increment: 1 }, updatedAt: new Date() };
+  if (input.minAmount !== undefined) data.minAmount = money(input.minAmount, "minAmount");
+  if (input.maxAmount !== undefined) data.maxAmount = money(input.maxAmount, "maxAmount");
+  if (input.directExecution) data.directExecution = input.directExecution;
+  if (input.status) data.status = input.status;
+  if (input.expiresAfterHours !== undefined) data.expiresAfterHours = input.expiresAfterHours;
+  return withTenant(auth.tenantId, async (tx) => {
+    const swapped = await tx.approvalPolicy.updateMany({ where: { id, version: input.expectedVersion }, data });
+    if (swapped.count === 0) return fail("POLICY_VERSION_STALE", "The policy changed; reload and try again.", 409);
+    const updated = await tx.approvalPolicy.findUniqueOrThrow({ where: { id } });
+    await recordAuditEvent(tx, auth.tenantId, {
+      action: "approval_policy.updated",
+      resourceType: "approval_policy",
+      resourceId: id,
+      propertyId: updated.propertyId,
+      businessUnitId: updated.businessUnitId,
+      metadata: { before: presentPolicy(current), after: presentPolicy(updated) } as unknown as Record<string, unknown>,
+    });
+    return presentPolicy(updated);
+  });
+}
+
+export async function listPolicies(auth: AuthContext, contextPropertyId: string | undefined) {
+  await assertPolicyAuthority(auth, contextPropertyId ?? null);
+  return withTenant(auth.tenantId, async (tx) => {
+    const rows = await tx.approvalPolicy.findMany({
+      where: contextPropertyId ? { OR: [{ propertyId: null }, { propertyId: contextPropertyId }] } : {},
+      orderBy: [{ createdAt: "desc" }],
+    });
+    return { items: rows.map(presentPolicy) };
+  });
+}
+

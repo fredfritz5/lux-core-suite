@@ -45,6 +45,9 @@ model Tenant {
   sessions                         Session[]
   userRoleAssignments              UserRoleAssignment[]
   cashierSessions                  CashierSession[]
+  approvalRequests                 ApprovalRequest[]
+  approvalPolicies                 ApprovalPolicy[]
+  approvalEvents                   ApprovalEvent[]
   events                           EventLog[]
   guests                           Guest[]
   menuCategories                   MenuCategory[]
@@ -899,14 +902,14 @@ model User {
   primaryPropertyId     String?
   primaryBusinessUnitId String?
 
-  tenant                     Tenant              @relation(fields: [tenantId], references: [id])
-  primaryProperty            Property?           @relation(fields: [primaryPropertyId], references: [id])
-  manager                    User?               @relation("StaffManager", fields: [managerId], references: [id])
-  directReports              User[]              @relation("StaffManager")
-  assignedRooms              Room[]              @relation("RoomAssignee")
+  tenant                     Tenant               @relation(fields: [tenantId], references: [id])
+  primaryProperty            Property?            @relation(fields: [primaryPropertyId], references: [id])
+  manager                    User?                @relation("StaffManager", fields: [managerId], references: [id])
+  directReports              User[]               @relation("StaffManager")
+  assignedRooms              Room[]               @relation("RoomAssignee")
   staffActivityLogs          StaffActivityLog[]
-  lostFoundItemsReported     LostFoundItem[]     @relation("LostFoundReporter")
-  lostFoundItemsResolved     LostFoundItem[]     @relation("LostFoundResolver")
+  lostFoundItemsReported     LostFoundItem[]      @relation("LostFoundReporter")
+  lostFoundItemsResolved     LostFoundItem[]      @relation("LostFoundResolver")
   inventoryMovementsRecorded InventoryMovement[]
   // Phase D3.1 — the new workforce entity this User is optionally linked
   // from (Staff.userId), not the reverse. Every relation that used to
@@ -1008,6 +1011,118 @@ model CashierSession {
   @@map("cashier_sessions")
 }
 
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  EXPIRED
+}
+
+enum ApprovalExecutionStatus {
+  NOT_EXECUTED
+  EXECUTING
+  EXECUTED
+  EXECUTION_FAILED
+}
+
+enum ApprovalDirectExecution {
+  ALLOW
+  REQUIRE_APPROVAL
+}
+
+enum ApprovalPolicyStatus {
+  ACTIVE
+  INACTIVE
+}
+
+// P2-02 — shared approval engine (see migration 20261029120000_p2_02_approval_engine for the database-enforced rules:
+// write-once decisions, frozen terminal states, execution state machine, no self-decision, one live request per subject).
+// An approval is permission to ATTEMPT an operation; the decision (status) and the execution outcome are separate.
+model ApprovalPolicy {
+  id                String                  @id @default(cuid())
+  tenantId          String
+  operationType     String
+  propertyId        String?
+  businessUnitId    String?
+  minAmount         Decimal?                @db.Decimal(12, 2)
+  maxAmount         Decimal?                @db.Decimal(12, 2)
+  directExecution   ApprovalDirectExecution @default(ALLOW)
+  expiresAfterHours Int?
+  status            ApprovalPolicyStatus    @default(ACTIVE)
+  version           Int                     @default(1)
+  createdByUserId   String
+  updatedByUserId   String?
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @default(now()) @updatedAt
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id])
+  property Property?         @relation(fields: [propertyId], references: [id])
+  requests ApprovalRequest[]
+
+  @@index([tenantId, operationType, status])
+  @@map("approval_policies")
+}
+
+model ApprovalRequest {
+  id                 String                  @id @default(cuid())
+  tenantId           String
+  propertyId         String?
+  businessUnitId     String?
+  operationType      String
+  subjectType        String
+  subjectId          String
+  requestedByUserId  String
+  requestedByStaffId String?
+  reason             String
+  amount             Decimal?                @db.Decimal(12, 2)
+  currency           String?
+  subjectSnapshot    Json?
+  policyId           String?
+  policyVersion      Int?
+  status             ApprovalStatus          @default(PENDING)
+  version            Int                     @default(0)
+  createdAt          DateTime                @default(now())
+  expiresAt          DateTime
+  decidedAt          DateTime?
+  decidedByUserId    String?
+  decisionNote       String?
+  expiredAt          DateTime?
+  executionStatus    ApprovalExecutionStatus @default(NOT_EXECUTED)
+  executionAttempts  Int                     @default(0)
+  executedAt         DateTime?
+  executedByUserId   String?
+  executionError     String?
+  resultResourceId   String?
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id])
+  property Property?       @relation(fields: [propertyId], references: [id])
+  policy   ApprovalPolicy? @relation(fields: [policyId], references: [id])
+  events   ApprovalEvent[]
+
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, requestedByUserId, createdAt])
+  @@index([tenantId, operationType, subjectType, subjectId])
+  @@map("approval_requests")
+}
+
+model ApprovalEvent {
+  id                String   @id @default(cuid())
+  tenantId          String
+  approvalRequestId String
+  action            String
+  actorUserId       String?
+  note              String?
+  metadata          Json?
+  createdAt         DateTime @default(now())
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id])
+  approval ApprovalRequest @relation(fields: [approvalRequestId], references: [id], onDelete: Cascade)
+
+  @@index([approvalRequestId, createdAt])
+  @@map("approval_events")
+}
+
 enum RoleAssignmentStatus {
   ACTIVE
   REVOKED
@@ -1093,6 +1208,8 @@ model Property {
   workAssignments                 WorkAssignment[]
   userRoleAssignments             UserRoleAssignment[]
   cashierSessions                 CashierSession[]
+  approvalRequests                ApprovalRequest[]
+  approvalPolicies                ApprovalPolicy[]
   stockCounts                     StockCount[]
   inventoryTransfers              InventoryTransfer[]
   equipment                       Equipment[]
@@ -2304,11 +2421,11 @@ model Payment {
   createdAt           DateTime      @default(now())
 
   cashierSession    CashierSession? @relation(fields: [cashierSessionId], references: [id], onDelete: Restrict)
-  property          Property     @relation(fields: [propertyId], references: [id])
-  reservation       Reservation? @relation(fields: [reservationId], references: [id])
-  discountedByStaff Staff?       @relation("PaymentDiscountedBy", fields: [discountedByStaffId], references: [id])
-  refundedByStaff   Staff?       @relation("PaymentRefundedBy", fields: [refundedByStaffId], references: [id])
-  receivedByStaff   Staff?       @relation("PaymentReceivedBy", fields: [receivedByStaffId], references: [id], onDelete: Restrict)
+  property          Property        @relation(fields: [propertyId], references: [id])
+  reservation       Reservation?    @relation(fields: [reservationId], references: [id])
+  discountedByStaff Staff?          @relation("PaymentDiscountedBy", fields: [discountedByStaffId], references: [id])
+  refundedByStaff   Staff?          @relation("PaymentRefundedBy", fields: [refundedByStaffId], references: [id])
+  receivedByStaff   Staff?          @relation("PaymentReceivedBy", fields: [receivedByStaffId], references: [id], onDelete: Restrict)
 
   @@index([tenantId, propertyId])
   @@index([tenantId, businessUnitId])

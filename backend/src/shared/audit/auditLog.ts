@@ -50,6 +50,18 @@ export const AUDIT_ACTIONS = {
   "cashier_session.closed": { category: "payments", label: "Cashier session closed" },
   "cashier_session.supervisor_closed": { category: "payments", label: "Cashier session closed by a supervisor" },
   "cashier_session.discrepancy_reviewed": { category: "payments", label: "Cashier discrepancy reviewed" },
+  "approval.requested": { category: "approvals", label: "Approval requested" },
+  "approval.request_denied": { category: "approvals", label: "Approval request refused" },
+  "approval.approved": { category: "approvals", label: "Approval granted" },
+  "approval.rejected": { category: "approvals", label: "Approval rejected" },
+  "approval.cancelled": { category: "approvals", label: "Approval request cancelled" },
+  "approval.expired": { category: "approvals", label: "Approval request expired" },
+  "approval.decision_denied": { category: "approvals", label: "Approval decision refused" },
+  "approval.executed": { category: "approvals", label: "Approved operation executed" },
+  "approval.execution_failed": { category: "approvals", label: "Approved operation failed" },
+  "approval.execution_denied": { category: "approvals", label: "Approved operation refused" },
+  "approval_policy.created": { category: "approvals", label: "Approval policy created" },
+  "approval_policy.updated": { category: "approvals", label: "Approval policy changed" },
   "role.created": { category: "staff_access", label: "Custom role created" },
   "role.permissions.updated": { category: "staff_access", label: "Role permissions changed" },
   // P1 — Owner role administration (rename / delete an unused custom role).
@@ -133,6 +145,8 @@ export const AUDIT_RESOURCE_TYPES = [
   "channel_event",
   "channel",
   "cashier_session",
+  "approval_request",
+  "approval_policy",
 ] as const;
 export type AuditResourceType = (typeof AUDIT_RESOURCE_TYPES)[number];
 
