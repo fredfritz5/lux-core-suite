@@ -114,6 +114,9 @@ router.get(
         orderBy: { createdAt: "asc" },
       }),
     );
+    // The login's primary branch first: the web app defaults a restricted user to the first entry.
+    const primary = snapshot.primaryScope.ownPropertyId;
+    if (primary) properties.sort((x, y) => Number(y.id === primary) - Number(x.id === primary));
     res.json(properties);
   }),
 );

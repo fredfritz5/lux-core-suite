@@ -1,6 +1,11 @@
 import type { CapabilitySnapshot } from "./model";
 import { LANDING_PRIORITY } from "./landing";
-import { evaluateRouteAccess, findRouteRule, type AccessContext, type WorkspaceKind } from "./route-registry";
+import {
+  evaluateRouteAccess,
+  findRouteRule,
+  type AccessContext,
+  type WorkspaceKind,
+} from "./route-registry";
 
 // WP-8C — the workspaces THIS login is authorized to open in the CURRENT
 // branch context. A workspace here is a derived view, never an identity:
@@ -34,7 +39,12 @@ export function listWorkspaces(snapshot: CapabilitySnapshot, context: AccessCont
     const rule = findRouteRule(path);
     if (!rule) continue;
     if (evaluateRouteAccess(path, snapshot, context).state !== "allowed") continue;
-    out.push({ path, label: rule.label, kind: rule.workspace ?? null, businessUnits: rule.businessUnits ?? [] });
+    out.push({
+      path,
+      label: rule.label,
+      kind: rule.workspace ?? null,
+      businessUnits: rule.businessUnits ?? [],
+    });
   }
   return out;
 }

@@ -9,11 +9,17 @@ import { LEGACY_IMPLIED_RESOURCES, RESOURCES, context, owner, snapshotFor } from
 // WP-8C — workspaces are derived from effective capabilities + active units at
 // the selected branch; never from role names; never an authority.
 
-const paths = (s: ReturnType<typeof snapshotFor>, units: string[]) => listWorkspaces(s, context(units)).map((w) => w.path);
+const paths = (s: ReturnType<typeof snapshotFor>, units: string[]) =>
+  listWorkspaces(s, context(units)).map((w) => w.path);
 
 describe("WP-8C — derived workspaces", () => {
   test("the first workspace is exactly the landing the existing resolver picks", () => {
-    for (const keys of [["reservations"], ["kitchen_orders", "restaurant.tables.view"], ["payments"], ["maintenance_report"]]) {
+    for (const keys of [
+      ["reservations"],
+      ["kitchen_orders", "restaurant.tables.view"],
+      ["payments"],
+      ["maintenance_report"],
+    ]) {
       const s = snapshotFor("CUSTOM", keys);
       const ctx = context(["accommodation", "restaurant"]);
       const first = listWorkspaces(s, ctx)[0]?.path;
@@ -26,7 +32,9 @@ describe("WP-8C — derived workspaces", () => {
     const list = paths(both, ["restaurant"]);
     expect(list).toContain("/dashboard/kitchen"); // waiter work
     expect(list).toContain("/dashboard/payments"); // cashier work
-    expect(paths(snapshotFor("WAITER", ["kitchen_orders", "restaurant.tables.view"]), ["restaurant"])).not.toContain("/dashboard/payments");
+    expect(
+      paths(snapshotFor("WAITER", ["kitchen_orders", "restaurant.tables.view"]), ["restaurant"]),
+    ).not.toContain("/dashboard/payments");
   });
 
   test("capabilities from a different branch never leak into this one: snapshots are per branch", () => {
@@ -53,20 +61,35 @@ describe("WP-8C — derived workspaces", () => {
     const list = paths(waiter, ["restaurant"]);
     expect(list).toContain("/dashboard/kitchen");
     expect(list).not.toContain("/dashboard/frontdesk");
-    expect(resolveLanding(waiter, context(["restaurant"]))).not.toBe("/dashboard/access-unavailable");
+    expect(resolveLanding(waiter, context(["restaurant"]))).not.toBe(
+      "/dashboard/access-unavailable",
+    );
   });
 
   test("nothing is listed unless the snapshot is ready; the list never grants anything the route gate would refuse", () => {
     const notReady = snapshotFromCatalog({
       resources: [...RESOURCES],
       legacyImplications: LEGACY_IMPLIED_RESOURCES as Record<string, string[][]>,
-      me: { role: "X", roleName: "X", bypassesPermissionChecks: false, branchScope: "OWN_BRANCH", explicit: [], effective: [], impliedBy: {} },
+      me: {
+        role: "X",
+        roleName: "X",
+        bypassesPermissionChecks: false,
+        branchScope: "OWN_BRANCH",
+        explicit: [],
+        effective: [],
+        impliedBy: {},
+      },
     });
     expect(listWorkspaces(notReady, context(["restaurant"])).length).toBe(0);
     const s = snapshotFor("CUSTOM", ["kitchen_orders", "reservations", "payments"]);
     const ctx = context(["accommodation", "restaurant"]);
-    for (const w of listWorkspaces(s, ctx)) expect(evaluateRouteAccess(w.path, s, ctx).state).toBe("allowed");
-    expect(listWorkspaces(owner(), context(["restaurant"], { propertySelected: true })).some((w) => w.path.startsWith("/dashboard/owner"))).toBe(false);
+    for (const w of listWorkspaces(s, ctx))
+      expect(evaluateRouteAccess(w.path, s, ctx).state).toBe("allowed");
+    expect(
+      listWorkspaces(owner(), context(["restaurant"], { propertySelected: true })).some((w) =>
+        w.path.startsWith("/dashboard/owner"),
+      ),
+    ).toBe(false);
   });
 
   test("the snapshot carries the branch and the role assignments in force there", () => {
@@ -83,8 +106,20 @@ describe("WP-8C — derived workspaces", () => {
         impliedBy: {},
         branchId: "P1",
         roles: [
-          { roleKey: "WAITER", roleName: "Waiter", source: "PRIMARY", assignmentId: null, businessUnitId: "restaurant" },
-          { roleKey: "CASHIER", roleName: "Cashier", source: "ASSIGNMENT", assignmentId: "a1", businessUnitId: null },
+          {
+            roleKey: "WAITER",
+            roleName: "Waiter",
+            source: "PRIMARY",
+            assignmentId: null,
+            businessUnitId: "restaurant",
+          },
+          {
+            roleKey: "CASHIER",
+            roleName: "Cashier",
+            source: "ASSIGNMENT",
+            assignmentId: "a1",
+            businessUnitId: null,
+          },
         ],
       },
     });

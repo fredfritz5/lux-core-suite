@@ -81,6 +81,7 @@ describe("WP-8C — scoped multi-role assignment (real Postgres, real middleware
   let peter: Actor; // RECEPTION @P1 + CASHIER @P2 (confused-deputy probe)
   let sam: Actor; // WAITER @P1 + SUPERVISOR(kitchen+bar) narrowed to restaurant @P1
   let kate: Actor; // CASHIER @P1, WAITER assignment @P2 where restaurant is NOT installed
+  let lena: Actor; // primary RECEPTION @P2 + CASHIER assignment @P1 (default-branch ordering)
   let mgr: Actor; // STAFFMGR @P1: staff + reservations
   let target: Actor; // an ordinary staff member @P1 that mgr manages
   let target2: Actor; // second target
@@ -119,6 +120,7 @@ describe("WP-8C — scoped multi-role assignment (real Postgres, real middleware
     sam = await login(T.tenantId, "WAITER", P1);
     kate = await login(T.tenantId, "CASHIER", P1);
     mgr = await login(T.tenantId, "STAFFMGR", P1);
+    lena = await login(T.tenantId, "RECEPTION", P2);
     target = await login(T.tenantId, "WAITER", P1);
     target2 = await login(T.tenantId, "WAITER", P1);
     ownerU = await login(U.tenantId, "OWNER", null);
@@ -133,6 +135,7 @@ describe("WP-8C — scoped multi-role assignment (real Postgres, real middleware
     await give(peter, "CASHIER", P2);
     await give(sam, "SUPERVISOR", P1, "restaurant");
     await give(kate, "WAITER", P2);
+    await give(lena, "CASHIER", P1);
 
     const app = express();
     app.use(cookieParser());
@@ -360,6 +363,9 @@ describe("WP-8C — scoped multi-role assignment (real Postgres, real middleware
     expect(await names(peter)).toEqual([P1, P2].sort());
     expect(await names(owner)).toEqual([P1, P2].sort());
     expect(await names(ownerU)).not.toContain(P1);
+    // The login's PRIMARY branch is listed first (the web app defaults a restricted user to the first entry).
+    const lenaFirst = ((await (await call(lena, "GET", "/properties")).json()) as { id: string }[])[0].id;
+    expect(lenaFirst).toBe(P2);
   });
 
   // ------------------------------------------------------------------ 20
