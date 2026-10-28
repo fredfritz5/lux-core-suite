@@ -52,6 +52,7 @@ import businessUnitRoutes from "./modules/businessUnits/businessUnitRoutes.js";
 import { BUSINESS_UNITS } from "./modules/businessUnits/registry.js";
 import roleRoutes from "./modules/roles/roleRoutes.js";
 import roleTemplateRoutes from "./modules/roles/roleTemplateRoutes.js";
+import cashierSessionRoutes from "./modules/cashierSessions/cashierSessionRoutes.js";
 import importRoutes from "./modules/imports/importRoutes.js";
 import { requireGuestAuth } from "./modules/guestAuth/guestAuthMiddleware.js";
 import { requireGuestPortalAccess, requireGuestBusinessUnitActive } from "./modules/guestAuth/guestPortalAccessMiddleware.js";
@@ -229,6 +230,7 @@ async function main() {
   app.use(aiRoutes);
   app.use(roleRoutes);
   app.use(roleTemplateRoutes);
+  app.use(cashierSessionRoutes);
   // Import-I (Excel template download + upload validation/preview only —
   // no confirm/execute endpoint exists). Platform-level, not gated by one
   // Business Unit: each workbook's own BU entitlement, destination

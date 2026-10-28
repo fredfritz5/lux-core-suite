@@ -8,6 +8,7 @@ import type { Prisma, PaymentStatus } from "@prisma/client";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { hasPermission } from "../permissions/permissionService.js";
 import { hasPermissionInContext } from "../permissions/accessControl.js";
+import { attributeToCashierSession } from "../cashierSessions/attribution.js";
 import type { Resource } from "../permissions/permissionCatalog.js";
 import { getReservationFolio } from "../reservations/folioService.js";
 import { recordAuditEvent, recordDeniedAuditEvent, type AuditActorInput } from "../../shared/audit/auditLog.js";
@@ -357,6 +358,7 @@ export async function initiateMpesaPayment(input: InitiateMpesaPaymentInput) {
         amount: input.amount,
         method,
         phoneNumber: input.phoneNumber,
+        cashierSessionId: await attributeToCashierSession(tx, input.tenantId, { userId: currentStaffUserId(input.tenantId), propertyId, businessUnitId: "accommodation" }),
       },
     });
     await recordAuditEvent(tx, input.tenantId, {
@@ -418,6 +420,7 @@ export async function recordCashPayment(
         method: "CASH",
         status: "COMPLETED",
         receivedByStaffId,
+        cashierSessionId: await attributeToCashierSession(tx, tenantId, { userId: receiverUserId, propertyId: reservation.propertyId, businessUnitId: "accommodation" }),
       },
     });
 
@@ -501,6 +504,7 @@ export async function recordGenericPayment(tenantId: string, input: RecordGeneri
         taxAmount: input.taxAmount ?? 0,
         serviceChargeAmount: input.serviceChargeAmount ?? 0,
         receivedByStaffId,
+        cashierSessionId: await attributeToCashierSession(tx, tenantId, { userId: receiverUserId, propertyId: input.propertyId, businessUnitId: input.businessUnitId }),
       },
     });
 
@@ -588,6 +592,7 @@ export async function initiateGatewayPayment(input: InitiateGatewayPaymentInput)
         discountedByStaffId: input.discountedByStaffId,
         taxAmount: input.taxAmount ?? 0,
         serviceChargeAmount: input.serviceChargeAmount ?? 0,
+        cashierSessionId: await attributeToCashierSession(tx, input.tenantId, { userId: currentStaffUserId(input.tenantId), propertyId: input.propertyId, businessUnitId: input.businessUnitId }),
       },
     });
     // WP-8B — who started the checkout (verified request context), not a

@@ -45,6 +45,11 @@ export const AUDIT_ACTIONS = {
   "staff.role.primary_changed": { category: "staff_access", label: "Primary role changed" },
   "staff.role.assign_denied": { category: "staff_access", label: "Role assignment refused" },
   "role.template.applied": { category: "staff_access", label: "Role template applied" },
+  "cashier_session.opened": { category: "payments", label: "Cashier session opened" },
+  "cashier_session.open_denied": { category: "payments", label: "Cashier session open refused" },
+  "cashier_session.closed": { category: "payments", label: "Cashier session closed" },
+  "cashier_session.supervisor_closed": { category: "payments", label: "Cashier session closed by a supervisor" },
+  "cashier_session.discrepancy_reviewed": { category: "payments", label: "Cashier discrepancy reviewed" },
   "role.created": { category: "staff_access", label: "Custom role created" },
   "role.permissions.updated": { category: "staff_access", label: "Role permissions changed" },
   // P1 — Owner role administration (rename / delete an unused custom role).
@@ -127,6 +132,7 @@ export const AUDIT_RESOURCE_TYPES = [
   "commercial_policy",
   "channel_event",
   "channel",
+  "cashier_session",
 ] as const;
 export type AuditResourceType = (typeof AUDIT_RESOURCE_TYPES)[number];
 

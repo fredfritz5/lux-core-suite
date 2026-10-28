@@ -42,6 +42,11 @@ export const RESOURCES = [
   "maintenance_report",
   "maintenance_manage",
   "maintenance.tasks.work",
+  "cashier.session.open",
+  "cashier.session.close",
+  "cashier.session.view",
+  "cashier.session.supervise",
+  "cashier.session.review",
   "media",
   "payments",
   "properties",
@@ -292,6 +297,16 @@ export const LEGACY_IMPLIED_RESOURCES: Partial<Record<Resource, Resource[][]>> =
   "housekeeping.rooms.inspect": [["housekeeping"], ["housekeeping_assign"]],
   // Maintenance: own-task progress was gated by maintenance_report in WP-8C.
   "maintenance.tasks.work": [["maintenance_report"], ["maintenance_manage"]],
+
+  // ---- P2-01: cashier sessions ----------------------------------------------
+  // Opening/closing ONE'S OWN session moves no money, so anyone who already collects payments may do it (the outlet's
+  // own collection key is ALSO required per Business Unit by the service). Seeing other cashiers' sessions and reviewing
+  // discrepancies are accountability functions of the roles that already hold refund authority (GM, Accounting).
+  // closing SOMEONE ELSE'S session (supervise) is implied by NOTHING: it must be granted explicitly (Owner already has it).
+  "cashier.session.open": [["payments"], ["restaurant.orders.settle"], ["bar.orders.settle"], ["coffeeShop.orders.settle"]],
+  "cashier.session.close": [["payments"], ["restaurant.orders.settle"], ["bar.orders.settle"], ["coffeeShop.orders.settle"]],
+  "cashier.session.view": [["payments.refund"]],
+  "cashier.session.review": [["payments.refund"]],
 };
 
 // Effective = explicit grants ∪ every key whose requirement set is fully

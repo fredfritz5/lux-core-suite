@@ -44,6 +44,7 @@ model Tenant {
   users                            User[]
   sessions                         Session[]
   userRoleAssignments              UserRoleAssignment[]
+  cashierSessions                  CashierSession[]
   events                           EventLog[]
   guests                           Guest[]
   menuCategories                   MenuCategory[]
@@ -488,6 +489,7 @@ model Staff {
   primaryProperty Property? @relation(fields: [primaryPropertyId], references: [id])
 
   shifts                       StaffShift[]
+  cashierSessionsOpened        CashierSession[]       @relation("CashierSessionOpenedBy")
   leaveRequests                LeaveRequest[]         @relation("LeaveRequester")
   leaveRequestsDecided         LeaveRequest[]         @relation("LeaveApprover")
   guestServiceRequestsAssigned GuestServiceRequest[]  @relation("GuestServiceRequestAssignee")
@@ -957,6 +959,55 @@ model User {
 // though (like User) every row here is first reached via a token whose
 // tenantId claim is trusted for the life of the request, the same way
 // User.role already is (see authMiddleware.ts's own comment on that).
+enum CashierSessionStatus {
+  OPEN
+  CLOSED
+}
+
+enum CashierDiscrepancyStatus {
+  NONE
+  PENDING_REVIEW
+  REVIEWED
+}
+
+// P2-01 — ONE shared cashier-session model for every Business Unit (see migration 20261028120000_p2_01_cashier_sessions
+// for the database-enforced rules: one open session per drawer and per cashier, closed-session immutability, write-once
+// payment attribution). Partial unique indexes and CHECKs live in the migration (Prisma cannot express them).
+model CashierSession {
+  id                String                   @id @default(cuid())
+  tenantId          String
+  propertyId        String
+  businessUnitId    String
+  collectionPoint   String                   @default("MAIN")
+  status            CashierSessionStatus     @default(OPEN)
+  version           Int                      @default(0)
+  openedByStaffId   String
+  openedByUserId    String
+  openingFloat      Decimal                  @default(0) @db.Decimal(12, 2)
+  openedAt          DateTime                 @default(now())
+  closedAt          DateTime?
+  closedByUserId    String?
+  closeMode         String?
+  closingNote       String?
+  countedCash       Decimal?                 @db.Decimal(12, 2)
+  expectedCash      Decimal?                 @db.Decimal(12, 2)
+  cashVariance      Decimal?                 @db.Decimal(12, 2)
+  closingSummary    Json?
+  discrepancyStatus CashierDiscrepancyStatus @default(NONE)
+  reviewedByUserId  String?
+  reviewedAt        DateTime?
+  reviewNote        String?
+
+  tenant        Tenant    @relation(fields: [tenantId], references: [id])
+  property      Property  @relation(fields: [propertyId], references: [id])
+  openedByStaff Staff     @relation("CashierSessionOpenedBy", fields: [openedByStaffId], references: [id])
+  payments      Payment[]
+
+  @@index([tenantId, propertyId, businessUnitId, status])
+  @@index([tenantId, openedByStaffId, openedAt])
+  @@map("cashier_sessions")
+}
+
 enum RoleAssignmentStatus {
   ACTIVE
   REVOKED
@@ -1041,6 +1092,7 @@ model Property {
   rooms                           Room[]
   workAssignments                 WorkAssignment[]
   userRoleAssignments             UserRoleAssignment[]
+  cashierSessions                 CashierSession[]
   stockCounts                     StockCount[]
   inventoryTransfers              InventoryTransfer[]
   equipment                       Equipment[]
@@ -2246,8 +2298,12 @@ model Payment {
   // RESTRICT: a staff record that received money cannot be deleted out from
   // under its attribution.
   receivedByStaffId   String?
+  // P2-01 — the cashier session that was OPEN for the collecting cashier when this row was created (write-once;
+  // NULL = no evidence, never backfilled). Accountability only: payments remain the one financial ledger.
+  cashierSessionId    String?
   createdAt           DateTime      @default(now())
 
+  cashierSession    CashierSession? @relation(fields: [cashierSessionId], references: [id], onDelete: Restrict)
   property          Property     @relation(fields: [propertyId], references: [id])
   reservation       Reservation? @relation(fields: [reservationId], references: [id])
   discountedByStaff Staff?       @relation("PaymentDiscountedBy", fields: [discountedByStaffId], references: [id])
@@ -2257,6 +2313,7 @@ model Payment {
   @@index([tenantId, propertyId])
   @@index([tenantId, businessUnitId])
   @@index([tenantId, receivedByStaffId])
+  @@index([cashierSessionId])
   @@map("payments")
 }
 
