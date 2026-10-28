@@ -4,8 +4,7 @@ import { Prisma, AccommodationOperatingModel } from "@prisma/client";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { requireVerifiedBusinessOwner } from "../auth/businessOwnerMiddleware.js";
-import { requirePermission } from "../permissions/permissionMiddleware.js";
-import { hasPermission } from "../permissions/permissionService.js";
+import { requestHasPermission, requirePermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, getUserBranchScope, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
 import { getModelConfiguration, MODELS_RETIRED_RESPONSE } from "./accommodationModelService.js";
@@ -133,7 +132,7 @@ const updateBuildingSchema = z
   .refine(coordinatesPaired, { message: "Provide both latitude and longitude, or neither.", path: ["latitude"] });
 
 async function canSeeAccess(req: Request): Promise<boolean> {
-  return hasPermission(req.auth!.tenantId, req.auth!.role, "accommodation.inventory.manage");
+  return requestHasPermission(req, "accommodation.inventory.manage");
 }
 
 router.get(

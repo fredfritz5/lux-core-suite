@@ -5,6 +5,7 @@ import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 import { revokeAllSessionsForUser } from "../auth/authService.js";
 import { getEffectiveResourcesUncached, lockTenantAuthorization } from "../permissions/permissionService.js";
+import { effectiveResourcesAtBranchUncached } from "../permissions/authorityCeiling.js";
 import { maskEmail, recordAuditEvent, summarizeChanges, type FieldTreatment } from "../../shared/audit/auditLog.js";
 
 // WP-8B — how each Staff field appears in an audit change summary.
@@ -378,7 +379,12 @@ export async function grantSystemAccess(
         tenantId,
         (scoped) =>
           Promise.all([
-            getEffectiveResourcesUncached(scoped, tenantId, actorUser.role),
+            // WP-8C — judged against what the actor can do AT THE BRANCH being
+            // granted (primary role where it applies + active assignments there),
+            // not the primary role alone. With no assignments this is identical.
+            actor.ownPropertyId
+              ? effectiveResourcesAtBranchUncached(scoped, tenantId, { id: actor.userId, role: actorUser.role }, actor.ownPropertyId)
+              : getEffectiveResourcesUncached(scoped, tenantId, actorUser.role),
             getEffectiveResourcesUncached(scoped, tenantId, role.key),
           ]),
         tx,

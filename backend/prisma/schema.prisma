@@ -43,6 +43,7 @@ model Tenant {
   properties                       Property[]
   users                            User[]
   sessions                         Session[]
+  userRoleAssignments              UserRoleAssignment[]
   events                           EventLog[]
   guests                           Guest[]
   menuCategories                   MenuCategory[]
@@ -924,6 +925,10 @@ model User {
   // what makes "log this session out right now, not in up-to-8h" mean
   // anything at the server.
   sessions                   Session[]
+  // WP-8C — ADDITIONAL scoped role assignments. User.role above stays the
+  // user's primary (legacy, dual-read) role; these rows add further
+  // branch-scoped roles without a second account.
+  roleAssignments            UserRoleAssignment[]
 
   @@index([tenantId])
   @@index([primaryPropertyId])
@@ -952,6 +957,44 @@ model User {
 // though (like User) every row here is first reached via a token whose
 // tenantId claim is trusted for the life of the request, the same way
 // User.role already is (see authMiddleware.ts's own comment on that).
+enum RoleAssignmentStatus {
+  ACTIVE
+  REVOKED
+}
+
+// WP-8C — an ADDITIONAL, branch-scoped role held by one login. The user's
+// primary role stays on User.role (dual-read, nothing is backfilled or
+// rewritten); a row here adds authority ONLY at `propertyId`, and, when
+// `businessUnitId` is set, only for that Business Unit's permission keys.
+// Authority is always evaluated as (role grants AND scope covers the
+// request) per assignment — never as a global union of keys followed by a
+// separate union of scopes. Rows are never deleted: revocation is a status
+// change with who/when/why, so history survives.
+model UserRoleAssignment {
+  id              String               @id @default(cuid())
+  tenantId        String
+  userId          String
+  roleKey         String
+  propertyId      String
+  businessUnitId  String?
+  status          RoleAssignmentStatus @default(ACTIVE)
+  source          String               @default("MANUAL")
+  reason          String?
+  grantedByUserId String?
+  grantedAt       DateTime             @default(now())
+  revokedAt       DateTime?
+  revokedByUserId String?
+  revokeReason    String?
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  user     User     @relation(fields: [userId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@index([tenantId, userId, status])
+  @@index([tenantId, propertyId, status])
+  @@map("user_role_assignments")
+}
+
 model Session {
   id            String    @id @default(cuid())
   tenantId      String
@@ -997,6 +1040,7 @@ model Property {
   roomTypes                       RoomType[]
   rooms                           Room[]
   workAssignments                 WorkAssignment[]
+  userRoleAssignments             UserRoleAssignment[]
   stockCounts                     StockCount[]
   inventoryTransfers              InventoryTransfer[]
   equipment                       Equipment[]

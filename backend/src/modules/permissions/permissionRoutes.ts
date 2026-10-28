@@ -5,7 +5,8 @@ import { requireAuth, requireRole } from "../auth/authMiddleware.js";
 import { businessUnitForPermissionResource, describeAuthority, getExplicitResourcesByRole, getMyResources, getPermissionGrid, setRoleResources } from "./permissionService.js";
 import { LEGACY_IMPLIED_RESOURCES, RESOURCES } from "./permissionCatalog.js";
 import { countRoleHolders, getRole, listRolesForTenant } from "../roles/roleService.js";
-import { getUserBranchScope } from "../../shared/http/propertyContext.js";
+import { getUserBranchScope, readRequestedPropertyId } from "../../shared/http/propertyContext.js";
+import { pickBranchForDisplay, resourcesInContext } from "./accessControl.js";
 import { isBusinessUnitActiveAnywhere, listCatalog } from "../businessUnits/businessUnitService.js";
 import { listEntitledBusinessUnitIds } from "../subscriptions/subscriptionService.js";
 
@@ -17,7 +18,10 @@ router.get(
   "/my-permissions",
   requireAuth,
   asyncHandler(async (req, res) => {
-    const resources = await getMyResources(req.auth!.tenantId, req.auth!.role);
+    // WP-8C: the effective keys at the branch this request is looking at (the primary role only where it applies,
+    // plus every active role assignment at that branch). Display-only; gated routes decide for themselves.
+    const branch = await pickBranchForDisplay(req.auth!, readRequestedPropertyId(req));
+    const resources = await resourcesInContext(req.auth!, branch);
     res.json({ resources });
   }),
 );

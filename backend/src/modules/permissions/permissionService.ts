@@ -45,12 +45,35 @@ const RESOURCE_UNIT_PREFIXES: Record<string, string> = {
   transportation: "transportation",
 };
 
+// WP-8C — platform-level keys that are nevertheless unit-specific. They are
+// not dotted (they predate the dotted catalogue), so the prefix rule below
+// cannot classify them. Everything else without a dot (payments, staff,
+// reports, inventory_*, maintenance_*, …) is a deliberately shared service:
+// a Business-Unit-limited role or assignment still receives it when granted,
+// and that cross-unit reach is therefore an explicit, audited grant.
+export const UNIT_SPECIFIC_SHARED_KEYS: Readonly<Record<string, string>> = {
+  kitchen_orders: "restaurant",
+  kitchen_manage: "restaurant",
+  kitchen_menu: "restaurant",
+};
+
 export function businessUnitForPermissionResource(resource: string): string | null {
   const prefix = resource.split(".", 1)[0];
-  return resource.includes(".") ? (RESOURCE_UNIT_PREFIXES[prefix] ?? null) : null;
+  if (resource.includes(".")) return RESOURCE_UNIT_PREFIXES[prefix] ?? null;
+  return UNIT_SPECIFIC_SHARED_KEYS[resource] ?? null;
 }
 
-function resourceFitsRoleScope(role: Awaited<ReturnType<typeof getRole>>, resource: string): boolean {
+// WP-8C — does a Business-Unit-narrowed ASSIGNMENT cover this key? An
+// assignment with no business unit imposes no extra narrowing (the role's own
+// scope still applies). With one, unit-specific keys must belong to that unit;
+// shared keys pass (see UNIT_SPECIFIC_SHARED_KEYS).
+export function resourceFitsAssignmentUnit(assignmentBusinessUnitId: string | null, resource: string): boolean {
+  if (!assignmentBusinessUnitId) return true;
+  const unit = businessUnitForPermissionResource(resource);
+  return unit === null || unit === assignmentBusinessUnitId;
+}
+
+export function resourceFitsRoleScope(role: { scope: string; businessUnitId: string | null } | null | undefined, resource: string): boolean {
   if (!role || role.scope !== "BUSINESS_UNIT") return true;
   const resourceUnit = businessUnitForPermissionResource(resource);
   return resourceUnit === null || resourceUnit === role.businessUnitId;
@@ -76,7 +99,7 @@ export function invalidatePermissionCache(tenantId: string): void {
   }
 }
 
-async function getGrantedResources(tenantId: string, role: UserRole): Promise<Set<string>> {
+export async function getGrantedResources(tenantId: string, role: UserRole): Promise<Set<string>> {
   const key = cacheKey(tenantId, role);
   const cached = cache.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.grants;

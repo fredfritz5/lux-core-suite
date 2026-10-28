@@ -24,13 +24,12 @@ import { InvalidStatusTransitionError } from "./reservationStateMachine.js";
 import { RoomLockError } from "../../shared/redis/roomLock.js";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
-import { requireAnyPermission, requirePermission } from "../permissions/permissionMiddleware.js";
+import { requestHasPermission, requireAnyPermission, requirePermission } from "../permissions/permissionMiddleware.js";
 import { PropertyMismatchError, assertPropertyContextMatch, attachPropertyContext } from "../../shared/http/propertyContext.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { env } from "../../config/env.js";
 import { toSafeGuest } from "../guests/guestService.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
-import { hasPermission } from "../permissions/permissionService.js";
 import { AccommodationPricingError, agreedPricingSchema } from "../accommodation/accommodationPricing.js";
 import {
   activateGuestPortal,
@@ -99,7 +98,7 @@ router.post(
     }
 
     const { agreedPrice, ...bookingFields } = parsed.data;
-    if (agreedPrice && !(await hasPermission(req.auth!.tenantId, req.auth!.role, "accommodation.rates.manage"))) {
+    if (agreedPrice && !(await requestHasPermission(req, "accommodation.rates.manage"))) {
       res.status(403).json({ error: "Your role cannot set an agreed price. Ask a manager.", code: "AGREED_PRICE_NOT_ALLOWED" });
       return;
     }

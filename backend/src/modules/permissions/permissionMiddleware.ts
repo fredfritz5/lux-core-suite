@@ -1,6 +1,16 @@
 import type { Request, Response, NextFunction } from "express";
-import { hasPermission } from "./permissionService.js";
+import { hasPermissionInContext } from "./accessControl.js";
 import type { Resource } from "./permissionCatalog.js";
+
+// WP-8C — the request-scoped permission question every gate and in-handler
+// check asks. It evaluates the signed-in login's role assignments TOGETHER
+// with the request's validated branch (req.propertyContext, set by
+// attachPropertyContext) — never "does any role of this user hold the key"
+// followed by a separate branch check. A login with only a primary role
+// behaves exactly as it did before WP-8C.
+export function requestHasPermission(req: Request, resource: Resource): Promise<boolean> {
+  return hasPermissionInContext(req.auth!, req.propertyContext?.propertyId, resource);
+}
 
 // The data-driven replacement for requireRole(...) — instead of a
 // hardcoded list of roles baked into the route itself, this checks
@@ -12,7 +22,7 @@ export function requirePermission(resource: Resource) {
       res.status(401).json({ error: "Not authenticated" });
       return;
     }
-    const allowed = await hasPermission(req.auth.tenantId, req.auth.role, resource);
+    const allowed = await requestHasPermission(req, resource);
     if (!allowed) {
       res.status(403).json({ error: "Your role doesn't have access to this. Ask an Owner to grant it." });
       return;
@@ -39,7 +49,7 @@ export function requireAnyPermission(...resources: Resource[]) {
       return;
     }
     for (const resource of resources) {
-      if (await hasPermission(req.auth.tenantId, req.auth.role, resource)) {
+      if (await requestHasPermission(req, resource)) {
         next();
         return;
       }

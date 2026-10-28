@@ -4,8 +4,7 @@ import { RoomCategory, BedType, RoomAmenity, RoomStatus, Prisma, AccommodationUn
 import { withTenant } from "../../../shared/db/tenantContext.js";
 import { asyncHandler } from "../../../shared/http/asyncHandler.js";
 import { requireAuth } from "../../auth/authMiddleware.js";
-import { requirePermission } from "../../permissions/permissionMiddleware.js";
-import { hasPermission } from "../../permissions/permissionService.js";
+import { requestHasPermission, requirePermission } from "../../permissions/permissionMiddleware.js";
 import { assertPropertyContextMatch, attachPropertyContext, PropertyMismatchError } from "../../../shared/http/propertyContext.js";
 import { resolveStaffIdForUser } from "../../staff/staffService.js";
 import {
@@ -234,7 +233,7 @@ function respondInventoryError(res: import("express").Response, error: unknown):
 }
 
 async function canSeeAccessInstructions(req: import("express").Request): Promise<boolean> {
-  return hasPermission(req.auth!.tenantId, req.auth!.role, "accommodation.inventory.manage");
+  return requestHasPermission(req, "accommodation.inventory.manage");
 }
 
 router.post(
@@ -397,7 +396,7 @@ router.post(
         propertyId: req.propertyContext.propertyId,
         groups: parsed.data.groups,
         actorStaffId: await resolveStaffIdForUser(tenantId, req.auth!.userId),
-        canCreateRoomTypes: await hasPermission(tenantId, req.auth!.role, "properties"),
+        canCreateRoomTypes: await requestHasPermission(req, "properties"),
       });
       res.status(201).json(result);
     } catch (error) {

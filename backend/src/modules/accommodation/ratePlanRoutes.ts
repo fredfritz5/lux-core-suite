@@ -4,8 +4,7 @@ import { z } from "zod";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { attachPropertyContext } from "../../shared/http/propertyContext.js";
 import { requireAuth } from "../auth/authMiddleware.js";
-import { requirePermission } from "../permissions/permissionMiddleware.js";
-import { hasPermission } from "../permissions/permissionService.js";
+import { requestHasPermission, requirePermission } from "../permissions/permissionMiddleware.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
 import {
   acceptAccommodationQuote,
@@ -146,7 +145,7 @@ router.post("/accommodation/quotes", requireAuth, attachPropertyContext, require
   if (!parsed.success) { res.status(400).json({ error: parsed.error.flatten() }); return; }
   if (!req.propertyContext?.propertyId) { res.status(400).json({ error: "Select a branch before requesting a quote." }); return; }
   // An agreed price changes what the guest pays, so it needs the same permission as editing rates, not just viewing them.
-  if (parsed.data.agreed && !(await hasPermission(req.auth!.tenantId, req.auth!.role, "accommodation.rates.manage"))) {
+  if (parsed.data.agreed && !(await requestHasPermission(req, "accommodation.rates.manage"))) {
     res.status(403).json({ error: "Your role cannot set an agreed price. Ask a manager.", code: "AGREED_PRICE_NOT_ALLOWED" });
     return;
   }

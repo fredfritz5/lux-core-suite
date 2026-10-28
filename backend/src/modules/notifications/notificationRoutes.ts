@@ -9,7 +9,7 @@ import {
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
 import { attachPropertyContext, getUserBranchScope } from "../../shared/http/propertyContext.js";
-import { hasPermission } from "../permissions/permissionService.js";
+import { requestHasPermission } from "../permissions/permissionMiddleware.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 
 const router = Router();
@@ -29,7 +29,7 @@ async function resolveStaffNotificationScope(req: Request): Promise<StaffNotific
   }
   const hiddenTypes: string[] = [];
   for (const [type, resource] of Object.entries(STAFF_NOTIFICATION_TYPE_PERMISSION)) {
-    if (!(await hasPermission(auth.tenantId, auth.role, resource))) hiddenTypes.push(type);
+    if (!(await requestHasPermission(req, resource))) hiddenTypes.push(type);
   }
   return { propertyId: req.propertyContext?.propertyId, includeUnscoped, hiddenTypes };
 }

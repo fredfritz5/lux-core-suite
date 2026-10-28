@@ -3,8 +3,7 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
 import { requireAuth } from "../auth/authMiddleware.js";
-import { requireAnyPermission } from "../permissions/permissionMiddleware.js";
-import { hasPermission } from "../permissions/permissionService.js";
+import { requestHasPermission, requireAnyPermission } from "../permissions/permissionMiddleware.js";
 import type { Resource } from "../permissions/permissionCatalog.js";
 import { attachPropertyContext, resolvePropertyOrRespond, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 import { listItemVariants, createItemVariant, updateItemVariant, deleteItemVariant } from "./itemVariantService.js";
@@ -52,7 +51,7 @@ async function assertCreatePermission(req: Request, res: Response, itemType: unk
     return false;
   }
   const resource = `${prefix}.manage` as Resource;
-  if (!(await hasPermission(req.auth!.tenantId, req.auth!.role, resource))) {
+  if (!(await requestHasPermission(req, resource))) {
     res.status(403).json({ error: "Your role doesn't have access to this. Ask an Owner to grant it." });
     return false;
   }

@@ -1,8 +1,8 @@
 import type { Request, Response, NextFunction } from "express";
 import type { Property } from "@prisma/client";
 import { withTenant } from "../db/tenantContext.js";
-import { getRole } from "../../modules/roles/roleService.js";
 import type { AuthContext } from "../../modules/auth/authMiddleware.js";
+import { accessiblePropertyIds, getActiveBranch, loadAccessSnapshot, setActiveBranch } from "../../modules/permissions/accessSnapshot.js";
 
 // Phase C — the reusable check behind "Current Property Context": a route
 // that accepts an optional ?propertyId=/body propertyId must never trust it
@@ -79,7 +79,7 @@ declare global {
 // wins when a caller genuinely means something more specific than "my
 // currently selected property" (e.g. an Owner filtering a report to a
 // property that isn't the one selected in the switcher).
-function readRequestedPropertyId(req: Request): string | undefined {
+export function readRequestedPropertyId(req: Request): string | undefined {
   const fromQuery = typeof req.query.propertyId === "string" ? req.query.propertyId : undefined;
   const fromBody = req.body && typeof req.body.propertyId === "string" ? req.body.propertyId : undefined;
   const fromHeader = typeof req.headers["x-property-id"] === "string" ? req.headers["x-property-id"] : undefined;
@@ -141,25 +141,24 @@ export interface UserBranchScope {
   ownPropertyId: string | null;
 }
 
+// WP-8C — the PRIMARY role's scope is computed in accessSnapshot.ts (same
+// rules as above, unchanged). For a login that also holds branch-scoped role
+// assignments, `ownPropertyId` is "the one branch THIS request is confined
+// to": once attachPropertyContext has validated the client's branch choice
+// against the login's assignments it records that branch, and every
+// branch-confined route (staff, audit, media, organization, …) then sees the
+// same branch the permission decision used. Without an active branch (e.g. a
+// fabricated auth object from an import job) the primary scope is returned
+// exactly as before.
 export async function getUserBranchScope(auth: AuthContext): Promise<UserBranchScope> {
-  const role = await getRole(auth.tenantId, auth.role);
-  if (role?.bypassesPermissionChecks) return { kind: "UNRESTRICTED", restricted: false, ownPropertyId: null };
-
-  const staff = await withTenant(auth.tenantId, (tx) =>
-    tx.staff.findFirst({ where: { userId: auth.userId }, select: { primaryPropertyId: true } }),
-  );
-  if (staff?.primaryPropertyId) {
-    return { kind: "OWN_BRANCH", restricted: true, ownPropertyId: staff.primaryPropertyId };
+  const snapshot = await loadAccessSnapshot(auth);
+  const base = snapshot.primaryScope;
+  if (base.kind === "UNRESTRICTED") return base;
+  const active = getActiveBranch(auth);
+  if (active && active !== base.ownPropertyId && snapshot.assignments.some((a) => a.propertyId === active)) {
+    return { kind: "OWN_BRANCH", restricted: true, ownPropertyId: active };
   }
-
-  // No usable branch assignment. Auto-resolve only when it's unambiguous
-  // (exactly one Property in the tenant) — otherwise this is NO_ACCESS,
-  // never silent tenant-wide access.
-  const properties = await withTenant(auth.tenantId, (tx) => tx.property.findMany({ select: { id: true } }));
-  if (properties.length === 1) {
-    return { kind: "OWN_BRANCH", restricted: true, ownPropertyId: properties[0].id };
-  }
-  return { kind: "NO_ACCESS", restricted: true, ownPropertyId: null };
+  return base;
 }
 
 export class BranchAccessDeniedError extends Error {}
@@ -187,15 +186,23 @@ export async function attachPropertyContext(req: Request, res: Response, next: N
   }
   try {
     const requested = readRequestedPropertyId(req);
-    const scope = await getUserBranchScope(req.auth);
-    if (scope.kind === "NO_ACCESS") {
-      throw new NoBranchAssignedError();
+    const snapshot = await loadAccessSnapshot(req.auth);
+    const primary = snapshot.primaryScope;
+    let effectiveRequested: string | undefined;
+    if (primary.kind === "UNRESTRICTED") {
+      effectiveRequested = requested;
+    } else {
+      // WP-8C — a restricted login may operate in its primary branch and in
+      // any branch where it holds an ACTIVE role assignment; nowhere else.
+      // With no assignments this reduces exactly to the pre-WP-8C rule.
+      const allowed = accessiblePropertyIds(snapshot);
+      if (allowed.length === 0) throw new NoBranchAssignedError();
+      if (requested && !allowed.includes(requested)) throw new BranchAccessDeniedError();
+      // No explicit choice: the primary branch, else the oldest assignment's branch.
+      effectiveRequested = requested ?? allowed[0];
     }
-    if (scope.restricted && requested && requested !== scope.ownPropertyId) {
-      throw new BranchAccessDeniedError();
-    }
-    const effectiveRequested = scope.restricted ? scope.ownPropertyId ?? undefined : requested;
     const property = await resolveProperty(req.auth.tenantId, effectiveRequested);
+    setActiveBranch(req.auth, property?.id);
     req.propertyContext = {
       tenantId: req.auth.tenantId,
       userId: req.auth.userId,

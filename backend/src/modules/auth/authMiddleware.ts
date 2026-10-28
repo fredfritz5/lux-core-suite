@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";
 import type { Request, Response, NextFunction } from "express";
 import { env } from "../../config/env.js";
-import { validateSession } from "./authService.js";
+import { loadSessionPrincipal } from "./authService.js";
 import { resolveRequestId, runWithRequestContext } from "../../shared/audit/requestContext.js";
 
 // The prefix is empty in production (name unchanged); staging sets e.g. "stg_" so the two environments can never read each other's cookie.
@@ -95,13 +95,17 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
     return;
   }
 
-  validateSession(payload.tenantId, payload.sid, payload.sub)
-    .then((valid) => {
-      if (!valid) {
+  loadSessionPrincipal(payload.tenantId, payload.sid, payload.sub)
+    .then((principal) => {
+      if (!principal) {
         res.status(401).json({ error: "Session no longer valid" });
         return;
       }
-      req.auth = { userId: payload.sub, tenantId: payload.tenantId, role: payload.role, sessionId: payload.sid };
+      // WP-8C — the role is the User row's CURRENT role, not the token's
+      // claim (which only ever reflected the role at login). A role change
+      // therefore takes effect on the next request without a re-login.
+      const role = principal.role;
+      req.auth = { userId: payload.sub, tenantId: payload.tenantId, role, sessionId: payload.sid };
       // WP-8B — the rest of this request (every later middleware and the
       // handler, including their async continuations) runs inside a request
       // context carrying this VERIFIED identity, so audit entries written
@@ -110,7 +114,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
       runWithRequestContext(
         {
           requestId: resolveRequestId(req),
-          staff: { userId: payload.sub, tenantId: payload.tenantId, role: payload.role, sessionId: payload.sid },
+          staff: { userId: payload.sub, tenantId: payload.tenantId, role, sessionId: payload.sid },
         },
         () => next(),
       );

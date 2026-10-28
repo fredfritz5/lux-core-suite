@@ -80,18 +80,32 @@ export async function authenticate(email: string, password: string): Promise<Log
 // depth: if a session somehow survives a termination that failed to
 // revoke it, this is the second, independent gate that still closes R3.
 export async function validateSession(tenantId: string, sessionId: string, userId: string): Promise<boolean> {
+  return (await loadSessionPrincipal(tenantId, sessionId, userId)) !== null;
+}
+
+// WP-8C — same checks as validateSession, but also returns the login's
+// CURRENT primary role as stored on the User row. requireAuth uses it so a
+// role change (or any assignment change) is authoritative on the very next
+// request instead of waiting for the JWT's role claim to expire: the token's
+// `role` is only a hint, never the authority. The Session/User rows are
+// already read here, so this costs no extra query.
+export async function loadSessionPrincipal(
+  tenantId: string,
+  sessionId: string,
+  userId: string,
+): Promise<{ role: string } | null> {
   const session = await withTenant(tenantId, (tx) =>
     tx.session.findUnique({
       where: { id: sessionId },
       include: { user: { include: { staff: { select: { employmentStatus: true } } } } },
     }),
   );
-  if (!session) return false;
-  if (session.userId !== userId) return false;
-  if (session.revokedAt !== null) return false;
-  if (session.expiresAt.getTime() < Date.now()) return false;
-  if (session.user.staff?.employmentStatus === "TERMINATED") return false;
-  return true;
+  if (!session) return null;
+  if (session.userId !== userId) return null;
+  if (session.revokedAt !== null) return null;
+  if (session.expiresAt.getTime() < Date.now()) return null;
+  if (session.user.staff?.employmentStatus === "TERMINATED") return null;
+  return { role: session.user.role };
 }
 
 export async function revokeSession(tenantId: string, sessionId: string, reason: string): Promise<void> {

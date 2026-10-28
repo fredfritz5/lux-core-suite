@@ -41,6 +41,7 @@ import equipmentRoutes from "./modules/equipment/equipmentRoutes.js";
 import pricingRoutes from "./modules/pricing/pricingRoutes.js";
 import recipeRoutes from "./modules/restaurant/recipeRoutes.js";
 import staffRoutes from "./modules/staff/staffRoutes.js";
+import roleAssignmentRoutes from "./modules/staff/roleAssignmentRoutes.js";
 import organizationRoutes from "./modules/organization/organizationRoutes.js";
 import workAssignmentRoutes from "./modules/workAssignments/workAssignmentRoutes.js";
 import staffShiftRoutes from "./modules/staffShifts/staffShiftRoutes.js";
@@ -215,6 +216,7 @@ async function main() {
   app.use(pricingRoutes);
   app.use(recipeRoutes);
   app.use(staffRoutes);
+  app.use(roleAssignmentRoutes);
   app.use(organizationRoutes);
   app.use(staffShiftRoutes);
   app.use(leaveRoutes);
