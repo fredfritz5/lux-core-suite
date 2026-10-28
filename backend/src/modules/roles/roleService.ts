@@ -175,6 +175,9 @@ export async function deleteCustomRole(tenantId: string, key: string) {
     if (existing.isSystem || existing.bypassesPermissionChecks) throw new SystemRoleImmutableError(key);
     const holders = await tx.user.count({ where: { tenantId, role: key } });
     if (holders > 0) throw new RoleInUseError(holders);
+    // WP-8C — a role still held through an ACTIVE assignment is in use too.
+    const assigned = await tx.userRoleAssignment.count({ where: { tenantId, roleKey: key, status: "ACTIVE" } });
+    if (assigned > 0) throw new RoleInUseError(assigned);
     const grants = await tx.rolePermission.findMany({ where: { tenantId, role: key }, select: { resource: true } });
     await tx.rolePermission.deleteMany({ where: { tenantId, role: key } });
     await tx.role.delete({ where: { id: existing.id } });

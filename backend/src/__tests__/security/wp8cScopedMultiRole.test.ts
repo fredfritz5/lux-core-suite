@@ -13,7 +13,7 @@ import { requireBusinessUnit } from "../../modules/businessUnits/businessUnitMid
 import { requireAuth } from "../../modules/auth/authMiddleware.js";
 import { attachPropertyContext } from "../../shared/http/propertyContext.js";
 import { requirePermission } from "../../modules/permissions/permissionMiddleware.js";
-import { createCustomRole } from "../../modules/roles/roleService.js";
+import { createCustomRole, deleteCustomRole, RoleInUseError } from "../../modules/roles/roleService.js";
 import { setRoleResources } from "../../modules/permissions/permissionService.js";
 import type { Resource } from "../../modules/permissions/permissionCatalog.js";
 import { assignRole, changePrimaryRole, revokeAssignment } from "../../modules/staff/roleAssignmentService.js";
@@ -82,6 +82,7 @@ describe("WP-8C — scoped multi-role assignment (real Postgres, real middleware
   let sam: Actor; // WAITER @P1 + SUPERVISOR(kitchen+bar) narrowed to restaurant @P1
   let kate: Actor; // CASHIER @P1, WAITER assignment @P2 where restaurant is NOT installed
   let lena: Actor; // primary RECEPTION @P2 + CASHIER assignment @P1 (default-branch ordering)
+  let gmTarget: Actor; // a General Manager the staff manager must not be able to demote
   let mgr: Actor; // STAFFMGR @P1: staff + reservations
   let target: Actor; // an ordinary staff member @P1 that mgr manages
   let target2: Actor; // second target
@@ -121,6 +122,7 @@ describe("WP-8C — scoped multi-role assignment (real Postgres, real middleware
     kate = await login(T.tenantId, "CASHIER", P1);
     mgr = await login(T.tenantId, "STAFFMGR", P1);
     lena = await login(T.tenantId, "RECEPTION", P2);
+    gmTarget = await login(T.tenantId, "GM", P1);
     target = await login(T.tenantId, "WAITER", P1);
     target2 = await login(T.tenantId, "WAITER", P1);
     ownerU = await login(U.tenantId, "OWNER", null);
@@ -299,6 +301,17 @@ describe("WP-8C — scoped multi-role assignment (real Postgres, real middleware
     // Refused attempts are recorded as security events.
     const denied = await withTenant(T.tenantId, (tx) => tx.auditLog.count({ where: { tenantId: T.tenantId, action: "staff.role.assign_denied" } }));
     expect(denied).toBeGreaterThanOrEqual(2);
+  });
+
+  it("a staff manager cannot demote someone whose authority exceeds their own (changing a role removes the old one too)", async () => {
+    const r = await call(mgr, "PUT", `/staff/${gmTarget.staffId}/primary-role`, { body: { roleKey: "RECEPTION" }, property: P1 });
+    expect(r.status).toBe(403);
+    const stillGm = await prisma.user.findUniqueOrThrow({ where: { id: gmTarget.userId } });
+    expect(stillGm.role).toBe("GM");
+  });
+
+  it("a role that is still held through an active assignment cannot be deleted", async () => {
+    await expect(deleteCustomRole(T.tenantId, "SUPERVISOR")).rejects.toBeInstanceOf(RoleInUseError);
   });
 
   it("a plain staff member without the staff permission cannot manage anyone's access", async () => {

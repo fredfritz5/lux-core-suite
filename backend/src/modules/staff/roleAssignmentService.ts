@@ -258,6 +258,11 @@ export async function changePrimaryRole(
       if (!branch) throw new BranchOutsideActorScopeError();
       const wanted = await effectiveResourcesOfRoleAssignment(tx, tenantId, role.key, null);
       await assertCeiling(tx, tenantId, actor, branch, wanted);
+      // Changing someone's role also removes the authority they hold today, so
+      // the CURRENT role must be within the actor's authority too — otherwise a
+      // low-level staff manager could demote (lock out) a General Manager.
+      const current = await effectiveResourcesOfRoleAssignment(tx, tenantId, targetUser.role, null);
+      await assertCeiling(tx, tenantId, actor, branch, current);
     }
     if (targetUser.role === role.key) return { userId: targetUser.id, role: role.key };
     await tx.user.update({ where: { id: targetUser.id }, data: { role: role.key } });
