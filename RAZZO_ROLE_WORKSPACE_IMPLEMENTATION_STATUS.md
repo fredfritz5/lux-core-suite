@@ -17,7 +17,9 @@ No row is marked L4 or L5 unless that surface exists. **No dedicated role interf
 | Foundation | L1 | L2 | L3 | L4 | L5 | Notes |
 |---|---|---|---|---|---|---|
 | Roles + permission keys (148) | ✅ | ✅ | ✅ role manager (P1) | n/a | backend ✅ | custom roles creatable from the UI |
-| Several roles per login, branch-scoped (WP-8C) | ✅ | ✅ assign/revoke/primary/history | ❌ no screen yet | n/a | backend ✅ (21 + 13 tests) | endpoints only; a staff-access screen is a follow-up |
+| Several roles per login, branch-scoped (WP-8C) | ✅ | ✅ assign/revoke/primary/history | ✅ "Roles & access" in the Owner staff sheet and every unit staff table (manager-style, not role-specific) | n/a | ✅ backend + **browser 14/14 (isolated stack)** | 23 + 13 + 10 backend tests; checked at 1280 px and 375 px |
+| Refund / import authorization with assignments | ✅ record-branch + record-unit aware | ✅ | n/a | n/a | backend ✅ | org-wide import rules stay primary-only (bypass) by design |
+| Own rooms (attendant) — additive | ✅ | ✅ `GET /rooms/mine`, `my/start-cleaning`, `my/submit-for-inspection` | ❌ | ❌ no "My Rooms" screen | backend ✅ | default HOUSEKEEPING grants deliberately unchanged (compat strategy in the report §13.4) |
 | Business-unit scope for roles and assignments | ✅ dotted keys + `kitchen_*`; shared keys explicit | ✅ | partial | n/a | backend ✅ | shared keys (payments, staff…) are not unit-narrowed |
 | Revocation / role-change freshness | ✅ | ✅ | n/a | n/a | backend ✅ | next request; no cache for assignments |
 | Own-work (maintenance task, work assignment) | ✅ | ✅ | ❌ | ❌ | backend ✅ | no "My Jobs" screen |
@@ -62,8 +64,8 @@ Spa, Gym, Conference & Events, Pool & Recreation, Laundry, Transport: L1 ✅ uni
 ## C. What WP-8C does NOT claim
 - No waiter, kitchen, cashier, bartender or room-attendant interface was built.
 - No fabricated task data anywhere.
-- Own-room for housekeepers, waiter own-orders, cashier session limits are **not enabled** (reasons in the architecture document §7).
-- Browser verification was **not performed** (see the implementation report).
+- Own-room *as the default* for housekeepers, waiter own-orders, cashier session limits are **not enabled** (reasons in the architecture document §7 and the report §13.4). The attendant's own-room routes exist beside the unchanged broad ones.
+- Browser verification (L5) **was performed for the authorization/assignment workflows only** — 14/14 on an isolated stack with fictional organizations — not for any role-specific operational interface (none exists). No role has reached L5 for its *daily work*.
 
 ## D. Next package (per the original roadmap)
-Phase 1(b) key splits (`kitchen_manage` → progress/settle/adjust; `*.orders.settle`; own-work keys) and Phase 2 shared services (cashier session, approvals) — then Phase 4 Restaurant task views. Decisions needed first: DEC-03 (cashier per outlet or shared), D-A05 (approval thresholds), the own-room default for HOUSEKEEPING.
+**Phase 1(b)** action-level key splits (`kitchen_manage` → progress/settle/adjust; `*.orders.settle`; the own-work key family with legacy implications; branch-aware legacy kitchen/housekeeping routes, DEC-13) and then **Phase 2** shared services (cashier session, approvals, receipts) — then Phase 4 Restaurant task views (waiter order pad, KDS, cashier bill). Decisions needed first: D-P04 (opt-in "apply recommended templates"), DEC-03 (cashier per outlet or shared), D-A05 (approval thresholds), and the own-room default for HOUSEKEEPING (a separate reviewed template/migration, report §13.4).
