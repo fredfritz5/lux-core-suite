@@ -3,6 +3,7 @@ import { getPermissionCatalog } from "@/lib/api/permissions";
 import { getMyBusinessUnits } from "@/lib/api/businessUnits";
 import { hasDerived, snapshotFromCatalog } from "@/lib/capabilities/model";
 import { RESTRICTED_LANDING, resolveLanding } from "@/lib/capabilities/landing";
+import { chooseRestrictedBranch } from "@/lib/branch-choice";
 
 // Same key use-property-context.tsx's PropertyProvider persists the
 // selected branch under (and the same one lib/api/client.ts reads for the
@@ -49,11 +50,13 @@ export async function routeAfterAuth(): Promise<string> {
       });
     }
 
-    if (properties.length !== 1) return RESTRICTED_LANDING;
-
-    const propertyId = properties[0].id;
+    // WP-8C — a restricted login may have several branches (primary + role
+    // assignments). Open the default one; the branch switcher offers the rest.
+    const propertyId = chooseRestrictedBranch(properties, window.localStorage.getItem(SELECTED_PROPERTY_KEY));
+    if (!propertyId) return RESTRICTED_LANDING;
     window.localStorage.setItem(SELECTED_PROPERTY_KEY, propertyId);
-    return await landingForBranch(propertyId, catalog);
+    // With a single branch the catalog already describes it; with several, fetch it for the chosen branch.
+    return await landingForBranch(propertyId, properties.length === 1 ? catalog : undefined);
   } catch {
     return RESTRICTED_LANDING;
   }
