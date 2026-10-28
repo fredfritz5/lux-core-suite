@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { KeyRound, Pencil, Plus, Loader2 } from "lucide-react";
+import { KeyRound, Pencil, Plus, Loader2, ShieldCheck } from "lucide-react";
 import { Panel } from "@/components/ops/OpsShell";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -17,6 +17,9 @@ import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api/client";
 import { createStaff, listStaff, updateStaff, updateStaffStatus, grantStaffSystemAccess } from "@/lib/api/staff";
 import { usePropertyContext } from "@/hooks/use-property-context";
+import { StaffRoleAssignments } from "@/components/management/StaffRoleAssignments";
+import { listRoles } from "@/lib/api/permissions";
+import { getMyBusinessUnits } from "@/lib/api/businessUnits";
 import { roleLabel } from "@/lib/format";
 import { useAssignableRoles } from "@/hooks/use-assignable-roles";
 import type { EmploymentStatus, Staff, UserRole } from "@/lib/api/types";
@@ -52,6 +55,7 @@ export function BusinessUnitStaffPanel({ businessUnitId, businessUnitLabel }: { 
   });
   const [editing, setEditing] = useState<Staff | null>(null);
   const [grantingAccess, setGrantingAccess] = useState<Staff | null>(null);
+  const [managingRoles, setManagingRoles] = useState<Staff | null>(null);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["staff"] });
   const rows = staff.data ?? [];
@@ -122,6 +126,11 @@ export function BusinessUnitStaffPanel({ businessUnitId, businessUnitLabel }: { 
                             {roleLabel(s.user.role)}
                           </span>
                           <div className="mt-0.5 text-[11px] text-subtle">{s.user.email}</div>
+                          {s.user.role !== "OWNER" && (
+                            <button onClick={() => setManagingRoles(s)} className="btn-ghost mt-1 px-2 py-1 text-[11px]">
+                              <ShieldCheck className="h-3 w-3" /> Roles &amp; access
+                            </button>
+                          )}
                         </div>
                       ) : (
                         <button onClick={() => setGrantingAccess(s)} className="btn-ghost text-[11px] px-2 py-1">
@@ -147,6 +156,7 @@ export function BusinessUnitStaffPanel({ businessUnitId, businessUnitLabel }: { 
 
       {editing && <EditStaffDialog staff={editing} onClose={() => setEditing(null)} onUpdated={invalidate} />}
       {grantingAccess && <GrantAccessDialog staff={grantingAccess} onClose={() => setGrantingAccess(null)} onGranted={invalidate} />}
+      {managingRoles && <RolesDialog staff={managingRoles} onClose={() => setManagingRoles(null)} onChanged={invalidate} />}
     </div>
   );
 }
@@ -417,6 +427,34 @@ function GrantAccessDialog({ staff, onClose, onGranted }: { staff: Staff; onClos
             {grant.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Grant access"}
           </button>
         </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// WP-8C — a manager's view of one person's roles, using the same section the
+// Owner sees. Offering a branch or role is never a promise: the server decides
+// (grant ceiling, branch scope, no self-grant).
+function RolesDialog({ staff, onClose, onChanged }: { staff: Staff; onClose: () => void; onChanged: () => void }) {
+  const { properties } = usePropertyContext();
+  const roles = useQuery({ queryKey: ["roles"], queryFn: listRoles, staleTime: 60_000 });
+  const units = useQueries({
+    queries: properties.map((p) => ({ queryKey: ["my-business-units", p.id], queryFn: () => getMyBusinessUnits(p.id) })),
+  });
+  const activeUnitsByProperty = Object.fromEntries(properties.map((p, i) => [p.id, (units[i]?.data ?? []).map((u) => u.id)]));
+  const list = (roles.data ?? []).map((r) => ({ key: r.key, name: r.isSystem ? roleLabel(r.key) : r.name || roleLabel(r.key), isSystem: r.isSystem, bypasses: r.bypassesPermissionChecks }));
+  const roleName = (key: string) => list.find((r) => r.key === key)?.name ?? roleLabel(key);
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="font-sans">Roles &amp; access: {staff.fullName}</DialogTitle>
+        </DialogHeader>
+        {roles.isLoading ? (
+          <Loader2 className="h-4 w-4 animate-spin text-subtle" aria-label="Loading roles" />
+        ) : (
+          <StaffRoleAssignments staff={staff} properties={properties} roles={list} roleName={roleName} activeUnitsByProperty={activeUnitsByProperty} onChanged={onChanged} />
+        )}
       </DialogContent>
     </Dialog>
   );

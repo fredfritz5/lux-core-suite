@@ -6,6 +6,7 @@ import { AlertTriangle, CalendarCheck, KeyRound, Loader2, Pencil, Search, Shield
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
 import { PermissionGrid } from "@/components/ops/PermissionGrid";
 import { RoleManager } from "@/components/management/RoleManager";
+import { StaffRoleAssignments } from "@/components/management/StaffRoleAssignments";
 import { EMPLOYMENT_LABEL, EMPLOYMENT_VARIANT, ManagementSection } from "@/components/management/ManagementKit";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -584,10 +585,16 @@ function StaffSheetBody({
                 </div>
               </div>
             )}
-            <p className="mt-3 text-[11px] leading-5 text-subtle">
-              Moving an existing login to a different role isn't available yet (the server has no role-change action). To change what this person
-              can do today, adjust their role's permissions above.
-            </p>
+            <div className="mt-5 border-t border-hairline pt-4">
+              <StaffRoleAssignments
+                staff={staff}
+                properties={properties}
+                roles={[...roleInfo.values()]}
+                roleName={roleName}
+                activeUnitsByProperty={activeUnitsByProperty}
+                onChanged={onGranted}
+              />
+            </div>
           </div>
         ) : blocked ? (
           <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning-bg p-3 text-sm">
