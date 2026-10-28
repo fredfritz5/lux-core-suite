@@ -1,0 +1,69 @@
+# Razzo — Role & Workspace Implementation Status
+
+As of WP-8C (branch `feature/wp8c-scoped-roles`, 2026-10-28). Replaces the status columns of `HOSPITALITY_CORE_ROLE_AND_WORKSPACE_MATRIX.md` §3/§6 where they disagree (that document predates P1 and WP-8C).
+
+**Levels** (a role is only as complete as its weakest honest level):
+
+- **L1 Backend capability** — permission keys / authorization rules exist and are enforced server-side.
+- **L2 Operational API** — endpoints exist that do the role's actual work.
+- **L3 Manager-style frontend** — a general-purpose page that exposes the work (management shape, not task-first).
+- **L4 Dedicated role interface** — a purpose-built, task-first surface for that role (own queue, own density, own device).
+- **L5 Tested end to end** — a real-database + browser-verified workflow for that role.
+
+No row is marked L4 or L5 unless that surface exists. **No dedicated role interface (L4) was built in WP-8C — by design.**
+
+## A. Cross-cutting foundations
+
+| Foundation | L1 | L2 | L3 | L4 | L5 | Notes |
+|---|---|---|---|---|---|---|
+| Roles + permission keys (148) | ✅ | ✅ | ✅ role manager (P1) | n/a | backend ✅ | custom roles creatable from the UI |
+| Several roles per login, branch-scoped (WP-8C) | ✅ | ✅ assign/revoke/primary/history | ❌ no screen yet | n/a | backend ✅ (21 + 13 tests) | endpoints only; a staff-access screen is a follow-up |
+| Business-unit scope for roles and assignments | ✅ dotted keys + `kitchen_*`; shared keys explicit | ✅ | partial | n/a | backend ✅ | shared keys (payments, staff…) are not unit-narrowed |
+| Revocation / role-change freshness | ✅ | ✅ | n/a | n/a | backend ✅ | next request; no cache for assignments |
+| Own-work (maintenance task, work assignment) | ✅ | ✅ | ❌ | ❌ | backend ✅ | no "My Jobs" screen |
+| Role templates (38 recovered, 36 applicable) | ✅ mechanism | ✅ list/apply (Owner) | ❌ no picker | n/a | backend ✅ | 36 apply; many are PARTIAL (pending keys listed) |
+| Effective access for clients (`/my-access`) | ✅ | ✅ | web consumes snapshot | n/a | backend ✅ | mobile contract defined |
+| Derived workspace list | n/a | n/a | ✅ hook (`useWorkspaces`) | n/a | frontend unit ✅ | no switcher UI yet |
+| Capability landing | ✅ | ✅ | ✅ | n/a | frontend unit ✅ | first permitted workspace in a fixed order |
+| Standalone Restaurant (no Accommodation) | ✅ | ✅ | ✅ landing/nav | n/a | backend + frontend unit ✅ | guest portal still needs Accommodation (D-P08) |
+
+## B. Role-by-role (honest levels)
+
+"✅" = exists as stated; "—" = nothing; text = partial.
+
+### Accommodation
+| Role | L1 | L2 | L3 | L4 | L5 |
+|---|---|---|---|---|---|
+| Owner / General Manager | ✅ | ✅ | ✅ P1 workspaces | — (management shape by design) | partly (unit tests; browser not re-run) |
+| Front Office / Receptionist | ✅ `FRONT_DESK` | ✅ | ✅ `dashboard.frontdesk` (892 lines, desk-oriented) | — | not verified in a browser this package |
+| Reservations Agent | keys partly (`accommodation.reservations.view`, availability); `reservations.create/amend/cancel` pending | create only (no amend) | ✅ reservations page | — | — |
+| Cashier (Front Office) | `payments` only; `payments.receive`, `cashier.session.*` pending | payments | — | — | — |
+| Night Auditor | pending keys | — | — | — | — |
+| Housekeeping Supervisor | ✅ `housekeeping`, `housekeeping_assign` | ✅ | ✅ board | — | — |
+| Housekeeper / Room Attendant | ✅ `housekeeping` (any room) | ✅ `/work-assignments/mine` | board only | — (no "My Rooms") | — |
+| Maintenance Supervisor | ✅ | ✅ | ✅ | — | — |
+| Maintenance Technician | ✅ own-work (WP-8C) | ✅ own start/complete | — (no "My Jobs") | — | backend ✅ |
+
+### Restaurant
+| Role | L1 | L2 | L3 | L4 | L5 |
+|---|---|---|---|---|---|
+| Restaurant Manager | ✅ | ✅ | ✅ `dashboard.restaurant.*` | — | — |
+| Waiter | `kitchen_orders` + tables; own-orders key pending | ✅ POS/orders API | the 1,677-line `dashboard.kitchen` (POS+KDS+menu) | **—** | — |
+| Kitchen / Chef | ✅ | ✅ station queue API | board + station-display dialog inside the same page | **—** (no dedicated KDS route) | — |
+| Cashier | `payments`; `restaurant.pos.*` exist | ✅ | inside POS page | **—** (no cashier session/screen) | — |
+| Storekeeper | ✅ | ✅ | ✅ inventory | — | — |
+
+### Bar & Lounge, Coffee Shop
+Bar Manager / Bartender / Coffee Supervisor / Barista: L1 ✅ (`bar.*`, `coffeeShop.*`), L2 ✅, L3 ✅ unit pages (`dashboard.bar.orders` 776 lines, `dashboard.coffee-shop.orders`); **L4 —**, L5 —. `*.orders.settle` key pending (split from void/discount). Stock Controller: no approved definition.
+
+### Other units
+Spa, Gym, Conference & Events, Pool & Recreation, Laundry, Transport: L1 ✅ unit keys, L2 ✅, L3 ✅ unit page families; **L4 —**, L5 —. Their frontline templates (Therapist, Trainer, Driver, Activity Instructor…) are PARTIAL: the "own-work" keys named in the Matrix do not exist yet. The built-in `LAUNDRY` role's default grants gap (OPS-01) is untouched.
+
+## C. What WP-8C does NOT claim
+- No waiter, kitchen, cashier, bartender or room-attendant interface was built.
+- No fabricated task data anywhere.
+- Own-room for housekeepers, waiter own-orders, cashier session limits are **not enabled** (reasons in the architecture document §7).
+- Browser verification was **not performed** (see the implementation report).
+
+## D. Next package (per the original roadmap)
+Phase 1(b) key splits (`kitchen_manage` → progress/settle/adjust; `*.orders.settle`; own-work keys) and Phase 2 shared services (cashier session, approvals) — then Phase 4 Restaurant task views. Decisions needed first: DEC-03 (cashier per outlet or shared), D-A05 (approval thresholds), the own-room default for HOUSEKEEPING.
