@@ -111,7 +111,7 @@ describe("P2-01 — shared cashier sessions (real Postgres)", { timeout: 180_000
     for (const [n, role, p] of [
       ["cashR1", "CASHIER_R", P1], ["cashR2", "CASHIER_R", P1], ["cashR3", "CASHIER_R", P1], ["cashB", "CASHIER_B", P1], ["fd", "FRONT_DESK", P1],
       ["sup", "SUPERVISOR", P1], ["viewer", "VIEWER", P1], ["reviewer", "REVIEWER", P1], ["nobody", "NOBODY", P1], ["gm1", "GM", P1], ["gm2", "GM", P2],
-      ["multi", "CASHIER_R", P1], ["revoked", "NOBODY", P1], ["cashR2b", "CASHIER_R", P1],
+      ["multi", "CASHIER_R", P1], ["revoked", "NOBODY", P1], ["cashR2b", "CASHIER_R", P1], ["ownerClose", "CASHIER_R", P1],
     ] as [string, string, string][]) a[n] = await login(H.tenantId, role, p);
     await assignRole(H.tenantId, hOwner, a.multi.staffId, { roleKey: "CASHIER_B", propertyId: P1 }, undefined);
     await assignRole(H.tenantId, hOwner, a.revoked.staffId, { roleKey: "CASHIER_R", propertyId: P1 }, undefined);
@@ -340,7 +340,7 @@ describe("P2-01 — shared cashier sessions (real Postgres)", { timeout: 180_000
     expect(closed.status).toBe(200);
     expect(closed.body.session.closeMode).toBe("SUPERVISOR");
     // Owner supervises anyone
-    const s2 = await open(a.cashR2b, { businessUnitId: "restaurant", collectionPoint: "OwnerClose" }, P1);
+    const s2 = await open(a.ownerClose, { businessUnitId: "restaurant", collectionPoint: "OwnerClose" }, P1);
     expect((await call(a.owner, "POST", `/cashier-sessions/${s2.body.id}/supervisor-close`, { property: P1, body: { countedCash: "0", expectedVersion: 0, note: "owner close" } })).status).toBe(200);
   });
 
