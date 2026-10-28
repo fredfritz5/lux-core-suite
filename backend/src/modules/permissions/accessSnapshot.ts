@@ -72,16 +72,16 @@ export function loadAccessSnapshot(auth: AuthContext): Promise<AccessSnapshot> {
   const existing = snapshots.get(auth);
   if (existing) return existing;
   const loaded = (async (): Promise<AccessSnapshot> => {
-    const [primaryScope, rows] = await Promise.all([
-      computePrimaryScope(auth),
-      withTenant(auth.tenantId, (tx) =>
-        tx.userRoleAssignment.findMany({
-          where: { tenantId: auth.tenantId, userId: auth.userId, status: "ACTIVE" },
-          orderBy: { grantedAt: "asc" },
-          select: { id: true, roleKey: true, propertyId: true, businessUnitId: true, grantedAt: true },
-        }),
-      ),
-    ]);
+    // Sequential on purpose: each query opens its own short transaction, and running them in parallel multiplied the
+    // connections one request holds at once (found under browser load: pool exhaustion, Prisma P2028).
+    const primaryScope = await computePrimaryScope(auth);
+    const rows = await withTenant(auth.tenantId, (tx) =>
+      tx.userRoleAssignment.findMany({
+        where: { tenantId: auth.tenantId, userId: auth.userId, status: "ACTIVE" },
+        orderBy: { grantedAt: "asc" },
+        select: { id: true, roleKey: true, propertyId: true, businessUnitId: true, grantedAt: true },
+      }),
+    );
     return { primaryScope, assignments: rows };
   })();
   snapshots.set(auth, loaded);

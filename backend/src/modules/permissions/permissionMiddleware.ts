@@ -22,7 +22,13 @@ export function requirePermission(resource: Resource) {
       res.status(401).json({ error: "Not authenticated" });
       return;
     }
-    const allowed = await requestHasPermission(req, resource);
+    let allowed: boolean;
+    try {
+      allowed = await requestHasPermission(req, resource);
+    } catch (error) {
+      next(error); // a transient database error must reach the error handler, never become an unhandled rejection
+      return;
+    }
     if (!allowed) {
       res.status(403).json({ error: "Your role doesn't have access to this. Ask an Owner to grant it." });
       return;
@@ -48,11 +54,16 @@ export function requireAnyPermission(...resources: Resource[]) {
       res.status(401).json({ error: "Not authenticated" });
       return;
     }
-    for (const resource of resources) {
-      if (await requestHasPermission(req, resource)) {
-        next();
-        return;
+    try {
+      for (const resource of resources) {
+        if (await requestHasPermission(req, resource)) {
+          next();
+          return;
+        }
       }
+    } catch (error) {
+      next(error);
+      return;
     }
     res.status(403).json({ error: "Your role doesn't have access to this. Ask an Owner to grant it." });
   };

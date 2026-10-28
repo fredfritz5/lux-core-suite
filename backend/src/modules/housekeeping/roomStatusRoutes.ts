@@ -29,6 +29,13 @@ import type { Resource } from "../permissions/permissionCatalog.js";
 // roles are exempt, which keeps the small-hotel case (one person cleans and inspects) working under an explicit,
 // supervisor-level authority rather than by default.
 async function refuseSelfInspection(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    await refuseSelfInspectionUnsafe(req, res, next);
+  } catch (error) {
+    next(error);
+  }
+}
+async function refuseSelfInspectionUnsafe(req: Request, res: Response, next: NextFunction): Promise<void> {
   if (await requestHasPermission(req, "housekeeping_assign")) {
     next();
     return;

@@ -233,7 +233,7 @@ export async function attachPropertyContext(req: Request, res: Response, next: N
       res.status(403).json({ error: "No branch is assigned to your account. Contact an administrator." });
       return;
     }
-    throw error;
+    next(error); // unexpected (e.g. transient database) errors go to the error handler, not an unhandled rejection
   }
 }
 
