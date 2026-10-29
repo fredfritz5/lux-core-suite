@@ -146,8 +146,6 @@ describe("P2-02 — shared approval engine (real Postgres)", { timeout: 240_000 
     if (server) await new Promise<void>((resolve) => server.close(() => resolve()));
     for (const t of [H, R, A, U]) {
       await withTenant(t.tenantId, async (tx) => {
-        await tx.approvalRequest.deleteMany({ where: { tenantId: t.tenantId } });
-        await tx.approvalPolicy.deleteMany({ where: { tenantId: t.tenantId } });
         await tx.payment.deleteMany({ where: { tenantId: t.tenantId } });
         await tx.cashierSession.deleteMany({ where: { tenantId: t.tenantId } });
       }).catch(() => undefined);
@@ -436,7 +434,7 @@ describe("P2-02 — shared approval engine (real Postgres)", { timeout: 240_000 
 
   it("a failed financial operation after approval is recorded separately and leaves the payment untouched", async () => {
     // A gateway-backed payment: the refund must reverse the charge upstream, which is unavailable in the test stack.
-    const p = await newPayment(H, P1, "restaurant", 210, { method: "MPESA", gatewayPaymentId: "gw_test_unreachable" });
+    const p = await newPayment(H, P1, "restaurant", 210, { method: "MPESA", gatewayPaymentId: `gw_test_${Date.now()}_${Math.random().toString(36).slice(2)}` });
     const r = await reqRefund(a.cashR, p.id);
     expect((await approve(a.mgrR, r.body.id)).status).toBe(200);
     const ex = await execute(a.mgrR, r.body.id);

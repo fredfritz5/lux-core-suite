@@ -34,6 +34,10 @@ if (!testUrl || !testDirectUrl) {
 
 export default defineConfig({
   test: {
+    // Real-database suites seed whole tenants (roles, permissions, users, sessions) in beforeAll. On a loaded or slow
+    // machine that exceeds vitest's 10 s default (seen in the Phase 2 full-suite runs: only the setup hook timed out, the
+    // same suites pass alone). A generous bound removes that false failure without hiding real hangs.
+    hookTimeout: 90_000,
     globalSetup: ["./scripts/db-safety/vitest-global-setup.ts"],
     // Keep the parent process' configured dev URLs intact while globalSetup
     // verifies that TEST_* resolves to a distinct disposable cluster. Only

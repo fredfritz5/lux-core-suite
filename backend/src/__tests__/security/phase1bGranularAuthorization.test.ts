@@ -400,7 +400,7 @@ describe("Phase 1(b) — granular authorization (real Postgres, real middleware 
     // Narrow keys imply nothing (no accidental broadening through a chain of implications).
     // (P2-01: a unit's settle key additionally implies opening/closing that unit's own cashier session — nothing else.)
     const SETTLE = ["restaurant.orders.settle", "bar.orders.settle", "coffeeShop.orders.settle"];
-    for (const k of NEW) expect([...expandEffectiveResources([k])].sort(), k).toEqual(SETTLE.includes(k) ? ["cashier.session.close", "cashier.session.open", k].sort() : [k]);
+    for (const k of NEW) expect([...expandEffectiveResources([k])].sort(), k).toEqual(SETTLE.includes(k) ? ["cashier.session.close", "cashier.session.open", "operatingDay.view", k].sort() : [k]);
     // Order-taking never implies a financial key.
     const takers = expandEffectiveResources(["kitchen_orders", "bar.orders.view"]);
     for (const k of ["restaurant.orders.settle", "restaurant.pos.void", "restaurant.pos.discount", "restaurant.pos.refund", "payments", "payments.refund", "bar.orders.settle"]) expect(takers.has(k as Resource), k).toBe(false);

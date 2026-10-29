@@ -134,8 +134,6 @@ describe("P2-02 safety closure (real Postgres, mocked payment provider)", { time
   afterAll(async () => {
     if (server) await new Promise<void>((resolve) => server.close(() => resolve()));
     await withTenant(H.tenantId, async (tx) => {
-      await tx.approvalRequest.deleteMany({ where: { tenantId: H.tenantId } });
-      await tx.approvalPolicy.deleteMany({ where: { tenantId: H.tenantId } });
       await tx.kitchenOrder.deleteMany({ where: { tenantId: H.tenantId } });
       await tx.barOrder.deleteMany({ where: { tenantId: H.tenantId } });
       await tx.coffeeShopOrder.deleteMany({ where: { tenantId: H.tenantId } });

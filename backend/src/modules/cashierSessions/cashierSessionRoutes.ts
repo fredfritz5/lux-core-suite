@@ -13,6 +13,7 @@ import {
   openSession,
   reconciliationPreview,
   reviewDiscrepancy,
+  sessionBusinessDates,
   supervisorCloseSession,
 } from "./cashierSessionService.js";
 
@@ -125,6 +126,15 @@ router.get(
   wrap(async (req, res) => {
     const q = z.object({ cursor: z.string().optional(), limit: z.coerce.number().int().optional() }).safeParse(req.query);
     res.json(await listSessionTransactions(req.auth!, req.params.id, req.propertyContext?.propertyId, q.success ? q.data : {}));
+  }),
+);
+
+router.get(
+  "/cashier-sessions/:id/business-dates",
+  requireAuth,
+  attachPropertyContext,
+  wrap(async (req, res) => {
+    res.json(await sessionBusinessDates(req.auth!, req.params.id, req.propertyContext?.propertyId));
   }),
 );
 

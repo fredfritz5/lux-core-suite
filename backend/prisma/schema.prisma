@@ -48,6 +48,8 @@ model Tenant {
   approvalRequests                 ApprovalRequest[]
   approvalPolicies                 ApprovalPolicy[]
   approvalEvents                   ApprovalEvent[]
+  businessDateStates               PropertyBusinessDate[]
+  businessDayClosures              BusinessDayClosure[]
   events                           EventLog[]
   guests                           Guest[]
   menuCategories                   MenuCategory[]
@@ -1011,6 +1013,52 @@ model CashierSession {
   @@map("cashier_sessions")
 }
 
+// Phase 2 business-date foundation (see migration 20261030130000_p2_business_date_foundation). The date of an instant is
+// DERIVED from this ledger; no business date is ever stamped on, or rewritten for, a historical record.
+model PropertyBusinessDate {
+  id                  String   @id @default(cuid())
+  tenantId            String
+  propertyId          String   @unique
+  currentBusinessDate DateTime @db.Date
+  activeSince         DateTime
+  timezone            String
+  version             Int      @default(0)
+  initializedByUserId String
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @default(now()) @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("property_business_dates")
+}
+
+model BusinessDayClosure {
+  id                       String   @id @default(cuid())
+  tenantId                 String
+  propertyId               String
+  businessDate             DateTime @db.Date
+  nextBusinessDate         DateTime @db.Date
+  startedAt                DateTime
+  closedAt                 DateTime
+  timezone                 String
+  localCalendarDateAtClose DateTime @db.Date
+  closedBeforeCalendarEnd  Boolean
+  closedByUserId           String
+  closeKind                String   @default("OPERATIONAL_ROLLOVER")
+  readiness                Json
+  acknowledged             Json
+  note                     String?
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@unique([propertyId, businessDate])
+  @@index([propertyId, closedAt])
+  @@map("business_day_closures")
+}
+
 enum ApprovalStatus {
   PENDING
   APPROVED
@@ -1056,8 +1104,8 @@ model ApprovalPolicy {
   createdAt         DateTime                @default(now())
   updatedAt         DateTime                @default(now()) @updatedAt
 
-  tenant   Tenant            @relation(fields: [tenantId], references: [id])
-  property Property?         @relation(fields: [propertyId], references: [id])
+  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property Property?         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   requests ApprovalRequest[]
 
   @@index([tenantId, operationType, status])
@@ -1098,9 +1146,9 @@ model ApprovalRequest {
   executionUncertain Boolean                 @default(false)
   executionStartedAt DateTime?
 
-  tenant   Tenant          @relation(fields: [tenantId], references: [id])
-  property Property?       @relation(fields: [propertyId], references: [id])
-  policy   ApprovalPolicy? @relation(fields: [policyId], references: [id])
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property Property?       @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  policy   ApprovalPolicy? @relation(fields: [policyId], references: [id], onDelete: NoAction)
   events   ApprovalEvent[]
 
   @@index([tenantId, status, createdAt])
@@ -1119,7 +1167,7 @@ model ApprovalEvent {
   metadata          Json?
   createdAt         DateTime @default(now())
 
-  tenant   Tenant          @relation(fields: [tenantId], references: [id])
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   approval ApprovalRequest @relation(fields: [approvalRequestId], references: [id], onDelete: Cascade)
 
   @@index([approvalRequestId, createdAt])
@@ -1204,8 +1252,12 @@ model Property {
   email     String?
   status    PropertyStatus @default(ACTIVE)
   createdAt DateTime       @default(now())
+  // IANA timezone (e.g. Africa/Nairobi); null = not configured. Never assumed - see migration 20261030130000.
+  timezone  String?
 
   tenant                          Tenant                          @relation(fields: [tenantId], references: [id])
+  businessDateState               PropertyBusinessDate?
+  businessDayClosures             BusinessDayClosure[]
   roomTypes                       RoomType[]
   rooms                           Room[]
   workAssignments                 WorkAssignment[]

@@ -84,6 +84,7 @@ export const AUDIT_ACTIONS = {
   "business_date.initialized": { category: "operations", label: "Business date started" },
   "business_date.advanced": { category: "operations", label: "Business date advanced" },
   "business_date.close_blocked": { category: "operations", label: "Business date advance blocked" },
+  "business_date.denied": { category: "operations", label: "Business date action refused" },
   "guest.created": { category: "guests", label: "Guest created" },
   "guest.updated": { category: "guests", label: "Guest profile changed" },
   "guest.portal.activated": { category: "guests", label: "Guest portal activated" },

@@ -49,3 +49,30 @@ Same inbox filtered to `businessUnitId=accommodation`; amount and folio context 
 
 ## Awaiting integration (not available from any screen yet)
 Void, payment adjustment, discount, complimentary, cash-variance write-off, stock adjustment, wastage, rate override, period reopen.
+
+---
+
+# Business-date and safety-closure additions (specification only; none built)
+
+No UI exists for any of this; browser testing is **not applicable** to this package. All screens use the same contracts as a future Flutter client.
+
+## Business-date indicator (every staff workspace header)
+`GET /business-date` → show `currentBusinessDate` beside the property name. States: `TIMEZONE_NOT_CONFIGURED` / `NOT_STARTED` (show a setup prompt to people holding `operatingDay.manage`, nothing to others), `ACTIVE`. If `lagDays > 0` show "Business date is N day(s) behind — close the day" (visible to everyone, actionable only with `operatingDay.close`). Never derive the date on the client from the device clock.
+
+## Property setup (owner / `operatingDay.manage`)
+Timezone picker restricted to IANA names (searchable by city), `PUT /business-date/timezone`; then "Start business date" (`POST /business-date/initialize`, default = the property's local date, shown for confirmation). A timezone change shows a warning that history is not reinterpreted.
+
+## Close the day (manager with `operatingDay.close`)
+1. `GET /business-date/close-readiness`: list BLOCKERS first (open cashier sessions, pending payments, unresolved financial executions) with sample rows and links to the owning screen; then WARNINGS; then the INFO line **"This only advances the operating date. No accounting close has been performed."** (always shown).
+2. Close is enabled with no blockers. With blockers, the user must tick each one *and* enter a reason; the dialog restates what will be carried over. Send `expectedBusinessDate` + `expectedVersion`; on `BUSINESS_DATE_STALE` reload and show the new date.
+3. After success show `closedBusinessDate → currentBusinessDate` and the carried-over list. Wording must say "business day closed (operational)", never "financial close" or "night audit".
+4. `GET /business-date/history` for the ledger.
+
+## Cashier close screen
+Unchanged from P2-01, plus a read-only "Business dates covered" panel from `GET /cashier-sessions/:id/business-dates` when `spansMultipleBusinessDates` is true (per-date cash/non-cash/refunds; an "untracked" row is shown as "before business-date tracking started").
+
+## Approval screens — reconciliation
+In the manager inbox, a request with `execution.needsReconciliation` shows a **Reconcile** action and **replaces** Retry: "A previous attempt may or may not have reached the payment provider." Outcomes: `EXECUTED` ("Refund confirmed"), `NOT_EXECUTED` ("Not refunded — safe to try again"), `409 OUTCOME_UNKNOWN` ("Could not confirm — check the provider's record" with the returned detail). Policy screen: show `defaults` (validity hours + source, stale minutes) and label the validity default "provisional".
+
+## Void screens (Restaurant / Bar / Coffee Shop / Spa)
+A void can now answer `409 APPROVAL_REQUIRED` (a policy covers the refund): show "This refund needs approval first" with a link that starts the refund-request flow for the order's payment; after the refund is carried out the void can be repeated.

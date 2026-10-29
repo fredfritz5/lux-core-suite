@@ -8,6 +8,7 @@ import type { Resource } from "../permissions/permissionCatalog.js";
 import { hasPermissionInContext } from "../permissions/accessControl.js";
 import { isBusinessUnitActiveForRequest } from "../businessUnits/businessUnitService.js";
 import { isBusinessUnitEntitled } from "../subscriptions/subscriptionService.js";
+import { makeBusinessDateResolver } from "../businessDate/businessDateService.js";
 
 // P2-01 — the ONE shared cashier-session service. A session is an accountability layer over the existing payments
 // (the payments table stays the only financial ledger): it records who was responsible for a drawer at an outlet, over
@@ -443,5 +444,52 @@ export async function reviewDiscrepancy(auth: AuthContext, sessionId: string, co
       metadata: { cashVariance: session.cashVariance?.toFixed(2), note: note!.trim() },
     });
     return presentSession(updated);
+  });
+}
+
+// ----------------------------------------------------------------------------------------------- business dates (read-only)
+// A cashier session is bounded by its own timestamps and MAY span several business dates (an overnight front desk). Nothing
+// about expected cash, counted cash or variance changes. For reporting, each attributed payment is placed on the business
+// date that was ACTIVE AT ITS OWN TIMESTAMP (derived from the rollover ledger) - never all on the session's opening date.
+// Instants from before business-date tracking began have no business date (reported under "untracked"), never a guess.
+export async function sessionBusinessDates(auth: AuthContext, sessionId: string, contextPropertyId: string | undefined) {
+  return withTenant(auth.tenantId, async (tx) => {
+    const { session } = await loadAuthorized(auth, tx, sessionId, contextPropertyId);
+    const end = session.closedAt ?? new Date();
+    const resolve = await makeBusinessDateResolver(tx, auth.tenantId, session.propertyId, session.openedAt, new Date(end.getTime() + 1));
+    const payments = await tx.payment.findMany({
+      where: { cashierSessionId: session.id },
+      select: { method: true, status: true, amount: true, createdAt: true, refundedAt: true },
+    });
+    type Bucket = { cashCollected: PrismaNs.Decimal; nonCashCollected: PrismaNs.Decimal; cashRefunded: PrismaNs.Decimal; payments: number };
+    const buckets = new Map<string, Bucket>();
+    const bucket = (key: string): Bucket => {
+      let b = buckets.get(key);
+      if (!b) buckets.set(key, (b = { cashCollected: D(0), nonCashCollected: D(0), cashRefunded: D(0), payments: 0 }));
+      return b;
+    };
+    for (const p of payments) {
+      if (p.status !== "COMPLETED" && p.status !== "REFUNDED") continue;
+      const b = bucket(resolve(p.createdAt).businessDate ?? "untracked");
+      b.payments += 1;
+      if (p.method === "CASH") b.cashCollected = b.cashCollected.plus(p.amount);
+      else b.nonCashCollected = b.nonCashCollected.plus(p.amount);
+      if (p.status === "REFUNDED" && p.method === "CASH" && p.refundedAt) bucket(resolve(p.refundedAt).businessDate ?? "untracked").cashRefunded = bucket(resolve(p.refundedAt).businessDate ?? "untracked").cashRefunded.plus(p.amount);
+    }
+    const opened = resolve(session.openedAt);
+    const closed = session.closedAt ? resolve(session.closedAt) : null;
+    const dates = [...buckets.keys()].sort();
+    return {
+      sessionId: session.id,
+      openedOnBusinessDate: opened.businessDate,
+      closedOnBusinessDate: closed?.businessDate ?? null,
+      // true when the session's own period crossed at least one business-day rollover
+      spansMultipleBusinessDates: closed ? opened.businessDate !== closed.businessDate : resolve(new Date()).businessDate !== opened.businessDate,
+      byBusinessDate: dates.map((date) => {
+        const b = buckets.get(date)!;
+        return { businessDate: date === "untracked" ? null : date, untracked: date === "untracked", payments: b.payments, cashCollected: b.cashCollected.toFixed(2), nonCashCollected: b.nonCashCollected.toFixed(2), cashRefunded: b.cashRefunded.toFixed(2) };
+      }),
+      note: "Attribution is by each payment's own timestamp. Expected cash and variance are unaffected and still computed over the whole session.",
+    };
   });
 }

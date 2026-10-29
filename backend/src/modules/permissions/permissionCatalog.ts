@@ -48,6 +48,9 @@ export const RESOURCES = [
   "cashier.session.supervise",
   "cashier.session.review",
   "approvals.policy.manage",
+  "operatingDay.view",
+  "operatingDay.close",
+  "operatingDay.manage",
   "media",
   "payments",
   "properties",
@@ -306,6 +309,10 @@ export const LEGACY_IMPLIED_RESOURCES: Partial<Record<Resource, Resource[][]>> =
   // closing SOMEONE ELSE'S session (supervise) is implied by NOTHING: it must be granted explicitly (Owner already has it).
   "cashier.session.open": [["payments"], ["restaurant.orders.settle"], ["bar.orders.settle"], ["coffeeShop.orders.settle"]],
   "cashier.session.close": [["payments"], ["restaurant.orders.settle"], ["bar.orders.settle"], ["coffeeShop.orders.settle"]],
+  // ---- Business date: SEEING the property's operating date is for anyone who takes payments or runs a drawer (it is an
+  // indicator, not a power). ADVANCING it (operatingDay.close) and configuring the timezone / starting the calendar
+  // (operatingDay.manage) are implied by NOTHING: closing one's own cashier session never closes the property's day.
+  "operatingDay.view": [["payments"], ["restaurant.orders.settle"], ["bar.orders.settle"], ["coffeeShop.orders.settle"], ["cashier.session.view"], ["operatingDay.close"], ["operatingDay.manage"]],
   "cashier.session.view": [["payments.refund"]],
   "cashier.session.review": [["payments.refund"]],
 };
