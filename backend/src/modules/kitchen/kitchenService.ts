@@ -590,6 +590,8 @@ async function transitionKitchenOrder(tenantId: string, orderId: string, to: Kit
         kitchenOrderId: orderId,
         guestName: order.guestName,
         roomLabel: room?.label ?? null,
+        propertyId: order.propertyId,
+        takenByStaffId: order.takenByStaffId ?? null,
       });
     }
 

@@ -1,6 +1,7 @@
 import type { Prisma, WorkAssignmentPriority, WorkAssignmentStatus } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
+import { notifyWorkAssigned, notifyWorkReassignedAway } from "../notifications/operationalNotificationService.js";
 
 // Phase 3 (shared workforce foundation, 2026-08-31) — see the schema
 // comment on WorkAssignment for the full rationale. The two functions
@@ -31,6 +32,10 @@ interface SyncWorkAssignmentInput {
 // audit trail of every assignment/reassignment instead of mutating one
 // row in place.
 export async function syncWorkAssignmentForEntity(tx: Prisma.TransactionClient, input: SyncWorkAssignmentInput) {
+  const previouslyOpen = await tx.workAssignment.findMany({
+    where: { tenantId: input.tenantId, assignedEntityType: input.assignedEntityType, assignedEntityId: input.assignedEntityId, status: { in: ["PENDING", "IN_PROGRESS"] } },
+    select: { id: true, staffId: true },
+  });
   await tx.workAssignment.updateMany({
     where: {
       tenantId: input.tenantId,
@@ -41,9 +46,16 @@ export async function syncWorkAssignmentForEntity(tx: Prisma.TransactionClient, 
     data: { status: "CANCELLED" },
   });
 
+  // P2-05: whoever held the open task and no longer does is told (a re-sync for the SAME person is an update, not news).
+  for (const old of previouslyOpen) {
+    if (old.staffId !== input.staffId) {
+      await notifyWorkReassignedAway(tx, { tenantId: input.tenantId, propertyId: input.propertyId, businessUnitId: input.businessUnitId, staffId: old.staffId, assignmentId: old.id, entityType: input.assignedEntityType });
+    }
+  }
+
   if (!input.staffId) return null;
 
-  return tx.workAssignment.create({
+  const created = await tx.workAssignment.create({
     data: {
       tenantId: input.tenantId,
       propertyId: input.propertyId,
@@ -57,6 +69,10 @@ export async function syncWorkAssignmentForEntity(tx: Prisma.TransactionClient, 
       notes: input.notes,
     },
   });
+  if (!previouslyOpen.some((o) => o.staffId === input.staffId)) {
+    await notifyWorkAssigned(tx, { tenantId: input.tenantId, propertyId: input.propertyId, businessUnitId: input.businessUnitId, staffId: input.staffId, assignmentId: created.id, entityType: input.assignedEntityType, priority: created.priority });
+  }
+  return created;
 }
 
 // Called whenever a domain's own entity reaches a terminal state (a room

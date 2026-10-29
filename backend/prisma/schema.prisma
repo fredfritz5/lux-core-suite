@@ -53,6 +53,7 @@ model Tenant {
   receipts                         Receipt[]
   receiptEvents                    ReceiptEvent[]
   receiptSequences                 ReceiptSequence[]
+  operationalNotifications         OperationalNotification[]
   events                           EventLog[]
   guests                           Guest[]
   menuCategories                   MenuCategory[]
@@ -907,14 +908,14 @@ model User {
   primaryPropertyId     String?
   primaryBusinessUnitId String?
 
-  tenant                     Tenant               @relation(fields: [tenantId], references: [id])
-  primaryProperty            Property?            @relation(fields: [primaryPropertyId], references: [id])
-  manager                    User?                @relation("StaffManager", fields: [managerId], references: [id])
-  directReports              User[]               @relation("StaffManager")
-  assignedRooms              Room[]               @relation("RoomAssignee")
+  tenant                     Tenant                    @relation(fields: [tenantId], references: [id])
+  primaryProperty            Property?                 @relation(fields: [primaryPropertyId], references: [id])
+  manager                    User?                     @relation("StaffManager", fields: [managerId], references: [id])
+  directReports              User[]                    @relation("StaffManager")
+  assignedRooms              Room[]                    @relation("RoomAssignee")
   staffActivityLogs          StaffActivityLog[]
-  lostFoundItemsReported     LostFoundItem[]      @relation("LostFoundReporter")
-  lostFoundItemsResolved     LostFoundItem[]      @relation("LostFoundResolver")
+  lostFoundItemsReported     LostFoundItem[]           @relation("LostFoundReporter")
+  lostFoundItemsResolved     LostFoundItem[]           @relation("LostFoundResolver")
   inventoryMovementsRecorded InventoryMovement[]
   // Phase D3.1 — the new workforce entity this User is optionally linked
   // from (Staff.userId), not the reverse. Every relation that used to
@@ -939,6 +940,7 @@ model User {
   // user's primary (legacy, dual-read) role; these rows add further
   // branch-scoped roles without a second account.
   roleAssignments            UserRoleAssignment[]
+  operationalNotifications   OperationalNotification[] @relation("OperationalNotificationRecipient")
 
   @@index([tenantId])
   @@index([primaryPropertyId])
@@ -1014,6 +1016,33 @@ model CashierSession {
   @@index([tenantId, propertyId, businessUnitId, status])
   @@index([tenantId, openedByStaffId, openedAt])
   @@map("cashier_sessions")
+}
+
+// P2-05 operational notifications (migration 20261031110000_p2_05_operational_notifications): a recipient-addressed inbox,
+// separate from the property-wide staff feed in "notifications". Idempotent per (recipient, dedupeKey).
+model OperationalNotification {
+  id              String    @id @default(cuid())
+  tenantId        String
+  propertyId      String?
+  businessUnitId  String?
+  recipientUserId String
+  type            String
+  title           String
+  body            String
+  resourceType    String?
+  resourceId      String?
+  dedupeKey       String
+  createdAt       DateTime  @default(now())
+  readAt          DateTime?
+  acknowledgedAt  DateTime?
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property  Property? @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  recipient User      @relation("OperationalNotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, recipientUserId, dedupeKey], map: "operational_notifications_recipient_dedupe_key")
+  @@index([tenantId, recipientUserId, createdAt])
+  @@map("operational_notifications")
 }
 
 // P2-04 unified receipts (migration 20261031100000_p2_04_receipts): immutable snapshots, one per payment (+ one linked
@@ -1321,6 +1350,7 @@ model Property {
   businessDayClosures             BusinessDayClosure[]
   receipts                        Receipt[]
   receiptSequence                 ReceiptSequence?
+  operationalNotifications        OperationalNotification[]
   roomTypes                       RoomType[]
   rooms                           Room[]
   workAssignments                 WorkAssignment[]

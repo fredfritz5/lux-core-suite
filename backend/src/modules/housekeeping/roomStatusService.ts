@@ -26,6 +26,10 @@ async function runTransition(
     data: { status: to, ...(to === "READY" ? { assignedToUserId: null, assignedToStaffId: null } : {}) },
   });
 
+  if (to === "INSPECTION") {
+    await publishEvent(tx, tenantId, "room.awaiting_inspection", { roomId, roomLabel: updated.label, propertyId: updated.propertyId, sequence: Date.now() });
+  }
+
   if (to === "READY") {
     await publishEvent(tx, tenantId, "room.ready", {
       roomId,

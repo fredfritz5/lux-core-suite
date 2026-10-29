@@ -1,6 +1,7 @@
 import { redis } from "../../shared/redis/redis.js";
 import { DOMAIN_EVENTS_STREAM } from "../../shared/events/dispatcher.js";
 import { notifyGuest, notifyStaff as notifyStaffUnscoped, resolveEventPropertyId } from "./notificationService.js";
+import { processOperationalEvent } from "./operationalNotificationService.js";
 
 const currencyKsh = (amount: number) => `KSh ${amount.toLocaleString("en-KE", { maximumFractionDigits: 0 })}`;
 
@@ -23,6 +24,23 @@ async function ensureConsumerGroup(): Promise<void> {
       throw error;
     }
   }
+}
+
+// P2-05 - operational (recipient-addressed) notifications. Idempotent by (recipient, dedupeKey), so retrying is always safe.
+// A message is acknowledged only after this succeeds (see pollOnce), so a crash or a transient failure leaves it pending
+// and it is replayed on the next start instead of being lost.
+async function handleOperational(type: string, tenantId: string, payload: Record<string, unknown>): Promise<void> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      await processOperationalEvent(type, tenantId, payload);
+      return;
+    } catch (error) {
+      lastError = error;
+      await new Promise((r) => setTimeout(r, 200 * attempt));
+    }
+  }
+  throw lastError;
 }
 
 async function handleEvent(type: string, tenantId: string, payload: Record<string, unknown>): Promise<void> {
@@ -135,6 +153,23 @@ async function handleEvent(type: string, tenantId: string, payload: Record<strin
   }
 }
 
+// After a restart (or a failed attempt) replay anything this consumer received but never acknowledged.
+export async function replayPending(): Promise<void> {
+  const results = (await redis.xreadgroup("GROUP", CONSUMER_GROUP, CONSUMER_NAME, "COUNT", 50, "STREAMS", DOMAIN_EVENTS_STREAM, "0")) as StreamEntries | null;
+  for (const [, messages] of results ?? []) {
+    for (const [messageId, fields] of messages) {
+      const data: Record<string, string> = {};
+      for (let i = 0; i < fields.length; i += 2) data[fields[i]] = fields[i + 1];
+      try {
+        await handleOperational(data.type, data.tenantId, JSON.parse(data.payload));
+        await redis.xack(DOMAIN_EVENTS_STREAM, CONSUMER_GROUP, messageId);
+      } catch (error) {
+        console.error("[notifications] replay failed; will retry on the next start", data.type, error);
+      }
+    }
+  }
+}
+
 async function pollOnce(): Promise<void> {
   const results = (await blockingRedis.xreadgroup(
     "GROUP",
@@ -158,19 +193,26 @@ async function pollOnce(): Promise<void> {
         data[fields[i]] = fields[i + 1];
       }
 
+      let operationalOk = true;
       try {
         await handleEvent(data.type, data.tenantId, JSON.parse(data.payload));
       } catch (error) {
         console.error("[notifications] error handling event", data, error);
-      } finally {
-        await redis.xack(DOMAIN_EVENTS_STREAM, CONSUMER_GROUP, messageId);
       }
+      try {
+        await handleOperational(data.type, data.tenantId, JSON.parse(data.payload));
+      } catch (error) {
+        operationalOk = false;
+        console.error("[notifications] operational handling failed; leaving the message pending for replay", data.type, error);
+      }
+      if (operationalOk) await redis.xack(DOMAIN_EVENTS_STREAM, CONSUMER_GROUP, messageId);
     }
   }
 }
 
 export async function startNotificationEventSubscriber(): Promise<void> {
   await ensureConsumerGroup();
+  await replayPending().catch((err) => console.error("[notifications] replay error", err));
 
   async function loop(): Promise<void> {
     for (;;) {

@@ -7,6 +7,8 @@ import { hasPermissionInContext } from "../permissions/accessControl.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
 import { APPROVAL_OPERATIONS, ExecutionOutcomeUncertainError, type ApprovalOperation, type ApprovalScope } from "./approvalOperations.js";
 import { findApplicablePolicy } from "./approvalGate.js";
+import { publishEvent } from "../../shared/events/outbox.js";
+import { notifyApprovalDecided } from "../notifications/operationalNotificationService.js";
 
 export { findApplicablePolicy };
 
@@ -227,6 +229,10 @@ export async function requestApproval(auth: AuthContext, contextPropertyId: stri
       });
       await writeEvent(tx, auth.tenantId, created.id, "REQUESTED", auth.userId, reason, { policyId: policy?.id ?? null, policyVersion: policy?.version ?? null });
       await audit(tx, auth.tenantId, "approval.requested", created, { reason, metadata: { policyId: policy?.id ?? null, policyVersion: policy?.version ?? null } });
+      // P2-05: announce through the outbox (same transaction): deciders are resolved AFTER commit from their current authority.
+      await publishEvent(tx, auth.tenantId, "approval.requested", {
+        approvalId: created.id, operationType: created.operationType, propertyId: created.propertyId, businessUnitId: created.businessUnitId, requestedByUserId: auth.userId,
+      });
       return presentApproval(created);
     });
   } catch (error) {
@@ -396,6 +402,7 @@ async function decide(auth: AuthContext, contextPropertyId: string | undefined, 
     const updated = await tx.approvalRequest.findUniqueOrThrow({ where: { id } });
     await writeEvent(tx, auth.tenantId, id, outcome, auth.userId, trimmed);
     await audit(tx, auth.tenantId, outcome === "APPROVED" ? "approval.approved" : "approval.rejected", updated, { reason: trimmed ?? null });
+    await notifyApprovalDecided(tx, updated, outcome); // P2-05: the requester learns the outcome, atomically with the decision
     return presentApproval(updated);
   });
 }

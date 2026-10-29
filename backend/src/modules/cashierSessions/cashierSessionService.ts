@@ -9,6 +9,7 @@ import { hasPermissionInContext } from "../permissions/accessControl.js";
 import { isBusinessUnitActiveForRequest } from "../businessUnits/businessUnitService.js";
 import { isBusinessUnitEntitled } from "../subscriptions/subscriptionService.js";
 import { makeBusinessDateResolver } from "../businessDate/businessDateService.js";
+import { publishEvent } from "../../shared/events/outbox.js";
 
 // P2-01 — the ONE shared cashier-session service. A session is an accountability layer over the existing payments
 // (the payments table stays the only financial ledger): it records who was responsible for a drawer at an outlet, over
@@ -406,6 +407,12 @@ async function closeInternal(
       businessUnitId: session.businessUnitId,
       metadata: { expectedCash: expected.toFixed(2), countedCash: counted.toFixed(2), cashVariance: variance.toFixed(2), openedByStaffId: session.openedByStaffId, closeMode: mode, reason: mode === "SUPERVISOR" ? input.note : undefined },
     });
+    if (!variance.isZero()) {
+      // P2-05: reviewers are resolved after commit from their current authority at this branch and unit (never the closer/opener).
+      await publishEvent(tx, auth.tenantId, "cashier.discrepancy_pending", {
+        sessionId: session.id, propertyId: session.propertyId, businessUnitId: session.businessUnitId, openedByUserId: session.openedByUserId, closedByUserId: auth.userId,
+      });
+    }
     return { session: presentSession(updated), totals };
   });
 }
