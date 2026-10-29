@@ -1,0 +1,116 @@
+[
+  {
+    "n": 1,
+    "name": "Cleaner sees the real 'New task assigned' notification (high priority) and 1 unread",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "n": 2,
+    "name": "Marking it read updates the unread count to 0 (persisted by the server)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "n": "2b",
+    "name": "Server agrees: unread-count is 0",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "n": 3,
+    "name": "Manager (can decide refunds) sees 'Approval needed' with no amount or customer text",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "n": "3b",
+    "name": "The cashier who asked is not asked to approve it",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "n": 4,
+    "name": "Manager approves via the API (status 200)",
+    "ok": true,
+    "detail": "status=200"
+  },
+  {
+    "n": "4b",
+    "name": "The cashier now sees 'Request approved' in their inbox",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "n": 5,
+    "name": "A colleague's inbox is private: the cleaner sees only own types and cannot touch the manager's notification",
+    "ok": true,
+    "detail": "types=work.assigned cross=404"
+  },
+  {
+    "n": 6,
+    "name": "Inbox is usable at 375px width (no horizontal overflow)",
+    "ok": true,
+    "detail": "overflow=0px"
+  },
+  {
+    "n": 7,
+    "name": "Owner sees the branch has NO time zone and no business date yet (nothing is assumed)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "n": "7b",
+    "name": "Owner sets Africa/Nairobi through the page",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "n": "7c",
+    "name": "Owner starts the business date; it is a real date",
+    "ok": true,
+    "detail": "2026-10-29"
+  },
+  {
+    "n": "7d",
+    "name": "The close panel says it is an operating-date change only (no financial close claimed)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "n": "7e",
+    "name": "Closing the day advanced the business date by exactly one day",
+    "ok": true,
+    "detail": "2026-10-29 -> 2026-10-30"
+  },
+  {
+    "n": 8,
+    "name": "Cashier sees the business date but has no set-up or close controls; the API refuses both (403)",
+    "ok": true,
+    "detail": "close=403 tz=403"
+  },
+  {
+    "n": 9,
+    "name": "A cleaner (no payment role) is denied the operating-day page and API",
+    "ok": true,
+    "detail": "api=403"
+  },
+  {
+    "n": 10,
+    "name": "Cashier opens Charge to room on the Restaurant order, picks Room 12 and the guest's name is shown for confirmation",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "n": "10b",
+    "name": "The charge is recorded: Restaurant unit, 900.00, POSTED, no payment collected",
+    "ok": true,
+    "detail": "{\"bu\":\"restaurant\",\"amt\":\"900.00\"}"
+  },
+  {
+    "n": 11,
+    "name": "Other-branch cashier cannot charge Main's sale (404); a stay at another branch is refused (404); a second click does not charge twice (200, same posting)",
+    "ok": true,
+    "detail": "annex=404 stay=404 dup=200"
+  }
+]

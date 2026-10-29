@@ -38,6 +38,8 @@ export default defineConfig({
     // machine that exceeds vitest's 10 s default (seen in the Phase 2 full-suite runs: only the setup hook timed out, the
     // same suites pass alone). A generous bound removes that false failure without hiding real hangs.
     hookTimeout: 90_000,
+    // Same reasoning for individual tests on a loaded machine: a 5 s default produced false failures in suites that pass alone.
+    testTimeout: 30_000,
     globalSetup: ["./scripts/db-safety/vitest-global-setup.ts"],
     // Keep the parent process' configured dev URLs intact while globalSetup
     // verifies that TEST_* resolves to a distinct disposable cluster. Only
