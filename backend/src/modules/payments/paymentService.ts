@@ -1,7 +1,8 @@
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertIntegrationEnabled } from "../../config/integrations.js";
 import { publishEvent } from "../../shared/events/outbox.js";
-import { createRazzoPayPayment, getRazzoPayPayment, refundRazzoPayPayment, toLocalPaymentStatus, type RazzoPayPayment, type RazzoPayStatus } from "./razzoPayClient.js";
+import { createRazzoPayPayment, getRazzoPayPayment, providerFailureIsCertain, refundRazzoPayPayment, toLocalPaymentStatus, type RazzoPayPayment, type RazzoPayStatus } from "./razzoPayClient.js";
+import { assertRefundNotGated, isApprovedRefundExecution } from "../approvals/approvalGate.js";
 import { toSafeGuest } from "../guests/guestService.js";
 import { settleReferencedOrderIfApplicable } from "./orderSettlementRegistry.js";
 import type { Prisma, PaymentStatus } from "@prisma/client";
@@ -642,6 +643,8 @@ export async function refundPayment(
   contextPropertyId: string | undefined,
   actorRole: string,
   actorUserId?: string,
+  // P2-02: set ONLY by the approval engine when it carries out an approved refund (re-verified against the approval row).
+  options?: { approvalId?: string },
 ) {
   // Read + validate first, same short-transaction-then-slow-external-call
   // split initiateGatewayPayment already uses — a Prisma interactive
@@ -680,14 +683,59 @@ export async function refundPayment(
     throw error;
   }
 
+  // P2-02 safety closure — a configured approval policy applies to EVERY refund path, not just one route. Runs after the
+  // authorization above (an unauthorized caller keeps the plain refusal) and before anything with an external effect.
+  await withTenant(tenantId, async (tx) => {
+    if (options?.approvalId && (await isApprovedRefundExecution(tx, tenantId, options.approvalId, payment.id))) return;
+    await assertRefundNotGated(tx, tenantId, payment);
+  });
+
   // CASH never touched a gateway — nothing to reverse upstream, only
   // the local record. MPESA/CARD are real Razzo Pay payments now
   // (2026-09-15); a refund on those must actually reverse the charge,
   // not just flip a local flag.
   if (payment.gatewayPaymentId) {
-    await refundRazzoPayPayment(payment.gatewayPaymentId, { amount: Number(payment.amount), reason: input.reason });
+    try {
+      await refundRazzoPayPayment(payment.gatewayPaymentId, { amount: Number(payment.amount), reason: input.reason });
+    } catch (error) {
+      if (providerFailureIsCertain(error)) throw error; // nothing was refunded upstream: safe to fail plainly
+      // The provider may or may not have refunded. Record it for investigation and refuse to guess or retry blindly.
+      await withTenant(tenantId, (tx) =>
+        recordAuditEvent(tx, tenantId, {
+          action: "payment.refund_outcome_uncertain",
+          resourceType: "payment",
+          resourceId: payment.id,
+          propertyId: payment.propertyId,
+          businessUnitId: payment.businessUnitId,
+          outcome: "FAILED",
+          metadata: { amount: payment.amount.toString(), gatewayPaymentId: payment.gatewayPaymentId, error: error instanceof Error ? error.message.slice(0, 300) : String(error) },
+        }),
+      ).catch((auditError) => console.error("[payments] could not record an uncertain refund outcome", auditError));
+      throw new RefundOutcomeUncertainError(error);
+    }
   }
 
+  return completeLocalRefund(tenantId, paymentId, input, "direct");
+}
+
+// P2-02 safety closure — the provider's refund call failed in a way that does NOT prove it was not executed.
+export class RefundOutcomeUncertainError extends Error {
+  readonly exposeToClient = true;
+  readonly httpStatus = 502;
+  readonly code = "REFUND_OUTCOME_UNKNOWN";
+  constructor(public readonly causeError: unknown) {
+    super("The payment provider's refund outcome is unknown. Check the provider record before trying again.");
+  }
+}
+
+// The local half of a refund: status compare-and-swap + audit + event, in one transaction. Also used by reconciliation
+// when the provider is verified to have ALREADY refunded (then no provider call is made — only the local record catches up).
+export async function completeLocalRefund(
+  tenantId: string,
+  paymentId: string,
+  input: { reason?: string; refundedByStaffId?: string },
+  source: "direct" | "reconciled",
+) {
   return withTenant(tenantId, async (tx) => {
     // WP-8A1 — compare-and-swap on status (same pattern as WP-4/WP-5): a
     // second concurrent refund of the same payment matches zero rows here
@@ -722,6 +770,7 @@ export async function refundPayment(
         refundedByStaffId: input.refundedByStaffId ?? null,
         gatewayRefund: Boolean(refunded.gatewayPaymentId),
         receivedByStaffId: refunded.receivedByStaffId,
+        source,
       },
     });
 

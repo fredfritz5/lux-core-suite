@@ -5,7 +5,10 @@ import { assertPropertyContextMatch, getUserBranchScope, PropertyMismatchError }
 import type { AuthContext } from "../auth/authMiddleware.js";
 import { hasPermissionInContext } from "../permissions/accessControl.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
-import { APPROVAL_OPERATIONS, type ApprovalOperation, type ApprovalScope } from "./approvalOperations.js";
+import { APPROVAL_OPERATIONS, ExecutionOutcomeUncertainError, type ApprovalOperation, type ApprovalScope } from "./approvalOperations.js";
+import { findApplicablePolicy } from "./approvalGate.js";
+
+export { findApplicablePolicy };
 
 // P2-02 — the ONE shared approval service. It records requests, applies configurable policy, enforces who may decide, and
 // drives a controlled lifecycle:
@@ -17,9 +20,25 @@ import { APPROVAL_OPERATIONS, type ApprovalOperation, type ApprovalScope } from 
 // re-validated call into the operation's own authoritative service (see approvalOperations.ts), and its outcome is stored
 // separately. The database enforces the frozen states, write-once decisions, no self-decision and one live request per subject.
 
-// Safety bound, not a business threshold: how long an approval stays usable when no policy says otherwise. A policy's
-// expiresAfterHours overrides it. Flagged in the P2-02 report as a decision for the business to confirm.
+// PROVISIONAL defaults - safety bounds, not business thresholds (the business has not set them). Both are configurable:
+//   APPROVAL_DEFAULT_VALIDITY_HOURS   how long a request stays usable when no policy says otherwise (default 24, 1-8760)
+//   APPROVAL_EXECUTION_STALE_MINUTES  how long an EXECUTING attempt may run before it is treated as interrupted (default 15, 1-1440)
+// A matching policy's expiresAfterHours overrides the validity default. A value is read when a request is made and stored on
+// the request (expiresAt), so changing the setting never alters requests that already exist. Invalid settings fall back to
+// the defaults (never to "no expiry").
 export const DEFAULT_APPROVAL_VALIDITY_HOURS = 24;
+export const DEFAULT_EXECUTION_STALE_MINUTES = 15;
+
+function boundedInt(raw: string | undefined, fallback: number, min: number, max: number): number {
+  if (raw === undefined || raw.trim() === "") return fallback;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= min && n <= max ? n : fallback;
+}
+export const approvalDefaults = () => ({
+  validityHours: boundedInt(process.env.APPROVAL_DEFAULT_VALIDITY_HOURS, DEFAULT_APPROVAL_VALIDITY_HOURS, 1, 8760),
+  validityHoursSource: boundedInt(process.env.APPROVAL_DEFAULT_VALIDITY_HOURS, -1, 1, 8760) !== -1 ? "environment" : "built-in provisional default",
+  executionStaleMinutes: boundedInt(process.env.APPROVAL_EXECUTION_STALE_MINUTES, DEFAULT_EXECUTION_STALE_MINUTES, 1, 1440),
+});
 
 // Injectable clock: the only time source the approval lifecycle reads, so expiry can be exercised without privileged database edits.
 export const approvalClock = { now: (): Date => new Date() };
@@ -67,7 +86,9 @@ function scopeCache(op: (auth: AuthContext, scope: ApprovalScope) => Promise<boo
 type RequestRow = Prisma.ApprovalRequestGetPayload<object>;
 
 export function presentApproval(r: RequestRow, now = approvalClock.now()) {
-  const lapsed = r.expiresAt <= now && (r.status === "PENDING" || (r.status === "APPROVED" && r.executionStatus !== "EXECUTED" && r.executionStatus !== "EXECUTING"));
+  // An interrupted or uncertain execution never lapses: it must be reconciled with the record of truth first.
+  const lapsed = r.expiresAt <= now && !r.executionUncertain && (r.status === "PENDING" || (r.status === "APPROVED" && r.executionStatus !== "EXECUTED" && r.executionStatus !== "EXECUTING"));
+  const stale = r.status === "APPROVED" && r.executionStatus === "EXECUTING" && r.executionStartedAt !== null && r.executionStartedAt.getTime() <= now.getTime() - approvalDefaults().executionStaleMinutes * 60_000;
   return {
     id: r.id,
     operationType: r.operationType,
@@ -97,6 +118,10 @@ export function presentApproval(r: RequestRow, now = approvalClock.now()) {
       executedByUserId: r.executedByUserId,
       error: r.executionError,
       resultResourceId: r.resultResourceId,
+      uncertain: r.executionUncertain,
+      startedAt: r.executionStartedAt,
+      // Needs a person to reconcile (interrupted attempt, or a provider outcome that is not known). Never auto-retried.
+      needsReconciliation: r.status === "APPROVED" && r.executionStatus !== "EXECUTED" && (stale || (r.executionStatus === "EXECUTION_FAILED" && r.executionUncertain)),
     },
   };
 }
@@ -121,48 +146,6 @@ async function denyAudit(tenantId: string, action: AuditAction, r: { id?: string
   await recordDeniedAuditEvent(tenantId, { action, resourceType: "approval_request", resourceId: r.id ?? null, propertyId: r.propertyId, businessUnitId: r.businessUnitId, metadata });
 }
 
-// ----------------------------------------------------------------------------------------------- policies (matching)
-export async function findApplicablePolicy(tx: Tx, tenantId: string, operationType: string, scope: ApprovalScope & { amount: string | null }) {
-  const policies = await tx.approvalPolicy.findMany({
-    where: {
-      tenantId,
-      operationType,
-      status: "ACTIVE",
-      AND: [
-        { OR: [{ propertyId: null }, ...(scope.propertyId ? [{ propertyId: scope.propertyId }] : [])] },
-        { OR: [{ businessUnitId: null }, ...(scope.businessUnitId ? [{ businessUnitId: scope.businessUnitId }] : [])] },
-      ],
-    },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-  });
-  const amount = scope.amount === null ? null : new Prisma.Decimal(scope.amount);
-  const applicable = policies.filter((p) => {
-    if (p.minAmount === null && p.maxAmount === null) return true;
-    if (amount === null) return false; // a band needs an amount to compare
-    return (p.minAmount === null || amount.gte(p.minAmount)) && (p.maxAmount === null || amount.lte(p.maxAmount));
-  });
-  // Most specific wins: property, then unit, then a bounded band; ties fall to the newest policy (query order).
-  const score = (p: (typeof policies)[number]) => (p.propertyId ? 4 : 0) + (p.businessUnitId ? 2 : 0) + (p.minAmount !== null || p.maxAmount !== null ? 1 : 0);
-  return applicable.sort((a, b) => score(b) - score(a))[0] ?? null;
-}
-
-// Used by the direct (non-approval) refund route: with NO policy, or a policy that allows direct execution, nothing changes.
-export async function directExecutionRequiresApproval(auth: AuthContext, operationType: string, subjectId: string, contextPropertyId?: string): Promise<boolean> {
-  const tenantId = auth.tenantId;
-  const op = APPROVAL_OPERATIONS[operationType];
-  if (!op) return false;
-  return withTenant(tenantId, async (tx) => {
-    const subject = await op.loadSubject(tx, subjectId);
-    if (!subject) return false;
-    // A caller outside the record's branch gets the operation's normal not-found, not a policy hint.
-    if (contextPropertyId && subject.propertyId !== contextPropertyId) return false;
-    const policy = await findApplicablePolicy(tx, tenantId, operationType, subject);
-    if (policy?.directExecution !== "REQUIRE_APPROVAL") return false;
-    // Only someone who could otherwise run the operation is told to use approval; everyone else keeps the normal refusal.
-    return op.canDecide(auth, subject);
-  });
-}
-
 // ----------------------------------------------------------------------------------------------- lazy expiry
 // Persists PENDING -> EXPIRED (and unexecuted APPROVED -> EXPIRED) once expiresAt passes, so a lapsed request is never
 // executable and its one-live-per-subject slot is freed. Compare-and-swap per row; each winner writes its own history.
@@ -172,6 +155,7 @@ async function expireDue(tx: Tx, tenantId: string, extraWhere: Prisma.ApprovalRe
     where: {
       tenantId,
       expiresAt: { lte: now },
+      executionUncertain: false,
       OR: [{ status: "PENDING" }, { status: "APPROVED", executionStatus: { in: ["NOT_EXECUTED", "EXECUTION_FAILED"] } }],
       ...extraWhere,
     },
@@ -221,7 +205,7 @@ export async function requestApproval(auth: AuthContext, contextPropertyId: stri
       // Free the slot of any lapsed request for this subject before the one-live-per-subject rule is applied.
       await expireDue(tx, auth.tenantId, { operationType: op.type, subjectType: op.subjectType, subjectId: input.subjectId });
       const policy = await findApplicablePolicy(tx, auth.tenantId, op.type, subject);
-      const hours = policy?.expiresAfterHours ?? DEFAULT_APPROVAL_VALIDITY_HOURS;
+      const hours = policy?.expiresAfterHours ?? approvalDefaults().validityHours;
       const created = await tx.approvalRequest.create({
         data: {
           tenantId: auth.tenantId,
@@ -477,7 +461,11 @@ export async function executeApproval(auth: AuthContext, contextPropertyId: stri
     if (row.status === "EXPIRED") return fail("APPROVAL_EXPIRED", "This approval has expired. Request it again.", 409);
     if (row.status !== "APPROVED") return fail("APPROVAL_NOT_APPROVED", "This request has not been approved.", 409, { status: row.status });
     if (row.executionStatus === "EXECUTED") return fail("ALREADY_EXECUTED", "This approval has already been carried out.", 409, { resultResourceId: row.resultResourceId });
-    if (row.executionStatus === "EXECUTING") return fail("EXECUTION_IN_PROGRESS", "This approval is being carried out.", 409);
+    if (row.executionStatus === "EXECUTING") {
+      const stale = row.executionStartedAt !== null && row.executionStartedAt.getTime() <= approvalClock.now().getTime() - approvalDefaults().executionStaleMinutes * 60_000;
+      return stale ? fail("RECONCILIATION_REQUIRED", "An earlier attempt did not report back. Reconcile it before doing anything else.", 409) : fail("EXECUTION_IN_PROGRESS", "This approval is being carried out.", 409);
+    }
+    if (row.executionStatus === "EXECUTION_FAILED" && row.executionUncertain) return fail("RECONCILIATION_REQUIRED", "The provider's outcome for the last attempt is unknown. Reconcile it before retrying - a blind retry could refund twice.", 409);
 
     // The approver of record must STILL hold the authority they approved with (revocation during the workflow).
     const approver = row.decidedByUserId ? await authFor(auth.tenantId, row.decidedByUserId) : null;
@@ -489,8 +477,8 @@ export async function executeApproval(auth: AuthContext, contextPropertyId: stri
     const subject = await op.loadSubject(tx, row.subjectId);
     const changed = !subject ? "SUBJECT_CHANGED" : op.changedSince(subject, (row.subjectSnapshot ?? {}) as Record<string, unknown>);
     const swapped = await tx.approvalRequest.updateMany({
-      where: { id, status: "APPROVED", executionStatus: { in: ["NOT_EXECUTED", "EXECUTION_FAILED"] } },
-      data: { executionStatus: "EXECUTING", executionAttempts: { increment: 1 }, version: { increment: 1 } },
+      where: { id, status: "APPROVED", executionUncertain: false, executionStatus: { in: ["NOT_EXECUTED", "EXECUTION_FAILED"] } },
+      data: { executionStatus: "EXECUTING", executionStartedAt: approvalClock.now(), executionAttempts: { increment: 1 }, version: { increment: 1 } },
     });
     if (swapped.count === 0) return fail("EXECUTION_IN_PROGRESS", "This approval is being carried out or already finished.", 409);
     await writeEvent(tx, auth.tenantId, id, "EXECUTION_STARTED", auth.userId, null, { attempt: row.executionAttempts + 1 });
@@ -508,18 +496,22 @@ export async function executeApproval(auth: AuthContext, contextPropertyId: stri
   if (claimed.preFailed) return fail(claimed.preFailed, "The record changed after approval; nothing was executed.", 409);
 
   let resultResourceId: string | undefined;
-  let failure: { code: string; message: string } | null = null;
+  let failure: { code: string; message: string; uncertain: boolean } | null = null;
   try {
-    ({ resultResourceId } = await claimed.op.execute({ auth, subjectId: claimed.row.subjectId, reason: claimed.row.reason }));
+    ({ resultResourceId } = await claimed.op.execute({ auth, subjectId: claimed.row.subjectId, reason: claimed.row.reason, approvalId: id }));
   } catch (error) {
-    failure = { code: error instanceof Error && error.name !== "Error" ? error.name : "EXECUTION_ERROR", message: (error instanceof Error ? error.message : String(error)).slice(0, 300) };
+    failure = {
+      code: error instanceof ExecutionOutcomeUncertainError ? "OUTCOME_UNCERTAIN" : error instanceof Error && error.name !== "Error" ? error.name : "EXECUTION_ERROR",
+      message: (error instanceof Error ? error.message : String(error)).slice(0, 300),
+      uncertain: error instanceof ExecutionOutcomeUncertainError,
+    };
   }
 
   return withTenant(auth.tenantId, async (tx) => {
     if (failure) {
       await tx.approvalRequest.updateMany({
         where: { id, executionStatus: "EXECUTING" },
-        data: { executionStatus: "EXECUTION_FAILED", executionError: `${failure.code}: ${failure.message}`.slice(0, 400), version: { increment: 1 } },
+        data: { executionStatus: "EXECUTION_FAILED", executionError: `${failure.code}: ${failure.message}`.slice(0, 400), executionUncertain: failure.uncertain, version: { increment: 1 } },
       });
       const failedRow = await tx.approvalRequest.findUniqueOrThrow({ where: { id } });
       await writeEvent(tx, auth.tenantId, id, "EXECUTION_FAILED", auth.userId, failure.code, { message: failure.message });
@@ -648,7 +640,76 @@ export async function listPolicies(auth: AuthContext, contextPropertyId: string 
       where: contextPropertyId ? { OR: [{ propertyId: null }, { propertyId: contextPropertyId }] } : {},
       orderBy: [{ createdAt: "desc" }],
     });
-    return { items: rows.map(presentPolicy) };
+    return { items: rows.map(presentPolicy), defaults: approvalDefaults() };
   });
 }
 
+
+// ----------------------------------------------------------------------------------------------- reconcile (manual recovery)
+// Resolves an interrupted attempt (EXECUTING past the stale window) or an uncertain provider outcome (EXECUTION_FAILED with
+// executionUncertain) by READING the record of truth - the payment row, then the provider - never by repeating the operation.
+//   EXECUTED      -> the effect is real: the request is closed as executed (the local record is caught up if only the provider had acted)
+//   NOT_EXECUTED  -> the effect certainly did not happen: the request becomes a plain failure, so a retry is now safe
+//   UNKNOWN       -> nothing changes; the request stays blocked and a person must investigate (the response says what was found)
+// Only someone with decision authority for the subject's scope may reconcile; every attempt is audited and kept in history.
+export async function reconcileApproval(auth: AuthContext, contextPropertyId: string | undefined, id: string) {
+  const row = await withTenant(auth.tenantId, async (tx) => {
+    const r = await tx.approvalRequest.findUnique({ where: { id } });
+    const notFound = () => fail("APPROVAL_NOT_FOUND", "Approval request not found.", 404);
+    if (!r) return notFound();
+    try {
+      assertPropertyContextMatch(r.propertyId, contextPropertyId);
+    } catch (error) {
+      if (error instanceof PropertyMismatchError) return notFound();
+      throw error;
+    }
+    const op = APPROVAL_OPERATIONS[r.operationType];
+    if (!op || !(await op.canDecide(auth, r))) return notFound();
+    if (r.status !== "APPROVED") return fail("APPROVAL_NOT_APPROVED", "Only an approved request has an execution to reconcile.", 409, { status: r.status });
+    const stale = r.executionStatus === "EXECUTING" && r.executionStartedAt !== null && r.executionStartedAt.getTime() <= approvalClock.now().getTime() - approvalDefaults().executionStaleMinutes * 60_000;
+    const uncertainFailure = r.executionStatus === "EXECUTION_FAILED" && r.executionUncertain;
+    if (r.executionStatus === "EXECUTING" && !stale) return fail("EXECUTION_IN_PROGRESS", "An attempt is still within its allowed time. Try again later.", 409);
+    if (!stale && !uncertainFailure) return fail("NOTHING_TO_RECONCILE", "There is no interrupted or uncertain attempt on this request.", 409, { executionStatus: r.executionStatus });
+    // One reconciler at a time (version compare-and-swap); an uncertain failure is re-opened as EXECUTING while we look.
+    const claim = await tx.approvalRequest.updateMany({
+      where: { id, status: "APPROVED", version: r.version },
+      data: { executionStatus: "EXECUTING", executionStartedAt: approvalClock.now(), version: { increment: 1 } },
+    });
+    if (claim.count === 0) return fail("EXECUTION_IN_PROGRESS", "Someone else is reconciling this request.", 409);
+    await writeEvent(tx, auth.tenantId, id, "RECONCILIATION_STARTED", auth.userId, null, { from: r.executionStatus, uncertain: r.executionUncertain });
+    return { r, op, cameFrom: r.executionStatus as "EXECUTING" | "EXECUTION_FAILED" };
+  });
+
+  let result: Awaited<ReturnType<ApprovalOperation["reconcile"]>>;
+  try {
+    result = await row.op.reconcile({ auth, subjectId: row.r.subjectId, reason: row.r.reason });
+  } catch (error) {
+    result = { outcome: "UNKNOWN", detail: "Reconciliation could not complete: " + (error instanceof Error ? error.message.slice(0, 200) : "error") };
+  }
+
+  return withTenant(auth.tenantId, async (tx) => {
+    const now = new Date();
+    if (result.outcome === "EXECUTED") {
+      await tx.approvalRequest.updateMany({
+        where: { id, executionStatus: "EXECUTING" },
+        data: { executionStatus: "EXECUTED", executedAt: now, executedByUserId: auth.userId, resultResourceId: result.resultResourceId ?? null, executionError: null, executionUncertain: false, version: { increment: 1 } },
+      });
+    } else if (result.outcome === "NOT_EXECUTED") {
+      await tx.approvalRequest.updateMany({
+        where: { id, executionStatus: "EXECUTING" },
+        data: { executionStatus: "EXECUTION_FAILED", executionError: ("RECONCILED_NOT_EXECUTED: " + result.detail).slice(0, 400), executionUncertain: false, version: { increment: 1 } },
+      });
+    } else if (row.cameFrom === "EXECUTION_FAILED") {
+      // still unknown: put it back exactly as it was (uncertain, failed) so it stays blocked
+      await tx.approvalRequest.updateMany({
+        where: { id, executionStatus: "EXECUTING" },
+        data: { executionStatus: "EXECUTION_FAILED", executionUncertain: true, executionError: ("UNRESOLVED: " + result.detail).slice(0, 400), version: { increment: 1 } },
+      });
+    }
+    // (an interrupted EXECUTING attempt with an unknown outcome simply stays EXECUTING)
+    const after = await tx.approvalRequest.findUniqueOrThrow({ where: { id } });
+    await writeEvent(tx, auth.tenantId, id, result.outcome === "UNKNOWN" ? "RECONCILIATION_INCONCLUSIVE" : "RECONCILED_" + result.outcome, auth.userId, result.detail);
+    await audit(tx, auth.tenantId, "approval.reconciled", after, { reason: result.outcome, metadata: { detail: result.detail, resultResourceId: result.resultResourceId ?? null } });
+    return { outcome: result.outcome, detail: result.detail, approval: presentApproval(after) };
+  });
+}

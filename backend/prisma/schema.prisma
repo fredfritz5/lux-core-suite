@@ -1094,6 +1094,9 @@ model ApprovalRequest {
   executedByUserId   String?
   executionError     String?
   resultResourceId   String?
+  // true while a provider call's outcome is unknown (migration 20261030120000): blocks plain retry and expiry.
+  executionUncertain Boolean                 @default(false)
+  executionStartedAt DateTime?
 
   tenant   Tenant          @relation(fields: [tenantId], references: [id])
   property Property?       @relation(fields: [propertyId], references: [id])

@@ -1,3 +1,4 @@
+import { assertVoidRefundsNotGated } from "../approvals/approvalGate.js";
 import { BarOrderStatus, type Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
@@ -587,6 +588,8 @@ export async function voidBarOrder(tenantId: string, orderId: string, input: { r
 
     if (order.status === "PAID") {
       const payments = await tx.payment.findMany({ where: { referenceType: "bar_order", referenceId: orderId, status: "COMPLETED" } });
+      // P2-02: a configured approval policy for these refunds stops the whole void before anything changes.
+      await assertVoidRefundsNotGated(tx, tenantId, payments);
       for (const payment of payments) {
         await tx.payment.update({
           where: { id: payment.id },

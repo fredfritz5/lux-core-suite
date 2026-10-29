@@ -78,6 +78,12 @@ export const AUDIT_ACTIONS = {
   "payment.status_changed": { category: "payments", label: "Payment status changed" },
   "payment.refunded": { category: "payments", label: "Payment refunded" },
   "payment.refund_denied": { category: "payments", label: "Refund refused" },
+  "payment.refund_outcome_uncertain": { category: "payments", label: "Refund outcome unknown (provider)" },
+  "approval.reconciled": { category: "approvals", label: "Approval execution reconciled" },
+  "business_date.timezone_set": { category: "operations", label: "Property timezone set" },
+  "business_date.initialized": { category: "operations", label: "Business date started" },
+  "business_date.advanced": { category: "operations", label: "Business date advanced" },
+  "business_date.close_blocked": { category: "operations", label: "Business date advance blocked" },
   "guest.created": { category: "guests", label: "Guest created" },
   "guest.updated": { category: "guests", label: "Guest profile changed" },
   "guest.portal.activated": { category: "guests", label: "Guest portal activated" },
@@ -147,6 +153,7 @@ export const AUDIT_RESOURCE_TYPES = [
   "cashier_session",
   "approval_request",
   "approval_policy",
+  "business_date",
 ] as const;
 export type AuditResourceType = (typeof AUDIT_RESOURCE_TYPES)[number];
 

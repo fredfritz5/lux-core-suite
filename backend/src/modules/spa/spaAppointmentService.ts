@@ -1,3 +1,4 @@
+import { assertVoidRefundsNotGated } from "../approvals/approvalGate.js";
 import { SpaAppointmentStatus, type Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
@@ -324,6 +325,8 @@ export async function voidAppointment(tenantId: string, appointmentId: string, i
     if (appointment.status !== "PAID") throw new AppointmentNotVoidableError();
 
     const payments = await tx.payment.findMany({ where: { referenceType: "spa_appointment", referenceId: appointmentId, status: "COMPLETED" } });
+    // P2-02: a configured approval policy for these refunds stops the whole void before anything changes.
+    await assertVoidRefundsNotGated(tx, tenantId, payments);
     for (const payment of payments) {
       await tx.payment.update({
         where: { id: payment.id },

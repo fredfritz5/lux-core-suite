@@ -2,7 +2,8 @@ import type { Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import type { AuthContext } from "../auth/authMiddleware.js";
 import { hasPermissionInContext } from "../permissions/accessControl.js";
-import { assertRefundAuthorized, refundPayment, RefundNotAuthorizedError } from "../payments/paymentService.js";
+import { assertRefundAuthorized, completeLocalRefund, refundPayment, RefundNotAuthorizedError, RefundOutcomeUncertainError } from "../payments/paymentService.js";
+import { getRazzoPayPayment } from "../payments/razzoPayClient.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
 import { SESSION_UNITS } from "../cashierSessions/cashierSessionService.js";
 
@@ -25,6 +26,12 @@ export interface ApprovalSubject extends ApprovalScope {
   snapshot: Record<string, unknown>;
 }
 
+// The operation ran something external whose outcome cannot be established from the failure alone. The approval layer
+// records it as UNCERTAIN: no plain retry, no expiry — only reconciliation against the record of truth resolves it.
+export class ExecutionOutcomeUncertainError extends Error {}
+
+export type ReconcileResult = { outcome: "EXECUTED" | "NOT_EXECUTED" | "UNKNOWN"; resultResourceId?: string; detail: string };
+
 export interface ApprovalOperation {
   type: string;
   subjectType: string;
@@ -38,7 +45,10 @@ export interface ApprovalOperation {
   // Authority to approve/reject AND to run the approved operation (evaluated live, again, at execution).
   canDecide(auth: AuthContext, scope: ApprovalScope): Promise<boolean>;
   // Runs the real operation through its authoritative service. Throws on failure; the approval layer records the outcome.
-  execute(args: { auth: AuthContext; subjectId: string; reason: string }): Promise<{ resultResourceId?: string }>;
+  execute(args: { auth: AuthContext; subjectId: string; reason: string; approvalId: string }): Promise<{ resultResourceId?: string }>;
+  // Establishes — from the payment/provider record, WITHOUT repeating the operation — whether an uncertain or interrupted
+  // execution actually happened. May finish the local half when the provider is verified to have completed its half.
+  reconcile(args: { auth: AuthContext; subjectId: string; reason: string }): Promise<ReconcileResult>;
 }
 
 // ----------------------------------------------------------------------------------------------- PAYMENT_REFUND
@@ -91,20 +101,54 @@ const PAYMENT_REFUND: ApprovalOperation = {
     }
   },
 
-  async execute({ auth, subjectId, reason }) {
+  async execute({ auth, subjectId, reason, approvalId }) {
     // Every refund must stay attributable to a workforce identity (same rule as the direct route).
     const refundedByStaffId = await resolveStaffIdForUser(auth.tenantId, auth.userId);
     if (!refundedByStaffId) throw new RefundNotAuthorizedError();
     // contextPropertyId is the payment's own property: this call is made by the approval layer, which has already
     // scoped the request; refundPayment still re-runs its own authorization against the payment's real scope.
-    const payment = await refundPaymentForApproval(auth, subjectId, reason, refundedByStaffId);
-    return { resultResourceId: payment.id };
+    try {
+      const payment = await refundPaymentForApproval(auth, subjectId, reason, refundedByStaffId, approvalId);
+      return { resultResourceId: payment.id };
+    } catch (error) {
+      if (error instanceof RefundOutcomeUncertainError) throw new ExecutionOutcomeUncertainError(error.message);
+      throw error;
+    }
+  },
+
+  // Order of evidence: our own payment row first (it is what every report reads), then the provider's record (read-only).
+  async reconcile({ auth, subjectId, reason }) {
+    const payment = await withTenant(auth.tenantId, (tx) => tx.payment.findUnique({ where: { id: subjectId } }));
+    if (!payment) return { outcome: "UNKNOWN", detail: "The payment no longer exists." };
+    if (payment.status === "REFUNDED") return { outcome: "EXECUTED", resultResourceId: payment.id, detail: "The payment is recorded as refunded." };
+    if (payment.status !== "COMPLETED") return { outcome: "UNKNOWN", detail: `The payment is ${payment.status}; a person must investigate.` };
+    if (!payment.gatewayPaymentId) {
+      // No provider is involved: a COMPLETED local payment proves the local refund never committed.
+      return { outcome: "NOT_EXECUTED", detail: "No provider is involved and the payment is still completed locally: the refund did not happen." };
+    }
+    let provider;
+    try {
+      provider = await getRazzoPayPayment(payment.gatewayPaymentId);
+    } catch (error) {
+      return { outcome: "UNKNOWN", detail: `The provider could not be asked (${error instanceof Error ? error.message.slice(0, 160) : "error"}). Nothing was changed.` };
+    }
+    if (provider.status === "REFUNDED") {
+      // The provider already refunded: only our record catches up. NO second provider call is made.
+      const refundedByStaffId = (await resolveStaffIdForUser(auth.tenantId, auth.userId)) ?? undefined;
+      await completeLocalRefund(auth.tenantId, payment.id, { reason, refundedByStaffId }, "reconciled").catch((error) => {
+        // A concurrent finisher is fine; anything else is surfaced.
+        if (!(error as Error)?.message?.includes("completed payment")) throw error;
+      });
+      return { outcome: "EXECUTED", resultResourceId: payment.id, detail: "The provider reports the charge refunded; the local record was brought up to date without calling the provider again." };
+    }
+    if (provider.status === "SUCCESS") return { outcome: "NOT_EXECUTED", detail: "The provider reports the charge still settled and not refunded: the refund did not happen." };
+    return { outcome: "UNKNOWN", detail: `The provider reports ${provider.status}; this needs a person to check the provider's dashboard. Nothing was changed.` };
   },
 };
 
-async function refundPaymentForApproval(auth: AuthContext, paymentId: string, reason: string, refundedByStaffId: string) {
+async function refundPaymentForApproval(auth: AuthContext, paymentId: string, reason: string, refundedByStaffId: string, approvalId: string) {
   const propertyId = await withTenant(auth.tenantId, async (tx) => (await tx.payment.findUniqueOrThrow({ where: { id: paymentId } })).propertyId);
-  return refundPayment(auth.tenantId, paymentId, { reason, refundedByStaffId }, propertyId, auth.role, auth.userId);
+  return refundPayment(auth.tenantId, paymentId, { reason, refundedByStaffId }, propertyId, auth.role, auth.userId, { approvalId });
 }
 
 export const APPROVAL_OPERATIONS: Readonly<Record<string, ApprovalOperation>> = {

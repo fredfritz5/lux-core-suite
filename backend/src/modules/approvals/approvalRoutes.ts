@@ -14,6 +14,7 @@ import {
   listMine,
   listPending,
   listPolicies,
+  reconcileApproval,
   rejectRequest,
   requestApproval,
   updatePolicy,
@@ -116,6 +117,16 @@ router.post("/approvals/:id/execute", requireAuth, attachPropertyContext, wrap(a
     return;
   }
   res.json(result.approval);
+}));
+
+router.post("/approvals/:id/reconcile", requireAuth, attachPropertyContext, wrap(async (req, res) => {
+  const result = await reconcileApproval(req.auth!, ctx(req), req.params.id);
+  // An inconclusive reconciliation is a 409: nothing was resolved and a person must investigate.
+  if (result.outcome === "UNKNOWN") {
+    res.status(409).json({ error: result.detail, code: "OUTCOME_UNKNOWN", details: { approval: result.approval } });
+    return;
+  }
+  res.json({ outcome: result.outcome, detail: result.detail, approval: result.approval });
 }));
 
 export default router;

@@ -16,6 +16,24 @@ async function getCredentialRow() {
   return prisma.razzoPayCredential.create({ data: { refreshToken: env.razzoPay.refreshToken } });
 }
 
+// P2-02 safety closure — typed failures so a caller can tell "the request definitely never reached the provider's
+// ledger" from "we do not know". The message formats are unchanged (existing logs and tests still match).
+export class RazzoPayPreflightError extends Error {} // failed BEFORE the operation request was sent (e.g. token refresh)
+export class RazzoPayHttpError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message);
+  }
+}
+
+// Was a failed provider call certainly NOT executed? Only these are certain: the integration is disabled (nothing is
+// built or sent), a failure before the request (token), or an explicit 4xx rejection. A timeout, dropped connection,
+// 5xx or unparsable reply may have happened on the provider's side and is UNCERTAIN — never retried blindly.
+export function providerFailureIsCertain(error: unknown): boolean {
+  if (error instanceof RazzoPayPreflightError) return true;
+  if (error instanceof RazzoPayHttpError) return error.status >= 400 && error.status < 500;
+  return error instanceof Error && (error as { code?: unknown }).code === "INTEGRATION_DISABLED";
+}
+
 interface RefreshResponse {
   success: boolean;
   message: string;
@@ -33,7 +51,7 @@ async function refreshTokens(refreshToken: string): Promise<{ access: string; re
   });
   const data = (await response.json()) as RefreshResponse;
   if (!response.ok || !data.success || !data.data) {
-    throw new Error(`Razzo Pay token refresh failed: ${response.status} ${JSON.stringify(data)}`);
+    throw new RazzoPayPreflightError(`Razzo Pay token refresh failed: ${response.status} ${JSON.stringify(data)}`);
   }
   return data.data;
 }
@@ -80,7 +98,14 @@ interface RazzoPayEnvelope<T> {
 
 async function request<T>(path: string, init: RequestInit): Promise<T> {
   assertIntegrationEnabled("razzoPay");
-  const token = await getAccessToken();
+  let token: string;
+  try {
+    token = await getAccessToken();
+  } catch (error) {
+    // Nothing has been sent for this operation yet, whatever went wrong getting a token (network, credentials, ...).
+    if (error instanceof RazzoPayPreflightError || (error as { code?: unknown })?.code === "INTEGRATION_DISABLED") throw error;
+    throw new RazzoPayPreflightError(`Razzo Pay token unavailable: ${error instanceof Error ? error.message : String(error)}`);
+  }
   const response = await fetch(`${BASE_URL}${path}`, {
     ...init,
     headers: { ...init.headers, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -88,7 +113,7 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
   });
   const body = (await response.json()) as RazzoPayEnvelope<T>;
   if (!response.ok || !body.success || body.data === null) {
-    throw new Error(`Razzo Pay request failed (${path}): ${response.status} ${JSON.stringify(body)}`);
+    throw new RazzoPayHttpError(`Razzo Pay request failed (${path}): ${response.status} ${JSON.stringify(body)}`, response.status);
   }
   return body.data;
 }

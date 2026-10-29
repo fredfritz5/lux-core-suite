@@ -20,7 +20,6 @@ import { requirePermission } from "../permissions/permissionMiddleware.js";
 import { attachPropertyContext, PropertyMismatchError } from "../../shared/http/propertyContext.js";
 import { requireBusinessUnit } from "../businessUnits/businessUnitMiddleware.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
-import { directExecutionRequiresApproval } from "../approvals/approvalService.js";
 
 function isNotFoundError(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
@@ -103,12 +102,6 @@ router.patch(
       // record can't produce one, so it can't execute a refund.
       if (!refundedByStaffId) {
         res.status(403).json({ error: "Refunds must be made by a staff member with a linked staff record." });
-        return;
-      }
-      // P2-02 — a policy the business configured for this scope can require refunds to go through an approval. With no
-      // matching policy (the default) this is a no-op and the route behaves exactly as before.
-      if (await directExecutionRequiresApproval(req.auth!, "PAYMENT_REFUND", req.params.id, req.propertyContext?.propertyId)) {
-        res.status(409).json({ error: "Refunds in this scope must be requested and approved first.", code: "APPROVAL_REQUIRED", details: { operationType: "PAYMENT_REFUND", subjectId: req.params.id } });
         return;
       }
       const payment = await refundPayment(

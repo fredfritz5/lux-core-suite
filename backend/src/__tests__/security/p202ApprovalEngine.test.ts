@@ -18,6 +18,7 @@ import { recordGenericPayment } from "../../modules/payments/paymentService.js";
 import { hasPermissionInContext } from "../../modules/permissions/accessControl.js";
 import { effectiveResourcesAtBranchUncached } from "../../modules/permissions/authorityCeiling.js";
 import { attributeToCashierSession } from "../../modules/cashierSessions/attribution.js";
+import { errorHandler } from "../../shared/http/errorHandler.js";
 import approvalRoutes from "../../modules/approvals/approvalRoutes.js";
 import { approvalClock } from "../../modules/approvals/approvalService.js";
 import cashierSessionRoutes from "../../modules/cashierSessions/cashierSessionRoutes.js";
@@ -134,9 +135,7 @@ describe("P2-02 — shared approval engine (real Postgres)", { timeout: 240_000 
     app.use(cashierSessionRoutes);
     app.use(approvalRoutes);
     app.use(paymentRoutes);
-    app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-      res.status(500).json({ error: String(err) });
-    });
+    app.use(errorHandler); // the real mapping (APPROVAL_REQUIRED etc.)
     await new Promise<void>((resolve) => {
       server = app.listen(0, "127.0.0.1", () => resolve());
     });

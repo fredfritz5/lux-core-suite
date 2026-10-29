@@ -1,3 +1,4 @@
+import { assertVoidRefundsNotGated } from "../approvals/approvalGate.js";
 import { KitchenOrderStatus, type KitchenOrderType, type Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { publishEvent } from "../../shared/events/outbox.js";
@@ -1117,6 +1118,8 @@ export async function voidKitchenOrder(
       const payments = await tx.payment.findMany({
         where: { referenceType: "kitchen_order", referenceId: orderId, status: "COMPLETED" },
       });
+      // P2-02: a configured approval policy for these refunds stops the whole void before anything changes.
+      await assertVoidRefundsNotGated(tx, tenantId, payments);
       for (const payment of payments) {
         await tx.payment.update({
           where: { id: payment.id },
