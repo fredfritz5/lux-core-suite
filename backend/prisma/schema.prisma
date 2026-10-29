@@ -54,6 +54,7 @@ model Tenant {
   receiptEvents                    ReceiptEvent[]
   receiptSequences                 ReceiptSequence[]
   operationalNotifications         OperationalNotification[]
+  roomChargePostings               RoomChargePosting[]
   events                           EventLog[]
   guests                           Guest[]
   menuCategories                   MenuCategory[]
@@ -1018,6 +1019,37 @@ model CashierSession {
   @@map("cashier_sessions")
 }
 
+// P2-06 shared charge-to-room (migration 20261031120000_p2_06_room_charge_postings): the auditable LINK between a source sale
+// and the guest stay it was charged to. The folio remains computed from the sales; this is not a second ledger of money.
+model RoomChargePosting {
+  id               String    @id @default(cuid())
+  tenantId         String
+  propertyId       String
+  businessUnitId   String
+  sourceType       String
+  sourceId         String
+  reservationId    String
+  roomId           String?
+  amount           Decimal   @db.Decimal(12, 2)
+  status           String    @default("POSTED")
+  idempotencyKey   String
+  origin           String    @default("POSTED")
+  postedByUserId   String
+  postedAt         DateTime  @default(now())
+  reversedAt       DateTime?
+  reversedByUserId String?
+  reversalReason   String?
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property    Property    @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  reservation Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, idempotencyKey], map: "room_charge_postings_idempotency")
+  @@index([tenantId, reservationId, status])
+  @@index([tenantId, propertyId, businessUnitId, postedAt])
+  @@map("room_charge_postings")
+}
+
 // P2-05 operational notifications (migration 20261031110000_p2_05_operational_notifications): a recipient-addressed inbox,
 // separate from the property-wide staff feed in "notifications". Idempotent per (recipient, dedupeKey).
 model OperationalNotification {
@@ -1351,6 +1383,7 @@ model Property {
   receipts                        Receipt[]
   receiptSequence                 ReceiptSequence?
   operationalNotifications        OperationalNotification[]
+  roomChargePostings              RoomChargePosting[]
   roomTypes                       RoomType[]
   rooms                           Room[]
   workAssignments                 WorkAssignment[]
@@ -2249,6 +2282,7 @@ model Reservation {
   // P2 Package 1 (A3a) — exactly one segment per reservation in this
   // package, maintained by trigger.
   staySegments                    ReservationStaySegment[]
+  roomChargePostings              RoomChargePosting[]
 
   @@index([tenantId])
   @@index([propertyId, operatingModel, checkIn])

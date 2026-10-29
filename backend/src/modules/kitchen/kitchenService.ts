@@ -1,3 +1,5 @@
+import { adoptNewOrderCharge, resolveChargeableStay } from "../roomCharges/roomChargeService.js";
+import { getRequestContext } from "../../shared/audit/requestContext.js";
 import { assertVoidRefundsNotGated } from "../approvals/approvalGate.js";
 import { recordRefundNoteIfReceipted } from "../receipts/receiptService.js";
 import { KitchenOrderStatus, type KitchenOrderType, type Prisma } from "@prisma/client";
@@ -460,7 +462,7 @@ export async function createKitchenOrder(tenantId: string, input: CreateKitchenO
     // explicitly given — see the field's own comment) skips this
     // ambiguous lookup entirely.
     const currentStay = input.reservationId
-      ? await tx.reservation.findUniqueOrThrow({ where: { id: input.reservationId } })
+      ? await resolveChargeableStay(tx, { tenantId, propertyId: input.propertyId, reservationId: input.reservationId, roomId: input.roomId })
       : input.roomId
         ? await tx.reservation.findFirst({
             where: { roomId: input.roomId, status: "CHECKED_IN" },
@@ -496,6 +498,10 @@ export async function createKitchenOrder(tenantId: string, input: CreateKitchenO
       },
       include: { items: { include: { menuItem: true, options: true, combo: true, comboSelections: true } } },
     });
+
+    if (currentStay) {
+      await adoptNewOrderCharge(tx, { tenantId, sourceType: "kitchen_order", sourceId: order.id, stay: { id: currentStay.id, roomId: currentStay.roomId, propertyId: input.propertyId }, actorUserId: getRequestContext()?.staff?.userId ?? null });
+    }
 
     // A table just seated for this order is occupied now — closes the
     // "flip to OCCUPIED with no connection to an actual order" gap found

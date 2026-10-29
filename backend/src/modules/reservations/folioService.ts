@@ -62,6 +62,7 @@ export async function getReservationFolio(tenantId: string, reservationId: strin
       id: order.id,
       label: `Kitchen order (${order.items.length} item${order.items.length === 1 ? "" : "s"})`,
       amount: order.items.reduce((sum, item) => {
+        if (item.voidedAt) return sum;
         const optionsTotal = item.options.reduce((s, o) => s + Number(o.priceDelta), 0);
         return sum + (Number(item.unitPrice) + optionsTotal) * item.quantity;
       }, 0),

@@ -1,3 +1,5 @@
+import { adoptNewOrderCharge, resolveChargeableStay } from "../roomCharges/roomChargeService.js";
+import { getRequestContext } from "../../shared/audit/requestContext.js";
 import { assertVoidRefundsNotGated } from "../approvals/approvalGate.js";
 import { recordRefundNoteIfReceipted } from "../receipts/receiptService.js";
 import { BarOrderStatus, type Prisma } from "@prisma/client";
@@ -284,7 +286,7 @@ export async function createBarOrder(tenantId: string, propertyId: string, input
     }
 
     const currentStay = input.reservationId
-      ? await tx.reservation.findUniqueOrThrow({ where: { id: input.reservationId } })
+      ? await resolveChargeableStay(tx, { tenantId, propertyId, reservationId: input.reservationId, roomId: input.roomId })
       : input.roomId
         ? await tx.reservation.findFirst({ where: { roomId: input.roomId, status: "CHECKED_IN" }, orderBy: { checkIn: "desc" } })
         : null;
@@ -308,6 +310,10 @@ export async function createBarOrder(tenantId: string, propertyId: string, input
       },
       include: barOrderInclude,
     });
+
+    if (currentStay) {
+      await adoptNewOrderCharge(tx, { tenantId, sourceType: "bar_order", sourceId: order.id, stay: { id: currentStay.id, roomId: currentStay.roomId, propertyId }, actorUserId: getRequestContext()?.staff?.userId ?? null });
+    }
 
     await consumeRecipeIngredientsForBarOrderItems(
       tx,

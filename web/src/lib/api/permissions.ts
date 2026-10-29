@@ -55,6 +55,8 @@ export const RESOURCES = [
   "receipts.view",
   "receipts.issue",
   "receipts.reprint",
+  "roomCharge.post",
+  "roomCharge.reverse",
   "media",
   "payments",
   "properties",

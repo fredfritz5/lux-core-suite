@@ -381,6 +381,10 @@ async function transitionReservation(
     // posting lock across every Business Unit's order module) and out of
     // this package's scope.
     if (to === "CHECKED_OUT") {
+      // P2-06: exclusive lock on the stay BEFORE the balance is read. Room charges take a share lock on the same row, so a
+      // charge in flight finishes (and is counted in this balance) first, and a charge arriving later sees CHECKED_OUT and is
+      // refused. This closes the residual race documented in the WP-5 report for every charge posted through the shared service.
+      await tx.$queryRaw`SELECT id FROM reservations WHERE id = ${reservationId} FOR UPDATE`;
       const folio = await getReservationFolio(tenantId, reservationId, tx);
       if (folio.outstanding > BALANCE_TOLERANCE) {
         throw new OutstandingBalanceError(folio.outstanding);

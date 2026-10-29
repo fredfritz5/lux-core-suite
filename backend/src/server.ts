@@ -56,6 +56,7 @@ import cashierSessionRoutes from "./modules/cashierSessions/cashierSessionRoutes
 import approvalRoutes from "./modules/approvals/approvalRoutes.js";
 import businessDateRoutes from "./modules/businessDate/businessDateRoutes.js";
 import receiptRoutes from "./modules/receipts/receiptRoutes.js";
+import roomChargeRoutes from "./modules/roomCharges/roomChargeRoutes.js";
 import operationalNotificationRoutes from "./modules/notifications/operationalNotificationRoutes.js";
 import importRoutes from "./modules/imports/importRoutes.js";
 import { requireGuestAuth } from "./modules/guestAuth/guestAuthMiddleware.js";
@@ -238,6 +239,7 @@ async function main() {
   app.use(approvalRoutes);
   app.use(businessDateRoutes);
   app.use(receiptRoutes);
+  app.use(roomChargeRoutes);
   app.use(operationalNotificationRoutes);
   // Import-I (Excel template download + upload validation/preview only —
   // no confirm/execute endpoint exists). Platform-level, not gated by one
