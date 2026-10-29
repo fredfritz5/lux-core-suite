@@ -187,6 +187,7 @@ function TaskCard({
       </div>
       <div className="mt-0.5 text-[10px] uppercase tracking-wide text-subtle">{CATEGORY_LABELS[task.category]}</div>
       <div className="mt-1 text-[11px] text-subtle">{task.description}</div>
+      {task.blockedReason && <div className="mt-1 rounded bg-amber-50 p-1.5 text-[11px] text-amber-900" data-testid="task-blocked">Blocked: {task.blockedReason}</div>}
       {task.assignedTo && <div className="mt-1 text-[11px] text-subtle">Assigned: {task.assignedTo.fullName}</div>}
       {task.isRecurring && <div className="mt-1 text-[10px] text-subtle">Recurring · every {task.recurAfterDays}d</div>}
       {task.status === "COMPLETED" && (

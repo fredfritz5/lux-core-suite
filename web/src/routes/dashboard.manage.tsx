@@ -16,6 +16,7 @@ import {
   useCanOpen,
   type AttentionItem,
 } from "@/components/management/ManagementKit";
+import { OperationsExceptionsPanel } from "@/components/management/OperationsExceptionsPanel";
 import { UnitOverviewCard } from "@/components/management/UnitOverview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -174,6 +175,8 @@ function ManagementOverviewPage() {
               <AttentionList items={attention} emptyText="Nothing at this branch needs attention right now." />
             </Panel>
           </div>
+
+          <OperationsExceptionsPanel propertyId={filterPropertyId} enabled={enabled} />
 
           <section className="mt-8" aria-labelledby="units-heading">
             <h2 id="units-heading" className="font-sans text-lg font-semibold tracking-tight">Business Units today</h2>

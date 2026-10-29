@@ -7,6 +7,7 @@ import { CalendarX2, CheckCircle2, DoorOpen as DoorOpenIcon, IdCard, Key, Loader
 import { OpsShell, Panel, StatCard } from "@/components/ops/OpsShell";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { AmendStayDialog } from "@/components/accommodation/AmendStayDialog";
 import { GuestCredentialsDialog } from "@/components/ops/GuestCredentialsDialog";
 import { useRequireAuth } from "@/hooks/use-auth";
 import { useCapabilities } from "@/hooks/use-capabilities";
@@ -190,6 +191,7 @@ function FrontDeskPage() {
                               Start check-in
                             </button>
                           )}
+                          <AmendStayDialog reservation={r} onDone={invalidate} />
                           <CheckInDialog reservation={r} onDone={invalidate} />
                         </div>
                       </li>
@@ -220,7 +222,7 @@ function FrontDeskPage() {
                           {r.keyLabel ? ` · ${r.keyLabel}` : ""}
                         </div>
                       </div>
-                      <CheckoutDialog reservation={r} onDone={invalidate} />
+                      <div className="flex shrink-0 flex-wrap items-center gap-2"><AmendStayDialog reservation={r} onDone={invalidate} /><CheckoutDialog reservation={r} onDone={invalidate} /></div>
                     </li>
                   ))}
                 </ul>
@@ -246,6 +248,7 @@ function FrontDeskPage() {
                       </div>
                       <div className="mt-2">
                         <ActivatePortalButton reservation={r} onDone={invalidate} />
+                        <span className="ml-2"><AmendStayDialog reservation={r} onDone={invalidate} /></span>
                       </div>
                     </li>
                   ))}

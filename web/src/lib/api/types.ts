@@ -1049,6 +1049,7 @@ export type MaintenancePriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
 export type MaintenanceStatus = "REPORTED" | "ASSIGNED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
 
 export interface MaintenanceTask {
+  blockedReason?: string | null;
   id: string;
   tenantId: string;
   propertyId: string;

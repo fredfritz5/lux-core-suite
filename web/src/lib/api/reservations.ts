@@ -113,3 +113,13 @@ export function markNoShow(id: string) {
 export function restoreReservation(id: string) {
   return api.patch<Reservation>(`/reservations/${id}/restore`);
 }
+
+// P3-03 - change the dates of a booking / extend or shorten a stay. The server re-checks availability and pricing; nothing is
+// decided in the browser. 409 codes: UNIT_NOT_AVAILABLE (conflicts named), REPRICE_REQUIRED, CHECK_IN_LOCKED, NOT_AMENDABLE, NOTHING_TO_CHANGE.
+export interface AmendResult {
+  reservation: Reservation;
+  folio: { totalCharges: number; outstanding: number; overpaid: number };
+}
+export function amendReservation(id: string, body: { checkIn?: string; checkOut?: string }) {
+  return api.patch<AmendResult>(`/reservations/${id}/amend`, body);
+}
