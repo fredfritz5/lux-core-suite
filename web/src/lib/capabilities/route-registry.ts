@@ -87,6 +87,11 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   // ---------------- authenticated-only utility pages ----------------
   { path: "/dashboard/access-unavailable", label: "Access unavailable", requirement: AUTHENTICATED },
   { path: "/dashboard/branches", label: "My Branches", requirement: AUTHENTICATED },
+  // P2-05: strictly the signed-in person's own inbox; every row is addressed to them by the server.
+  { path: "/dashboard/notifications", label: "My notifications", requirement: AUTHENTICATED },
+  // Phase 2 business date: seeing it needs payments/outlet collection (or the operating-day keys); the page shows set-up and
+  // close controls only to the people holding operatingDay.manage / operatingDay.close, and the server decides everything again.
+  { path: "/dashboard/operating-day", label: "Operating day", requirement: any("operatingDay.view") },
   // The page asks the server which workbooks this user may use
   // (imports are filtered per workbook by destination permission).
   { path: "/dashboard/data-import", label: "Data Import", requirement: AUTHENTICATED },

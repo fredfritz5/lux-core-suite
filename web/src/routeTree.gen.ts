@@ -39,6 +39,8 @@ import { Route as DashboardPoolRecreationRouteImport } from './routes/dashboard.
 import { Route as DashboardPermissionsRouteImport } from './routes/dashboard.permissions'
 import { Route as DashboardPaymentsRouteImport } from './routes/dashboard.payments'
 import { Route as DashboardOwnerRouteImport } from './routes/dashboard.owner'
+import { Route as DashboardOperatingDayRouteImport } from './routes/dashboard.operating-day'
+import { Route as DashboardNotificationsRouteImport } from './routes/dashboard.notifications'
 import { Route as DashboardManageRouteImport } from './routes/dashboard.manage'
 import { Route as DashboardMaintenanceRouteImport } from './routes/dashboard.maintenance'
 import { Route as DashboardLostFoundRouteImport } from './routes/dashboard.lost-found'
@@ -365,6 +367,16 @@ const DashboardPaymentsRoute = DashboardPaymentsRouteImport.update({
 const DashboardOwnerRoute = DashboardOwnerRouteImport.update({
   id: '/owner',
   path: '/owner',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardOperatingDayRoute = DashboardOperatingDayRouteImport.update({
+  id: '/operating-day',
+  path: '/operating-day',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardNotificationsRoute = DashboardNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardManageRoute = DashboardManageRouteImport.update({
@@ -1394,6 +1406,8 @@ export interface FileRoutesByFullPath {
   '/dashboard/lost-found': typeof DashboardLostFoundRoute
   '/dashboard/maintenance': typeof DashboardMaintenanceRoute
   '/dashboard/manage': typeof DashboardManageRoute
+  '/dashboard/notifications': typeof DashboardNotificationsRoute
+  '/dashboard/operating-day': typeof DashboardOperatingDayRoute
   '/dashboard/owner': typeof DashboardOwnerRouteWithChildren
   '/dashboard/payments': typeof DashboardPaymentsRoute
   '/dashboard/permissions': typeof DashboardPermissionsRoute
@@ -1593,6 +1607,8 @@ export interface FileRoutesByTo {
   '/dashboard/lost-found': typeof DashboardLostFoundRoute
   '/dashboard/maintenance': typeof DashboardMaintenanceRoute
   '/dashboard/manage': typeof DashboardManageRoute
+  '/dashboard/notifications': typeof DashboardNotificationsRoute
+  '/dashboard/operating-day': typeof DashboardOperatingDayRoute
   '/dashboard/payments': typeof DashboardPaymentsRoute
   '/dashboard/permissions': typeof DashboardPermissionsRoute
   '/dashboard/properties': typeof DashboardPropertiesRoute
@@ -1798,6 +1814,8 @@ export interface FileRoutesById {
   '/dashboard/lost-found': typeof DashboardLostFoundRoute
   '/dashboard/maintenance': typeof DashboardMaintenanceRoute
   '/dashboard/manage': typeof DashboardManageRoute
+  '/dashboard/notifications': typeof DashboardNotificationsRoute
+  '/dashboard/operating-day': typeof DashboardOperatingDayRoute
   '/dashboard/owner': typeof DashboardOwnerRouteWithChildren
   '/dashboard/payments': typeof DashboardPaymentsRoute
   '/dashboard/permissions': typeof DashboardPermissionsRoute
@@ -2009,6 +2027,8 @@ export interface FileRouteTypes {
     | '/dashboard/lost-found'
     | '/dashboard/maintenance'
     | '/dashboard/manage'
+    | '/dashboard/notifications'
+    | '/dashboard/operating-day'
     | '/dashboard/owner'
     | '/dashboard/payments'
     | '/dashboard/permissions'
@@ -2208,6 +2228,8 @@ export interface FileRouteTypes {
     | '/dashboard/lost-found'
     | '/dashboard/maintenance'
     | '/dashboard/manage'
+    | '/dashboard/notifications'
+    | '/dashboard/operating-day'
     | '/dashboard/payments'
     | '/dashboard/permissions'
     | '/dashboard/properties'
@@ -2412,6 +2434,8 @@ export interface FileRouteTypes {
     | '/dashboard/lost-found'
     | '/dashboard/maintenance'
     | '/dashboard/manage'
+    | '/dashboard/notifications'
+    | '/dashboard/operating-day'
     | '/dashboard/owner'
     | '/dashboard/payments'
     | '/dashboard/permissions'
@@ -2787,6 +2811,20 @@ declare module '@tanstack/react-router' {
       path: '/owner'
       fullPath: '/dashboard/owner'
       preLoaderRoute: typeof DashboardOwnerRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/operating-day': {
+      id: '/dashboard/operating-day'
+      path: '/operating-day'
+      fullPath: '/dashboard/operating-day'
+      preLoaderRoute: typeof DashboardOperatingDayRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/notifications': {
+      id: '/dashboard/notifications'
+      path: '/notifications'
+      fullPath: '/dashboard/notifications'
+      preLoaderRoute: typeof DashboardNotificationsRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/manage': {
@@ -4489,6 +4527,8 @@ interface DashboardRouteChildren {
   DashboardLostFoundRoute: typeof DashboardLostFoundRoute
   DashboardMaintenanceRoute: typeof DashboardMaintenanceRoute
   DashboardManageRoute: typeof DashboardManageRoute
+  DashboardNotificationsRoute: typeof DashboardNotificationsRoute
+  DashboardOperatingDayRoute: typeof DashboardOperatingDayRoute
   DashboardOwnerRoute: typeof DashboardOwnerRouteWithChildren
   DashboardPaymentsRoute: typeof DashboardPaymentsRoute
   DashboardPermissionsRoute: typeof DashboardPermissionsRoute
@@ -4539,6 +4579,8 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardLostFoundRoute: DashboardLostFoundRoute,
   DashboardMaintenanceRoute: DashboardMaintenanceRoute,
   DashboardManageRoute: DashboardManageRoute,
+  DashboardNotificationsRoute: DashboardNotificationsRoute,
+  DashboardOperatingDayRoute: DashboardOperatingDayRoute,
   DashboardOwnerRoute: DashboardOwnerRouteWithChildren,
   DashboardPaymentsRoute: DashboardPaymentsRoute,
   DashboardPermissionsRoute: DashboardPermissionsRoute,

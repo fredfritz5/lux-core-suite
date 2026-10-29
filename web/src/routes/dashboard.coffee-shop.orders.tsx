@@ -1,3 +1,4 @@
+import { ChargeToRoomPanel } from "@/components/payments/ChargeToRoomPanel";
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -785,6 +786,8 @@ function CoffeeShopOrderRow({
           Billed to room {order.room?.label ?? ""} · settles at checkout
         </div>
       )}
+
+      {payable && !order.reservationId && <ChargeToRoomPanel sourceType="coffee_shop_order" sourceId={order.id} propertyId={order.propertyId} onDone={onChanged} />}
 
       {cardCheckoutUrl && (
         <CardCheckoutDialog

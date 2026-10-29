@@ -6,7 +6,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Link } from "@tanstack/react-router";
 import { listNotifications, markNotificationRead } from "@/lib/api/notifications";
+import { getMyUnreadCount } from "@/lib/api/operationalNotifications";
 import type { Notification } from "@/lib/api/types";
 import { Button } from "@/components/ui/button";
 
@@ -33,8 +35,12 @@ export function NotificationBell({ dark }: { dark?: boolean }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
   });
 
+  // P2-05: work that is addressed to THIS person (assignments, approvals, cash variances...) lives in the inbox page; the bell
+  // adds its unread count to the property feed's so nothing addressed to the person goes unseen.
+  const mine = useQuery({ queryKey: ["my-notifications-unread"], queryFn: getMyUnreadCount, refetchInterval: 30_000, retry: false });
+
   const all = notifications.data ?? [];
-  const unreadCount = all.filter((n) => !n.readAt).length;
+  const unreadCount = all.filter((n) => !n.readAt).length + (mine.data?.unreadCount ?? 0);
 
   return (
     <DropdownMenu>
@@ -54,6 +60,9 @@ export function NotificationBell({ dark }: { dark?: boolean }) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-[min(22rem,calc(100vw-2rem))] rounded-lg border-hairline p-1 shadow-[var(--shadow-md)]">
+        <Link to="/dashboard/notifications" className="block rounded-md px-3 py-2 text-xs font-medium text-primary hover:bg-accent" data-testid="bell-open-inbox">
+          My notifications{mine.data?.unreadCount ? ` · ${mine.data.unreadCount} unread` : ""}
+        </Link>
         {all.length === 0 ? (
           <div className="p-4 text-center text-xs text-subtle">No notifications yet.</div>
         ) : (

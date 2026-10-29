@@ -1,3 +1,4 @@
+import { ChargeToRoomPanel } from "@/components/payments/ChargeToRoomPanel";
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -956,6 +957,8 @@ function OrderCard({
           </button>
         </div>
       )}
+
+      {payable && !order.reservationId && <ChargeToRoomPanel sourceType="kitchen_order" sourceId={order.id} propertyId={order.propertyId} onDone={onChanged} />}
 
       {cardCheckoutUrl && (
         <CardCheckoutDialog
