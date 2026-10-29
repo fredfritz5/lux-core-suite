@@ -7,6 +7,7 @@ import {
   CashierSessionError,
   closeSession,
   getMyActiveSession,
+  listAuthorizedOutlets,
   getSession,
   listSessions,
   listSessionTransactions,
@@ -74,6 +75,25 @@ router.post(
       throw error;
     }
     res.status(201).json(await openSession(req.auth!, { propertyId, ...parsed.data }));
+  }),
+);
+
+router.get(
+  "/cashier-sessions/outlets",
+  requireAuth,
+  attachPropertyContext,
+  wrap(async (req, res) => {
+    let propertyId: string;
+    try {
+      propertyId = await resolveCreatePropertyId(req.auth!.tenantId, req.propertyContext?.propertyId);
+    } catch (error) {
+      if (error instanceof NoPropertySelectedError || error instanceof AmbiguousPropertySelectionError) {
+        res.status(400).json({ error: "Select a branch first.", code: "PROPERTY_REQUIRED" });
+        return;
+      }
+      throw error;
+    }
+    res.json({ propertyId, outlets: await listAuthorizedOutlets(req.auth!, propertyId) });
   }),
 );
 

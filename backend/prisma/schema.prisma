@@ -3407,6 +3407,9 @@ model MaintenanceTask {
   cost              Decimal?            @db.Decimal(10, 2)
   resolutionNotes   String?
   resolvedAt        DateTime?
+  // P3-05: a technician-reported blocker on their own open job (cleared when resolved); additive.
+  blockedReason     String?
+  blockedAt         DateTime?
   // Preventive maintenance: when set, completing this task creates its own
   // successor dated recurAfterDays later â€” a recurring AC service or
   // fire-extinguisher check that shouldn't depend on a person remembering

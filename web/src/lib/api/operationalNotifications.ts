@@ -8,7 +8,7 @@ export interface OperationalNotification {
   body: string;
   propertyId: string | null;
   businessUnitId: string | null;
-  target: { type: string; id: string } | null;
+  target: { type: string; id: string; entityType?: string } | null;
   canOpen: boolean;
   createdAt: string;
   readAt: string | null;

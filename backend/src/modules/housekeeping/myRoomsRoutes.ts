@@ -38,14 +38,56 @@ router.get(
   asyncHandler(async (req, res) => {
     try {
       const staffId = await resolveActingStaffId(req.auth!);
-      const rooms = await withTenant(req.auth!.tenantId, (tx) =>
-        tx.room.findMany({
+      const rooms = await withTenant(req.auth!.tenantId, async (tx) => {
+        const base = await tx.room.findMany({
           where: { assignedToStaffId: staffId, ...(req.propertyContext?.propertyId ? { propertyId: req.propertyContext.propertyId } : {}) },
           select: { id: true, label: true, floor: true, status: true, propertyId: true },
           orderBy: [{ floor: "asc" }, { label: "asc" }],
-        }),
-      );
+        });
+        // Additive, work-only facts: the task's priority / due time / supervisor note and how many repairs are open for the room.
+        // Still no reservation, guest, folio or payment data of any kind.
+        const ids = base.map((r) => r.id);
+        const tasks = ids.length
+          ? await tx.workAssignment.findMany({ where: { staffId, assignedEntityType: "room", assignedEntityId: { in: ids }, status: { in: ["PENDING", "IN_PROGRESS"] } }, select: { assignedEntityId: true, priority: true, dueAt: true, notes: true } })
+          : [];
+        const issues = ids.length ? await tx.maintenanceTask.groupBy({ by: ["roomId"], where: { roomId: { in: ids }, status: { in: ["REPORTED", "ASSIGNED", "IN_PROGRESS"] } }, _count: { _all: true } }) : [];
+        return base.map((r) => {
+          const t = tasks.find((x) => x.assignedEntityId === r.id);
+          return { ...r, priority: t?.priority ?? null, dueAt: t?.dueAt ?? null, supervisorNote: t?.notes ?? null, openIssues: issues.find((i) => i.roomId === r.id)?._count._all ?? 0 };
+        });
+      });
       res.json(rooms);
+    } catch (error) {
+      if (error instanceof NotYourWorkError) {
+        res.status(400).json({ error: "Your account has no linked staff profile." });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+// What this attendant finished in the last 24 hours (their own completed room tasks; room facts only).
+router.get(
+  "/rooms/mine/completed",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("housekeeping.rooms.work"),
+  asyncHandler(async (req, res) => {
+    try {
+      const staffId = await resolveActingStaffId(req.auth!);
+      const since = new Date(Date.now() - 24 * 3_600_000);
+      const done = await withTenant(req.auth!.tenantId, async (tx) => {
+        const rows = await tx.workAssignment.findMany({
+          where: { staffId, assignedEntityType: "room", status: "COMPLETED", completedAt: { gte: since }, ...(req.propertyContext?.propertyId ? { propertyId: req.propertyContext.propertyId } : {}) },
+          select: { assignedEntityId: true, completedAt: true },
+          orderBy: { completedAt: "desc" },
+          take: 50,
+        });
+        const rooms = await tx.room.findMany({ where: { id: { in: rows.map((r) => r.assignedEntityId) } }, select: { id: true, label: true, floor: true } });
+        return rows.map((r) => ({ roomId: r.assignedEntityId, label: rooms.find((x) => x.id === r.assignedEntityId)?.label ?? "", floor: rooms.find((x) => x.id === r.assignedEntityId)?.floor ?? null, completedAt: r.completedAt }));
+      });
+      res.json(done);
     } catch (error) {
       if (error instanceof NotYourWorkError) {
         res.status(400).json({ error: "Your account has no linked staff profile." });

@@ -266,14 +266,30 @@ async function loadVisible(auth: AuthContext, tx: Tx, id: string, contextPropert
   return notFound();
 }
 
+// Display names for the people on a request (staff full name; falls back to nothing - never an email or id).
+async function namesFor(tx: Tx, userIds: (string | null)[]): Promise<Map<string, string>> {
+  const ids = [...new Set(userIds.filter((x): x is string => !!x))];
+  if (ids.length === 0) return new Map();
+  const staff = await tx.staff.findMany({ where: { userId: { in: ids } }, select: { userId: true, fullName: true } });
+  return new Map(staff.flatMap((x) => (x.userId ? [[x.userId, x.fullName] as [string, string]] : [])));
+}
+const withNames = <T extends { requestedByUserId: string; decidedByUserId: string | null }>(items: T[], names: Map<string, string>) =>
+  items.map((i) => ({ ...i, requestedByName: names.get(i.requestedByUserId) ?? null, decidedByName: i.decidedByUserId ? (names.get(i.decidedByUserId) ?? null) : null }));
+
 export async function getApproval(auth: AuthContext, id: string, contextPropertyId: string | undefined) {
   return withTenant(auth.tenantId, async (tx) => {
     await expireDue(tx, auth.tenantId, { id });
     const row = await loadVisible(auth, tx, id, contextPropertyId);
     const events = await tx.approvalEvent.findMany({ where: { approvalRequestId: id }, orderBy: { createdAt: "asc" } });
+    // What the request was made against, and what that thing is NOW (status/method/amount only - no customer data). A decider
+    // is only ever shown this after loadVisible has confirmed they may see the request at all.
+    const op = APPROVAL_OPERATIONS[row.operationType];
+    const live = op ? await op.loadSubject(tx, row.subjectId) : null;
+    const names = await namesFor(tx, [row.requestedByUserId, row.decidedByUserId, ...events.map((e) => e.actorUserId)]);
     return {
-      ...presentApproval(row),
-      history: events.map((e) => ({ id: e.id, action: e.action, actorUserId: e.actorUserId, note: e.note, createdAt: e.createdAt, metadata: e.metadata })),
+      ...withNames([presentApproval(row)], names)[0],
+      context: { atRequest: row.subjectSnapshot ?? null, now: live?.snapshot ?? null },
+      history: events.map((e) => ({ id: e.id, action: e.action, actorUserId: e.actorUserId, actorName: e.actorUserId ? (names.get(e.actorUserId) ?? null) : null, note: e.note, createdAt: e.createdAt, metadata: e.metadata })),
     };
   });
 }
@@ -308,7 +324,7 @@ export async function listPending(auth: AuthContext, contextPropertyId: string |
       if (!can) decide.set(r.operationType, (can = scopeCache(op.canDecide, auth)));
       if (await can(r)) items.push(presentApproval(r));
     }
-    return { items };
+    return { items: withNames(items, await namesFor(tx, items.map((i) => i.requestedByUserId))) };
   });
 }
 
@@ -354,7 +370,7 @@ export async function listHistory(
         break;
       }
     }
-    return { items, nextCursor: exhausted ? null : cursor ?? null };
+    return { items: withNames(items, await namesFor(tx, items.flatMap((i) => [i.requestedByUserId, i.decidedByUserId]))), nextCursor: exhausted ? null : cursor ?? null };
   });
 }
 

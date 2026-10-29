@@ -1,3 +1,4 @@
+import { withTenant } from "../../shared/db/tenantContext.js";
 import { Router } from "express";
 import { z } from "zod";
 import { MaintenanceCategory, MaintenancePriority, MaintenanceStatus, Prisma } from "@prisma/client";
@@ -167,6 +168,74 @@ router.patch(
 // `maintenance_report` key every reporter already holds + ownership resolved
 // from the session. It can never touch another person's task, cancel, or
 // assign; those stay `maintenance_manage`.
+// Only the signed-in technician's own tasks, with the facts needed to do the job (room label, category, priority, description).
+// No guest, folio or payment data; "mine" is decided by the session, never by an id the client sends.
+router.get(
+  "/maintenance-tasks/mine",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("maintenance.tasks.work"),
+  asyncHandler(async (req, res) => {
+    try {
+      const staffId = await resolveActingStaffId(req.auth!);
+      const tasks = await withTenant(req.auth!.tenantId, (tx) =>
+        tx.maintenanceTask.findMany({
+          where: { assignedToStaffId: staffId, status: { in: ["ASSIGNED", "IN_PROGRESS"] }, ...(req.propertyContext?.propertyId ? { propertyId: req.propertyContext.propertyId } : {}) },
+          select: { id: true, propertyId: true, category: true, priority: true, status: true, description: true, createdAt: true, blockedReason: true, blockedAt: true, room: { select: { id: true, label: true, floor: true } } },
+          orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
+        }),
+      );
+      res.json(tasks);
+    } catch (error) {
+      if (error instanceof NotYourWorkError) {
+        res.status(400).json({ error: "Your account has no linked staff profile." });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+// Report (or clear) a blocker on MY task: the job stays assigned to me, the supervisor can see why it is stuck.
+for (const mode of ["block", "unblock"] as const) {
+  router.patch(
+    `/maintenance-tasks/:id/my/${mode}`,
+    requireAuth,
+    attachPropertyContext,
+    requirePermission("maintenance.tasks.work"),
+    asyncHandler(async (req, res) => {
+      const parsed = z.object({ reason: mode === "block" ? z.string().trim().min(3).max(300) : z.string().optional() }).safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({ error: "Say what is blocking the job (3-300 characters).", code: "REASON_REQUIRED" });
+        return;
+      }
+      try {
+        const staffId = await resolveActingStaffId(req.auth!);
+        await assertMaintenanceTaskAssignedTo(req.auth!.tenantId, req.params.id, staffId, req.propertyContext?.propertyId);
+        const task = await withTenant(req.auth!.tenantId, async (tx) => {
+          const t = await tx.maintenanceTask.findUniqueOrThrow({ where: { id: req.params.id } });
+          if (t.status !== "ASSIGNED" && t.status !== "IN_PROGRESS") return null;
+          return tx.maintenanceTask.update({
+            where: { id: req.params.id },
+            data: mode === "block" ? { blockedReason: (parsed.data.reason as string).trim(), blockedAt: new Date() } : { blockedReason: null, blockedAt: null },
+          });
+        });
+        if (!task) {
+          res.status(409).json({ error: "This job is no longer open.", code: "TASK_NOT_OPEN" });
+          return;
+        }
+        res.json({ id: task.id, blockedReason: task.blockedReason, blockedAt: task.blockedAt });
+      } catch (error) {
+        if (error instanceof NotYourWorkError || isNotFoundError(error) || error instanceof PropertyMismatchError) {
+          res.status(404).json({ error: "Maintenance task not found" });
+          return;
+        }
+        throw error;
+      }
+    }),
+  );
+}
+
 router.patch(
   "/maintenance-tasks/:id/my/start",
   requireAuth,

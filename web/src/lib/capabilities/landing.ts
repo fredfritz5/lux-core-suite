@@ -31,6 +31,8 @@ export const LANDING_PRIORITY: readonly string[] = [
   "/dashboard/reservations",
   // Rooms division
   "/dashboard/housekeeping",
+  // Phase 3: an attendant holding only the own-room key has no board, so this is their landing.
+  "/dashboard/my-rooms",
   // Business-unit dashboards, in the sidebar's unit order
   "/dashboard/restaurant",
   "/dashboard/bar",
@@ -56,6 +58,7 @@ export const LANDING_PRIORITY: readonly string[] = [
   // Shared operations
   "/dashboard/security",
   "/dashboard/maintenance",
+  "/dashboard/my-jobs",
   "/dashboard/guest-requests",
   "/dashboard/concierge",
   "/dashboard/lost-found",
@@ -72,6 +75,9 @@ export const LANDING_PRIORITY: readonly string[] = [
   // Stock (a unit's own stock room first, then the shared inventory)
   "/dashboard/laundry-services/inventory",
   "/dashboard/inventory",
+  // Phase 3 shared workspaces: listed so they appear in the workspace list, but LAST so no existing role changes where it lands.
+  "/dashboard/cashier",
+  "/dashboard/approvals",
 ];
 
 // Never chosen as a landing page even if allowed: they are utility

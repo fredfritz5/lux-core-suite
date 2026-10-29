@@ -16,10 +16,18 @@ export const Route = createFileRoute("/dashboard/notifications")({
 });
 
 // Only screens that exist today. Approvals, cash reviews and work assignments get their own screens in the role-specific interfaces.
-const TARGET_ROUTE: Record<string, { to: string; label: string }> = {
-  room: { to: "/dashboard/housekeeping", label: "Open housekeeping" },
-  kitchen_order: { to: "/dashboard/kitchen", label: "Open orders" },
-};
+// (Search params are carried so the destination opens the exact item; the destination re-checks access, so a revoked
+// permission shows its own refusal instead of data.)
+function targetLink(t: { type: string; id: string; entityType?: string }): { to: string; label: string; search?: Record<string, string> } | undefined {
+  switch (t.type) {
+    case "approval_request": return { to: "/dashboard/approvals", label: "Open request", search: { open: t.id } };
+    case "cashier_session": return { to: "/dashboard/cashier", label: "Open session", search: { session: t.id } };
+    case "work_assignment": return t.entityType === "maintenance_task" ? { to: "/dashboard/my-jobs", label: "Open my jobs" } : { to: "/dashboard/my-rooms", label: "Open my rooms" };
+    case "room": return { to: "/dashboard/housekeeping", label: "Open housekeeping" };
+    case "kitchen_order": return { to: "/dashboard/kitchen", label: "Open orders" };
+    default: return undefined;
+  }
+}
 
 function NotificationsPage() {
   const { user, isLoading, isReady } = useRequireAuth();
@@ -75,7 +83,7 @@ function NotificationsPage() {
           ) : (
             <ul className="divide-y divide-hairline" data-testid="notification-list">
               {items.map((n: OperationalNotification) => {
-                const link = n.canOpen && n.target ? TARGET_ROUTE[n.target.type] : undefined;
+                const link = n.canOpen && n.target ? targetLink(n.target) : undefined;
                 return (
                   <li key={n.id} className={`flex flex-col gap-2 p-4 sm:flex-row sm:items-start sm:justify-between ${n.readAt ? "" : "bg-primary-wash"}`} data-testid="notification-item">
                     <div className="min-w-0">
@@ -88,7 +96,7 @@ function NotificationsPage() {
                     </div>
                     <div className="flex shrink-0 flex-wrap gap-2">
                       {link && (
-                        <Link to={link.to} onClick={() => !n.readAt && read.mutate(n.id)} className="btn-primary px-3 py-1.5 text-xs">
+                        <Link to={link.to} search={link.search as never} onClick={() => !n.readAt && read.mutate(n.id)} className="btn-primary px-3 py-1.5 text-xs">
                           {link.label}
                         </Link>
                       )}

@@ -3,6 +3,9 @@ import {
   BarChart3,
   BadgeDollarSign,
   BedDouble,
+  ClipboardCheck,
+  Bell,
+  Banknote,
   Boxes,
   Building2,
   CalendarCheck,
@@ -225,6 +228,14 @@ export const NAV: NavEntry[] = [
   { label: "Property Overview", to: "/dashboard/property", icon: <MapPin className="h-4 w-4" />, section: "Branch" },
   { label: "Branches", to: "/dashboard/properties", icon: <Building2 className="h-4 w-4" />, section: "Branch", resource: "properties" },
   { label: "Prices", to: "/dashboard/accommodation/rates", icon: <BadgeDollarSign className="h-4 w-4" />, section: "Branch" },
+
+  // Phase 3 - task-first workspaces. Each appears only where the person's effective access at THIS branch opens the page.
+  { label: "Cashier", to: "/dashboard/cashier", icon: <Banknote className="h-4 w-4" />, section: "My work" },
+  { label: "Approvals", to: "/dashboard/approvals", icon: <ClipboardCheck className="h-4 w-4" />, section: "My work" },
+  { label: "My Rooms", to: "/dashboard/my-rooms", icon: <BedDouble className="h-4 w-4" />, section: "My work" },
+  { label: "My Jobs", to: "/dashboard/my-jobs", icon: <Wrench className="h-4 w-4" />, section: "My work" },
+  { label: "Operating day", to: "/dashboard/operating-day", icon: <CalendarClock className="h-4 w-4" />, section: "My work" },
+  { label: "My notifications", to: "/dashboard/notifications", icon: <Bell className="h-4 w-4" />, section: "My work" },
 
   // Finance
   { label: "Finance", to: "/dashboard/finance", icon: <Landmark className="h-4 w-4" />, section: "Finance", resource: "finance" },

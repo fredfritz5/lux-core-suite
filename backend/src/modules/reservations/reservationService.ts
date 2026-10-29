@@ -567,3 +567,90 @@ export async function completeRegistration(
     });
   });
 }
+
+// ----------------------------------------------------------------------------------------------- amendment (P3-03)
+// Change the dates of a stay: move a future booking, or extend / shorten a stay that is under way. The same unified
+// occupancy ledger that guards new bookings guards this: the reservation row UPDATE re-syncs the stay segment inside the same
+// transaction, and a clash with another stay, hold or block is refused (409) with the conflicts named, leaving the booking exactly
+// as it was. Pricing integrity is protected, never guessed:
+//   * a reservation priced by the room's nightly snapshot (bookedRoomRate) keeps that rate - the folio re-derives nights x rate;
+//   * a reservation carrying immutable price lines (agreed flat total, quoted plan) CANNOT be re-dated here (REPRICE_REQUIRED):
+//     its agreed price would silently stop matching the stay. That needs the pricing workflow, which is a recorded gap.
+// A stay under way keeps its check-in date (no rewriting history of the arrival); room moves are not part of this operation.
+export class ReservationNotAmendableError extends Error {
+  constructor(
+    public readonly code: "NOT_AMENDABLE" | "CHECK_IN_LOCKED" | "REPRICE_REQUIRED" | "NOTHING_TO_CHANGE",
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function amendReservation(
+  tenantId: string,
+  reservationId: string,
+  input: { checkIn?: Date; checkOut?: Date },
+  contextPropertyId?: string,
+  actorUserId?: string,
+) {
+  const current = await withTenant(tenantId, (tx) => tx.reservation.findUniqueOrThrow({ where: { id: reservationId }, select: { roomId: true, propertyId: true } }));
+  assertPropertyContextMatch(current.propertyId, contextPropertyId);
+  const nextDates: { checkIn?: Date; checkOut?: Date } = {};
+  try {
+    return await withRoomLock(current.roomId, () =>
+      withTenant(tenantId, async (tx) => {
+        const r = await tx.reservation.findUniqueOrThrow({ where: { id: reservationId }, include: { _count: { select: { accommodationRateLines: true } }, room: { select: { label: true } } } });
+        if (r.status !== "CONFIRMED" && r.status !== "CHECKED_IN") {
+          throw new ReservationNotAmendableError("NOT_AMENDABLE", `A ${r.status.toLowerCase().replace(/_/g, " ")} reservation cannot be changed.`);
+        }
+        const checkIn = input.checkIn ?? r.checkIn;
+        const checkOut = input.checkOut ?? r.checkOut;
+        if (r.status === "CHECKED_IN" && checkIn.getTime() !== r.checkIn.getTime()) {
+          throw new ReservationNotAmendableError("CHECK_IN_LOCKED", "The guest has already arrived; only the departure date can change.");
+        }
+        if (checkIn.getTime() === r.checkIn.getTime() && checkOut.getTime() === r.checkOut.getTime()) {
+          throw new ReservationNotAmendableError("NOTHING_TO_CHANGE", "Those are already the booked dates.");
+        }
+        const dates = assertValidStayDates(checkIn, checkOut);
+        if (r._count.accommodationRateLines > 0) {
+          throw new ReservationNotAmendableError("REPRICE_REQUIRED", "This booking has an agreed price. Changing its dates would change what was agreed, so it cannot be re-dated here.");
+        }
+        const before = await getReservationFolio(tenantId, reservationId, tx);
+        nextDates.checkIn = dates.checkIn;
+        nextDates.checkOut = dates.checkOut;
+        await lockUnitFamily(tx, r.roomId);
+        try {
+          await tx.reservation.update({ where: { id: reservationId }, data: { checkIn: dates.checkIn, checkOut: dates.checkOut } });
+        } catch (error) {
+          if (isExclusionViolation(error)) throw new StayConflictMarker(r.room.label);
+          throw error;
+        }
+        const after = await getReservationFolio(tenantId, reservationId, tx);
+        await recordAuditEvent(tx, tenantId, {
+          action: "reservation.amended",
+          resourceType: "reservation",
+          resourceId: reservationId,
+          propertyId: r.propertyId,
+          businessUnitId: "accommodation",
+          metadata: {
+            from: { checkIn: formatDate(r.checkIn), checkOut: formatDate(r.checkOut) },
+            to: { checkIn: formatDate(dates.checkIn), checkOut: formatDate(dates.checkOut) },
+            totalChargesBefore: before.totalCharges,
+            totalChargesAfter: after.totalCharges,
+            actorUserId: actorUserId ?? null,
+          },
+        });
+        const updated = await tx.reservation.findUniqueOrThrow({ where: { id: reservationId }, include: { guest: true, room: true } });
+        // Shortening a stay that already has payments can leave the guest overpaid: say so; settling it is a refund decision.
+        return { reservation: updated, folio: { totalCharges: after.totalCharges, outstanding: after.outstanding, overpaid: after.outstanding < -0.005 ? Math.abs(after.outstanding) : 0 } };
+      }),
+    );
+  } catch (error) {
+    if (error instanceof StayConflictMarker) {
+      const ci = nextDates.checkIn ?? input.checkIn ?? new Date();
+      const co = nextDates.checkOut ?? input.checkOut ?? new Date();
+      throw new UnitNotAvailableError(error.roomLabel, await describeConflicts(tenantId, current.roomId, ci, co));
+    }
+    throw error;
+  }
+}

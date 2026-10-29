@@ -85,6 +85,7 @@ export const AUDIT_ACTIONS = {
   "business_date.initialized": { category: "operations", label: "Business date started" },
   "business_date.advanced": { category: "operations", label: "Business date advanced" },
   "business_date.close_blocked": { category: "operations", label: "Business date advance blocked" },
+  "reservation.amended": { category: "accommodation", label: "Reservation dates changed" },
   "room_charge.posted": { category: "payments", label: "Charged to room" },
   "room_charge.reversed": { category: "payments", label: "Room charge reversed" },
   "room_charge.denied": { category: "payments", label: "Room charge refused" },
@@ -165,6 +166,7 @@ export const AUDIT_RESOURCE_TYPES = [
   "business_date",
   "receipt",
   "room_charge",
+  "reservation",
 ] as const;
 export type AuditResourceType = (typeof AUDIT_RESOURCE_TYPES)[number];
 

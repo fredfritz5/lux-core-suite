@@ -166,7 +166,7 @@ async function canOpenTarget(auth: AuthContext, tx: Tx, n: Row): Promise<boolean
       return (await hasPermissionInContext(auth, s.propertyId, "cashier.session.review", { businessUnitId: s.businessUnitId })) || (await hasPermissionInContext(auth, s.propertyId, "cashier.session.view", { businessUnitId: s.businessUnitId }));
     }
     case "work_assignment": {
-      const w = await tx.workAssignment.findUnique({ where: { id: n.resourceId }, select: { status: true, staff: { select: { userId: true } } } });
+      const w = await tx.workAssignment.findUnique({ where: { id: n.resourceId }, select: { status: true, assignedEntityType: true, staff: { select: { userId: true } } } });
       // A task that was reassigned or withdrawn (CANCELLED) is no longer the person's to open.
       return w?.staff.userId === auth.userId && w.status !== "CANCELLED";
     }
@@ -185,7 +185,7 @@ async function canOpenTarget(auth: AuthContext, tx: Tx, n: Row): Promise<boolean
   }
 }
 
-function present(n: Row, canOpen: boolean) {
+function present(n: Row, canOpen: boolean, hint?: string) {
   return {
     id: n.id,
     type: n.type,
@@ -194,7 +194,7 @@ function present(n: Row, canOpen: boolean) {
     body: canOpen ? n.body : "You no longer have access to this item.",
     propertyId: n.propertyId,
     businessUnitId: n.businessUnitId,
-    target: canOpen && n.resourceType ? { type: n.resourceType, id: n.resourceId } : null,
+    target: canOpen && n.resourceType ? { type: n.resourceType, id: n.resourceId, ...(hint ? { entityType: hint } : {}) } : null,
     canOpen,
     createdAt: n.createdAt,
     readAt: n.readAt,
@@ -213,7 +213,12 @@ export async function listMine(auth: AuthContext, q: { unreadOnly?: boolean; cur
     });
     const page = rows.slice(0, limit);
     const items = [];
-    for (const n of page) items.push(present(n, await canOpenTarget(auth, tx, n)));
+    for (const n of page) {
+      const canOpen = await canOpenTarget(auth, tx, n);
+      // A task notification points at the screen of the kind of work it is (rooms vs maintenance), so the client can link to it.
+      const hint = canOpen && n.resourceType === "work_assignment" && n.resourceId ? (await tx.workAssignment.findUnique({ where: { id: n.resourceId }, select: { assignedEntityType: true } }))?.assignedEntityType : undefined;
+      items.push(present(n, canOpen, hint));
+    }
     const unread = await tx.operationalNotification.count({ where: { recipientUserId: auth.userId, readAt: null } });
     return { items, unreadCount: unread, nextCursor: rows.length > limit ? page[page.length - 1].id : null };
   });

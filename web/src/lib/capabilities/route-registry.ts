@@ -37,6 +37,9 @@ export type WorkspaceKind =
   | "food-beverage"
   | "unit-operations"
   | "finance"
+  | "cashier"
+  | "approvals"
+  | "my-work"
   | "security"
   | "workforce"
   | "inventory"
@@ -91,6 +94,11 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: "/dashboard/notifications", label: "My notifications", requirement: AUTHENTICATED },
   // Phase 2 business date: seeing it needs payments/outlet collection (or the operating-day keys); the page shows set-up and
   // close controls only to the people holding operatingDay.manage / operatingDay.close, and the server decides everything again.
+  // Phase 3 shared workspaces (work on any business, not just hotels).
+  { path: "/dashboard/cashier", label: "Cashier", requirement: any("cashier.session.open", "cashier.session.view", "cashier.session.review", "cashier.session.supervise"), workspace: "cashier" },
+  { path: "/dashboard/approvals", label: "Approvals", requirement: any("payments", "payments.refund", "accommodation.payments.refund", "restaurant.pos.refund", "bar.pos.refund", "coffeeShop.pos.refund", "restaurant.orders.settle", "bar.orders.settle", "coffeeShop.orders.settle"), workspace: "approvals" },
+  { path: "/dashboard/my-rooms", label: "My Rooms", requirement: any("housekeeping.rooms.work"), businessUnits: ["accommodation"], workspace: "my-work", needsBranch: true },
+  { path: "/dashboard/my-jobs", label: "My Jobs", requirement: any("maintenance.tasks.work"), workspace: "my-work", needsBranch: true },
   { path: "/dashboard/operating-day", label: "Operating day", requirement: any("operatingDay.view") },
   // The page asks the server which workbooks this user may use
   // (imports are filtered per workbook by destination permission).

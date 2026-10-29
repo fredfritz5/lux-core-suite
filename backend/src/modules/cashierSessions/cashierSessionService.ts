@@ -500,3 +500,23 @@ export async function sessionBusinessDates(auth: AuthContext, sessionId: string,
     };
   });
 }
+
+// ----------------------------------------------------------------------------------------------- outlet picker
+// The outlets THIS login may open a session for at this branch: a supported unit that is installed, active and entitled, where
+// the person holds both the session key and that unit's own collection key (the exact check openSession makes). The picker never
+// offers anything the server would then refuse. Drawer names are suggestions from this person's own past sessions; "MAIN" is the default.
+const OUTLET_LABEL: Record<string, string> = { accommodation: "Front desk", restaurant: "Restaurant", bar: "Bar", coffee_shop: "Coffee shop" };
+
+export async function listAuthorizedOutlets(auth: AuthContext, propertyId: string) {
+  const out: { businessUnitId: string; label: string; collectionPoints: string[] }[] = [];
+  for (const [unit, collectKey] of Object.entries(SESSION_UNITS)) {
+    const [active, entitled] = await Promise.all([isBusinessUnitActiveForRequest(auth.tenantId, unit, propertyId), isBusinessUnitEntitled(auth.tenantId, unit)]);
+    if (!active || !entitled) continue;
+    if (!(await can(auth, propertyId, "cashier.session.open", unit)) || !(await can(auth, propertyId, collectKey, unit))) continue;
+    const past = await withTenant(auth.tenantId, (tx) =>
+      tx.cashierSession.findMany({ where: { openedByUserId: auth.userId, propertyId, businessUnitId: unit }, select: { collectionPoint: true }, orderBy: { openedAt: "desc" }, take: 20 }),
+    );
+    out.push({ businessUnitId: unit, label: OUTLET_LABEL[unit] ?? unit, collectionPoints: [...new Set(["MAIN", ...past.map((p) => p.collectionPoint)])] });
+  }
+  return out;
+}

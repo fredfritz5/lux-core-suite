@@ -18,6 +18,8 @@ import {
   markNoShow,
   restoreReservation,
   completeRegistration,
+  amendReservation,
+  ReservationNotAmendableError,
 } from "./reservationService.js";
 import { getReservationFolio, addReservationCharge } from "./folioService.js";
 import { InvalidStatusTransitionError } from "./reservationStateMachine.js";
@@ -573,6 +575,50 @@ router.patch(
         return;
       }
       if (error instanceof InvalidStatusTransitionError) {
+        res.status(409).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+// Change the dates of a booking / extend or shorten a stay under way. The occupancy ledger refuses any clash (409 with the
+// conflicts named); a booking with an agreed price cannot be re-dated here (REPRICE_REQUIRED). Same gate as the other desk actions.
+const amendSchema = z
+  .object({ checkIn: z.coerce.date().optional(), checkOut: z.coerce.date().optional() })
+  .refine((v) => v.checkIn !== undefined || v.checkOut !== undefined, { message: "Give a new check-in and/or check-out date." });
+router.patch(
+  "/reservations/:id/amend",
+  requireAuth,
+  attachPropertyContext,
+  requirePermission("reservations"),
+  asyncHandler(async (req, res) => {
+    const parsed = amendSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid request", code: "INVALID_REQUEST", details: parsed.error.flatten() });
+      return;
+    }
+    try {
+      res.json(await amendReservation(req.auth!.tenantId, req.params.id, parsed.data, req.propertyContext?.propertyId, req.auth!.userId));
+    } catch (error) {
+      if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
+        res.status(404).json({ error: "Reservation not found" });
+        return;
+      }
+      if (error instanceof ReservationNotAmendableError) {
+        res.status(409).json({ error: error.message, code: error.code });
+        return;
+      }
+      if (error instanceof InvalidStayDatesError) {
+        res.status(400).json({ error: error.message, code: "INVALID_DATE_RANGE" });
+        return;
+      }
+      if (error instanceof UnitNotAvailableError) {
+        res.status(409).json({ error: error.message, code: "UNIT_NOT_AVAILABLE", conflicts: error.conflicts });
+        return;
+      }
+      if (error instanceof RoomLockError) {
         res.status(409).json({ error: error.message });
         return;
       }

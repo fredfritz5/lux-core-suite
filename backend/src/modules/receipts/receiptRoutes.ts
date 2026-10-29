@@ -49,6 +49,11 @@ router.get("/receipts/:id", requireAuth, attachPropertyContext, wrap(async (req,
 // Printable HTML (80mm-friendly, also fine on A4). Preview does not count as a print.
 router.get("/receipts/:id/print", requireAuth, attachPropertyContext, wrap(async (req, res) => {
   const out = await previewReceipt(req.auth!, req.params.id, ctx(req));
+  // ?format=json lets the app show the document in its own frame with the property header the server needs.
+  if (req.query.format === "json") {
+    res.json({ receiptNumber: out.receiptNumber, html: out.html });
+    return;
+  }
   res.status(200).type("html").send(out.html);
 }));
 
