@@ -1,4 +1,5 @@
 import { assertVoidRefundsNotGated } from "../approvals/approvalGate.js";
+import { recordRefundNoteIfReceipted } from "../receipts/receiptService.js";
 import { CoffeeShopOrderStatus, type Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
@@ -614,6 +615,7 @@ export async function voidCoffeeShopOrder(
           where: { id: payment.id },
           data: { status: "REFUNDED", refundReason: input.reason ?? "Order voided", refundedByStaffId: input.voidedByStaffId, refundedAt: new Date() },
         });
+        await recordRefundNoteIfReceipted(tx, tenantId, payment.id, null);
       }
     }
 

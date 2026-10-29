@@ -1,4 +1,5 @@
 import { assertVoidRefundsNotGated } from "../approvals/approvalGate.js";
+import { recordRefundNoteIfReceipted } from "../receipts/receiptService.js";
 import { KitchenOrderStatus, type KitchenOrderType, type Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { publishEvent } from "../../shared/events/outbox.js";
@@ -1126,6 +1127,7 @@ export async function voidKitchenOrder(
           data: { status: "REFUNDED", refundReason: input.reason ?? "Order voided", refundedByStaffId: input.voidedByStaffId, refundedAt: new Date() },
         });
         await publishEvent(tx, tenantId, "payment.refunded", { paymentId: payment.id, businessUnitId: payment.businessUnitId, amount: payment.amount.toString() });
+        await recordRefundNoteIfReceipted(tx, tenantId, payment.id, null);
       }
     }
 

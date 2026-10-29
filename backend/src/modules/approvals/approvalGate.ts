@@ -23,6 +23,23 @@ export class ApprovalRequiredError extends Error {
   }
 }
 
+// P2-03 stabilization - a payment held by a payment PROVIDER (M-Pesa / card via the gateway) can only be returned by the
+// provider. Marking it REFUNDED because its order was voided would tell the books (and the customer) that money came back
+// when it did not. So a void that would touch such a payment is refused BEFORE anything changes, and the refund must be
+// carried out through the shared refund service (policy gate, provider reversal, uncertain-outcome handling, audit) first.
+// Cash and other non-provider payments keep their existing, truthful local reversal.
+export class ProviderRefundRequiredError extends Error {
+  readonly exposeToClient = true;
+  readonly httpStatus = 409;
+  readonly code = "PROVIDER_REFUND_REQUIRED";
+  get details() {
+    return { paymentIds: this.paymentIds, hint: "Refund these payments through the refund service first, then repeat the void." };
+  }
+  constructor(public readonly paymentIds: string[]) {
+    super("This order was paid through a payment provider. Refund the payment through the provider first, then void the order.");
+  }
+}
+
 export interface PolicyScope {
   propertyId: string | null;
   businessUnitId: string | null;
@@ -56,7 +73,7 @@ export async function findApplicablePolicy(tx: Tx, tenantId: string, operationTy
 
 export const PAYMENT_REFUND_OPERATION = "PAYMENT_REFUND";
 
-type PaymentScope = { id: string; propertyId: string; businessUnitId: string; amount: Prisma.Decimal };
+type PaymentScope = { id: string; propertyId: string; businessUnitId: string; amount: Prisma.Decimal; gatewayPaymentId?: string | null };
 
 // Throws ApprovalRequiredError when a REQUIRE_APPROVAL policy covers this payment's refund.
 export async function assertRefundNotGated(tx: Tx, tenantId: string, payment: PaymentScope): Promise<void> {
@@ -72,6 +89,8 @@ export async function assertRefundNotGated(tx: Tx, tenantId: string, payment: Pa
 // policy the whole void is refused before anything changes: the refund must first go through the approval path, after
 // which the order's void proceeds (its payments are then already REFUNDED). Called inside the void's own transaction.
 export async function assertVoidRefundsNotGated(tx: Tx, tenantId: string, payments: PaymentScope[]): Promise<void> {
+  const providerPaid = payments.filter((p) => p.gatewayPaymentId);
+  if (providerPaid.length > 0) throw new ProviderRefundRequiredError(providerPaid.map((p) => p.id));
   for (const payment of payments) await assertRefundNotGated(tx, tenantId, payment);
 }
 

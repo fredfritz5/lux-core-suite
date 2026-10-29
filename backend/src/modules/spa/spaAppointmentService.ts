@@ -1,4 +1,5 @@
 import { assertVoidRefundsNotGated } from "../approvals/approvalGate.js";
+import { recordRefundNoteIfReceipted } from "../receipts/receiptService.js";
 import { SpaAppointmentStatus, type Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
@@ -332,6 +333,7 @@ export async function voidAppointment(tenantId: string, appointmentId: string, i
         where: { id: payment.id },
         data: { status: "REFUNDED", refundReason: input.reason ?? "Appointment voided", refundedByStaffId: input.voidedByStaffId, refundedAt: new Date() },
       });
+      await recordRefundNoteIfReceipted(tx, tenantId, payment.id, null);
     }
 
     return tx.spaAppointment.update({

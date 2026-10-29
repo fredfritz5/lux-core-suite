@@ -3,6 +3,7 @@ import { assertIntegrationEnabled } from "../../config/integrations.js";
 import { publishEvent } from "../../shared/events/outbox.js";
 import { createRazzoPayPayment, getRazzoPayPayment, providerFailureIsCertain, refundRazzoPayPayment, toLocalPaymentStatus, type RazzoPayPayment, type RazzoPayStatus } from "./razzoPayClient.js";
 import { assertRefundNotGated, isApprovedRefundExecution } from "../approvals/approvalGate.js";
+import { recordRefundNoteIfReceipted } from "../receipts/receiptService.js";
 import { toSafeGuest } from "../guests/guestService.js";
 import { settleReferencedOrderIfApplicable } from "./orderSettlementRegistry.js";
 import type { Prisma, PaymentStatus } from "@prisma/client";
@@ -696,8 +697,30 @@ export async function refundPayment(
   // not just flip a local flag.
   if (payment.gatewayPaymentId) {
     try {
-      await refundRazzoPayPayment(payment.gatewayPaymentId, { amount: Number(payment.amount), reason: input.reason });
+      const providerRefund = await refundRazzoPayPayment(payment.gatewayPaymentId, { amount: Number(payment.amount), reason: input.reason });
+      // P2-03 stabilization - money is reported returned ONLY when the provider says the refund succeeded.
+      //   SUCCESS              -> fall through and record the refund locally
+      //   FAILED               -> the provider refused: nothing was returned (certain failure)
+      //   PENDING / PROCESSING / anything else -> the provider has accepted the request but not completed it: the payment stays
+      //                           COMPLETED, the situation is audited, and it is settled later by the provider's own status
+      //                           (webhook/sync) or by reconciliation. NEVER shown as refunded, NEVER retried blindly.
+      const refundStatus = providerRefund?.status;
+      if (refundStatus === "FAILED") throw new ProviderRefundRejectedError();
+      if (refundStatus !== "SUCCESS") {
+        await withTenant(tenantId, (tx) =>
+          recordAuditEvent(tx, tenantId, {
+            action: "payment.refund_pending",
+            resourceType: "payment",
+            resourceId: payment.id,
+            propertyId: payment.propertyId,
+            businessUnitId: payment.businessUnitId,
+            metadata: { amount: payment.amount.toString(), gatewayPaymentId: payment.gatewayPaymentId, providerRefundStatus: refundStatus ?? "UNKNOWN" },
+          }),
+        );
+        throw new RefundPendingAtProviderError();
+      }
     } catch (error) {
+      if (error instanceof ProviderRefundRejectedError || error instanceof RefundPendingAtProviderError) throw error;
       if (providerFailureIsCertain(error)) throw error; // nothing was refunded upstream: safe to fail plainly
       // The provider may or may not have refunded. Record it for investigation and refuse to guess or retry blindly.
       await withTenant(tenantId, (tx) =>
@@ -716,6 +739,27 @@ export async function refundPayment(
   }
 
   return completeLocalRefund(tenantId, paymentId, input, "direct");
+}
+
+// P2-03: the provider explicitly refused the refund. Nothing was returned; a deliberate retry is safe.
+export class ProviderRefundRejectedError extends Error {
+  readonly exposeToClient = true;
+  readonly httpStatus = 502;
+  readonly code = "PROVIDER_REFUND_FAILED";
+  constructor() {
+    super("The payment provider refused the refund. Nothing was returned to the customer.");
+  }
+}
+
+// P2-03: the provider accepted the refund request but has not confirmed it. The payment is NOT marked refunded. It is
+// settled by the provider's own status (webhook/sync) or by approval reconciliation; do not repeat the request.
+export class RefundPendingAtProviderError extends Error {
+  readonly exposeToClient = true;
+  readonly httpStatus = 202;
+  readonly code = "REFUND_PENDING";
+  constructor() {
+    super("The refund was sent to the payment provider and is not confirmed yet. The payment stays completed until the provider confirms; do not repeat the request.");
+  }
 }
 
 // P2-02 safety closure — the provider's refund call failed in a way that does NOT prove it was not executed.
@@ -773,6 +817,9 @@ export async function completeLocalRefund(
         source,
       },
     });
+
+    // P2-04: if this payment had a receipt, the refund adds a linked note in the same transaction (the receipt is never edited).
+    await recordRefundNoteIfReceipted(tx, tenantId, refunded.id, getRequestContext()?.staff?.userId ?? null);
 
     await publishEvent(tx, tenantId, "payment.refunded", {
       paymentId: refunded.id,

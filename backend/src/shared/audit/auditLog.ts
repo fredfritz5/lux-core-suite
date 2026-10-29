@@ -78,12 +78,17 @@ export const AUDIT_ACTIONS = {
   "payment.status_changed": { category: "payments", label: "Payment status changed" },
   "payment.refunded": { category: "payments", label: "Payment refunded" },
   "payment.refund_denied": { category: "payments", label: "Refund refused" },
+  "payment.refund_pending": { category: "payments", label: "Refund sent to provider, not yet confirmed" },
   "payment.refund_outcome_uncertain": { category: "payments", label: "Refund outcome unknown (provider)" },
   "approval.reconciled": { category: "approvals", label: "Approval execution reconciled" },
   "business_date.timezone_set": { category: "operations", label: "Property timezone set" },
   "business_date.initialized": { category: "operations", label: "Business date started" },
   "business_date.advanced": { category: "operations", label: "Business date advanced" },
   "business_date.close_blocked": { category: "operations", label: "Business date advance blocked" },
+  "receipt.issued": { category: "payments", label: "Receipt issued" },
+  "receipt.refund_note_issued": { category: "payments", label: "Refund note issued" },
+  "receipt.reprinted": { category: "payments", label: "Receipt reprinted" },
+  "receipt.denied": { category: "payments", label: "Receipt access refused" },
   "business_date.denied": { category: "operations", label: "Business date action refused" },
   "guest.created": { category: "guests", label: "Guest created" },
   "guest.updated": { category: "guests", label: "Guest profile changed" },
@@ -155,6 +160,7 @@ export const AUDIT_RESOURCE_TYPES = [
   "approval_request",
   "approval_policy",
   "business_date",
+  "receipt",
 ] as const;
 export type AuditResourceType = (typeof AUDIT_RESOURCE_TYPES)[number];
 

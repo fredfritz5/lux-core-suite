@@ -50,6 +50,9 @@ model Tenant {
   approvalEvents                   ApprovalEvent[]
   businessDateStates               PropertyBusinessDate[]
   businessDayClosures              BusinessDayClosure[]
+  receipts                         Receipt[]
+  receiptEvents                    ReceiptEvent[]
+  receiptSequences                 ReceiptSequence[]
   events                           EventLog[]
   guests                           Guest[]
   menuCategories                   MenuCategory[]
@@ -1013,6 +1016,64 @@ model CashierSession {
   @@map("cashier_sessions")
 }
 
+// P2-04 unified receipts (migration 20261031100000_p2_04_receipts): immutable snapshots, one per payment (+ one linked
+// refund note); never edited or deleted; not a fiscal invoice.
+model ReceiptSequence {
+  propertyId String @id
+  tenantId   String
+  lastNumber Int    @default(0)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@map("receipt_sequences")
+}
+
+model Receipt {
+  id                String   @id @default(cuid())
+  tenantId          String
+  propertyId        String
+  businessUnitId    String
+  paymentId         String
+  kind              String   @default("RECEIPT")
+  sequenceNumber    Int
+  receiptNumber     String
+  originalReceiptId String?
+  issuedAt          DateTime @default(now())
+  issuedByUserId    String?
+  amount            Decimal  @db.Decimal(10, 2)
+  method            String
+  snapshot          Json
+
+  tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property        Property       @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  payment         Payment        @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  originalReceipt Receipt?       @relation("ReceiptRefundNote", fields: [originalReceiptId], references: [id], onDelete: NoAction)
+  refundNotes     Receipt[]      @relation("ReceiptRefundNote")
+  events          ReceiptEvent[]
+
+  @@unique([paymentId, kind])
+  @@unique([propertyId, sequenceNumber])
+  @@index([tenantId, propertyId, businessUnitId, issuedAt])
+  @@map("receipts")
+}
+
+model ReceiptEvent {
+  id          String   @id @default(cuid())
+  tenantId    String
+  receiptId   String
+  action      String
+  actorUserId String?
+  channel     String?
+  createdAt   DateTime @default(now())
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  receipt Receipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+
+  @@index([receiptId, createdAt])
+  @@map("receipt_events")
+}
+
 // Phase 2 business-date foundation (see migration 20261030130000_p2_business_date_foundation). The date of an instant is
 // DERIVED from this ledger; no business date is ever stamped on, or rewritten for, a historical record.
 model PropertyBusinessDate {
@@ -1258,6 +1319,8 @@ model Property {
   tenant                          Tenant                          @relation(fields: [tenantId], references: [id])
   businessDateState               PropertyBusinessDate?
   businessDayClosures             BusinessDayClosure[]
+  receipts                        Receipt[]
+  receiptSequence                 ReceiptSequence?
   roomTypes                       RoomType[]
   rooms                           Room[]
   workAssignments                 WorkAssignment[]
@@ -2475,6 +2538,7 @@ model Payment {
   cashierSessionId    String?
   createdAt           DateTime      @default(now())
 
+  receipts          Receipt[]
   cashierSession    CashierSession? @relation(fields: [cashierSessionId], references: [id], onDelete: Restrict)
   property          Property        @relation(fields: [propertyId], references: [id])
   reservation       Reservation?    @relation(fields: [reservationId], references: [id])

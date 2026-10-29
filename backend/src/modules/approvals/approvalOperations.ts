@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import type { AuthContext } from "../auth/authMiddleware.js";
 import { hasPermissionInContext } from "../permissions/accessControl.js";
-import { assertRefundAuthorized, completeLocalRefund, refundPayment, RefundNotAuthorizedError, RefundOutcomeUncertainError } from "../payments/paymentService.js";
+import { assertRefundAuthorized, completeLocalRefund, refundPayment, RefundNotAuthorizedError, RefundOutcomeUncertainError, RefundPendingAtProviderError } from "../payments/paymentService.js";
 import { getRazzoPayPayment } from "../payments/razzoPayClient.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
 import { SESSION_UNITS } from "../cashierSessions/cashierSessionService.js";
@@ -111,7 +111,9 @@ const PAYMENT_REFUND: ApprovalOperation = {
       const payment = await refundPaymentForApproval(auth, subjectId, reason, refundedByStaffId, approvalId);
       return { resultResourceId: payment.id };
     } catch (error) {
-      if (error instanceof RefundOutcomeUncertainError) throw new ExecutionOutcomeUncertainError(error.message);
+      // "Sent to the provider but not confirmed" is treated exactly like an unknown outcome: no retry, no expiry, resolved
+      // only by reconciliation against the provider's own status.
+      if (error instanceof RefundOutcomeUncertainError || error instanceof RefundPendingAtProviderError) throw new ExecutionOutcomeUncertainError(error.message);
       throw error;
     }
   },
