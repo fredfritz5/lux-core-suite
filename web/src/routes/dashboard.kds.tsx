@@ -38,7 +38,7 @@ function KitchenDisplayPage() {
   const canDeliver = useCanAny("kitchen.orders.progress");
   const [highlight, setHighlight] = useHighlightMinutes();
   const [station, setStation] = useState("ALL");
-  const q = useQuery({ queryKey: ["kds"], queryFn: getKitchenDisplay, enabled: isReady, refetchInterval: 8_000, refetchIntervalInBackground: false });
+  const q = useQuery({ queryKey: ["kds"], queryFn: getKitchenDisplay, enabled: isReady, refetchInterval: 10_000, refetchIntervalInBackground: false });
   const refresh = () => qc.invalidateQueries({ queryKey: ["kds"] });
 
   const move = useMutation({
@@ -58,7 +58,8 @@ function KitchenDisplayPage() {
 
   if (isLoading || !isReady) return <div className="grid min-h-screen place-items-center bg-background"><Loader2 className="h-6 w-6 animate-spin text-subtle" /></div>;
 
-  const stale = q.isError && q.data;
+  // A failed OR paused refresh (the browser is offline) both mean the tickets may be out of date.
+  const stale = (q.isError || q.fetchStatus === "paused") && q.data;
   const asOf = q.data ? new Date(q.data.asOf).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
 
   const Card = ({ t, action }: { t: KitchenTicket; action: null | { label: string; to: "start" | "ready" | "handed" } }) => {

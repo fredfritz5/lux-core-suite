@@ -841,6 +841,20 @@ async function getKitchenOrderBalance(tx: Prisma.TransactionClient, tenantId: st
   return { order, subtotal: round2(subtotal), discountAmount, taxAmount, serviceChargeAmount, totalDue, totalPaid, balance: round2(totalDue - totalPaid) };
 }
 
+// P4-04 - the live totals of many orders in ONE transaction (the cashier's bill list). Calling getOrderBalance once per order opened
+// a transaction per order on every poll and could exceed the 5 s transaction limit on a busy branch.
+export async function getOrderBalances(tenantId: string, orderIds: string[], contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const out = new Map<string, { totalDue: number; totalPaid: number; balance: number }>();
+    for (const id of orderIds) {
+      const r = await getKitchenOrderBalance(tx, tenantId, id);
+      assertPropertyContextMatch(r.order.propertyId, contextPropertyId);
+      out.set(id, { totalDue: r.totalDue, totalPaid: round2(r.totalDue - r.balance), balance: r.balance });
+    }
+    return out;
+  });
+}
+
 export async function getOrderBalance(tenantId: string, orderId: string, contextPropertyId?: string) {
   return withTenant(tenantId, async (tx) => {
     const result = await getKitchenOrderBalance(tx, tenantId, orderId);

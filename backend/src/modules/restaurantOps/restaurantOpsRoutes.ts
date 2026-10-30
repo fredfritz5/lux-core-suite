@@ -9,7 +9,7 @@ import { requireAnyPermission, requirePermission, requestHasPermission } from ".
 import { hasPermissionInContext } from "../permissions/accessControl.js";
 import type { Resource } from "../permissions/permissionCatalog.js";
 import { resolveActingStaffId } from "../workAssignments/ownWork.js";
-import { getOrderBalance } from "../kitchen/kitchenService.js";
+import { getOrderBalances } from "../kitchen/kitchenService.js";
 import { listPending } from "../approvals/approvalService.js";
 import { listSessions } from "../cashierSessions/cashierSessionService.js";
 import type { Request, Response } from "express";
@@ -111,18 +111,18 @@ router.get(
     if (!propertyId) return;
     const tenantId = req.auth!.tenantId;
     const data = await withTenant(tenantId, async (tx) => {
-      const [areas, openOrders, upcoming] = await Promise.all([
-        tx.restaurantDiningArea.findMany({
+      // Sequential on purpose: queries inside one interactive transaction share a single connection, so Promise.all gains nothing
+      // and, if the transaction expires, leaves the sibling queries rejecting on their own.
+      const areas = await tx.restaurantDiningArea.findMany({
           where: { propertyId, isActive: true },
           orderBy: { displayOrder: "asc" },
           select: { id: true, name: true, assignedStaff: { select: { fullName: true } }, tables: { where: { isActive: true }, orderBy: { displayOrder: "asc" }, select: { id: true, name: true, capacity: true, status: true } } },
-        }),
-        tx.kitchenOrder.findMany({
+      });
+      const openOrders = await tx.kitchenOrder.findMany({
           where: { propertyId, status: { in: [...OPEN, "DELIVERED"] }, restaurantTableId: { not: null } },
           select: { id: true, status: true, createdAt: true, isOnHold: true, restaurantTableId: true, takenByStaff: { select: { fullName: true } }, items: { where: { voidedAt: null }, select: { quantity: true } } },
-        }),
-        tx.restaurantTableReservation.findMany({ where: { propertyId, status: "CONFIRMED", startsAt: { gte: new Date(Date.now() - 3600_000) } }, orderBy: { startsAt: "asc" }, take: 30, select: { tableId: true, startsAt: true, partySize: true } }),
-      ]);
+      });
+      const upcoming = await tx.restaurantTableReservation.findMany({ where: { propertyId, status: "CONFIRMED", startsAt: { gte: new Date(Date.now() - 3600_000) } }, orderBy: { startsAt: "asc" }, take: 30, select: { tableId: true, startsAt: true, partySize: true } });
       const byTable = new Map<string, typeof openOrders>();
       for (const o of openOrders) byTable.set(o.restaurantTableId!, [...(byTable.get(o.restaurantTableId!) ?? []), o]);
       const nextBooking = new Map<string, { startsAt: Date; partySize: number }>();
@@ -196,7 +196,7 @@ router.get(
       tx.kitchenOrder.findMany({
         where: { propertyId, status: { in: [...OPEN, "DELIVERED"] }, reservationId: null },
         orderBy: { createdAt: "asc" },
-        take: 100,
+        take: 40,
         select: { id: true, status: true, orderType: true, guestName: true, createdAt: true, restaurantTable: { select: { name: true } }, takenByStaff: { select: { fullName: true } } },
       }),
     );
@@ -204,9 +204,10 @@ router.get(
       tx.payment.groupBy({ by: ["referenceId"], where: { propertyId, referenceType: "kitchen_order", status: "PENDING", referenceId: { in: orders.map((o) => o.id) } }, _count: true }),
     );
     const pending = new Set(pendingByOrder.map((p) => p.referenceId));
+    const balances = await getOrderBalances(tenantId, orders.map((o) => o.id), propertyId);
     const bills = [];
     for (const o of orders) {
-      const b = await getOrderBalance(tenantId, o.id, propertyId);
+      const b = balances.get(o.id)!;
       bills.push({
         id: o.id, ref: o.id.slice(-5).toUpperCase(), status: o.status, orderType: o.orderType, table: o.restaurantTable?.name ?? null,
         guestName: o.guestName, server: o.takenByStaff?.fullName ?? null, ageMinutes: minutesSince(o.createdAt),

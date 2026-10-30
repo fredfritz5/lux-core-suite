@@ -39,8 +39,8 @@ function OrderPadPage() {
   const qc = useQueryClient();
 
   const menu = useQuery({ queryKey: ["pad-menu", filterPropertyId], queryFn: () => listMenuItems(filterPropertyId), enabled: isReady });
-  const floor = useQuery({ queryKey: ["pad-floor", filterPropertyId], queryFn: getServiceFloor, enabled: isReady, retry: false, refetchInterval: 30_000 });
-  const orders = useQuery({ queryKey: ["pad-orders", filterPropertyId], queryFn: () => listKitchenOrders(filterPropertyId), enabled: isReady, refetchInterval: 15_000 });
+  const floor = useQuery({ queryKey: ["pad-floor", filterPropertyId], queryFn: getServiceFloor, enabled: isReady, retry: false, refetchInterval: 45_000 });
+  const orders = useQuery({ queryKey: ["pad-orders", filterPropertyId], queryFn: () => listKitchenOrders(filterPropertyId), enabled: isReady, refetchInterval: 20_000 });
 
   const [tab, setTab] = useState<"new" | "mine">("new");
   const [cat, setCat] = useState<string>("ALL");
@@ -236,7 +236,7 @@ function OrderPadPage() {
                       <div className="text-lg font-semibold">{o.restaurantTableId ? `Table ${tables.find((t) => t.id === o.restaurantTableId)?.name ?? ""}` : o.guestName}</div>
                       <span className={`rounded px-2 py-0.5 text-xs font-semibold ${o.status === "READY" ? "bg-emerald-600 text-white" : "bg-stone"}`} data-testid="order-status">{o.isOnHold ? "On hold" : STATUS_TEXT[o.status]}</span>
                     </div>
-                    <ul className="mt-2 text-sm text-subtle">{o.items.filter((i) => !i.voidedAt).map((i) => <li key={i.id}>{i.quantity} × {i.menuItem?.name ?? i.comboName ?? "Item"}</li>)}</ul>
+                    <ul className="mt-2 text-sm text-subtle">{(o.items ?? []).filter((i) => !i.voidedAt).map((i) => <li key={i.id}>{i.quantity} × {i.menuItem?.name ?? i.comboName ?? "Item"}</li>)}</ul>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {o.status === "READY" && <button type="button" disabled={serve.isPending} onClick={() => serve.mutate(o.id)} className="btn-primary h-11 px-4 text-sm" data-testid="serve"><CheckCircle2 className="mr-1 inline h-4 w-4" />Served</button>}
                       {["PENDING", "PREPARING", "READY", "DELIVERED"].includes(o.status) && <button type="button" onClick={() => { setAddTo(o); setLines([]); setTab("new"); }} className="btn-ghost h-11 px-4 text-sm" data-testid="add-items">Add items</button>}

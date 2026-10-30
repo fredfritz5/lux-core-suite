@@ -38,7 +38,7 @@ function FloorPage() {
   const canChange = useCanAny("restaurant.tables.manage", "restaurant.reservations.manage", "kitchen_manage");
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState<"ALL" | TableStatus>("ALL");
-  const q = useQuery({ queryKey: ["floor"], queryFn: getServiceFloor, enabled: isReady, refetchInterval: 10_000, refetchIntervalInBackground: false });
+  const q = useQuery({ queryKey: ["floor"], queryFn: getServiceFloor, enabled: isReady, refetchInterval: 15_000, refetchIntervalInBackground: false });
   const change = useMutation({
     mutationFn: ({ t, to }: { t: FloorTable; to: Exclude<TableStatus, "OUT_OF_SERVICE"> }) => setTableServiceStatus(t.id, to, t.status),
     onSuccess: () => { toast.success("Table updated"); setOpen(null); qc.invalidateQueries({ queryKey: ["floor"] }); },
@@ -53,7 +53,7 @@ function FloorPage() {
   return (
     <OpsShell brand="Hospitality" role={`Floor · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3"><LayoutGrid className="h-5 w-5 text-primary" /><h1 className="font-sans text-2xl font-semibold tracking-tight">Tables &amp; Floor</h1></div>
-      {q.isError && q.data && <p role="alert" className="mt-3 flex items-center gap-2 rounded-md bg-amber-50 p-3 text-sm text-amber-900" data-testid="stale-banner"><WifiOff className="h-4 w-4" />Cannot reach the server. This is how the floor looked at {asOf}.</p>}
+      {(q.isError || q.fetchStatus === "paused") && q.data && <p role="alert" className="mt-3 flex items-center gap-2 rounded-md bg-amber-50 p-3 text-sm text-amber-900" data-testid="stale-banner"><WifiOff className="h-4 w-4" />Cannot reach the server. This is how the floor looked at {asOf}.</p>}
       <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter tables" data-testid="floor-summary">
         <button type="button" onClick={() => setFilter("ALL")} className={filter === "ALL" ? "btn-primary h-10 px-3 text-sm" : "btn-ghost h-10 px-3 text-sm"}>All {q.data?.tables.length ?? 0}</button>
         {(Object.keys(LABEL) as TableStatus[]).map((s) => <button key={s} type="button" onClick={() => setFilter(s)} className={filter === s ? "btn-primary h-10 px-3 text-sm" : "btn-ghost h-10 px-3 text-sm"} data-testid={`filter-${s}`}>{LABEL[s]} {counts[s] ?? 0}</button>)}

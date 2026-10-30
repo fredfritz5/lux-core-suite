@@ -28,7 +28,7 @@ function Row({ label, value, warn }: { label: string; value: number | string; wa
 function RestaurantOpsPage() {
   const { user, isLoading, isReady } = useRequireAuth();
   const navItems = useNavForRole();
-  const q = useQuery({ queryKey: ["restaurant-ops"], queryFn: getRestaurantOperations, enabled: isReady, refetchInterval: 20_000, refetchIntervalInBackground: false });
+  const q = useQuery({ queryKey: ["restaurant-ops"], queryFn: getRestaurantOperations, enabled: isReady, refetchInterval: 30_000, refetchIntervalInBackground: false });
 
   if (isLoading || !isReady) return <div className="grid min-h-screen place-items-center bg-background"><Loader2 className="h-6 w-6 animate-spin text-subtle" /></div>;
   const d = q.data;
@@ -36,7 +36,7 @@ function RestaurantOpsPage() {
     <OpsShell brand="Hospitality" role={`Restaurant · ${user!.email}`} items={navItems} propertySwitcher>
       <div className="flex items-center gap-3"><Gauge className="h-5 w-5 text-primary" /><h1 className="font-sans text-2xl font-semibold tracking-tight">Restaurant Operations</h1></div>
       {d && <p className="mt-1 text-xs text-subtle">{d.today.date} · {d.today.basis}</p>}
-      {q.isError && d && <p role="alert" className="mt-3 flex items-center gap-2 rounded-md bg-amber-50 p-3 text-sm text-amber-900" data-testid="stale-banner"><WifiOff className="h-4 w-4" />Cannot reach the server. These figures may be out of date.</p>}
+      {(q.isError || q.fetchStatus === "paused") && d && <p role="alert" className="mt-3 flex items-center gap-2 rounded-md bg-amber-50 p-3 text-sm text-amber-900" data-testid="stale-banner"><WifiOff className="h-4 w-4" />Cannot reach the server. These figures may be out of date.</p>}
       {q.isLoading ? <div className="mt-8 grid h-24 place-items-center"><Loader2 className="h-5 w-5 animate-spin text-subtle" /></div>
         : q.isError && !d ? <p className="mt-6 rounded-md bg-primary-wash p-4 text-sm" data-testid="ops-error">{errText(q.error)} <button className="underline" onClick={() => q.refetch()}>Try again</button></p>
         : d && (

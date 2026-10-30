@@ -30,9 +30,11 @@ function BillsPage() {
   const { user, isLoading, isReady } = useRequireAuth();
   const navItems = useNavForRole();
   const qc = useQueryClient();
-  const bills = useQuery({ queryKey: ["bills"], queryFn: listRestaurantBills, enabled: isReady, refetchInterval: 15_000, refetchIntervalInBackground: false });
+  const bills = useQuery({ queryKey: ["bills"], queryFn: listRestaurantBills, enabled: isReady, refetchInterval: 20_000, refetchIntervalInBackground: false });
   const mine = useQuery({ queryKey: ["cashier-mine"], queryFn: getMySession, enabled: isReady });
   const [receiptFor, setReceiptFor] = useState<string | null>(null);
+  // A fully paid bill leaves the list at once, so its receipt link must not live on the bill card: it is kept here until dismissed.
+  const [justPaid, setJustPaid] = useState<{ paymentId: string; label: string; amount: number }[]>([]);
   const refresh = () => { qc.invalidateQueries({ queryKey: ["bills"] }); qc.invalidateQueries({ queryKey: ["cashier-mine"] }); qc.invalidateQueries({ queryKey: ["cashier-tx"] }); };
 
   if (isLoading || !isReady) return <div className="grid min-h-screen place-items-center bg-background"><Loader2 className="h-6 w-6 animate-spin text-subtle" /></div>;
@@ -46,10 +48,20 @@ function BillsPage() {
       <div className="flex items-center gap-3"><Banknote className="h-5 w-5 text-primary" /><h1 className="font-sans text-2xl font-semibold tracking-tight">Restaurant Bills</h1></div>
       <div className={`mt-3 rounded-md p-3 text-sm ${session ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}`} data-testid="session-banner">
         {session
-          ? <>Your shift is open ({session.businessUnitId === "restaurant" ? "Restaurant" : session.businessUnitId}). Payments you take are recorded against it. <Link to="/dashboard/cashier" className="underline">Count and close</Link></>
-          : <>You have no open shift. You can still take payments, but they will not belong to a cashier session. <Link to="/dashboard/cashier" className="underline" data-testid="open-shift-link">Open your shift first</Link></>}
+          ? <>Your shift is open ({session.businessUnitId === "restaurant" ? "Restaurant" : session.businessUnitId}). Payments you take are recorded against it. <Link to="/dashboard/cashier" search={{ session: undefined }} className="underline">Count and close</Link></>
+          : <>You have no open shift. You can still take payments, but they will not belong to a cashier session. <Link to="/dashboard/cashier" search={{ session: undefined }} className="underline" data-testid="open-shift-link">Open your shift first</Link></>}
       </div>
-      {bills.isError && bills.data && <p role="alert" className="mt-3 flex items-center gap-2 rounded-md bg-amber-50 p-3 text-sm text-amber-900" data-testid="stale-banner"><WifiOff className="h-4 w-4" />Cannot reach the server. These bills are from {asOf} and may be out of date.</p>}
+      {justPaid.length > 0 && (
+        <section aria-label="Recently paid" className="mt-3 rounded-md bg-emerald-50 p-3 text-sm text-emerald-900" data-testid="just-paid">
+          <div className="flex items-center justify-between"><b>Recently paid</b><button type="button" className="underline" onClick={() => setJustPaid([])}>Clear</button></div>
+          <ul className="mt-1 grid gap-1">
+            {justPaid.map((p) => (
+              <li key={p.paymentId} className="flex items-center justify-between gap-2"><span>{p.label} · {currency(p.amount)}</span><button type="button" onClick={() => setReceiptFor(p.paymentId)} className="btn-ghost h-10 px-3 text-sm" data-testid="view-receipt">View receipt</button></li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {(bills.isError || bills.fetchStatus === "paused") && bills.data && <p role="alert" className="mt-3 flex items-center gap-2 rounded-md bg-amber-50 p-3 text-sm text-amber-900" data-testid="stale-banner"><WifiOff className="h-4 w-4" />Cannot reach the server. These bills are from {asOf} and may be out of date.</p>}
 
       {bills.isLoading ? <div className="mt-8 grid h-24 place-items-center"><Loader2 className="h-5 w-5 animate-spin text-subtle" /></div>
         : bills.isError && !bills.data ? <p className="mt-6 rounded-md bg-primary-wash p-4 text-sm" data-testid="bills-error">{errText(bills.error)} <button className="underline" onClick={() => bills.refetch()}>Try again</button></p>
@@ -57,7 +69,7 @@ function BillsPage() {
         : (
           <>
             <h2 className="mt-5 text-sm font-semibold uppercase tracking-wide text-subtle">Ready to pay · {ready.length}</h2>
-            <ul className="mt-2 grid gap-3 md:grid-cols-2" data-testid="bills-ready">{ready.map((b) => <BillCard key={b.id} bill={b} onDone={refresh} onReceipt={setReceiptFor} />)}</ul>
+            <ul className="mt-2 grid gap-3 md:grid-cols-2" data-testid="bills-ready">{ready.map((b) => <BillCard key={b.id} bill={b} onDone={refresh} onReceipt={setReceiptFor} onPaid={(paymentId, amount) => setJustPaid((l) => [{ paymentId, label: `#${b.ref} · ${b.table ? `Table ${b.table}` : b.guestName}`, amount }, ...l].slice(0, 8))} />)}</ul>
             {ready.length === 0 && <p className="mt-2 text-sm text-subtle">Nothing is waiting to be paid yet.</p>}
             {notReady.length > 0 && (
               <>
@@ -79,7 +91,7 @@ function BillsPage() {
   );
 }
 
-function BillCard({ bill, onDone, onReceipt }: { bill: Bill; onDone: () => void; onReceipt: (paymentId: string) => void }) {
+function BillCard({ bill, onDone, onReceipt, onPaid }: { bill: Bill; onDone: () => void; onReceipt: (paymentId: string) => void; onPaid: (paymentId: string, amount: number) => void }) {
   const [method, setMethod] = useState<"CASH" | "MPESA" | "CARD">("CASH");
   const [amount, setAmount] = useState("");
   const [phone, setPhone] = useState("");
@@ -92,7 +104,9 @@ function BillCard({ bill, onDone, onReceipt }: { bill: Bill; onDone: () => void;
     mutationFn: () => payKitchenOrder(bill.id, { method, amount: amount ? Number(amount) : undefined, phoneNumber: method === "MPESA" ? phone : undefined, clientRequestId: keyNow() }),
     onSuccess: (r) => {
       const pending = Boolean((r as { paymentPending?: boolean }).paymentPending);
-      setPaid({ paymentId: (r as { paymentId?: string }).paymentId, pending, checkoutUrl: (r as { checkoutUrl?: string }).checkoutUrl });
+      const pid = (r as { paymentId?: string }).paymentId;
+      setPaid({ paymentId: pid, pending, checkoutUrl: (r as { checkoutUrl?: string }).checkoutUrl });
+      if (!pending && pid) onPaid(pid, amount ? Number(amount) : bill.balance);
       toast[pending ? "info" : "success"](pending ? "Payment started. It is NOT paid until it is confirmed." : "Payment recorded");
       setAmount(""); attempt.current = null; onDone();
     },
@@ -120,7 +134,6 @@ function BillCard({ bill, onDone, onReceipt }: { bill: Bill; onDone: () => void;
           {pay.isPending ? "Working…" : partial ? `Take ${currency(Number(amount))} (part payment)` : `Take ${currency(bill.balance)}`}
         </button>
       </div>
-      {paid && !paid.pending && paid.paymentId && <button type="button" onClick={() => onReceipt(paid.paymentId!)} className="btn-ghost mt-2 h-11 w-full text-sm" data-testid="view-receipt">View receipt</button>}
       {paid?.pending && <p className="mt-2 rounded bg-amber-50 p-2 text-sm text-amber-900" data-testid="payment-pending">Waiting for confirmation{paid.checkoutUrl ? <> — <a className="underline" href={paid.checkoutUrl} target="_blank" rel="noreferrer">open card checkout</a></> : ""}. This bill is still unpaid.</p>}
       <ChargeToRoomPanel sourceType="kitchen_order" sourceId={bill.id} onDone={onDone} />
     </li>
