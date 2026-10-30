@@ -17,6 +17,7 @@ import reportingRoutes from "./modules/reporting/reportingRoutes.js";
 import publicRoutes from "./modules/public/publicRoutes.js";
 import kitchenRoutes from "./modules/kitchen/kitchenRoutes.js";
 import restaurantOpsRoutes from "./modules/restaurantOps/restaurantOpsRoutes.js";
+import { classifyTransientDbError, describePool, recordTransientDbError, transientDbErrorStats } from "./shared/db/transientErrors.js";
 import securityRoutes from "./modules/security/securityRoutes.js";
 import supplierRoutes from "./modules/suppliers/supplierRoutes.js";
 import accountingRoutes from "./modules/accounting/accountingRoutes.js";
@@ -144,11 +145,21 @@ async function main() {
   );
 
   app.get("/health", async (_req, res) => {
-    await prisma.$queryRaw`SELECT 1`;
+    // Phase 5 - a health check that cannot reach the database must ANSWER (503), not throw: an uncaught rejection here used to end the
+    // process, so the very probe meant to detect trouble could cause it.
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+    } catch (error) {
+      const transient = classifyTransientDbError(error);
+      if (transient) recordTransientDbError(transient);
+      res.status(503).json({ ok: false, postgres: "unavailable", code: transient?.code ?? "DB_ERROR", db: { pool: describePool(process.env.DATABASE_URL), transient: transientDbErrorStats() } });
+      return;
+    }
     // environment / integrations / workers contain no secrets; they let a smoke test prove which mode this process is in.
     res.json({
       ok: true,
       postgres: "connected",
+      db: { pool: describePool(process.env.DATABASE_URL), transient: transientDbErrorStats() },
       redis: redis.status,
       environment: env.environmentName,
       integrations: env.integrationsMode,
@@ -276,9 +287,33 @@ async function main() {
   app.use(errorHandler);
 
   app.listen(env.port, () => {
+    const pool = describePool(process.env.DATABASE_URL);
     console.log(`[server] listening on port ${env.port}`);
+    console.log(`[postgres] pool: connection_limit=${pool.connectionLimit ?? "default (CPU-based)"} pool_timeout=${pool.poolTimeoutSeconds ?? "default (10 s)"}`);
   });
 }
+
+// Phase 5 - last line of defence (the supervisor is the second, never the only one). A rejection nobody handled that is only about database
+// capacity (pool exhausted, a transaction that expired under load) must not take every other request down with it: it is counted and logged
+// once. ANYTHING ELSE is a real bug whose consequences are unknown, so it is logged in full and the process exits for the supervisor to restart.
+process.on("unhandledRejection", (reason) => {
+  const transient = classifyTransientDbError(reason);
+  if (transient) {
+    recordTransientDbError(transient);
+    return;
+  }
+  console.error("[server] FATAL unhandled rejection - exiting so the supervisor can restart a clean process", reason);
+  setTimeout(() => process.exit(1), 100).unref();
+});
+process.on("uncaughtException", (error) => {
+  const transient = classifyTransientDbError(error);
+  if (transient) {
+    recordTransientDbError(transient);
+    return;
+  }
+  console.error("[server] FATAL uncaught exception - exiting so the supervisor can restart a clean process", error);
+  setTimeout(() => process.exit(1), 100).unref();
+});
 
 main().catch((err) => {
   console.error("[server] fatal startup error", err);

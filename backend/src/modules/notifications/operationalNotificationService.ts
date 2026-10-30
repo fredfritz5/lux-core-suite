@@ -79,7 +79,7 @@ async function userIdOfStaff(tenantId: string, staffId: string | null | undefine
 }
 
 // ----------------------------------------------------------------------------------------------- event consumer
-export const OPERATIONAL_EVENT_TYPES = ["approval.requested", "cashier.discrepancy_pending", "room.awaiting_inspection", "kitchen_order.ready"] as const;
+export const OPERATIONAL_EVENT_TYPES = ["approval.requested", "cashier.discrepancy_pending", "room.awaiting_inspection", "kitchen_order.ready", "bar_order.served"] as const;
 
 const humanise = (s: string) => s.toLowerCase().replace(/_/g, " ");
 
@@ -134,6 +134,15 @@ export async function processOperationalEvent(type: string, tenantId: string, pa
         resourceType: "kitchen_order", resourceId: String(payload.kitchenOrderId), dedupe: `kitchen_order.ready:${payload.kitchenOrderId}`,
       });
     }
+  } else if (type === "bar_order.served") {
+    // Phase 5 - the drink is ready / served: tell the waiter who took the order - nobody else.
+    const userId = await userIdOfStaff(tenantId, payload.takenByStaffId as string | undefined);
+    if (userId) {
+      await send([userId], {
+        propertyId: (payload.propertyId as string | null) ?? null, businessUnitId: "bar", type, title: "Drinks ready", body: "A Bar order you took is ready to serve.",
+        resourceType: "bar_order", resourceId: String(payload.barOrderId), dedupe: `bar_order.served:${payload.barOrderId}`,
+      });
+    }
   }
   return created;
 }
@@ -179,6 +188,11 @@ async function canOpenTarget(auth: AuthContext, tx: Tx, n: Row): Promise<boolean
       const o = await tx.kitchenOrder.findUnique({ where: { id: n.resourceId }, select: { propertyId: true, takenByStaff: { select: { userId: true } } } });
       if (!o) return false;
       return o.takenByStaff?.userId === auth.userId || (await hasPermissionInContext(auth, o.propertyId, "kitchen_orders", { businessUnitId: "restaurant" }));
+    }
+    case "bar_order": {
+      const o = await tx.barOrder.findUnique({ where: { id: n.resourceId }, select: { propertyId: true, staff: { select: { userId: true } } } });
+      if (!o) return false;
+      return o.staff?.userId === auth.userId || (await hasPermissionInContext(auth, o.propertyId, "bar.orders.take", { businessUnitId: "bar" }));
     }
     default:
       return false;

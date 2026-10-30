@@ -2,10 +2,12 @@ import { adoptNewOrderCharge, resolveChargeableStay } from "../roomCharges/roomC
 import { getRequestContext } from "../../shared/audit/requestContext.js";
 import { assertVoidRefundsNotGated } from "../approvals/approvalGate.js";
 import { recordRefundNoteIfReceipted } from "../receipts/receiptService.js";
-import { BarOrderStatus, type Prisma } from "@prisma/client";
+import { BarOrderStatus, Prisma } from "@prisma/client";
+import { claimOrderRequestKey } from "../../shared/idempotency/orderRequestKey.js";
+import { publishEvent } from "../../shared/events/outbox.js";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
-import { assertValidBarOrderTransition } from "./barOrderStateMachine.js";
+import { assertValidBarOrderTransition, InvalidBarOrderTransitionError } from "./barOrderStateMachine.js";
 import { recordGenericPayment, initiateGatewayPayment } from "../payments/paymentService.js";
 import { registerOrderSettlementHandler } from "../payments/orderSettlementRegistry.js";
 import { recordMovement } from "../inventory/inventoryService.js";
@@ -40,10 +42,13 @@ export class InvalidDrinkVariantError extends Error {
   }
 }
 
-export function listBarOrders(tenantId: string, propertyId?: string) {
+export function listBarOrders(tenantId: string, propertyId?: string, takenByStaffId?: string, openOnly = false) {
   return withTenant(tenantId, (tx) =>
     tx.barOrder.findMany({
-      where: propertyId ? { propertyId } : undefined,
+      // takenByStaffId: a login that may only see its own orders (the Bar Waiter) is limited to the orders it took.
+      // openOnly: the polling screens only need orders still in play; the unfiltered list is capped (newest 1000).
+      where: { ...(propertyId ? { propertyId } : {}), ...(takenByStaffId ? { staffId: takenByStaffId } : {}), ...(openOnly ? { status: { in: ["OPEN", "PREPARING", "SERVED"] } } : {}) },
+      take: 1000,
       include: {
         table: { select: { id: true, name: true } },
         seat: { select: { id: true, name: true } },
@@ -263,6 +268,8 @@ interface CreateBarOrderInput {
   guestPhone?: string;
   staffId?: string;
   notes?: string;
+  // P5 - optional idempotency key for taking the order.
+  clientRequestId?: string;
   items: BarOrderItemInput[];
 }
 
@@ -270,7 +277,26 @@ const barOrderInclude = {
   items: { include: { drink: true, combo: true, modifiers: true, comboSelections: true } },
 } as const;
 
+// P5 - taking a Bar order is idempotent on an optional clientRequestId: the same key always yields the SAME order (double tap, retry after
+// a lost response, two tabs). Without a key the behaviour is exactly what it was.
 export async function createBarOrder(tenantId: string, propertyId: string, input: CreateBarOrderInput) {
+  const key = input.clientRequestId?.trim() || undefined;
+  if (key) {
+    const existing = await withTenant(tenantId, (tx) => tx.barOrder.findFirst({ where: { clientRequestId: key }, include: barOrderInclude }));
+    if (existing) return existing;
+  }
+  try {
+    return await createBarOrderOnce(tenantId, propertyId, { ...input, clientRequestId: key });
+  } catch (error) {
+    if (key && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const winner = await withTenant(tenantId, (tx) => tx.barOrder.findFirst({ where: { clientRequestId: key }, include: barOrderInclude }));
+      if (winner) return winner;
+    }
+    throw error;
+  }
+}
+
+async function createBarOrderOnce(tenantId: string, propertyId: string, input: CreateBarOrderInput) {
   return withTenant(tenantId, async (tx) => {
     if (input.tableId) {
       const table = await tx.barTable.findUniqueOrThrow({ where: { id: input.tableId }, select: { propertyId: true } });
@@ -305,6 +331,7 @@ export async function createBarOrder(tenantId: string, propertyId: string, input
         guestName: input.guestName,
         guestId: guest?.id,
         staffId: input.staffId,
+        clientRequestId: input.clientRequestId,
         notes: input.notes,
         items: { create: itemsData },
       },
@@ -337,10 +364,16 @@ export class OrderNotOpenError extends Error {
 // instead of starting a new one, same reasoning as Kitchen's
 // addItemsToKitchenOrder. Adding to an already-SERVED order reopens it
 // to PREPARING (this codebase tracks status per order, not per line).
-export async function addItemsToBarOrder(tenantId: string, orderId: string, items: BarOrderItemInput[], contextPropertyId?: string) {
+export async function addItemsToBarOrder(tenantId: string, orderId: string, items: BarOrderItemInput[], contextPropertyId?: string, clientRequestId?: string) {
   return withTenant(tenantId, async (tx) => {
     const order = await tx.barOrder.findUniqueOrThrow({ where: { id: orderId } });
     assertPropertyContextMatch(order.propertyId, contextPropertyId);
+    // P5 3.1 - the same key never appends the same items twice, however the requests are repeated or interleaved.
+    const key = clientRequestId?.trim();
+    if (key) {
+      const claim = await claimOrderRequestKey(tx, { tenantId, propertyId: order.propertyId, scope: "bar_order_items", orderId, key, payload: items });
+      if (claim === "REPLAY") return tx.barOrder.findUniqueOrThrow({ where: { id: orderId }, include: barOrderInclude });
+    }
     if (order.status === "PAID" || order.status === "VOIDED" || order.status === "CANCELLED") {
       throw new OrderNotOpenError();
     }
@@ -373,7 +406,19 @@ async function transitionBarOrder(tenantId: string, orderId: string, to: BarOrde
     const order = await tx.barOrder.findUniqueOrThrow({ where: { id: orderId } });
     assertPropertyContextMatch(order.propertyId, contextPropertyId);
     assertValidBarOrderTransition(order.status, to);
-    return tx.barOrder.update({ where: { id: orderId }, data: { status: to } });
+    // P5 - compare-and-set: applies only if the order is STILL in the status we validated, so two bartenders pressing the same
+    // button (or a stale screen) cannot both win; the loser gets the same invalid-transition answer.
+    const changed = await tx.barOrder.updateMany({ where: { id: orderId, status: order.status }, data: { status: to } });
+    if (changed.count !== 1) {
+      const now = await tx.barOrder.findUniqueOrThrow({ where: { id: orderId }, select: { status: true } });
+      assertValidBarOrderTransition(now.status, to);
+      throw new InvalidBarOrderTransitionError(now.status, to);
+    }
+    if (to === "SERVED") {
+      // The drink is ready / served: tell the waiter who took the order (consumed by the operational notification service).
+      await publishEvent(tx, tenantId, "bar_order.served", { barOrderId: orderId, propertyId: order.propertyId, takenByStaffId: order.staffId ?? null, tableId: order.tableId ?? null });
+    }
+    return tx.barOrder.findUniqueOrThrow({ where: { id: orderId } });
   });
 }
 
@@ -435,6 +480,20 @@ async function getBarOrderBalance(tx: Prisma.TransactionClient, tenantId: string
   const totalPaid = round2(payments.reduce((sum, p) => sum + Number(p.amount), 0));
 
   return { order, subtotal: round2(subtotal), discountAmount, taxAmount, serviceChargeAmount, totalDue, totalPaid, balance: round2(totalDue - totalPaid) };
+}
+
+// P5 - the live totals of many Bar orders in ONE transaction (the cashier's bill list): one transaction per order per refresh would
+// hold a connection far longer on a busy bar.
+export async function getBarOrderBalances(tenantId: string, orderIds: string[], contextPropertyId?: string) {
+  return withTenant(tenantId, async (tx) => {
+    const out = new Map<string, { totalDue: number; totalPaid: number; balance: number }>();
+    for (const id of orderIds) {
+      const r = await getBarOrderBalance(tx, tenantId, id);
+      assertPropertyContextMatch(r.order.propertyId, contextPropertyId);
+      out.set(id, { totalDue: r.totalDue, totalPaid: round2(r.totalDue - r.balance), balance: r.balance });
+    }
+    return out;
+  });
 }
 
 export async function getBarOrderBalancePublic(tenantId: string, orderId: string, contextPropertyId?: string) {
@@ -506,9 +565,27 @@ export class MpesaPhoneRequiredError extends Error {
 export async function payBarOrder(
   tenantId: string,
   orderId: string,
-  input: { method: "CASH" | "CARD" | "MPESA"; amount?: number; phoneNumber?: string; callbackBaseUrl?: string },
+  input: { method: "CASH" | "CARD" | "MPESA"; amount?: number; phoneNumber?: string; callbackBaseUrl?: string; clientRequestId?: string },
   contextPropertyId?: string,
 ) {
+  // P5 - idempotent collection (same design as the Restaurant's): a repeat of a request key that already created a payment returns
+  // that payment's outcome and creates nothing new; the unique index on (tenant, key) is the guarantee.
+  const key = input.clientRequestId?.trim() || undefined;
+  const replay = async () => {
+    const prior = await withTenant(tenantId, (tx) => tx.payment.findFirst({ where: { clientRequestId: key } }));
+    if (!prior) return null;
+    if (prior.referenceId !== orderId) throw new OrderNotOpenForPaymentError();
+    const view = await withTenant(tenantId, async (tx) => {
+      const r = await getBarOrderBalance(tx, tenantId, orderId);
+      assertPropertyContextMatch(r.order.propertyId, contextPropertyId);
+      return r;
+    });
+    return { ...view.order, totalDue: view.totalDue, totalPaid: round2(view.totalDue - view.balance), balance: view.balance, paymentPending: prior.status === "PENDING", paymentId: prior.id, idempotentReplay: true };
+  };
+  if (key) {
+    const again = await replay();
+    if (again) return again;
+  }
   const { order, subtotal, discountAmount, totalDue, balance, amountToCharge } = await withTenant(tenantId, async (tx) => {
     const result = await getBarOrderBalance(tx, tenantId, orderId);
     assertPropertyContextMatch(result.order.propertyId, contextPropertyId);
@@ -537,7 +614,15 @@ export async function payBarOrder(
       transactionDesc: `Bar Order ${order.id}`,
       subtotal,
       discountAmount,
+      clientRequestId: key,
+    }).catch(async (error: unknown) => {
+      if (key && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        const again = await replay();
+        if (again) return again as never;
+      }
+      throw error;
     });
+    if ((payment as { idempotentReplay?: boolean }).idempotentReplay) return payment as never;
     return {
       ...order,
       totalDue,
@@ -549,21 +634,43 @@ export async function payBarOrder(
     };
   }
 
-  return withTenant(tenantId, async (tx) => {
-    await recordGenericPayment(tenantId, {
-      propertyId: order.propertyId,
-      businessUnitId: "bar",
-      amount: amountToCharge,
-      method: "CASH",
-      referenceType: "bar_order",
-      referenceId: order.id,
-      subtotal,
-      discountAmount,
+  // The cash path is ONE transaction under a row lock on the order: the balance is re-read after the lock is held, so two simultaneous
+  // collections cannot both see the same open balance and each take it.
+  try {
+    return await withTenant(tenantId, async (tx) => {
+      await tx.$queryRaw`SELECT id FROM bar_orders WHERE id = ${orderId} FOR UPDATE`;
+      const fresh = await getBarOrderBalance(tx, tenantId, orderId);
+      if (fresh.order.status !== "SERVED" || fresh.order.reservationId) throw new OrderNotOpenForPaymentError();
+      if (fresh.balance <= 0) throw new OrderAlreadySettledError();
+      const requested = input.amount !== undefined ? round2(input.amount) : fresh.balance;
+      if (requested <= 0) throw new InvalidPaymentAmountError();
+      const amountNow = Math.min(requested, fresh.balance);
+      const recorded = await recordGenericPayment(
+        tenantId,
+        {
+          propertyId: fresh.order.propertyId,
+          businessUnitId: "bar",
+          amount: amountNow,
+          method: "CASH",
+          referenceType: "bar_order",
+          referenceId: fresh.order.id,
+          subtotal: fresh.subtotal,
+          discountAmount: fresh.discountAmount,
+          clientRequestId: key,
+        },
+        tx,
+      );
+      await settleBarOrderIfFullyPaid(tx, tenantId, orderId);
+      const updated = await tx.barOrder.findUniqueOrThrow({ where: { id: orderId } });
+      return { ...updated, totalDue: fresh.totalDue, totalPaid: round2(fresh.totalDue - fresh.balance + amountNow), balance: round2(fresh.balance - amountNow), paymentId: recorded.id };
     });
-    await settleBarOrderIfFullyPaid(tx, tenantId, orderId);
-    const updated = await tx.barOrder.findUniqueOrThrow({ where: { id: orderId } });
-    return { ...updated, totalDue, totalPaid: round2(totalDue - balance + amountToCharge), balance: round2(balance - amountToCharge) };
-  });
+  } catch (error) {
+    if (key && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const again = await replay();
+      if (again) return again;
+    }
+    throw error;
+  }
 }
 
 // Shared by the synchronous CASH/CARD path above and the async M-Pesa

@@ -1,3 +1,4 @@
+import { safeMiddleware } from "../../shared/http/asyncHandler.js";
 import type { Request, Response, NextFunction } from "express";
 import { isBusinessUnitActiveForRequest, isBusinessUnitActiveAnywhere } from "../businessUnits/businessUnitService.js";
 import { isBusinessUnitEntitled } from "../subscriptions/subscriptionService.js";
@@ -121,7 +122,7 @@ export async function requirePublicPortalAccess(req: Request, res: Response, nex
 // at all (Accommodation active) before asking whether some other unit's
 // guest-facing surface is also active.
 export function requireGuestBusinessUnitActive(businessUnitId: string) {
-  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  return safeMiddleware(async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     if (!req.guestAuth) {
       res.status(401).json({ error: "Not logged in" });
       return;
@@ -133,5 +134,5 @@ export function requireGuestBusinessUnitActive(businessUnitId: string) {
       return;
     }
     next();
-  };
+  });
 }

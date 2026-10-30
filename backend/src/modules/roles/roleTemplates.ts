@@ -78,6 +78,10 @@ const DEFS: TemplateDef[] = [
   // ---- §5.4 Bar & Lounge, Coffee Shop
   { key: "BAR_MANAGER", name: "Bar Manager", area: "BAR", businessUnitId: "bar", wants: unitKeys("bar"), summary: "Bar P&L, drink list, stock." },
   { key: "BARTENDER", name: "Bartender", area: "BAR", businessUnitId: "bar", wants: ["bar.orders.view", "bar.orders.take", "bar.orders.settle"], summary: "Pours, runs tabs and takes payment; no void, discount or supervision (Phase 1(b) split)." },
+  // Phase 5 - opt-in, narrow Bar templates (the BARTENDER template above is unchanged and keeps its broad historical grants).
+  { key: "BAR_WAITER", name: "Bar Waiter", area: "BAR", businessUnitId: "bar", wants: ["bar.orders.takeOwn", "bar.drinks.view", "bar.modifiers.view", "bar.seating.view"], summary: "Takes and follows only their OWN Bar orders and tabs; cannot prepare for others, settle, void, discount or refund." },
+  { key: "BAR_PREP", name: "Bartender (preparation only)", area: "BAR", businessUnitId: "bar", wants: ["bar.orders.progress"], summary: "Sees the preparation queue (no guest or money information) and marks drinks preparing / served; no cash, refund or cashier authority." },
+  { key: "BAR_CASHIER", name: "Bar Cashier", area: "BAR", businessUnitId: "bar", wants: ["bar.orders.view", "bar.orders.settle"], summary: "Finds open Bar bills and collects payment through a cashier session; no order taking, void, discount or refund." },
   { key: "COFFEE_SHOP_SUPERVISOR", name: "Coffee Shop Supervisor", area: "COFFEE_SHOP", businessUnitId: "coffee_shop", wants: unitKeys("coffee_shop"), summary: "Counter operations and stock." },
   { key: "BARISTA", name: "Barista", area: "COFFEE_SHOP", businessUnitId: "coffee_shop", wants: ["coffeeShop.orders.view", "coffeeShop.orders.take", "coffeeShop.orders.settle"], summary: "Takes counter orders, prepares and takes payment; no void, discount or supervision (Phase 1(b) split)." },
   // ---- §5.5 Spa & Wellness, Gym & Fitness

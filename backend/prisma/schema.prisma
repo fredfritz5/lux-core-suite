@@ -191,6 +191,7 @@ model Tenant {
   inventoryHolds                   InventoryHold[]
   inventoryBlocks                  InventoryBlock[]
   unitOccupancy                    UnitOccupancy[]
+  orderRequestKeys                 OrderRequestKey[]
 
   @@map("tenants")
 }
@@ -1511,6 +1512,7 @@ model Property {
   inventoryHolds                   InventoryHold[]
   inventoryBlocks                  InventoryBlock[]
   unitOccupancy                    UnitOccupancy[]
+  orderRequestKeys                 OrderRequestKey[]
 
   @@index([tenantId])
   @@map("properties")
@@ -6316,6 +6318,8 @@ model BarOrder {
   holdReason          String?
   heldAt              DateTime?
   mergedIntoOrderId   String?
+  // Phase 5 - optional client idempotency key for taking the order (see kitchen_orders.clientRequestId).
+  clientRequestId     String?
   createdAt           DateTime       @default(now())
 
   tenant                 Tenant                    @relation(fields: [tenantId], references: [id])
@@ -6331,6 +6335,7 @@ model BarOrder {
   items                  BarOrderItem[]
   ingredientConsumptions BarOrderItemConsumption[]
 
+  @@unique([tenantId, clientRequestId])
   @@index([tenantId, propertyId])
   @@map("bar_orders")
 }
@@ -7359,4 +7364,23 @@ model ImportRowResult {
   @@index([tenantId])
   @@index([importJobId, status])
   @@map("import_row_results")
+}
+
+// Phase 5 - append-only record that a request key was applied to an order's items (Restaurant and Bar "add items" retries).
+model OrderRequestKey {
+  id              String   @id @default(cuid())
+  tenantId        String
+  propertyId      String
+  scope           String
+  orderId         String
+  clientRequestId String
+  payloadHash     String
+  createdAt       DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, scope, clientRequestId])
+  @@index([tenantId, orderId])
+  @@map("order_request_keys")
 }

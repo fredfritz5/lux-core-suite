@@ -1,3 +1,4 @@
+import { safeMiddleware } from "../../shared/http/asyncHandler.js";
 import type { Router, Request, Response, NextFunction } from "express";
 import { isBusinessUnitActiveForRequest } from "./businessUnitService.js";
 import { isBusinessUnitEntitled } from "../subscriptions/subscriptionService.js";
@@ -44,7 +45,7 @@ declare global {
 // old check only ever asked "is there a tenant-wide row," never "is there
 // a row for the property this request is actually about."
 export function requireBusinessUnit(businessUnitId: string) {
-  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  return safeMiddleware(async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     if (!req.auth) {
       res.status(401).json({ error: "Not authenticated" });
       return;
@@ -64,7 +65,7 @@ export function requireBusinessUnit(businessUnitId: string) {
     }
     req.businessUnit = { id: businessUnitId, status: "ACTIVE" };
     next();
-  };
+  });
 }
 
 // Wraps an already-existing router (reservationRoutes, roomStatusRoutes,

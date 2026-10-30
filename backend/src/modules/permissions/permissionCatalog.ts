@@ -167,6 +167,11 @@ export const RESOURCES = [
   "bar.orders.manage",
   "bar.orders.take",
   "bar.orders.settle",
+  // Phase 5 - the Bar equivalent of the Restaurant's narrow keys: takeOwn = a waiter who takes and follows only the orders they took;
+  // progress = the bartender's preparation queue (start / serve). Both are implied by the existing bar.orders.take, so no
+  // existing role loses or gains anything; a NEW role holding only one of them is genuinely narrow.
+  "bar.orders.takeOwn",
+  "bar.orders.progress",
   "bar.pos.void",
   "bar.pos.refund",
   "bar.pos.discount",
@@ -299,6 +304,8 @@ export const LEGACY_IMPLIED_RESOURCES: Partial<Record<Resource, Resource[][]>> =
   // Bar / Coffee: *.orders.manage covered take + settle + supervise.
   "bar.orders.take": [["bar.orders.manage"]],
   "bar.orders.settle": [["bar.orders.manage"]],
+  "bar.orders.takeOwn": [["bar.orders.take"], ["bar.orders.manage"]],
+  "bar.orders.progress": [["bar.orders.take"], ["bar.orders.manage"]],
   "coffeeShop.orders.take": [["coffeeShop.orders.manage"]],
   "coffeeShop.orders.settle": [["coffeeShop.orders.manage"]],
   // Housekeeping: `housekeeping` covered cleaning AND inspecting any room.

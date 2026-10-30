@@ -153,6 +153,8 @@ export const RESOURCES = [
   "bar.orders.manage",
   "bar.orders.take",
   "bar.orders.settle",
+  "bar.orders.takeOwn",
+  "bar.orders.progress",
   "bar.pos.void",
   "bar.pos.refund",
   "bar.pos.discount",

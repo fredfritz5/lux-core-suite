@@ -1,6 +1,7 @@
 import barRoutes from "../../bar/barRoutes.js";
 import barDrinkRoutes from "../../bar/barDrinkRoutes.js";
 import barOrderRoutes from "../../bar/barOrderRoutes.js";
+import barOpsRoutes from "../../barOps/barOpsRoutes.js";
 import barModifierRoutes from "../../bar/barModifierRoutes.js";
 import { gateRouter } from "../businessUnitMiddleware.js";
 import type { BusinessUnitDefinition } from "../businessUnitContract.js";
@@ -76,7 +77,7 @@ export const barBusinessUnit: BusinessUnitDefinition = {
     { key: "bar.orders.view", label: "Bar — orders (view)", tier: "view" },
     { key: "bar.orders.manage", label: "Bar — orders (manage)", tier: "manage" },
   ],
-  routers: [gateRouter("bar", barRoutes), gateRouter("bar", barDrinkRoutes), gateRouter("bar", barOrderRoutes), gateRouter("bar", barModifierRoutes)],
+  routers: [gateRouter("bar", barRoutes), gateRouter("bar", barDrinkRoutes), gateRouter("bar", barOrderRoutes), gateRouter("bar", barModifierRoutes), gateRouter("bar", barOpsRoutes)],
   customerPortal: [{ label: "Bar & Lounge", to: "/account/bar", icon: "Martini", requiredAccessLevel: "FULL" }],
   subscription: { tier: "addon", requiresSubscription: true },
   order: 3,

@@ -56,6 +56,7 @@ import {
   PromotionPropertyMismatchError,
 } from "./kitchenService.js";
 import { env } from "../../config/env.js";
+import { RequestKeyReusedError } from "../../shared/idempotency/orderRequestKey.js";
 import { InvalidKitchenOrderTransitionError } from "./kitchenOrderStateMachine.js";
 import {
   listKitchenStations,
@@ -388,11 +389,11 @@ router.get(
     let seeAll = false;
     for (const key of SEE_ALL_ORDERS) if (await requestHasPermission(req, key)) seeAll = true;
     if (seeAll) {
-      res.json(await listKitchenOrders(req.auth!.tenantId, req.propertyContext?.propertyId));
+      res.json(await listKitchenOrders(req.auth!.tenantId, req.propertyContext?.propertyId, undefined, req.query.open === "1"));
       return;
     }
     const staffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
-    res.json(staffId ? await listKitchenOrders(req.auth!.tenantId, req.propertyContext?.propertyId, staffId) : []);
+    res.json(staffId ? await listKitchenOrders(req.auth!.tenantId, req.propertyContext?.propertyId, staffId, req.query.open === "1") : []);
   }),
 );
 
@@ -469,7 +470,7 @@ router.post(
 // that's already open, instead of a whole new separate order for a
 // second round. See kitchenService.addItemsToKitchenOrder's own comment
 // for why an already-READY/DELIVERED order goes back to PENDING.
-const addKitchenOrderItemsSchema = z.object({ items: z.array(kitchenOrderItemLineSchema).min(1) });
+const addKitchenOrderItemsSchema = z.object({ items: z.array(kitchenOrderItemLineSchema).min(1), clientRequestId: z.string().min(8).max(100).optional() });
 
 router.post(
   "/kitchen-orders/:id/items",
@@ -484,11 +485,15 @@ router.post(
       return;
     }
     try {
-      const order = await addItemsToKitchenOrder(req.auth!.tenantId, req.params.id, parsed.data.items, req.propertyContext?.propertyId);
+      const order = await addItemsToKitchenOrder(req.auth!.tenantId, req.params.id, parsed.data.items, req.propertyContext?.propertyId, parsed.data.clientRequestId);
       res.json(order);
     } catch (error) {
       if (error instanceof InvalidMenuItemOptionsError) {
         res.status(400).json({ error: error.message });
+        return;
+      }
+      if (error instanceof RequestKeyReusedError) {
+        res.status(409).json({ error: error.message, code: "REQUEST_KEY_REUSED" });
         return;
       }
       if (error instanceof OrderNotOpenError) {

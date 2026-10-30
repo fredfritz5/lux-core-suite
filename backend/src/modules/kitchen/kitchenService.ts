@@ -5,6 +5,7 @@ import { recordRefundNoteIfReceipted } from "../receipts/receiptService.js";
 import { KitchenOrderStatus, Prisma, type KitchenOrderType } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { publishEvent } from "../../shared/events/outbox.js";
+import { claimOrderRequestKey } from "../../shared/idempotency/orderRequestKey.js";
 import { assertValidKitchenOrderTransition, InvalidKitchenOrderTransitionError } from "./kitchenOrderStateMachine.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { recordGenericPayment, initiateGatewayPayment } from "../payments/paymentService.js";
@@ -131,11 +132,14 @@ export async function deleteMenuItemOption(tenantId: string, optionId: string, c
   });
 }
 
-export async function listKitchenOrders(tenantId: string, propertyId?: string, takenByStaffId?: string) {
+// openOnly (Phase 5): the polling screens only need orders still in play. Without it the list grew with every order ever taken and was
+// re-sent on every poll; the unfiltered list is now also capped (newest 1000) so no screen can pull an unbounded table.
+export async function listKitchenOrders(tenantId: string, propertyId?: string, takenByStaffId?: string, openOnly = false) {
   return withTenant(tenantId, (tx) =>
     tx.kitchenOrder.findMany({
       // takenByStaffId: Phase 1(b) — a login that may only see its own orders (the Waiter) is limited to the orders it took.
-      where: { ...(propertyId ? { propertyId } : {}), ...(takenByStaffId ? { takenByStaffId } : {}) },
+      where: { ...(propertyId ? { propertyId } : {}), ...(takenByStaffId ? { takenByStaffId } : {}), ...(openOnly ? { status: { in: ["PENDING", "PREPARING", "READY", "DELIVERED"] } } : {}) },
+      take: 1000,
       include: {
         room: true,
         restaurantTable: { select: { id: true, name: true } },
@@ -573,10 +577,17 @@ export async function addItemsToKitchenOrder(
   orderId: string,
   items: CreateKitchenOrderItemInput[],
   contextPropertyId?: string,
+  // P5 3.1 - optional idempotency key: the same key never appends the same items twice (see shared/idempotency/orderRequestKey).
+  clientRequestId?: string,
 ) {
   return withTenant(tenantId, async (tx) => {
     const order = await tx.kitchenOrder.findUniqueOrThrow({ where: { id: orderId } });
     assertPropertyContextMatch(order.propertyId, contextPropertyId);
+    const key = clientRequestId?.trim();
+    if (key) {
+      const claim = await claimOrderRequestKey(tx, { tenantId, propertyId: order.propertyId, scope: "kitchen_order_items", orderId, key, payload: items });
+      if (claim === "REPLAY") return tx.kitchenOrder.findUniqueOrThrow({ where: { id: orderId }, include: ORDER_INCLUDE });
+    }
     if (order.status === "PAID" || order.status === "VOIDED" || order.status === "CANCELLED") {
       throw new OrderNotOpenError();
     }

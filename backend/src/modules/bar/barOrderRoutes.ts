@@ -1,4 +1,4 @@
-import { Router } from "express";
+import express, { Router } from "express";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { asyncHandler } from "../../shared/http/asyncHandler.js";
@@ -46,6 +46,9 @@ import {
 } from "./barOrderService.js";
 import { InvalidBarOrderTransitionError } from "./barOrderStateMachine.js";
 import { resolveStaffIdForUser } from "../staff/staffService.js";
+import { requestHasPermission } from "../permissions/permissionMiddleware.js";
+import { RequestKeyReusedError } from "../../shared/idempotency/orderRequestKey.js";
+import { requireBarOrderAccess, requireServedAccess } from "./barOrderAccess.js";
 
 const router = Router();
 
@@ -57,10 +60,18 @@ router.get(
   "/bar/orders",
   requireAuth,
   attachPropertyContext,
-  requirePermission("bar.orders.view"),
+  requireAnyPermission("bar.orders.view", "bar.orders.takeOwn", "bar.orders.progress", "bar.orders.settle"),
   asyncHandler(async (req, res) => {
-    const orders = await listBarOrders(req.auth!.tenantId, req.propertyContext?.propertyId);
-    res.json(orders);
+    // Who may SEE every order of the branch: viewers, cashiers and the historical broad order-taker. A login holding only the narrow
+    // bar.orders.takeOwn (the Bar Waiter) sees only the orders it took; the bartender's queue is /bar/display (no guest or money).
+    let seeAll = false;
+    for (const key of ["bar.orders.view", "bar.orders.settle", "bar.orders.take"] as const) if (await requestHasPermission(req, key)) seeAll = true;
+    if (seeAll) {
+      res.json(await listBarOrders(req.auth!.tenantId, req.propertyContext?.propertyId, undefined, req.query.open === "1"));
+      return;
+    }
+    const staffId = await resolveStaffIdForUser(req.auth!.tenantId, req.auth!.userId);
+    res.json(staffId ? await listBarOrders(req.auth!.tenantId, req.propertyContext?.propertyId, staffId, req.query.open === "1") : []);
   }),
 );
 
@@ -80,6 +91,8 @@ const createBarOrderSchema = z.object({
   guestName: z.string().optional(),
   guestPhone: z.string().min(1).optional(),
   notes: z.string().optional(),
+  // Phase 5 - idempotency key from the Order Pad: the same key always returns the same order.
+  clientRequestId: z.string().min(8).max(100).optional(),
   items: z.array(barOrderItemLineSchema).min(1),
 });
 
@@ -87,7 +100,7 @@ router.post(
   "/bar/orders",
   requireAuth,
   attachPropertyContext,
-  requirePermission("bar.orders.take"),
+  requirePermission("bar.orders.takeOwn"),
   asyncHandler(async (req, res) => {
     const parsed = createBarOrderSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -119,13 +132,14 @@ router.post(
 
 // Tabs — more items on an order that's already open, instead of a whole
 // new separate order for a second round.
-const addBarOrderItemsSchema = z.object({ items: z.array(barOrderItemLineSchema).min(1) });
+const addBarOrderItemsSchema = z.object({ items: z.array(barOrderItemLineSchema).min(1), clientRequestId: z.string().min(8).max(100).optional() });
 
 router.post(
   "/bar/orders/:id/items",
   requireAuth,
   attachPropertyContext,
-  requirePermission("bar.orders.take"),
+  requirePermission("bar.orders.takeOwn"),
+  requireBarOrderAccess(["bar.orders.take"]),
   asyncHandler(async (req, res) => {
     const parsed = addBarOrderItemsSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -133,7 +147,7 @@ router.post(
       return;
     }
     try {
-      const order = await addItemsToBarOrder(req.auth!.tenantId, req.params.id, parsed.data.items, req.propertyContext?.propertyId);
+      const order = await addItemsToBarOrder(req.auth!.tenantId, req.params.id, parsed.data.items, req.propertyContext?.propertyId, parsed.data.clientRequestId);
       res.json(order);
     } catch (error) {
       if (
@@ -145,6 +159,10 @@ router.post(
         error instanceof RoomPropertyMismatchError
       ) {
         res.status(400).json({ error: error.message });
+        return;
+      }
+      if (error instanceof RequestKeyReusedError) {
+        res.status(409).json({ error: error.message, code: "REQUEST_KEY_REUSED" });
         return;
       }
       if (error instanceof OrderNotOpenError) {
@@ -160,12 +178,12 @@ router.post(
   }),
 );
 
-function transitionRoute(path: string, action: (tenantId: string, orderId: string, contextPropertyId?: string) => Promise<unknown>) {
+function transitionRoute(path: string, action: (tenantId: string, orderId: string, contextPropertyId?: string) => Promise<unknown>, gate: express.RequestHandler[]) {
   router.patch(
     path,
     requireAuth,
     attachPropertyContext,
-    requirePermission("bar.orders.take"),
+    ...gate,
     asyncHandler(async (req, res) => {
       try {
         const order = await action(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
@@ -185,9 +203,11 @@ function transitionRoute(path: string, action: (tenantId: string, orderId: strin
   );
 }
 
-transitionRoute("/bar/orders/:id/preparing", startPreparing);
-transitionRoute("/bar/orders/:id/served", markServed);
-transitionRoute("/bar/orders/:id/cancel", cancelBarOrder);
+// Preparing: the bartender key (any order). Served: the bartender, or the waiter who took the order. Cancel: the historical broad
+// order-taker, or the waiter who took the order.
+transitionRoute("/bar/orders/:id/preparing", startPreparing, [requirePermission("bar.orders.progress")]);
+transitionRoute("/bar/orders/:id/served", markServed, [requireAnyPermission("bar.orders.progress", "bar.orders.takeOwn"), requireServedAccess(["bar.orders.take"])]);
+transitionRoute("/bar/orders/:id/cancel", cancelBarOrder, [requirePermission("bar.orders.takeOwn"), requireBarOrderAccess(["bar.orders.take"])]);
 
 router.get(
   "/bar/orders/:id/balance",
@@ -242,6 +262,8 @@ const payBarOrderSchema = z.object({
   method: z.enum(["CASH", "CARD", "MPESA"]),
   amount: z.coerce.number().positive().optional(),
   phoneNumber: z.string().regex(/^254\d{9}$/, "Phone number must be in format 2547XXXXXXXX").optional(),
+  // Phase 5 - idempotency key from the cashier screen: a repeat of the same key never collects twice.
+  clientRequestId: z.string().min(8).max(100).optional(),
 });
 
 router.patch(
@@ -349,7 +371,8 @@ router.patch(
   "/bar/orders/:id/hold",
   requireAuth,
   attachPropertyContext,
-  requirePermission("bar.orders.take"),
+  requirePermission("bar.orders.takeOwn"),
+  requireBarOrderAccess(["bar.orders.take"]),
   asyncHandler(async (req, res) => {
     const parsed = holdBarOrderSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
@@ -377,7 +400,8 @@ router.patch(
   "/bar/orders/:id/resume",
   requireAuth,
   attachPropertyContext,
-  requirePermission("bar.orders.take"),
+  requirePermission("bar.orders.takeOwn"),
+  requireBarOrderAccess(["bar.orders.take"]),
   asyncHandler(async (req, res) => {
     try {
       const order = await resumeBarOrder(req.auth!.tenantId, req.params.id, req.propertyContext?.propertyId);
