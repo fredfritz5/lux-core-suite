@@ -421,6 +421,8 @@ const createKitchenOrderSchema = z.object({
   guestName: z.string().min(1),
   guestPhone: z.string().min(1).optional(),
   tableReservationId: z.string().min(1).optional(),
+  // P4-01 - idempotency key from the Order Pad; the same key always returns the same order.
+  clientRequestId: z.string().min(8).max(100).optional(),
   notes: z.string().optional(),
   items: z.array(kitchenOrderItemLineSchema).min(1),
 });
@@ -675,6 +677,8 @@ const payKitchenOrderSchema = z.object({
   // (MpesaPhoneRequiredError), not here, matching how the other
   // method-conditional fields on this schema already work.
   phoneNumber: z.string().regex(/^254\d{9}$/, "Phone number must be in format 2547XXXXXXXX").optional(),
+  // P4-04 - idempotency key from the cashier screen: a repeat of the same key never collects twice.
+  clientRequestId: z.string().min(8).max(100).optional(),
 });
 
 router.patch(

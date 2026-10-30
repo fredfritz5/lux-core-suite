@@ -465,6 +465,8 @@ interface RecordGenericPaymentInput {
   discountedByStaffId?: string;
   taxAmount?: number;
   serviceChargeAmount?: number;
+  // P4-04 - idempotency key (see Payment.clientRequestId).
+  clientRequestId?: string;
 }
 
 // The non-reservation counterpart to recordCashPayment — for a sale that
@@ -485,7 +487,7 @@ interface RecordGenericPaymentInput {
 // staff record is not refused here (that would be a new denial across nine
 // Business Units, outside WP-8B's scope); the payment is recorded with a null
 // receiver and the audit row says so explicitly (receiverUnattributed).
-export async function recordGenericPayment(tenantId: string, input: RecordGenericPaymentInput) {
+export async function recordGenericPayment(tenantId: string, input: RecordGenericPaymentInput, existingTx?: Prisma.TransactionClient) {
   return withTenant(tenantId, async (tx) => {
     const receiverUserId = currentStaffUserId(tenantId);
     const receivedByStaffId = await resolveCashReceiver(tx, receiverUserId, false);
@@ -506,6 +508,7 @@ export async function recordGenericPayment(tenantId: string, input: RecordGeneri
         taxAmount: input.taxAmount ?? 0,
         serviceChargeAmount: input.serviceChargeAmount ?? 0,
         receivedByStaffId,
+        clientRequestId: input.clientRequestId,
         cashierSessionId: await attributeToCashierSession(tx, tenantId, { userId: receiverUserId, propertyId: input.propertyId, businessUnitId: input.businessUnitId }),
       },
     });
@@ -534,7 +537,7 @@ export async function recordGenericPayment(tenantId: string, input: RecordGeneri
     });
 
     return payment;
-  });
+  }, existingTx);
 }
 
 interface InitiateGatewayPaymentInput {
@@ -557,6 +560,8 @@ interface InitiateGatewayPaymentInput {
   discountedByStaffId?: string;
   taxAmount?: number;
   serviceChargeAmount?: number;
+  // P4-04 - idempotency key (see Payment.clientRequestId).
+  clientRequestId?: string;
 }
 
 // The gateway counterpart to recordGenericPayment — for a non-reservation
@@ -594,6 +599,7 @@ export async function initiateGatewayPayment(input: InitiateGatewayPaymentInput)
         discountedByStaffId: input.discountedByStaffId,
         taxAmount: input.taxAmount ?? 0,
         serviceChargeAmount: input.serviceChargeAmount ?? 0,
+        clientRequestId: input.clientRequestId,
         cashierSessionId: await attributeToCashierSession(tx, input.tenantId, { userId: currentStaffUserId(input.tenantId), propertyId: input.propertyId, businessUnitId: input.businessUnitId }),
       },
     });

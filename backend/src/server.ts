@@ -16,6 +16,7 @@ import guestRoutes from "./modules/guests/guestRoutes.js";
 import reportingRoutes from "./modules/reporting/reportingRoutes.js";
 import publicRoutes from "./modules/public/publicRoutes.js";
 import kitchenRoutes from "./modules/kitchen/kitchenRoutes.js";
+import restaurantOpsRoutes from "./modules/restaurantOps/restaurantOpsRoutes.js";
 import securityRoutes from "./modules/security/securityRoutes.js";
 import supplierRoutes from "./modules/suppliers/supplierRoutes.js";
 import accountingRoutes from "./modules/accounting/accountingRoutes.js";
@@ -180,6 +181,8 @@ async function main() {
   // Phase 1(b) / DEC-13 (a): the platform kitchen POS is the Restaurant unit's order engine, so it is gated by the
   // Restaurant installation + entitlement at the request's branch (it used to be reachable by any authenticated login).
   app.use(gateRouter("restaurant", kitchenRoutes));
+  // Phase 4 - Restaurant role-workspace read models (kitchen display, service floor, bills, operations).
+  app.use(gateRouter("restaurant", restaurantOpsRoutes));
   app.use(securityRoutes);
   app.use(supplierRoutes);
   app.use(accountingRoutes);

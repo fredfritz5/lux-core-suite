@@ -2531,6 +2531,9 @@ model Payment {
   reservationId       String?
   referenceType       String?
   referenceId         String?
+  // Phase 4 (P4-04) - optional client idempotency key for a Restaurant collection: a double tap or retry carries the same key and
+  // can never create a second payment (NULL keys never collide, so every existing payment and caller is unaffected).
+  clientRequestId     String?
   amount              Decimal       @db.Decimal(10, 2)
   // Restaurant Business Unit Program, Phase 2 (pricing engine) — an
   // informative breakdown of `amount`, not a second source of truth:
@@ -2610,6 +2613,7 @@ model Payment {
   refundedByStaff   Staff?          @relation("PaymentRefundedBy", fields: [refundedByStaffId], references: [id])
   receivedByStaff   Staff?          @relation("PaymentReceivedBy", fields: [receivedByStaffId], references: [id], onDelete: Restrict)
 
+  @@unique([tenantId, clientRequestId])
   @@index([tenantId, propertyId])
   @@index([tenantId, businessUnitId])
   @@index([tenantId, receivedByStaffId])
@@ -3020,6 +3024,7 @@ model KitchenOrder {
   // resolveStaffIdForUser, same convention as BarOrder.staffId. Distinct
   // from assignedToStaffId below (who's working the ticket in the kitchen).
   takenByStaffId      String?
+  clientRequestId     String?
   // Phase D3 â€” same optional work-allocation as
   // GuestServiceRequest.assignedToStaffId; unset means anyone on kitchen
   // staff can work the ticket, matching today's behavior. Phase D3.1 â€”
@@ -3041,6 +3046,7 @@ model KitchenOrder {
   items                  KitchenOrderItem[]
   ingredientConsumptions KitchenOrderItemConsumption[]
 
+  @@unique([tenantId, clientRequestId])
   @@index([tenantId])
   @@index([tenantId, propertyId])
   @@map("kitchen_orders")

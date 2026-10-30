@@ -2,10 +2,10 @@ import { adoptNewOrderCharge, resolveChargeableStay } from "../roomCharges/roomC
 import { getRequestContext } from "../../shared/audit/requestContext.js";
 import { assertVoidRefundsNotGated } from "../approvals/approvalGate.js";
 import { recordRefundNoteIfReceipted } from "../receipts/receiptService.js";
-import { KitchenOrderStatus, type KitchenOrderType, type Prisma } from "@prisma/client";
+import { KitchenOrderStatus, Prisma, type KitchenOrderType } from "@prisma/client";
 import { withTenant } from "../../shared/db/tenantContext.js";
 import { publishEvent } from "../../shared/events/outbox.js";
-import { assertValidKitchenOrderTransition } from "./kitchenOrderStateMachine.js";
+import { assertValidKitchenOrderTransition, InvalidKitchenOrderTransitionError } from "./kitchenOrderStateMachine.js";
 import { assertPropertyContextMatch } from "../../shared/http/propertyContext.js";
 import { recordGenericPayment, initiateGatewayPayment } from "../payments/paymentService.js";
 import { registerOrderSettlementHandler } from "../payments/orderSettlementRegistry.js";
@@ -175,6 +175,8 @@ interface CreateKitchenOrderItemInput {
 
 interface CreateKitchenOrderInput {
   propertyId: string;
+  // P4-01 - optional client-generated idempotency key (see createKitchenOrder).
+  clientRequestId?: string;
   roomId?: string;
   restaurantTableId?: string;
   // Only meaningful when neither roomId nor restaurantTableId is set —
@@ -430,7 +432,29 @@ async function resolveOrderItemsData(
   );
 }
 
+// P4-01 - with a clientRequestId, taking an order is idempotent: the same key always yields the SAME order, however many times
+// the request is repeated (double tap, retry after a lost response, two tabs). The first call creates it; every later call,
+// including one racing the first, returns it unchanged. Without a key the behaviour is exactly what it was.
+const ORDER_INCLUDE = { items: { include: { menuItem: true, options: true, combo: true, comboSelections: true } } } as const;
+
 export async function createKitchenOrder(tenantId: string, input: CreateKitchenOrderInput) {
+  const key = input.clientRequestId?.trim() || undefined;
+  if (key) {
+    const existing = await withTenant(tenantId, (tx) => tx.kitchenOrder.findFirst({ where: { clientRequestId: key }, include: ORDER_INCLUDE }));
+    if (existing) return existing;
+  }
+  try {
+    return await createKitchenOrderOnce(tenantId, { ...input, clientRequestId: key });
+  } catch (error) {
+    if (key && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const winner = await withTenant(tenantId, (tx) => tx.kitchenOrder.findFirst({ where: { clientRequestId: key }, include: ORDER_INCLUDE }));
+      if (winner) return winner;
+    }
+    throw error;
+  }
+}
+
+async function createKitchenOrderOnce(tenantId: string, input: CreateKitchenOrderInput) {
   return withTenant(tenantId, async (tx) => {
     if (input.roomId) {
       const room = await tx.room.findUniqueOrThrow({ where: { id: input.roomId }, select: { propertyId: true } });
@@ -494,6 +518,7 @@ export async function createKitchenOrder(tenantId: string, input: CreateKitchenO
         orderType,
         notes: input.notes,
         takenByStaffId: input.takenByStaffId,
+        clientRequestId: input.clientRequestId,
         items: { create: itemsData },
       },
       include: { items: { include: { menuItem: true, options: true, combo: true, comboSelections: true } } },
@@ -588,7 +613,15 @@ async function transitionKitchenOrder(tenantId: string, orderId: string, to: Kit
     const order = await tx.kitchenOrder.findUniqueOrThrow({ where: { id: orderId } });
     assertPropertyContextMatch(order.propertyId, contextPropertyId);
     assertValidKitchenOrderTransition(order.status, to);
-    const updated = await tx.kitchenOrder.update({ where: { id: orderId }, data: { status: to } });
+    // P4-02 - compare-and-set: the change applies only if the order is STILL in the status we validated. Two kitchen workers
+    // pressing the same button (or a stale screen) can no longer both "win"; the loser gets the same invalid-transition answer.
+    const changed = await tx.kitchenOrder.updateMany({ where: { id: orderId, status: order.status }, data: { status: to } });
+    if (changed.count !== 1) {
+      const now = await tx.kitchenOrder.findUniqueOrThrow({ where: { id: orderId }, select: { status: true } });
+      assertValidKitchenOrderTransition(now.status, to);
+      throw new InvalidKitchenOrderTransitionError(now.status, to);
+    }
+    const updated = await tx.kitchenOrder.findUniqueOrThrow({ where: { id: orderId } });
 
     if (to === "READY") {
       const room = order.roomId ? await tx.room.findUnique({ where: { id: order.roomId } }) : null;
@@ -1007,9 +1040,28 @@ export async function payKitchenOrder(
   // kept only so existing route-layer callers that still pass it through
   // (see barOrderService.payBarOrder's identical input shape) don't need
   // an unrelated change here.
-  input: { method: "CASH" | "CARD" | "MPESA"; amount?: number; phoneNumber?: string; callbackBaseUrl?: string },
+  input: { method: "CASH" | "CARD" | "MPESA"; amount?: number; phoneNumber?: string; callbackBaseUrl?: string; clientRequestId?: string },
   contextPropertyId?: string,
 ) {
+  // P4-04 - idempotent collection. A repeat of a request that already created a payment (double tap, retry after a lost response,
+  // two tabs) returns that payment's outcome and creates nothing new. The unique index on (tenant, key) is the guarantee; this
+  // lookup is the fast path and the P2002 handlers below cover two requests racing each other.
+  const key = input.clientRequestId?.trim() || undefined;
+  const replay = async () => {
+    const prior = await withTenant(tenantId, (tx) => tx.payment.findFirst({ where: { clientRequestId: key } }));
+    if (!prior) return null;
+    if (prior.referenceId !== orderId) throw new OrderNotPayableError();
+    const view = await withTenant(tenantId, async (tx) => {
+      const r = await getKitchenOrderBalance(tx, tenantId, orderId);
+      assertPropertyContextMatch(r.order.propertyId, contextPropertyId);
+      return r;
+    });
+    return { ...view.order, totalDue: view.totalDue, totalPaid: round2(view.totalDue - view.balance), balance: view.balance, paymentPending: prior.status === "PENDING", paymentId: prior.id, idempotentReplay: true };
+  };
+  if (key) {
+    const again = await replay();
+    if (again) return again;
+  }
   // Validate + compute the amount to charge inside one short, read-only
   // transaction. Deliberately NOT wrapping the rest of this function —
   // the MPESA/CARD branch below makes a slow external HTTP call to Razzo
@@ -1064,7 +1116,15 @@ export async function payKitchenOrder(
       discountedByStaffId: order.discountedByStaffId ?? undefined,
       taxAmount,
       serviceChargeAmount,
+      clientRequestId: key,
+    }).catch(async (error: unknown) => {
+      if (key && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        const again = await replay();
+        if (again) return again as never;
+      }
+      throw error;
     });
+    if ((payment as { idempotentReplay?: boolean }).idempotentReplay) return payment as never;
     return {
       ...order,
       totalDue,
@@ -1076,33 +1136,50 @@ export async function payKitchenOrder(
     };
   }
 
-  return withTenant(tenantId, async (tx) => {
-    // subtotal/discount/tax/serviceCharge snapshot the FULL bill's totals
-    // on every payment tied to this order, split or not — not a
-    // proportional slice of them. Anyone looking at any one Payment for
-    // this order can see the whole bill's context (e.g. "this 2,000
-    // payment was part of a 5,000 bill with a 500 discount"), and it
-    // avoids proportional-split rounding entirely.
-    await recordGenericPayment(tenantId, {
-      propertyId: order.propertyId,
-      businessUnitId: "restaurant",
-      amount: amountToCharge,
-      method: "CASH",
-      referenceType: "kitchen_order",
-      referenceId: order.id,
-      subtotal,
-      discountAmount,
-      discountReason: order.discountReason ?? undefined,
-      discountedByStaffId: order.discountedByStaffId ?? undefined,
-      taxAmount,
-      serviceChargeAmount,
+  // P4-04 - the cash path is ONE transaction under a row lock on the order: the balance is re-read after the lock is held, so two
+  // simultaneous collections cannot both see the same open balance and each take it (the earlier read above is only for the
+  // gateway branch). A second cashier arriving a moment later finds the bill already settled and is refused, not double-charged.
+  try {
+    return await withTenant(tenantId, async (tx) => {
+      await tx.$queryRaw`SELECT id FROM kitchen_orders WHERE id = ${orderId} FOR UPDATE`;
+      const fresh = await getKitchenOrderBalance(tx, tenantId, orderId);
+      if (fresh.order.status !== "DELIVERED" || fresh.order.reservationId) throw new OrderNotPayableError();
+      if (fresh.balance <= 0) throw new OrderAlreadySettledError();
+      const requested = input.amount !== undefined ? round2(input.amount) : fresh.balance;
+      if (requested <= 0) throw new InvalidPaymentAmountError();
+      const amountNow = Math.min(requested, fresh.balance);
+      // subtotal/discount/tax/serviceCharge snapshot the FULL bill's totals on every payment tied to this order, split or not -
+      // not a proportional slice of them (so no proportional-split rounding).
+      await recordGenericPayment(
+        tenantId,
+        {
+          propertyId: fresh.order.propertyId,
+          businessUnitId: "restaurant",
+          amount: amountNow,
+          method: "CASH",
+          referenceType: "kitchen_order",
+          referenceId: fresh.order.id,
+          subtotal: fresh.subtotal,
+          discountAmount: fresh.discountAmount,
+          discountReason: fresh.order.discountReason ?? undefined,
+          discountedByStaffId: fresh.order.discountedByStaffId ?? undefined,
+          taxAmount: fresh.taxAmount,
+          serviceChargeAmount: fresh.serviceChargeAmount,
+          clientRequestId: key,
+        },
+        tx,
+      );
+      await settleKitchenOrderIfFullyPaid(tx, tenantId, orderId);
+      const updated = await tx.kitchenOrder.findUniqueOrThrow({ where: { id: orderId } });
+      return { ...updated, totalDue: fresh.totalDue, totalPaid: round2(fresh.totalDue - fresh.balance + amountNow), balance: round2(fresh.balance - amountNow) };
     });
-
-    await settleKitchenOrderIfFullyPaid(tx, tenantId, orderId);
-    const updated = await tx.kitchenOrder.findUniqueOrThrow({ where: { id: orderId } });
-
-    return { ...updated, totalDue, totalPaid: round2(totalDue - balance + amountToCharge), balance: round2(balance - amountToCharge) };
-  });
+  } catch (error) {
+    if (key && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const again = await replay();
+      if (again) return again;
+    }
+    throw error;
+  }
 }
 
 // Reverses a DELIVERED or PAID order after the fact — distinct from
