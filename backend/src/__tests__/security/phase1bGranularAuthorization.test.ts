@@ -400,7 +400,16 @@ describe("Phase 1(b) — granular authorization (real Postgres, real middleware 
     // Narrow keys imply nothing (no accidental broadening through a chain of implications).
     // (P2-01: a unit's settle key additionally implies opening/closing that unit's own cashier session — nothing else.)
     const SETTLE = ["restaurant.orders.settle", "bar.orders.settle", "coffeeShop.orders.settle"];
-    for (const k of NEW) expect([...expandEffectiveResources([k])].sort(), k).toEqual(SETTLE.includes(k) ? ["cashier.session.close", "cashier.session.open", "operatingDay.view", k].sort() : [k]);
+    // Phase 5: bar.orders.take now also names the two sub-abilities it always had - preparing/serving (bar.orders.progress) and acting on an
+    // order you took (bar.orders.takeOwn). Both are implied by take so no existing role gains or loses anything, and neither is financial.
+    const IMPLIED = (k: string): string[] => (k === "bar.orders.take" ? ["bar.orders.progress", "bar.orders.takeOwn"] : []);
+    for (const k of NEW) expect([...expandEffectiveResources([k])].sort(), k).toEqual((SETTLE.includes(k) ? ["cashier.session.close", "cashier.session.open", "operatingDay.view", k] : [k, ...IMPLIED(k)]).sort());
+    // The new narrow Bar keys imply nothing at all, and holding them never yields a financial or supervisory key.
+    for (const k of ["bar.orders.takeOwn", "bar.orders.progress"]) {
+      expect([...expandEffectiveResources([k])], k).toEqual([k]);
+      const held = expandEffectiveResources([k]);
+      for (const f of ["bar.orders.settle", "bar.orders.take", "bar.orders.manage", "bar.pos.void", "bar.pos.discount", "bar.pos.refund", "payments", "payments.refund", "cashier.session.open"]) expect(held.has(f as Resource), `${k} must not give ${f}`).toBe(false);
+    }
     // Order-taking never implies a financial key.
     const takers = expandEffectiveResources(["kitchen_orders", "bar.orders.view"]);
     for (const k of ["restaurant.orders.settle", "restaurant.pos.void", "restaurant.pos.discount", "restaurant.pos.refund", "payments", "payments.refund", "bar.orders.settle"]) expect(takers.has(k as Resource), k).toBe(false);

@@ -70,6 +70,10 @@ import { Route as DashboardChannelsRouteImport } from './routes/dashboard.channe
 import { Route as DashboardCashierRouteImport } from './routes/dashboard.cashier'
 import { Route as DashboardBranchesRouteImport } from './routes/dashboard.branches'
 import { Route as DashboardBillsRouteImport } from './routes/dashboard.bills'
+import { Route as DashboardBarPadRouteImport } from './routes/dashboard.bar-pad'
+import { Route as DashboardBarOpsRouteImport } from './routes/dashboard.bar-ops'
+import { Route as DashboardBarDisplayRouteImport } from './routes/dashboard.bar-display'
+import { Route as DashboardBarBillsRouteImport } from './routes/dashboard.bar-bills'
 import { Route as DashboardBarRouteImport } from './routes/dashboard.bar'
 import { Route as DashboardAutomationRouteImport } from './routes/dashboard.automation'
 import { Route as DashboardAuditRouteImport } from './routes/dashboard.audit'
@@ -533,6 +537,26 @@ const DashboardBranchesRoute = DashboardBranchesRouteImport.update({
 const DashboardBillsRoute = DashboardBillsRouteImport.update({
   id: '/bills',
   path: '/bills',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardBarPadRoute = DashboardBarPadRouteImport.update({
+  id: '/bar-pad',
+  path: '/bar-pad',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardBarOpsRoute = DashboardBarOpsRouteImport.update({
+  id: '/bar-ops',
+  path: '/bar-ops',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardBarDisplayRoute = DashboardBarDisplayRouteImport.update({
+  id: '/bar-display',
+  path: '/bar-display',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardBarBillsRoute = DashboardBarBillsRouteImport.update({
+  id: '/bar-bills',
+  path: '/bar-bills',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardBarRoute = DashboardBarRouteImport.update({
@@ -1440,6 +1464,10 @@ export interface FileRoutesByFullPath {
   '/dashboard/audit': typeof DashboardAuditRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
   '/dashboard/bar': typeof DashboardBarRouteWithChildren
+  '/dashboard/bar-bills': typeof DashboardBarBillsRoute
+  '/dashboard/bar-display': typeof DashboardBarDisplayRoute
+  '/dashboard/bar-ops': typeof DashboardBarOpsRoute
+  '/dashboard/bar-pad': typeof DashboardBarPadRoute
   '/dashboard/bills': typeof DashboardBillsRoute
   '/dashboard/branches': typeof DashboardBranchesRoute
   '/dashboard/cashier': typeof DashboardCashierRoute
@@ -1654,6 +1682,10 @@ export interface FileRoutesByTo {
   '/dashboard/approvals': typeof DashboardApprovalsRoute
   '/dashboard/audit': typeof DashboardAuditRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
+  '/dashboard/bar-bills': typeof DashboardBarBillsRoute
+  '/dashboard/bar-display': typeof DashboardBarDisplayRoute
+  '/dashboard/bar-ops': typeof DashboardBarOpsRoute
+  '/dashboard/bar-pad': typeof DashboardBarPadRoute
   '/dashboard/bills': typeof DashboardBillsRoute
   '/dashboard/branches': typeof DashboardBranchesRoute
   '/dashboard/cashier': typeof DashboardCashierRoute
@@ -1866,6 +1898,10 @@ export interface FileRoutesById {
   '/dashboard/audit': typeof DashboardAuditRoute
   '/dashboard/automation': typeof DashboardAutomationRoute
   '/dashboard/bar': typeof DashboardBarRouteWithChildren
+  '/dashboard/bar-bills': typeof DashboardBarBillsRoute
+  '/dashboard/bar-display': typeof DashboardBarDisplayRoute
+  '/dashboard/bar-ops': typeof DashboardBarOpsRoute
+  '/dashboard/bar-pad': typeof DashboardBarPadRoute
   '/dashboard/bills': typeof DashboardBillsRoute
   '/dashboard/branches': typeof DashboardBranchesRoute
   '/dashboard/cashier': typeof DashboardCashierRoute
@@ -2088,6 +2124,10 @@ export interface FileRouteTypes {
     | '/dashboard/audit'
     | '/dashboard/automation'
     | '/dashboard/bar'
+    | '/dashboard/bar-bills'
+    | '/dashboard/bar-display'
+    | '/dashboard/bar-ops'
+    | '/dashboard/bar-pad'
     | '/dashboard/bills'
     | '/dashboard/branches'
     | '/dashboard/cashier'
@@ -2302,6 +2342,10 @@ export interface FileRouteTypes {
     | '/dashboard/approvals'
     | '/dashboard/audit'
     | '/dashboard/automation'
+    | '/dashboard/bar-bills'
+    | '/dashboard/bar-display'
+    | '/dashboard/bar-ops'
+    | '/dashboard/bar-pad'
     | '/dashboard/bills'
     | '/dashboard/branches'
     | '/dashboard/cashier'
@@ -2513,6 +2557,10 @@ export interface FileRouteTypes {
     | '/dashboard/audit'
     | '/dashboard/automation'
     | '/dashboard/bar'
+    | '/dashboard/bar-bills'
+    | '/dashboard/bar-display'
+    | '/dashboard/bar-ops'
+    | '/dashboard/bar-pad'
     | '/dashboard/bills'
     | '/dashboard/branches'
     | '/dashboard/cashier'
@@ -3136,6 +3184,34 @@ declare module '@tanstack/react-router' {
       path: '/bills'
       fullPath: '/dashboard/bills'
       preLoaderRoute: typeof DashboardBillsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/bar-pad': {
+      id: '/dashboard/bar-pad'
+      path: '/bar-pad'
+      fullPath: '/dashboard/bar-pad'
+      preLoaderRoute: typeof DashboardBarPadRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/bar-ops': {
+      id: '/dashboard/bar-ops'
+      path: '/bar-ops'
+      fullPath: '/dashboard/bar-ops'
+      preLoaderRoute: typeof DashboardBarOpsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/bar-display': {
+      id: '/dashboard/bar-display'
+      path: '/bar-display'
+      fullPath: '/dashboard/bar-display'
+      preLoaderRoute: typeof DashboardBarDisplayRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/bar-bills': {
+      id: '/dashboard/bar-bills'
+      path: '/bar-bills'
+      fullPath: '/dashboard/bar-bills'
+      preLoaderRoute: typeof DashboardBarBillsRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/bar': {
@@ -4678,6 +4754,10 @@ interface DashboardRouteChildren {
   DashboardAuditRoute: typeof DashboardAuditRoute
   DashboardAutomationRoute: typeof DashboardAutomationRoute
   DashboardBarRoute: typeof DashboardBarRouteWithChildren
+  DashboardBarBillsRoute: typeof DashboardBarBillsRoute
+  DashboardBarDisplayRoute: typeof DashboardBarDisplayRoute
+  DashboardBarOpsRoute: typeof DashboardBarOpsRoute
+  DashboardBarPadRoute: typeof DashboardBarPadRoute
   DashboardBillsRoute: typeof DashboardBillsRoute
   DashboardBranchesRoute: typeof DashboardBranchesRoute
   DashboardCashierRoute: typeof DashboardCashierRoute
@@ -4739,6 +4819,10 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardAuditRoute: DashboardAuditRoute,
   DashboardAutomationRoute: DashboardAutomationRoute,
   DashboardBarRoute: DashboardBarRouteWithChildren,
+  DashboardBarBillsRoute: DashboardBarBillsRoute,
+  DashboardBarDisplayRoute: DashboardBarDisplayRoute,
+  DashboardBarOpsRoute: DashboardBarOpsRoute,
+  DashboardBarPadRoute: DashboardBarPadRoute,
   DashboardBillsRoute: DashboardBillsRoute,
   DashboardBranchesRoute: DashboardBranchesRoute,
   DashboardCashierRoute: DashboardCashierRoute,

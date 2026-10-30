@@ -25,6 +25,7 @@ function targetLink(t: { type: string; id: string; entityType?: string }): { to:
     case "work_assignment": return t.entityType === "maintenance_task" ? { to: "/dashboard/my-jobs", label: "Open my jobs" } : { to: "/dashboard/my-rooms", label: "Open my rooms" };
     case "room": return { to: "/dashboard/housekeeping", label: "Open housekeeping" };
     case "kitchen_order": return { to: "/dashboard/kitchen", label: "Open orders" };
+    case "bar_order": return { to: "/dashboard/bar-pad", label: "Open my tabs" };
     default: return undefined;
   }
 }

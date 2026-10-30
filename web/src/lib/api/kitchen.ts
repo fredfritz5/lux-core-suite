@@ -25,8 +25,10 @@ export function deleteMenuItemOption(optionId: string) {
   return api.delete<void>(`/menu-items/options/${optionId}`);
 }
 
-export function listKitchenOrders(propertyId?: string) {
-  return api.get<KitchenOrder[]>(propertyId ? `/kitchen-orders?propertyId=${propertyId}` : "/kitchen-orders");
+// open: only orders still in play (the polling screens); without it the server returns the newest 1000.
+export function listKitchenOrders(propertyId?: string, open = false) {
+  const q = [propertyId ? `propertyId=${propertyId}` : "", open ? "open=1" : ""].filter(Boolean).join("&");
+  return api.get<KitchenOrder[]>(q ? `/kitchen-orders?${q}` : "/kitchen-orders");
 }
 
 export interface CreateKitchenOrderInput {
@@ -124,8 +126,9 @@ export function reassignKitchenOrderServer(id: string, takenByStaffId: string | 
 
 // EPIC 1 gap-closure — a "tab": more items on an order that's already
 // open, instead of a whole new separate order for a second round.
-export function addItemsToKitchenOrder(id: string, items: CreateKitchenOrderInput["items"]) {
-  return api.post<KitchenOrder>(`/kitchen-orders/${id}/items`, { items });
+// clientRequestId (Phase 5): the same key never appends the same items twice (retries, double taps, races).
+export function addItemsToKitchenOrder(id: string, items: CreateKitchenOrderInput["items"], clientRequestId?: string) {
+  return api.post<KitchenOrder>(`/kitchen-orders/${id}/items`, { items, clientRequestId });
 }
 
 // Moves the given line items onto a brand-new check, leaving the rest on

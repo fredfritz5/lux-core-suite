@@ -40,7 +40,7 @@ function OrderPadPage() {
 
   const menu = useQuery({ queryKey: ["pad-menu", filterPropertyId], queryFn: () => listMenuItems(filterPropertyId), enabled: isReady });
   const floor = useQuery({ queryKey: ["pad-floor", filterPropertyId], queryFn: getServiceFloor, enabled: isReady, retry: false, refetchInterval: 45_000 });
-  const orders = useQuery({ queryKey: ["pad-orders", filterPropertyId], queryFn: () => listKitchenOrders(filterPropertyId), enabled: isReady, refetchInterval: 20_000 });
+  const orders = useQuery({ queryKey: ["pad-orders", filterPropertyId], queryFn: () => listKitchenOrders(filterPropertyId, true), enabled: isReady, refetchInterval: 20_000 });
 
   const [tab, setTab] = useState<"new" | "mine">("new");
   const [cat, setCat] = useState<string>("ALL");
@@ -77,7 +77,7 @@ function OrderPadPage() {
 
   const send = useMutation({
     mutationFn: async () => {
-      if (addTo) return addItemsToKitchenOrder(addTo.id, payload());
+      if (addTo) return addItemsToKitchenOrder(addTo.id, payload(), keyForThisCart());
       const table = where.kind === "TABLE" ? tables.find((t) => t.id === where.tableId) : null;
       return createKitchenOrder({
         propertyId: floor.data?.propertyId ?? filterPropertyId ?? "",

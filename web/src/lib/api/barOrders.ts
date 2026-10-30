@@ -82,6 +82,11 @@ export function listBarOrders() {
   return api.get<BarOrder[]>("/bar/orders");
 }
 
+// Only orders still in play - what the polling screens need (the unfiltered list returns the newest 1000).
+export function listOpenBarOrders() {
+  return api.get<BarOrder[]>("/bar/orders?open=1");
+}
+
 export interface CreateBarOrderItemInput {
   drinkId?: string;
   comboId?: string;
@@ -98,6 +103,8 @@ export function createBarOrder(input: {
   guestName?: string;
   guestPhone?: string;
   notes?: string;
+  // Phase 5 - idempotency key: the same key always returns the same order.
+  clientRequestId?: string;
   items: CreateBarOrderItemInput[];
 }) {
   return api.post<BarOrder>("/bar/orders", input);
@@ -105,8 +112,9 @@ export function createBarOrder(input: {
 
 // Tabs — more items on an order that's already open, instead of a whole
 // new separate order for a second round.
-export function addItemsToBarOrder(id: string, items: CreateBarOrderItemInput[]) {
-  return api.post<BarOrder>(`/bar/orders/${id}/items`, { items });
+// clientRequestId: the same key never appends the same items twice (retries, double taps, races).
+export function addItemsToBarOrder(id: string, items: CreateBarOrderItemInput[], clientRequestId?: string) {
+  return api.post<BarOrder>(`/bar/orders/${id}/items`, { items, clientRequestId });
 }
 
 export function startPreparingBarOrder(id: string) {
@@ -131,7 +139,7 @@ export function applyBarOrderDiscount(id: string, input: { discountAmount: numbe
 // a partial/split payment. phoneNumber is required for MPESA — the
 // response comes back with mpesaPending: true and the order stays
 // unpaid until Safaricom's callback confirms it.
-export function payBarOrder(id: string, input: { method: "CASH" | "CARD" | "MPESA"; amount?: number; phoneNumber?: string }) {
+export function payBarOrder(id: string, input: { method: "CASH" | "CARD" | "MPESA"; amount?: number; phoneNumber?: string; clientRequestId?: string }) {
   return api.patch<BarOrder & BarOrderBalance & { mpesaPending?: boolean; paymentPending?: boolean; checkoutUrl?: string; paymentId?: string }>(`/bar/orders/${id}/pay`, input);
 }
 

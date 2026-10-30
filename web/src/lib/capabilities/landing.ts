@@ -86,6 +86,10 @@ export const LANDING_PRIORITY: readonly string[] = [
   "/dashboard/floor",
   "/dashboard/bills",
   "/dashboard/restaurant-ops",
+  "/dashboard/bar-pad",
+  "/dashboard/bar-display",
+  "/dashboard/bar-bills",
+  "/dashboard/bar-ops",
 ];
 
 // Phase 4 - a person whose Restaurant access is ONE narrow task lands on that task's own screen instead of the shared POS page.
@@ -95,6 +99,11 @@ export const NARROW_LANDINGS: readonly { path: string; has: readonly string[]; l
   { path: "/dashboard/order-pad", has: ["restaurant.orders.take"], lacks: ["kitchen_orders", "kitchen_manage", "kitchen.orders.progress", "restaurant.orders.settle", "restaurant.dashboard.view"] },
   { path: "/dashboard/kds", has: ["kitchen.orders.progress"], lacks: ["kitchen_manage", "restaurant.orders.settle", "restaurant.dashboard.view"] },
   { path: "/dashboard/bills", has: ["restaurant.orders.settle"], lacks: ["kitchen_orders", "kitchen_manage", "restaurant.dashboard.view"] },
+  // Phase 5 - Bar. bar.orders.take (the historical broad key) implies takeOwn and progress, so every existing Bar role has a broader key and
+  // keeps the landing page it had; only a NEW role holding just one narrow key lands on that task's screen.
+  { path: "/dashboard/bar-pad", has: ["bar.orders.takeOwn"], lacks: ["bar.orders.take", "bar.orders.progress", "bar.orders.settle", "bar.orders.view", "bar.dashboard.view", "bar.orders.manage"] },
+  { path: "/dashboard/bar-display", has: ["bar.orders.progress"], lacks: ["bar.orders.take", "bar.orders.settle", "bar.dashboard.view", "bar.orders.manage"] },
+  { path: "/dashboard/bar-bills", has: ["bar.orders.settle"], lacks: ["bar.orders.take", "bar.dashboard.view", "bar.orders.manage"] },
   { path: "/dashboard/floor", has: ["restaurant.reservations.manage"], lacks: ["kitchen_orders", "kitchen_manage", "restaurant.dashboard.view", "restaurant.orders.settle"] },
 ];
 

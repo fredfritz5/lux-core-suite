@@ -105,6 +105,11 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: "/dashboard/kds", label: "Kitchen Display", requirement: any("kitchen.orders.progress", "kitchen_orders", "kitchen_manage"), businessUnits: ["restaurant"], workspace: "restaurant-service", needsBranch: true },
   { path: "/dashboard/floor", label: "Tables & Floor", requirement: any("restaurant.tables.view"), businessUnits: ["restaurant"], workspace: "restaurant-service", needsBranch: true },
   { path: "/dashboard/bills", label: "Restaurant Bills", requirement: any("restaurant.orders.settle"), businessUnits: ["restaurant"], workspace: "cashier", needsBranch: true },
+  // Phase 5 - Bar role workspaces (same idea as the Restaurant ones: each opens on the narrow key its task needs).
+  { path: "/dashboard/bar-pad", label: "Bar Order Pad", requirement: any("bar.orders.takeOwn"), businessUnits: ["bar"], workspace: "restaurant-service", needsBranch: true },
+  { path: "/dashboard/bar-display", label: "Bartender Queue", requirement: any("bar.orders.progress"), businessUnits: ["bar"], workspace: "restaurant-service", needsBranch: true },
+  { path: "/dashboard/bar-bills", label: "Bar Bills", requirement: any("bar.orders.settle"), businessUnits: ["bar"], workspace: "cashier", needsBranch: true },
+  { path: "/dashboard/bar-ops", label: "Bar Operations", requirement: any("bar.dashboard.view"), businessUnits: ["bar"], workspace: "restaurant-service", needsBranch: true },
   { path: "/dashboard/restaurant-ops", label: "Restaurant Operations", requirement: any("restaurant.dashboard.view"), businessUnits: ["restaurant"], workspace: "restaurant-service", needsBranch: true },
   { path: "/dashboard/operating-day", label: "Operating day", requirement: any("operatingDay.view") },
   // The page asks the server which workbooks this user may use

@@ -241,6 +241,11 @@ export const NAV: NavEntry[] = [
   { label: "Tables & Floor", to: "/dashboard/floor", icon: <LayoutGrid className="h-4 w-4" />, section: "My work" },
   { label: "Restaurant Bills", to: "/dashboard/bills", icon: <Banknote className="h-4 w-4" />, section: "My work" },
   { label: "Restaurant Operations", to: "/dashboard/restaurant-ops", icon: <Gauge className="h-4 w-4" />, section: "My work" },
+  // Phase 5 - Bar task workspaces.
+  { label: "Bar Order Pad", to: "/dashboard/bar-pad", icon: <ClipboardCheck className="h-4 w-4" />, section: "My work" },
+  { label: "Bartender Queue", to: "/dashboard/bar-display", icon: <ChefHat className="h-4 w-4" />, section: "My work" },
+  { label: "Bar Bills", to: "/dashboard/bar-bills", icon: <Banknote className="h-4 w-4" />, section: "My work" },
+  { label: "Bar Operations", to: "/dashboard/bar-ops", icon: <Gauge className="h-4 w-4" />, section: "My work" },
   { label: "Operating day", to: "/dashboard/operating-day", icon: <CalendarClock className="h-4 w-4" />, section: "My work" },
   { label: "My notifications", to: "/dashboard/notifications", icon: <Bell className="h-4 w-4" />, section: "My work" },
 
