@@ -46,4 +46,9 @@ Backend started with a **2-connection pool and 2 s pool timeout**, 150 concurren
 1. A pool timeout inside an unguarded async middleware terminated the whole API process (see POS reliability report).
 2. `/health` itself threw when the database was unreachable.
 3. The Phase 1(b) guard test ("narrow keys imply nothing") correctly flagged the new implied sub-keys of `bar.orders.take`; the test now states the intended relationship precisely and adds negative checks.
-4. Test-harness faults (not product): a 1.2 s wait for a bill list that refreshes in ~2 s; overlapping runs after session restarts; an out-of-band revoke script crashing on top-level `await`.
+4. Test-harness faults (not product): a 1.2 s wait for a bill list that refreshes in ~2 s; overlapping runs after session restarts; a single long browser process killed by memory pressure (hence the three stages).
+5. Recurring setup-time flakes in the backend suite traced to the tenant-bootstrap transaction hitting the 5 s limit on a starved machine; fixed for the bootstrap seeders only (30 s) — see the POS reliability report.
+
+## Regression on the Phase 5 code
+- Restaurant browser harness (Phase 4): **38/38**.
+- Phase 3 browser harness (Front Desk, Cashier, Approvals, My Rooms/Jobs, management, Night Auditor): **47/48** — identical to its baseline (the 48th is the journey recorded as not a browser journey).
