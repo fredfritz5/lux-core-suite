@@ -1,0 +1,13 @@
+import fs from "node:fs";
+const seed = JSON.parse(fs.readFileSync(new URL("./seed-p3-out.json", import.meta.url), "utf8"));
+const H = seed.hotel, API = "http://127.0.0.1:4016";
+const lr = await fetch(API + "/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: H.attendant2.email, password: seed.password }) });
+const cookie = (lr.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; ");
+const body = await lr.json().catch(() => ({}));
+const h = { "Content-Type": "application/json", "x-property-id": H.main, cookie, ...(body.token ? { Authorization: `Bearer ${body.token}` } : {}) };
+const call = async (m, p) => { const r = await fetch(API + p, { method: m, headers: h, body: "{}" }); return r.status + " " + (await r.text()).slice(0, 120); };
+console.log("login", lr.status);
+console.log("start", await call("PATCH", `/rooms/${H.rooms.r105}/my/start-cleaning`));
+console.log("submit", await call("PATCH", `/rooms/${H.rooms.r105}/my/submit-for-inspection`));
+console.log("self-pass", await call("PATCH", `/rooms/${H.rooms.r105}/pass-inspection`));
+console.log("other-room-start", await call("PATCH", `/rooms/${H.rooms.r104}/my/start-cleaning`));

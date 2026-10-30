@@ -1,5 +1,23 @@
 # Razzo — Role & Workspace Implementation Status
 
+> **Phase 3 update (branch `feature/phase3-role-workspaces`, 2026-10-29).** Dedicated interfaces now exist for the Cashier (any outlet), Approvals, Room Attendant (My Rooms), Maintenance Technician (My Jobs), and manager operations panels; the Front Desk gained stay amendment. Browser-verified (L5) on an isolated stack: see `RAZZO_PHASE3_END_TO_END_ACCEPTANCE.md` and `RAZZO_PHASE3_ROLE_INTERFACE_MATRIX.md`. Where the older sections below say "no screen" or "no L4", the table in this block wins. Nothing is released to production.
+>
+> | Role | Phase 3 state |
+> |---|---|
+> | Front Office / Receptionist | L4 existing Front Desk + **stay amendment (new backend)**; L5 browser journeys 15–21 |
+> | Reservations Agent | L3/L4 focused by keys; L5 negative checks (21b/c); no dedicated page |
+> | Cashier (all outlets) | **L4 `/dashboard/cashier`**; L5 journeys 1–8, 35–36 (over/short close and supervisor review not driven in browser) |
+> | Approver / Manager | **L4 `/dashboard/approvals`**, PAYMENT_REFUND only; L5 journeys 9–14 (reject button not driven) |
+> | Room Attendant | **L4 `/dashboard/my-rooms`**; L5 journeys 22–26 |
+> | Housekeeping Supervisor | L3 existing board; L5 journey 27; release/escalate not built |
+> | Maintenance Technician | **L4 `/dashboard/my-jobs`** + blocker reporting; L5 journeys 28–29 |
+> | Maintenance Supervisor | L3 existing board + blocker indicator; L5 journey 30 |
+> | GM / Front Office Manager | L3 existing overview + **Operations today panel (real counts)**; L5 journeys 31–33 |
+> | Night Auditor | L3 existing operating-day screen (close key only); L5 journey 34 |
+> | Restaurant / Bar front-line (waiter, kitchen, bartender…) | unchanged: **Phase 4** |
+>
+> Production state of every row: **not released**.
+
 As of WP-8C (branch `feature/wp8c-scoped-roles`, 2026-10-28). Replaces the status columns of `HOSPITALITY_CORE_ROLE_AND_WORKSPACE_MATRIX.md` §3/§6 where they disagree (that document predates P1 and WP-8C).
 
 **Levels** (a role is only as complete as its weakest honest level):

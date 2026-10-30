@@ -186,7 +186,8 @@ describe("WP-8C final integration (real Postgres)", { timeout: 60_000 }, () => {
     expect(r.status).toBe(200);
     const rooms = (await r.json()) as Record<string, unknown>[];
     expect(rooms.map((x) => x.label).sort()).toEqual(["H1", "H2"]);
-    for (const x of rooms) expect(Object.keys(x).sort()).toEqual(["floor", "id", "label", "propertyId", "status"]);
+    // Phase 3 added work facts (due time, priority, supervisor note, open issue count) - still no guest, folio or payment data.
+    for (const x of rooms) expect(Object.keys(x).sort()).toEqual(["dueAt", "floor", "id", "label", "openIssues", "priority", "propertyId", "status", "supervisorNote"]);
     const other = (await (await call(hk2, "GET", "/rooms/mine", P1)).json()) as { label: string }[];
     expect(other.map((x) => x.label)).toEqual(["H3"]);
   });

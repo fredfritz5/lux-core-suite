@@ -196,7 +196,8 @@ describe("P2-05 operational notifications (real Postgres)", { timeout: 240_000 }
     expect(await countOf(a.inspector, "work.assigned")).toBe(0);
     const n = (await inbox(a.cleaner)).items.find((x: any) => x.type === "work.assigned");
     expect(n.body).toContain("high priority");
-    expect(n.target).toEqual({ type: "work_assignment", id: a1!.id });
+    // Phase 3 adds entityType so the web can open the right screen (My Rooms / My Jobs).
+    expect(n.target).toEqual({ type: "work_assignment", id: a1!.id, entityType: "room" });
     await sync(a.cleaner.staffId); // same person again: no new notification
     expect(await countOf(a.cleaner, "work.assigned")).toBe(1);
     await sync(a.cleaner2.staffId); // handed to someone else
