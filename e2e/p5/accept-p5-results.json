@@ -1,0 +1,274 @@
+[
+ {
+  "n": 1,
+  "name": "Standalone Bar: the Bar waiter signs in and lands on the Bar Order Pad",
+  "ok": true,
+  "detail": "http://127.0.0.1:8100/dashboard/bar-pad",
+  "mode": "UI",
+  "stage": "A"
+ },
+ {
+  "n": 2,
+  "name": "The drinks list shows categories; a sold-out drink cannot be added",
+  "ok": true,
+  "detail": "",
+  "mode": "UI",
+  "stage": "A"
+ },
+ {
+  "n": 3,
+  "name": "Quantities and a modifier work (two Tusker, one Whisky with Soda)",
+  "ok": true,
+  "detail": "cart total 1150",
+  "mode": "UI",
+  "stage": "A"
+ },
+ {
+  "n": 4,
+  "name": "Send to the bar; a double click creates exactly one order shown as 'Sent to the bar'",
+  "ok": true,
+  "detail": "orders shown 1",
+  "mode": "UI",
+  "stage": "A"
+ },
+ {
+  "n": 5,
+  "name": "The bartender lands on the Bartender Queue; the ticket has no guest, price or room information",
+  "ok": true,
+  "detail": "http://127.0.0.1:8100/dashboard/bar-display",
+  "mode": "UI",
+  "stage": "A"
+ },
+ {
+  "n": 6,
+  "name": "The bartender moves the ticket New -> Being made -> Ready",
+  "ok": true,
+  "detail": "",
+  "mode": "UI",
+  "stage": "A"
+ },
+ {
+  "n": 7,
+  "name": "The waiter sees the tab as ready/served",
+  "ok": true,
+  "detail": "",
+  "mode": "UI",
+  "stage": "A"
+ },
+ {
+  "n": 8,
+  "name": "The served-drink notification reaches the waiter through the real event chain (workers on)",
+  "ok": true,
+  "detail": "",
+  "mode": "UI",
+  "stage": "A"
+ },
+ {
+  "n": "8b",
+  "name": "The bartender (not the order taker) received no 'Drinks ready' notification",
+  "ok": true,
+  "detail": "status 200",
+  "mode": "API",
+  "stage": "A"
+ },
+ {
+  "n": 9,
+  "name": "The Bar cashier lands on Bar Bills, is told there is no open shift, and opens one",
+  "ok": true,
+  "detail": "http://127.0.0.1:8100/dashboard/bar-bills",
+  "mode": "UI",
+  "stage": "A"
+ },
+ {
+  "n": 10,
+  "name": "The cashier finds the served tab with the right total",
+  "ok": true,
+  "detail": "balance KSh 1,150",
+  "mode": "UI",
+  "stage": "A"
+ },
+ {
+  "n": 11,
+  "name": "Cash payment; a fast double tap collects only once; the receipt opens",
+  "ok": true,
+  "detail": "bills left 0",
+  "mode": "UI",
+  "stage": "A"
+ },
+ {
+  "n": 12,
+  "name": "The cashier counts the cash and closes the session with no difference",
+  "ok": true,
+  "detail": "expected 1150.00 counted 1150.00",
+  "mode": "UI",
+  "stage": "A"
+ },
+ {
+  "n": 13,
+  "name": "The Bar manager's figures equal what was collected",
+  "ok": true,
+  "detail": "Collected KSh 1,150 Payments taken 1 Waiting for confirmation 0",
+  "mode": "UI",
+  "stage": "A"
+ },
+ {
+  "n": 14,
+  "name": "A Bar waiter cannot see or change another waiter's tab",
+  "ok": true,
+  "detail": "visible 0, add-items 404",
+  "mode": "API+UI",
+  "stage": "B"
+ },
+ {
+  "n": 15,
+  "name": "A waiter and a bartender cannot take payment; the bartender has no Bills screen",
+  "ok": true,
+  "detail": "waiter 403, bartender 403",
+  "mode": "API+UI",
+  "stage": "B"
+ },
+ {
+  "n": 16,
+  "name": "Cross-branch and cross-organization access is denied",
+  "ok": true,
+  "detail": "annex manager on main 403, other-organization cashier 404",
+  "mode": "API",
+  "stage": "B"
+ },
+ {
+  "n": 17,
+  "name": "The historical Bartender template keeps its broad abilities and its landing page",
+  "ok": true,
+  "detail": "landing http://127.0.0.1:8100/dashboard/bar/orders",
+  "mode": "API+UI",
+  "stage": "B"
+ },
+ {
+  "n": 18,
+  "name": "Five simultaneous identical add-drinks submissions append once; four simultaneous Start presses: one wins",
+  "ok": true,
+  "detail": "add statuses 200,200,200,200,200; drinks on tab 3; presses 409,200,409,409",
+  "mode": "API",
+  "stage": "B"
+ },
+ {
+  "n": 19,
+  "name": "Five simultaneous full-payment submissions collect exactly once",
+  "ok": true,
+  "detail": "200,409,409,409,409",
+  "mode": "API",
+  "stage": "B"
+ },
+ {
+  "n": 20,
+  "name": "Bar + Accommodation: the cashier charges a served tab to the checked-in guest's room (guest name shown first)",
+  "ok": true,
+  "detail": "",
+  "mode": "UI",
+  "stage": "B"
+ },
+ {
+  "n": 21,
+  "name": "The folio records the Bar as the source, as a receivable (not a collected payment)",
+  "ok": true,
+  "detail": "posting POSTED/bar, folio bar lines 1",
+  "mode": "API+UI",
+  "stage": "B"
+ },
+ {
+  "n": 22,
+  "name": "Bar and Restaurant run side by side at one property without crossing: each staff group reaches only its own unit",
+  "ok": true,
+  "detail": "restaurant order 201; restaurant waiter on bar 403; bar waiter on restaurant 403; bar cashier on restaurant bills 403",
+  "mode": "API",
+  "stage": "B"
+ },
+ {
+  "n": 23,
+  "name": "A multi-role employee reaches Bar Order Pad, Bartender Queue and Bar Bills from one account",
+  "ok": true,
+  "detail": "",
+  "mode": "UI",
+  "stage": "B"
+ },
+ {
+  "n": 24,
+  "name": "Navigating to an unauthorized unit (Accommodation front desk) is denied",
+  "ok": true,
+  "detail": "url http://127.0.0.1:8100/dashboard/frontdesk",
+  "mode": "UI",
+  "stage": "B"
+ },
+ {
+  "n": 25,
+  "name": "Revoking the bartender's key removes the queue on the next request (screen and server)",
+  "ok": true,
+  "detail": "before 200, after 403 (32 s after an out-of-band database change; in-process revocations are immediate)",
+  "mode": "API",
+  "stage": "B"
+ },
+ {
+  "n": 26,
+  "name": "A complete new order on a 375px phone: add, send, My tabs; no horizontal scroll",
+  "ok": true,
+  "detail": "",
+  "mode": "UI",
+  "stage": "C"
+ },
+ {
+  "n": 27,
+  "name": "Keyboard and touch: drink buttons are focusable, Enter adds, targets are at least 44px",
+  "ok": true,
+  "detail": "item 166x96, send 48",
+  "mode": "UI",
+  "stage": "C"
+ },
+ {
+  "n": 28,
+  "name": "The bartender completes preparation on tablet width",
+  "ok": true,
+  "detail": "",
+  "mode": "UI",
+  "stage": "C"
+ },
+ {
+  "n": 29,
+  "name": "Useful empty state when nothing is waiting, and an out-of-date warning when the connection drops",
+  "ok": true,
+  "detail": "empty true, stale true",
+  "mode": "UI",
+  "stage": "C"
+ },
+ {
+  "n": "R:/dashboard/bar-pad",
+  "name": "375px: no horizontal scroll on /dashboard/bar-pad",
+  "ok": true,
+  "detail": "",
+  "mode": "UI",
+  "stage": "C"
+ },
+ {
+  "n": "R:/dashboard/bar-display",
+  "name": "375px: no horizontal scroll on /dashboard/bar-display",
+  "ok": true,
+  "detail": "",
+  "mode": "UI",
+  "stage": "C"
+ },
+ {
+  "n": "R:/dashboard/bar-bills",
+  "name": "375px: no horizontal scroll on /dashboard/bar-bills",
+  "ok": true,
+  "detail": "",
+  "mode": "UI",
+  "stage": "C"
+ },
+ {
+  "n": "R:/dashboard/bar-ops",
+  "name": "375px: no horizontal scroll on /dashboard/bar-ops",
+  "ok": true,
+  "detail": "",
+  "mode": "UI",
+  "stage": "C"
+ }
+]

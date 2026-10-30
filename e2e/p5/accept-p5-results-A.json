@@ -1,0 +1,100 @@
+[
+  {
+    "n": 1,
+    "name": "Standalone Bar: the Bar waiter signs in and lands on the Bar Order Pad",
+    "ok": true,
+    "detail": "http://127.0.0.1:8100/dashboard/bar-pad",
+    "mode": "UI"
+  },
+  {
+    "n": 2,
+    "name": "The drinks list shows categories; a sold-out drink cannot be added",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 3,
+    "name": "Quantities and a modifier work (two Tusker, one Whisky with Soda)",
+    "ok": true,
+    "detail": "cart total 1150",
+    "mode": "UI"
+  },
+  {
+    "n": 4,
+    "name": "Send to the bar; a double click creates exactly one order shown as 'Sent to the bar'",
+    "ok": true,
+    "detail": "orders shown 1",
+    "mode": "UI"
+  },
+  {
+    "n": 5,
+    "name": "The bartender lands on the Bartender Queue; the ticket has no guest, price or room information",
+    "ok": true,
+    "detail": "http://127.0.0.1:8100/dashboard/bar-display",
+    "mode": "UI"
+  },
+  {
+    "n": 6,
+    "name": "The bartender moves the ticket New -> Being made -> Ready",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 7,
+    "name": "The waiter sees the tab as ready/served",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 8,
+    "name": "The served-drink notification reaches the waiter through the real event chain (workers on)",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": "8b",
+    "name": "The bartender (not the order taker) received no 'Drinks ready' notification",
+    "ok": true,
+    "detail": "status 200",
+    "mode": "API"
+  },
+  {
+    "n": 9,
+    "name": "The Bar cashier lands on Bar Bills, is told there is no open shift, and opens one",
+    "ok": true,
+    "detail": "http://127.0.0.1:8100/dashboard/bar-bills",
+    "mode": "UI"
+  },
+  {
+    "n": 10,
+    "name": "The cashier finds the served tab with the right total",
+    "ok": true,
+    "detail": "balance KSh 1,150",
+    "mode": "UI"
+  },
+  {
+    "n": 11,
+    "name": "Cash payment; a fast double tap collects only once; the receipt opens",
+    "ok": true,
+    "detail": "bills left 0",
+    "mode": "UI"
+  },
+  {
+    "n": 12,
+    "name": "The cashier counts the cash and closes the session with no difference",
+    "ok": true,
+    "detail": "expected 1150.00 counted 1150.00",
+    "mode": "UI"
+  },
+  {
+    "n": 13,
+    "name": "The Bar manager's figures equal what was collected",
+    "ok": true,
+    "detail": "Collected KSh 1,150 Payments taken 1 Waiting for confirmation 0",
+    "mode": "UI"
+  }
+]

@@ -1,0 +1,58 @@
+[
+  {
+    "n": 26,
+    "name": "A complete new order on a 375px phone: add, send, My tabs; no horizontal scroll",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 27,
+    "name": "Keyboard and touch: drink buttons are focusable, Enter adds, targets are at least 44px",
+    "ok": true,
+    "detail": "item 166x96, send 48",
+    "mode": "UI"
+  },
+  {
+    "n": 28,
+    "name": "The bartender completes preparation on tablet width",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 29,
+    "name": "Useful empty state when nothing is waiting, and an out-of-date warning when the connection drops",
+    "ok": true,
+    "detail": "empty true, stale true",
+    "mode": "UI"
+  },
+  {
+    "n": "R:/dashboard/bar-pad",
+    "name": "375px: no horizontal scroll on /dashboard/bar-pad",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": "R:/dashboard/bar-display",
+    "name": "375px: no horizontal scroll on /dashboard/bar-display",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": "R:/dashboard/bar-bills",
+    "name": "375px: no horizontal scroll on /dashboard/bar-bills",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": "R:/dashboard/bar-ops",
+    "name": "375px: no horizontal scroll on /dashboard/bar-ops",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  }
+]

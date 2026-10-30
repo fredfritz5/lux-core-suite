@@ -1,0 +1,86 @@
+[
+  {
+    "n": 14,
+    "name": "A Bar waiter cannot see or change another waiter's tab",
+    "ok": true,
+    "detail": "visible 0, add-items 404",
+    "mode": "API+UI"
+  },
+  {
+    "n": 15,
+    "name": "A waiter and a bartender cannot take payment; the bartender has no Bills screen",
+    "ok": true,
+    "detail": "waiter 403, bartender 403",
+    "mode": "API+UI"
+  },
+  {
+    "n": 16,
+    "name": "Cross-branch and cross-organization access is denied",
+    "ok": true,
+    "detail": "annex manager on main 403, other-organization cashier 404",
+    "mode": "API"
+  },
+  {
+    "n": 17,
+    "name": "The historical Bartender template keeps its broad abilities and its landing page",
+    "ok": true,
+    "detail": "landing http://127.0.0.1:8100/dashboard/bar/orders",
+    "mode": "API+UI"
+  },
+  {
+    "n": 18,
+    "name": "Five simultaneous identical add-drinks submissions append once; four simultaneous Start presses: one wins",
+    "ok": true,
+    "detail": "add statuses 200,200,200,200,200; drinks on tab 3; presses 409,200,409,409",
+    "mode": "API"
+  },
+  {
+    "n": 19,
+    "name": "Five simultaneous full-payment submissions collect exactly once",
+    "ok": true,
+    "detail": "200,409,409,409,409",
+    "mode": "API"
+  },
+  {
+    "n": 20,
+    "name": "Bar + Accommodation: the cashier charges a served tab to the checked-in guest's room (guest name shown first)",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 21,
+    "name": "The folio records the Bar as the source, as a receivable (not a collected payment)",
+    "ok": true,
+    "detail": "posting POSTED/bar, folio bar lines 1",
+    "mode": "API+UI"
+  },
+  {
+    "n": 22,
+    "name": "Bar and Restaurant run side by side at one property without crossing: each staff group reaches only its own unit",
+    "ok": true,
+    "detail": "restaurant order 201; restaurant waiter on bar 403; bar waiter on restaurant 403; bar cashier on restaurant bills 403",
+    "mode": "API"
+  },
+  {
+    "n": 23,
+    "name": "A multi-role employee reaches Bar Order Pad, Bartender Queue and Bar Bills from one account",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 24,
+    "name": "Navigating to an unauthorized unit (Accommodation front desk) is denied",
+    "ok": true,
+    "detail": "url http://127.0.0.1:8100/dashboard/frontdesk",
+    "mode": "UI"
+  },
+  {
+    "n": 25,
+    "name": "Revoking the bartender's key removes the queue on the next request (screen and server)",
+    "ok": true,
+    "detail": "before 200, after 403 (32 s after an out-of-band database change; in-process revocations are immediate)",
+    "mode": "API"
+  }
+]
