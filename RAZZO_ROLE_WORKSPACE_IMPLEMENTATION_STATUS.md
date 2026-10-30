@@ -1,5 +1,20 @@
 # Razzo — Role & Workspace Implementation Status
 
+> **Phase 4 update (branch `feature/phase4-restaurant-workspaces`, 2026-10-30; stacked on Phase 3 tip `bc3f746`).** Every day-to-day Restaurant role now has its own task screen. Browser-verified (L5) on an isolated stack with fictional organizations — one complete run, 38/38 — see `RAZZO_PHASE4_END_TO_END_ACCEPTANCE.md`. Where older sections below say a Restaurant role has "no interface", this block wins. **Nothing is released to production.**
+>
+> | Role | Phase 4 state |
+> |---|---|
+> | Waiter | **L4 `/dashboard/order-pad`** (own orders only; idempotent send); L5 journeys 1–5, 8, 15–16, 29, 32 |
+> | Kitchen Staff | **L4 `/dashboard/kds`** (station-scoped, no guest/price data; compare-and-set moves); L5 journeys 6–7, 17, 21, 30, 33 |
+> | Kitchen Supervisor | **L4 same screen**, all stations, viewer-set highlight; cancel/void/station set-up stay on the POS page |
+> | Host / Captain | **L4 `/dashboard/floor`** (tables, area server, waiter workload; guarded status changes); L5 journey 20 + backend tests; no waitlist, no dedicated `tables.seat` key |
+> | Restaurant Cashier | **L4 `/dashboard/bills`** + shared Cashier (Phase 3); serialized, idempotent collection; L5 journeys 9–13, 22–24 |
+> | Restaurant Manager | **L4 `/dashboard/restaurant-ops`** (real counts, oldest orders, money today, cashier/approval blocks only with keys); L5 journeys 14, 19 |
+> | Multi-role employee | one account, all combined workspaces; L5 journey 27 |
+> | Bar & Lounge / Coffee Shop front line | unchanged: **Phase 5** |
+>
+> Phase 3 rows below this block (Front Desk, Cashier, Approvals, My Rooms, My Jobs, management) are unchanged; their browser harness was re-run on the Phase 4 code: 47/48, same as its baseline. Production state of every row: **not released**.
+
 > **Phase 3 update (branch `feature/phase3-role-workspaces`, 2026-10-29).** Dedicated interfaces now exist for the Cashier (any outlet), Approvals, Room Attendant (My Rooms), Maintenance Technician (My Jobs), and manager operations panels; the Front Desk gained stay amendment. Browser-verified (L5) on an isolated stack: see `RAZZO_PHASE3_END_TO_END_ACCEPTANCE.md` and `RAZZO_PHASE3_ROLE_INTERFACE_MATRIX.md`. Where the older sections below say "no screen" or "no L4", the table in this block wins. Nothing is released to production.
 >
 > | Role | Phase 3 state |

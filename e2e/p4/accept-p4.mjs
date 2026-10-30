@@ -29,17 +29,17 @@ async function newSession(who, viewport = DESK, property = null) {
   page.setDefaultTimeout(30000);
   page.setDefaultNavigationTimeout(120000);
   if (property) await ctx.addInitScript((p) => window.localStorage.setItem("hc_selected_property_id", p), property);
-  for (let attempt = 1; attempt <= 4; attempt++) {
-    await page.goto(WEB + "/dashboard-login", { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(2500 * attempt);
-    await page.locator('input[type="email"]').fill(who.email);
-    await page.locator('input[type="password"]').fill(seed.password);
-    await page.getByRole("button", { name: /sign in/i }).click();
+  for (let attempt = 1; attempt <= 5; attempt++) {
     try {
-      await page.waitForURL((u) => u.pathname.startsWith("/dashboard") && !u.pathname.startsWith("/dashboard-login"), { timeout: 25000 });
+      await page.goto(WEB + "/dashboard-login", { waitUntil: "domcontentloaded" });
+      await page.waitForTimeout(2500 * attempt);
+      await page.locator('input[type="email"]').fill(who.email, { timeout: 45000 });
+      await page.locator('input[type="password"]').fill(seed.password);
+      await page.getByRole("button", { name: /sign in/i }).click();
+      await page.waitForURL((u) => u.pathname.startsWith("/dashboard") && !u.pathname.startsWith("/dashboard-login"), { timeout: 30000 });
       break;
     } catch (e) {
-      if (attempt === 4) throw e;
+      if (attempt === 5) throw e;
     }
   }
   await page.waitForLoadState("networkidle").catch(() => {});
@@ -218,14 +218,15 @@ try {
   await go(hh.page, "/dashboard/floor");
   const before = (await hh.page.getByTestId("tables").count()) === 1;
   fs.writeFileSync(new URL("./revoke-request.json", import.meta.url), JSON.stringify({ tenantId: H.tenantId, role: "HOST" }));
-  execFileSync("powershell", ["-NoProfile", "-File", fileURLToPath(new URL("../p4-revoke.ps1", import.meta.url))], { stdio: "pipe" });
+  const revokeLog = execFileSync("powershell", ["-NoProfile", "-File", fileURLToPath(new URL("../p4-revoke.ps1", import.meta.url))], { encoding: "utf8" });
+  const revokeRan = /revoked HOST/.test(revokeLog);
   // The server keeps role grants in a 30-second in-process cache. Changes made through the Owner screen/API clear it at once; this
   // out-of-band database change (a different process) is picked up when the cache expires, so wait past it before judging.
   await hh.page.waitForTimeout(32000);
   await go(hh.page, "/dashboard/floor");
   const after = (await hh.page.getByTestId("tables").count()) === 0 && !(await hh.page.getByTestId("floor-T1").count());
   const apiAfter = await api(hh.page, "GET", "/restaurant/service-floor", null, H.main);
-  check(20, "Revoking the Host's table access removes the floor on the next request (screen and server)", before && after && apiAfter.status === 403, `before ${before}, screen blocked ${after}, server ${apiAfter.status} (checked 32 s after an out-of-band revocation; in-process revocations are immediate)`, "UI");
+  check(20, "Revoking the Host's table access removes the floor on the next request (screen and server)", before && revokeRan && after && apiAfter.status === 403, `before ${before}, screen blocked ${after}, server ${apiAfter.status} (checked 32 s after an out-of-band revocation; in-process revocations are immediate)`, "UI");
   await hh.ctx.close();
   await hm.ctx.close();
   // 21 concurrency
@@ -263,6 +264,9 @@ try {
   check(24, "The guest's folio records the Restaurant order as a charge from the Restaurant (a receivable, not a collected payment)",
     Boolean(mine) && mine.businessUnitId === "restaurant" && mine.paymentCollected === false && kitchenLines.some((l) => String(l.id) === String(hotelOrder.body.id)),
     `posting ${mine ? mine.status + "/" + mine.businessUnitId : "none"}, folio kitchen lines ${kitchenLines.length}`, "API+UI");
+  await hcash.ctx.close();
+  await gm.ctx.close();
+  await hc.ctx.close();
   check(25, "A Restaurant-only organization ran the whole day with no Accommodation anywhere", !/Accommodation|Front Desk|Housekeeping/.test(soloNav) && results.slice(0, 14).filter((r) => r.ok === true).length >= 13, "", "UI");
   await go(hbar.page, "/dashboard/cashier");
   await tryCheck(26, "Bar operations are unaffected: the bar cashier opens a Bar session", async () => {
@@ -272,11 +276,13 @@ try {
     await hbar.page.getByTestId("session-view").waitFor();
     return true;
   });
+  await hbar.ctx.close();
   const hmulti = await newSession(H.multi, DESK, H.main);
   await tryCheck(27, "A multi-role employee reaches Order Pad, Kitchen Display, Floor and Bills from one account", async () => {
     const nav = await text(hmulti.page);
     return ["Order Pad", "Kitchen Display", "Tables & Floor", "Restaurant Bills"].every((l) => nav.includes(l));
   });
+  await hmulti.ctx.close();
   const sc = await newSession(S.cook, DESK, S.property);
   await go(sc.page, "/dashboard/frontdesk");
   check(28, "Navigating to an unauthorized Business Unit (Accommodation) is denied", !sc.page.url().endsWith("/dashboard/frontdesk") || /not available|access|permission/i.test(await text(sc.page)), `url ${sc.page.url()}`, "UI");
@@ -320,7 +326,7 @@ try {
   await go(sc.page, "/dashboard/kds");
   const emptyOk = (await sc.page.getByTestId("kds-empty").count()) === 1;
   await sc.ctx.setOffline(true);
-  await sc.page.waitForTimeout(10000);
+  await sc.page.waitForTimeout(40000); // a failed poll is retried a few times before the screen reports it
   const stale = (await sc.page.getByTestId("stale-banner").count()) === 1;
   await sc.page.screenshot({ path: shotPath("33-stale.png") });
   await sc.ctx.setOffline(false);

@@ -1,0 +1,18 @@
+import { chromium } from "playwright-core";
+import fs from "node:fs";
+const seed = JSON.parse(fs.readFileSync(new URL("./seed-p4-out.json", import.meta.url), "utf8"));
+const S = seed.solo;
+const b = await chromium.launch({ channel: "chrome", headless: true, args: ["--disable-dev-shm-usage", "--disable-gpu"] });
+const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
+const page = await ctx.newPage(); page.setDefaultNavigationTimeout(120000);
+await ctx.addInitScript((p) => window.localStorage.setItem("hc_selected_property_id", p), S.property);
+await page.goto("http://127.0.0.1:8098/dashboard-login", { waitUntil: "domcontentloaded" }); await page.waitForTimeout(3000);
+await page.locator('input[type="email"]').fill(S.cook.email, { timeout: 45000 }); await page.locator('input[type="password"]').fill(seed.password);
+await page.getByRole("button", { name: /sign in/i }).click();
+await page.waitForURL((u) => !u.pathname.startsWith("/dashboard-login"), { timeout: 40000 });
+await page.goto("http://127.0.0.1:8098/dashboard/frontdesk", { waitUntil: "domcontentloaded" }); await page.waitForTimeout(6000);
+const t = (await page.locator("body").innerText()).replace(/\s+/g, " ");
+console.log("URL", page.url());
+console.log("has frontdesk content:", /Arrivals|Departures|In-house|Room board/.test(t));
+console.log("TEXT", t.slice(0, 420));
+await b.close();

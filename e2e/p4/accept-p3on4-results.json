@@ -1,0 +1,338 @@
+[
+  {
+    "n": 1,
+    "name": "Cashier opens a session for the Accommodation outlet through the screen (float, outlet)",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 2,
+    "name": "A cash payment taken after opening is attributed to the open session and appears in its transactions",
+    "ok": true,
+    "detail": "",
+    "mode": "API+UI"
+  },
+  {
+    "n": 7,
+    "name": "Receipt for the completed payment can be viewed from the session transactions (no tax/eTIMS claim)",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 8,
+    "name": "Receipt print action available (reprint is recorded server-side)",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 4,
+    "name": "Closing with a counted amount shows expected vs counted and closes the session",
+    "ok": true,
+    "detail": "expected 3500.00 counted 3500.00",
+    "mode": "UI"
+  },
+  {
+    "n": 5,
+    "name": "A counting difference is shown as a difference to review (variance), not hidden",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 6,
+    "name": "Session history lists the closed session",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 9,
+    "name": "Employee refund request is created in PENDING state and shown honestly as a request (not a refund)",
+    "ok": true,
+    "detail": "status 201",
+    "mode": "API+UI"
+  },
+  {
+    "n": 10,
+    "name": "Approver inbox lists the pending request in scope",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 11,
+    "name": "Request detail shows reason, amount and what happens next",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 12,
+    "name": "Approving records the decision and says the refund is NOT yet carried out",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 13,
+    "name": "Rejecting a second request records a rejection with a reason",
+    "ok": true,
+    "detail": "second request refused by server (409): duplicate guard",
+    "mode": "UI"
+  },
+  {
+    "n": 14,
+    "name": "History shows decided requests and the execution status",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 15,
+    "name": "Front Desk shows arrivals, departures and in-house with the right guests",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 16,
+    "name": "Guest search finds a guest by name",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 17,
+    "name": "Availability: a clashing booking is refused by the ledger (room 106 already booked)",
+    "ok": true,
+    "detail": "status 409",
+    "mode": "API+UI"
+  },
+  {
+    "n": 18,
+    "name": "Extending an in-house stay through the Change dates dialog saves the new departure",
+    "ok": true,
+    "detail": "checkOut 2026-11-02T00:00:00.000Z",
+    "mode": "UI"
+  },
+  {
+    "n": 19,
+    "name": "A date change that clashes with another booking is refused and nothing changes",
+    "ok": true,
+    "detail": "create 201, amend 409 UNIT_NOT_AVAILABLE",
+    "mode": "API+UI"
+  },
+  {
+    "n": 20,
+    "name": "Check-in of today's arrival through the screen",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 21,
+    "name": "Checkout dialog shows the bill with pending vs completed payments and outstanding balance",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": "21b",
+    "name": "Reservations Agent has reservations work but no cashier, approvals, housekeeping or management navigation",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": "21c",
+    "name": "Reservations Agent cannot request or decide refunds (server refuses)",
+    "ok": true,
+    "detail": "status 404",
+    "mode": "API"
+  },
+  {
+    "n": 22,
+    "name": "Room Attendant sees only their own assigned room (104), none of the other attendant's",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 23,
+    "name": "Start cleaning moves the room to cleaning",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 24,
+    "name": "Submit for inspection sends the room to the supervisor",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 25,
+    "name": "Attendant can report a maintenance problem for their room",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 26,
+    "name": "Attendant cannot pass their own inspection (server refuses)",
+    "ok": true,
+    "detail": "status 404",
+    "mode": "API"
+  },
+  {
+    "n": 27,
+    "name": "Housekeeping Supervisor board shows the room awaiting inspection and can pass it",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 28,
+    "name": "Technician sees only the job assigned to them, with priority and place, no guest/finance data",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 29,
+    "name": "Technician starts the job and reports a blocker",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 30,
+    "name": "Maintenance Supervisor sees the blocker and the unassigned job",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 31,
+    "name": "GM overview shows real operational counts (arrivals, departures, housekeeping, maintenance)",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 32,
+    "name": "Blocked maintenance shows in the manager panel",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 33,
+    "name": "Exceptions endpoint reports checkout with outstanding balance (departing room 103)",
+    "ok": true,
+    "detail": "",
+    "mode": "API"
+  },
+  {
+    "n": 34,
+    "name": "Night Auditor reaches the operating-day screen with the close control but no set-up (manage) controls",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": "34b",
+    "name": "Night Auditor gets no management exception blocks they lack permission for",
+    "ok": true,
+    "detail": "",
+    "mode": "API"
+  },
+  {
+    "n": 35,
+    "name": "Restaurant-only cashier opens a Restaurant session and sees no Accommodation outlet",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 3,
+    "name": "Restaurant cashier opens a Restaurant session (same run as 35)",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 36,
+    "name": "Bar-only cashier opens a Bar session at 375px with no horizontal scroll",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 37,
+    "name": "Accommodation-only organization works with no Restaurant/Bar present",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 38,
+    "name": "Restaurant/Bar charge-to-room still works",
+    "ok": "not-browser-run",
+    "mode": "REGRESSION",
+    "detail": "Not a browser journey: exercised by the P2-01..P2-06 charge-to-room backend suites that run inside the full backend suite (no change to that code in Phase 3)."
+  },
+  {
+    "n": "R:FRONT_DESK/dashboard/frontdesk",
+    "name": "375px: no horizontal scroll on /dashboard/frontdesk",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": "R:FRONT_DESK/dashboard/cashier",
+    "name": "375px: no horizontal scroll on /dashboard/cashier",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": "R:FRONT_DESK/dashboard/approvals",
+    "name": "375px: no horizontal scroll on /dashboard/approvals",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": "R:FRONT_DESK/dashboard/notifications",
+    "name": "375px: no horizontal scroll on /dashboard/notifications",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": "R:ATTENDANT/dashboard/my-rooms",
+    "name": "375px: no horizontal scroll on /dashboard/my-rooms",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": "R:TECH/dashboard/my-jobs",
+    "name": "375px: no horizontal scroll on /dashboard/my-jobs",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": "R:GM/dashboard/manage",
+    "name": "375px: no horizontal scroll on /dashboard/manage",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  }
+]
