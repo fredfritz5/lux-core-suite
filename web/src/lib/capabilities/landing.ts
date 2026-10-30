@@ -1,4 +1,5 @@
 import type { CapabilitySnapshot } from "./model";
+import { canAny } from "./model";
 import { ROUTE_RULES, evaluateRouteAccess, type AccessContext } from "./route-registry";
 
 // WP-8A2 — capability-based landing. Replaces ROLE_HOME (a fixed
@@ -78,6 +79,23 @@ export const LANDING_PRIORITY: readonly string[] = [
   // Phase 3 shared workspaces: listed so they appear in the workspace list, but LAST so no existing role changes where it lands.
   "/dashboard/cashier",
   "/dashboard/approvals",
+  // Phase 4 Restaurant workspaces: listed so they appear in the workspace list. They are the LANDING page only for the narrow
+  // keys below (see NARROW_LANDINGS); every broader role keeps the landing page it already had.
+  "/dashboard/order-pad",
+  "/dashboard/kds",
+  "/dashboard/floor",
+  "/dashboard/bills",
+  "/dashboard/restaurant-ops",
+];
+
+// Phase 4 - a person whose Restaurant access is ONE narrow task lands on that task's own screen instead of the shared POS page.
+// Decided purely by keys held (never by role names): `has` = any of these opens it; `lacks` = holding any of these means the person
+// already has a broader workspace, so their landing page does not change. First match wins.
+export const NARROW_LANDINGS: readonly { path: string; has: readonly string[]; lacks: readonly string[] }[] = [
+  { path: "/dashboard/order-pad", has: ["restaurant.orders.take"], lacks: ["kitchen_orders", "kitchen_manage", "kitchen.orders.progress", "restaurant.orders.settle", "restaurant.dashboard.view"] },
+  { path: "/dashboard/kds", has: ["kitchen.orders.progress"], lacks: ["kitchen_manage", "restaurant.orders.settle", "restaurant.dashboard.view"] },
+  { path: "/dashboard/bills", has: ["restaurant.orders.settle"], lacks: ["kitchen_orders", "kitchen_manage", "restaurant.dashboard.view"] },
+  { path: "/dashboard/floor", has: ["restaurant.reservations.manage"], lacks: ["kitchen_orders", "kitchen_manage", "restaurant.dashboard.view", "restaurant.orders.settle"] },
 ];
 
 // Never chosen as a landing page even if allowed: they are utility
@@ -88,6 +106,10 @@ export const RESTRICTED_LANDING = "/dashboard/access-unavailable";
 
 export function resolveLanding(snapshot: CapabilitySnapshot, context: AccessContext): string {
   if (snapshot.status !== "ready") return RESTRICTED_LANDING;
+  for (const n of NARROW_LANDINGS) {
+    if (!canAny(snapshot, n.has) || canAny(snapshot, n.lacks)) continue;
+    if (evaluateRouteAccess(n.path, snapshot, context).state === "allowed") return n.path;
+  }
   for (const path of LANDING_PRIORITY) {
     if (context.propertySelected && path.startsWith("/dashboard/owner")) continue;
     if (evaluateRouteAccess(path, snapshot, context).state === "allowed") return path;

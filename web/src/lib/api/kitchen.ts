@@ -40,6 +40,8 @@ export interface CreateKitchenOrderInput {
   guestPhone?: string;
   tableReservationId?: string;
   notes?: string;
+  // Phase 4 - idempotency key: a repeat of the same key returns the same order.
+  clientRequestId?: string;
   items: {
     menuItemId?: string;
     comboId?: string;
@@ -82,8 +84,8 @@ export function getKitchenOrderBalance(id: string) {
 // back with mpesaPending: true and the order stays unpaid until
 // Safaricom's callback confirms it (see kitchenService.payKitchenOrder's
 // own comment).
-export function payKitchenOrder(id: string, input: { method: "CASH" | "CARD" | "MPESA"; amount?: number; phoneNumber?: string }) {
-  return api.patch<KitchenOrder & KitchenOrderBalance & { mpesaPending?: boolean; paymentPending?: boolean; checkoutUrl?: string; paymentId?: string }>(`/kitchen-orders/${id}/pay`, input);
+export function payKitchenOrder(id: string, input: { method: "CASH" | "CARD" | "MPESA"; amount?: number; phoneNumber?: string; clientRequestId?: string }) {
+  return api.patch<KitchenOrder & KitchenOrderBalance & { idempotentReplay?: boolean; mpesaPending?: boolean; paymentPending?: boolean; checkoutUrl?: string; paymentId?: string }>(`/kitchen-orders/${id}/pay`, input);
 }
 
 // Applied once to the whole bill, only before the first payment — see

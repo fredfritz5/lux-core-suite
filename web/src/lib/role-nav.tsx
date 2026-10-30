@@ -13,6 +13,7 @@ import {
   CalendarOff,
   CalendarRange,
   ChefHat,
+  LayoutGrid,
   ClipboardList,
   Coffee,
   ConciergeBell,
@@ -234,6 +235,12 @@ export const NAV: NavEntry[] = [
   { label: "Approvals", to: "/dashboard/approvals", icon: <ClipboardCheck className="h-4 w-4" />, section: "My work" },
   { label: "My Rooms", to: "/dashboard/my-rooms", icon: <BedDouble className="h-4 w-4" />, section: "My work" },
   { label: "My Jobs", to: "/dashboard/my-jobs", icon: <Wrench className="h-4 w-4" />, section: "My work" },
+  // Phase 4 - Restaurant task workspaces.
+  { label: "Order Pad", to: "/dashboard/order-pad", icon: <ClipboardCheck className="h-4 w-4" />, section: "My work" },
+  { label: "Kitchen Display", to: "/dashboard/kds", icon: <ChefHat className="h-4 w-4" />, section: "My work" },
+  { label: "Tables & Floor", to: "/dashboard/floor", icon: <LayoutGrid className="h-4 w-4" />, section: "My work" },
+  { label: "Restaurant Bills", to: "/dashboard/bills", icon: <Banknote className="h-4 w-4" />, section: "My work" },
+  { label: "Restaurant Operations", to: "/dashboard/restaurant-ops", icon: <Gauge className="h-4 w-4" />, section: "My work" },
   { label: "Operating day", to: "/dashboard/operating-day", icon: <CalendarClock className="h-4 w-4" />, section: "My work" },
   { label: "My notifications", to: "/dashboard/notifications", icon: <Bell className="h-4 w-4" />, section: "My work" },
 

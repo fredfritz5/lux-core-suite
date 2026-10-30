@@ -40,6 +40,7 @@ export type WorkspaceKind =
   | "cashier"
   | "approvals"
   | "my-work"
+  | "restaurant-service"
   | "security"
   | "workforce"
   | "inventory"
@@ -99,6 +100,12 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: "/dashboard/approvals", label: "Approvals", requirement: any("payments", "payments.refund", "accommodation.payments.refund", "restaurant.pos.refund", "bar.pos.refund", "coffeeShop.pos.refund", "restaurant.orders.settle", "bar.orders.settle", "coffeeShop.orders.settle"), workspace: "approvals" },
   { path: "/dashboard/my-rooms", label: "My Rooms", requirement: any("housekeeping.rooms.work"), businessUnits: ["accommodation"], workspace: "my-work", needsBranch: true },
   { path: "/dashboard/my-jobs", label: "My Jobs", requirement: any("maintenance.tasks.work"), workspace: "my-work", needsBranch: true },
+  // Phase 4 - Restaurant role workspaces. Each opens on the narrow key its role actually holds; the server re-checks everything.
+  { path: "/dashboard/order-pad", label: "Order Pad", requirement: any("restaurant.orders.take"), businessUnits: ["restaurant"], workspace: "restaurant-service", needsBranch: true },
+  { path: "/dashboard/kds", label: "Kitchen Display", requirement: any("kitchen.orders.progress", "kitchen_orders", "kitchen_manage"), businessUnits: ["restaurant"], workspace: "restaurant-service", needsBranch: true },
+  { path: "/dashboard/floor", label: "Tables & Floor", requirement: any("restaurant.tables.view"), businessUnits: ["restaurant"], workspace: "restaurant-service", needsBranch: true },
+  { path: "/dashboard/bills", label: "Restaurant Bills", requirement: any("restaurant.orders.settle"), businessUnits: ["restaurant"], workspace: "cashier", needsBranch: true },
+  { path: "/dashboard/restaurant-ops", label: "Restaurant Operations", requirement: any("restaurant.dashboard.view"), businessUnits: ["restaurant"], workspace: "restaurant-service", needsBranch: true },
   { path: "/dashboard/operating-day", label: "Operating day", requirement: any("operatingDay.view") },
   // The page asks the server which workbooks this user may use
   // (imports are filtered per workbook by destination permission).

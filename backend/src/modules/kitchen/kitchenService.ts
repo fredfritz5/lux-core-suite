@@ -1150,7 +1150,7 @@ export async function payKitchenOrder(
       const amountNow = Math.min(requested, fresh.balance);
       // subtotal/discount/tax/serviceCharge snapshot the FULL bill's totals on every payment tied to this order, split or not -
       // not a proportional slice of them (so no proportional-split rounding).
-      await recordGenericPayment(
+      const recorded = await recordGenericPayment(
         tenantId,
         {
           propertyId: fresh.order.propertyId,
@@ -1171,7 +1171,7 @@ export async function payKitchenOrder(
       );
       await settleKitchenOrderIfFullyPaid(tx, tenantId, orderId);
       const updated = await tx.kitchenOrder.findUniqueOrThrow({ where: { id: orderId } });
-      return { ...updated, totalDue: fresh.totalDue, totalPaid: round2(fresh.totalDue - fresh.balance + amountNow), balance: round2(fresh.balance - amountNow) };
+      return { ...updated, totalDue: fresh.totalDue, totalPaid: round2(fresh.totalDue - fresh.balance + amountNow), balance: round2(fresh.balance - amountNow), paymentId: recorded.id };
     });
   } catch (error) {
     if (key && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
