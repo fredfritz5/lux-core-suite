@@ -244,6 +244,10 @@ export async function setRoleResources(tenantId: string, role: UserRole, resourc
 // see tenantRoutes.ts's POST /tenants for where this actually gets invoked.
 // Accepts an optional existingTx so signup can run this as part of its own
 // single all-or-nothing transaction (see withTenant's own doc comment).
+// Tenant bootstrap does a lot of work in one transaction and runs on whatever host the product is installed on (a small VM at signup):
+// give it room, without raising the limit for ordinary requests.
+const BOOTSTRAP_TX = { timeout: 30_000, maxWait: 15_000 } as const;
+
 export async function seedDefaultPermissionsForTenant(tenantId: string, existingTx?: Prisma.TransactionClient): Promise<void> {
   await withTenant(tenantId, async (tx) => {
     const existing = await tx.rolePermission.count({ where: { tenantId } });
@@ -253,5 +257,5 @@ export async function seedDefaultPermissionsForTenant(tenantId: string, existing
       resources.map((resource) => ({ tenantId, role, resource })),
     );
     await tx.rolePermission.createMany({ data });
-  }, existingTx);
+  }, existingTx, BOOTSTRAP_TX);
 }

@@ -1,5 +1,21 @@
 # Razzo — Role & Workspace Implementation Status
 
+> **Phase 5 update (branch `feature/phase5-bar-workspaces`, 2026-10-30; stacked on Phase 4 tip `46e4cfc`).** Every day-to-day **Bar & Lounge** role now has its own task screen, on the Bar's own order engine, with narrow opt-in keys. Browser-verified (L5) on an isolated stack with fictional organizations — 34/34, in three stages — see `RAZZO_PHASE5_END_TO_END_ACCEPTANCE.md`. The Restaurant (38/38) and Phase 3 (47/48) browser harnesses were re-run on this code. **Nothing is released to production**, and `RAZZO_CORE_MARKET_RELEASE_READINESS.md` lists what stands between this branch and a live customer.
+>
+> | Role | Phase 5 state |
+> |---|---|
+> | Bar Waiter | **L4 `/dashboard/bar-pad`** (own tabs only; idempotent send / add-drinks); L5 journeys 1–4, 14, 26–27 |
+> | Bartender | **L4 `/dashboard/bar-display`** (no guest/price/room data; compare-and-set moves); L5 journeys 5–6, 15, 18, 28–29 |
+> | Bar Cashier | **L4 `/dashboard/bar-bills`** + shared Cashier / Approvals (Phase 3); serialized, idempotent collection; L5 journeys 9–12, 19–21 (card/M-Pesa not provider-verified) |
+> | Bar Manager | **L4 `/dashboard/bar-ops`** (real counts, money today, stock at/below par, cashier/approval blocks only with keys); L5 journeys 13, 16 |
+> | Multi-role employee | one account, all combined Bar workspaces; L5 journey 23 |
+> | Historical `BARTENDER` template | unchanged (view + take + settle); keeps its landing; L5 journey 17 |
+> | Coffee Shop, Spa, Gym, Events, Laundry, Pool, Transfers front line | not started (out of scope for the first commercial release) |
+>
+> New opt-in templates: **Bar Waiter** (`bar.orders.takeOwn` …), **Bartender (preparation only)** (`bar.orders.progress`), **Bar Cashier** (`bar.orders.view` + `bar.orders.settle`). The new keys are implied by the historical `bar.orders.take`, so no existing role gained or lost anything. Production state of every row: **not released**.
+>
+> Phase 4 and Phase 3 blocks below are unchanged except where this block says otherwise.
+
 > **Phase 4 update (branch `feature/phase4-restaurant-workspaces`, 2026-10-30; stacked on Phase 3 tip `bc3f746`).** Every day-to-day Restaurant role now has its own task screen. Browser-verified (L5) on an isolated stack with fictional organizations — one complete run, 38/38 — see `RAZZO_PHASE4_END_TO_END_ACCEPTANCE.md`. Where older sections below say a Restaurant role has "no interface", this block wins. **Nothing is released to production.**
 >
 > | Role | Phase 4 state |

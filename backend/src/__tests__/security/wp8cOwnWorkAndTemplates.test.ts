@@ -47,10 +47,15 @@ async function call(actor: Actor, method: string, path: string, opts: { body?: o
 }
 
 describe("WP-8C — role templates (catalogue integrity)", () => {
-  it("recovers the Matrix's 38 templates; 36 are tenant-applicable (the two platform-tier ones are not)", () => {
-    expect(ROLE_TEMPLATES).toHaveLength(38);
-    expect(ROLE_TEMPLATES.filter((t) => t.tenantApplicable)).toHaveLength(36);
-    expect(new Set(ROLE_TEMPLATES.map((t) => t.key)).size).toBe(38);
+  it("recovers the Matrix's 38 templates (36 tenant-applicable) and carries exactly the three opt-in Phase 5 Bar templates on top", () => {
+    // Phase 5 added three OPT-IN narrow Bar templates; none is applied automatically and the original 38 are unchanged.
+    const PHASE5 = ["BAR_WAITER", "BAR_PREP", "BAR_CASHIER"];
+    const original = ROLE_TEMPLATES.filter((t) => !PHASE5.includes(t.key));
+    expect(original).toHaveLength(38);
+    expect(original.filter((t) => t.tenantApplicable)).toHaveLength(36);
+    expect(ROLE_TEMPLATES.filter((t) => PHASE5.includes(t.key)).map((t) => t.key).sort()).toEqual([...PHASE5].sort());
+    expect(ROLE_TEMPLATES).toHaveLength(41);
+    expect(new Set(ROLE_TEMPLATES.map((t) => t.key)).size).toBe(41);
   });
 
   it("every granted key exists in the real permission catalogue and fits its own business-unit scope", () => {

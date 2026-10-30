@@ -34,8 +34,11 @@
 
 **Not done, deliberately:** caching session / access-snapshot / entitlement results across requests would cut the overhead by more than half but changes revocation freshness (role changes and session revocation are authoritative on the very next request today); that is a security-sensitive design decision for its own work package. Recommendation recorded below.
 
+### Tenant bootstrap transaction limit (found by the repeated full-suite flakes)
+Across several full-suite runs a *different* test failed each time at **setup**, always in tenant bootstrap (seeding every default role and permission in one transaction) hitting Prisma's 5 s limit while the machine was starved of memory. The same code runs at real signup on a small VM, so this is a product risk, not only a test nuisance. Fix: `withTenant` accepts an optional per-call transaction limit, and **only** the two bootstrap seeders use 30 s (max wait 15 s). The 5 s default is deliberately **not** raised for ordinary requests — a short limit is what turns overload into a fast, clean failure.
+
 ### Recommended production settings and monitoring
-- `DATABASE_URL` pool: `connection_limit=20&pool_timeout=10` for a 2-vCPU API VM; PostgreSQL `max_connections` ≥ (API instances × 20) + 20. Keep `pool_timeout` modest so overload becomes a fast, clean 503 rather than a long queue.
+- `DATABASE_URL` pool: the live host recorded in the rollout checkpoint is **1 vCPU / 1 GB with PostgreSQL on the same machine**, so use **`connection_limit=8&pool_timeout=10`** there (memory, not connections, is the limit) with PostgreSQL `max_connections` ≥ 30. If the API and database are ever separated, `connection_limit=20&pool_timeout=10` per 2-vCPU API instance and `max_connections` ≥ (API instances × 20) + 20. Keep `pool_timeout` modest so overload becomes a fast, clean 503 rather than a long queue. (These are recommendations from measurement on a different, larger machine; confirm on the real host before launch.)
 - Keep polling screens at their current 10–45 s intervals (paused when hidden). Rule of thumb: one polling screen ≈ 9 transactions per refresh; 30 open screens at 15 s ≈ 18 transactions/s.
 - Monitor: `GET /health` → `db.transient.total` (alert if it grows by > 0 over 5 min), HTTP 503 rate, PostgreSQL connection count vs `max_connections`, request p95, and API process restarts (supervisor). Alert on any "FATAL unhandled" log line.
 - Run the API under a supervisor (systemd / pm2 / container restart policy) **in addition** to the fixes above.

@@ -48,7 +48,7 @@ export async function seedSystemRolesForTenant(tenantId: string, existingTx?: Pr
         bypassesPermissionChecks: r.bypassesPermissionChecks,
       })),
     });
-  }, existingTx);
+  }, existingTx, { timeout: 30_000, maxWait: 15_000 });
 }
 
 // The lookup permission checks and role validation actually call — cached,

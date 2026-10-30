@@ -1,0 +1,268 @@
+[
+  {
+    "n": 1,
+    "name": "Waiter signs in and lands on the Order Pad (no Accommodation page, no generic screen)",
+    "ok": true,
+    "detail": "http://127.0.0.1:8100/dashboard/order-pad",
+    "mode": "UI"
+  },
+  {
+    "n": 2,
+    "name": "Order Pad shows the menu, categories and the empty order",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 3,
+    "name": "An available item can be added; a sold-out item cannot",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 4,
+    "name": "Quantities and a modifier work (burger + extra cheese, quantity 2)",
+    "ok": true,
+    "detail": "cart total 2100",
+    "mode": "UI"
+  },
+  {
+    "n": 5,
+    "name": "Special instruction + Send to kitchen; the order appears in My orders as 'Sent to kitchen'",
+    "ok": true,
+    "detail": "orders shown: 1",
+    "mode": "UI"
+  },
+  {
+    "n": 6,
+    "name": "Kitchen staff land on the Kitchen Display and see the ticket with no guest or price information",
+    "ok": true,
+    "detail": "http://127.0.0.1:8100/dashboard/kds",
+    "mode": "UI"
+  },
+  {
+    "n": 7,
+    "name": "Kitchen moves the ticket New -> Preparing -> Ready",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 8,
+    "name": "Waiter sees 'Ready to serve' and marks it Served",
+    "ok": true,
+    "detail": "attention badge shown while ready",
+    "mode": "UI"
+  },
+  {
+    "n": 9,
+    "name": "Cashier lands on Restaurant Bills, is told there is no open shift, and opens one",
+    "ok": true,
+    "detail": "landed http://127.0.0.1:8100/dashboard/bills",
+    "mode": "UI"
+  },
+  {
+    "n": 10,
+    "name": "Cashier finds the served bill ready to pay with the right total",
+    "ok": true,
+    "detail": "balance KSh 2,100",
+    "mode": "UI"
+  },
+  {
+    "n": 11,
+    "name": "Cashier takes the payment in cash; a fast double tap collects only once",
+    "ok": true,
+    "detail": "bills left 0",
+    "mode": "UI"
+  },
+  {
+    "n": 12,
+    "name": "A completed payment produces an accessible receipt (link stays after the bill leaves the list)",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 13,
+    "name": "Cashier counts the cash and closes the session with no difference",
+    "ok": true,
+    "detail": "expected 2100.00 counted 2100.00",
+    "mode": "UI"
+  },
+  {
+    "n": 14,
+    "name": "Restaurant Manager sees accurate figures: the order, the table counts and the cash collected",
+    "ok": true,
+    "detail": "money block: Collected KSh 2,100 Payments taken 1 Waiting for confirmation 0",
+    "mode": "UI"
+  },
+  {
+    "n": 15,
+    "name": "Waiter cannot see or change another waiter's order",
+    "ok": true,
+    "detail": "other's order visible: 0, add-items 404",
+    "mode": "API+UI"
+  },
+  {
+    "n": 16,
+    "name": "Waiter cannot settle: server refuses and the Bills page is not available to them",
+    "ok": true,
+    "detail": "pay 403; page: RAZZO STAY HOSPITALITY PLATFORM WAITER · WANJIKU.WAITER.MVUXIKBQ@E2E-P4.TEST Mor",
+    "mode": "API+UI"
+  },
+  {
+    "n": 17,
+    "name": "Kitchen worker cannot perform cashier actions",
+    "ok": true,
+    "detail": "pay 403",
+    "mode": "API+UI"
+  },
+  {
+    "n": 18,
+    "name": "Another outlet's cashier cannot open this cashier's session",
+    "ok": true,
+    "detail": "peek 404",
+    "mode": "API"
+  },
+  {
+    "n": 19,
+    "name": "Restaurant Manager cannot read another branch without authority",
+    "ok": true,
+    "detail": "annex 403",
+    "mode": "API"
+  },
+  {
+    "n": 20,
+    "name": "Revoking the Host's table access removes the floor on the next request (screen and server)",
+    "ok": true,
+    "detail": "before true, screen blocked true, server 403 (checked 32 s after an out-of-band revocation; in-process revocations are immediate)",
+    "mode": "UI"
+  },
+  {
+    "n": 21,
+    "name": "Four kitchen workers pressing Start at once: exactly one wins, no corrupted state",
+    "ok": true,
+    "detail": "200,409,409,409",
+    "mode": "API"
+  },
+  {
+    "n": 22,
+    "name": "Five simultaneous full-payment submissions collect exactly once",
+    "ok": true,
+    "detail": "409,409,409,200,409",
+    "mode": "API"
+  },
+  {
+    "n": 23,
+    "name": "Cashier charges the served bill to the checked-in guest's room (guest name shown first)",
+    "ok": true,
+    "detail": "guest name shown before posting; success message shown after",
+    "mode": "UI"
+  },
+  {
+    "n": 24,
+    "name": "The guest's folio records the Restaurant order as a charge from the Restaurant (a receivable, not a collected payment)",
+    "ok": true,
+    "detail": "posting POSTED/restaurant, folio kitchen lines 1",
+    "mode": "API+UI"
+  },
+  {
+    "n": 25,
+    "name": "A Restaurant-only organization ran the whole day with no Accommodation anywhere",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 26,
+    "name": "Bar operations are unaffected: the bar cashier opens a Bar session",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 27,
+    "name": "A multi-role employee reaches Order Pad, Kitchen Display, Floor and Bills from one account",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 28,
+    "name": "Navigating to an unauthorized Business Unit (Accommodation) is denied",
+    "ok": true,
+    "detail": "url http://127.0.0.1:8100/dashboard/frontdesk",
+    "mode": "UI"
+  },
+  {
+    "n": 29,
+    "name": "A complete new order on a 375px phone: add, review, send; no horizontal scroll",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": 30,
+    "name": "Kitchen supervisor completes preparation on tablet width",
+    "ok": true,
+    "detail": "new tickets 2",
+    "mode": "UI"
+  },
+  {
+    "n": 31,
+    "name": "Restaurant billing on desktop (journeys 10-13 and 23)",
+    "ok": true,
+    "detail": "see 10-13",
+    "mode": "UI"
+  },
+  {
+    "n": 32,
+    "name": "Keyboard and touch: menu items are real buttons reachable by Tab, Enter adds an item, and touch targets are at least 44px",
+    "ok": true,
+    "detail": "item 139x96, send height 48",
+    "mode": "UI"
+  },
+  {
+    "n": 33,
+    "name": "Useful empty state ('No orders waiting') and a stale-data warning when the connection drops",
+    "ok": true,
+    "detail": "empty true, stale banner true",
+    "mode": "UI"
+  },
+  {
+    "n": "R:/dashboard/order-pad",
+    "name": "375px: no horizontal scroll on /dashboard/order-pad",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": "R:/dashboard/kds",
+    "name": "375px: no horizontal scroll on /dashboard/kds",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": "R:/dashboard/floor",
+    "name": "375px: no horizontal scroll on /dashboard/floor",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": "R:/dashboard/bills",
+    "name": "375px: no horizontal scroll on /dashboard/bills",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  },
+  {
+    "n": "R:/dashboard/restaurant-ops",
+    "name": "375px: no horizontal scroll on /dashboard/restaurant-ops",
+    "ok": true,
+    "detail": "",
+    "mode": "UI"
+  }
+]
