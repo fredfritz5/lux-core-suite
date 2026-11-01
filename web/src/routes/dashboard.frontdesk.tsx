@@ -246,10 +246,17 @@ function FrontDeskPage() {
                         </div>
                         {new Date(r.checkOut) < now && <Badge tone="danger"><Receipt className="mr-1 h-3 w-3 inline" />Overdue</Badge>}
                       </div>
-                      <div className="mt-2">
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
                         <ActivatePortalButton reservation={r} onDone={invalidate} />
-                        <span className="ml-2"><AmendStayDialog reservation={r} onDone={invalidate} /></span>
+                        <AmendStayDialog reservation={r} onDone={invalidate} />
+                        {/* A guest can leave on any day, not only on the booked departure date; the Departures list is just "due today". */}
+                        <CheckoutDialog reservation={r} onDone={invalidate} />
                       </div>
+                      {new Date(r.checkOut).toDateString() !== today && new Date(r.checkOut) > now && (
+                        <p className="mt-1.5 text-[11px] text-subtle" data-testid="early-note">
+                          Booked until {new Date(r.checkOut).toLocaleDateString()}. Checking out now bills the booked nights; to bill fewer nights, use Change dates first.
+                        </p>
+                      )}
                     </li>
                   ))}
                 </ul>
