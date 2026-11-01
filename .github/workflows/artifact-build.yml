@@ -1,0 +1,118 @@
+# Pinned release build -> short-lived artifact (Phases 1-5 release candidate e6fa2dd).
+#
+# Purpose: produce the two deployable outputs (backend/dist and web/build) for the reviewed release commit on
+# GitHub's own clean Linux runner, because the 1 GB production server cannot build them safely.
+# Source stays in Git; compiled output is NEVER committed. It is stored as a 3-day workflow artifact.
+#
+# How it runs: pushing a branch named ci/release-artifact-* that contains this file triggers one run.
+# The commit that gets built is the one pinned below, not the branch tip, and the job verifies it.
+name: Release artifact (pinned build)
+
+on:
+  push:
+    branches: ["ci/release-artifact-**"]
+
+permissions:
+  contents: read
+
+env:
+  BUILD_COMMIT: e6fa2dd889d3b8088f60d250e59931d4cf1e9b44
+  # Public by nature: these are compiled into the frontend JavaScript that every visitor downloads.
+  VITE_API_URL: https://stay.razzorisiti.com/api
+  VITE_SITE_DOMAIN: razzorisiti.com
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.BUILD_COMMIT }}
+          persist-credentials: false
+
+      - name: Verify the exact reviewed commit is checked out
+        run: |
+          test "$(git rev-parse HEAD)" = "$BUILD_COMMIT" || { echo "HEAD is not $BUILD_COMMIT"; exit 1; }
+          git ls-files --error-unmatch backend/package-lock.json web/package-lock.json >/dev/null
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Backend - install, generate Prisma client, compile
+        working-directory: backend
+        env:
+          # generate only reads the schema and never connects; this just satisfies env("DATABASE_URL")
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+        run: |
+          npm ci
+          npx prisma generate
+          npm run build
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      # Neither frontend lockfile supports a frozen install at this commit: web/bun.lock is stale (last regenerated
+      # 2026-09-01, it lacks @gsap/react) and web/package-lock.json lacks the transitive package lru-cache@11.5.3
+      # (`npm ci` refuses). The production server's own deploy flow uses `npm install --include=dev`, so this build
+      # does the same: everything follows package-lock.json except what it lacks, which is resolved from the registry.
+      # The next step allows ONLY web/package-lock.json to change, and the resolved lockfile is shipped in the
+      # artifact and checksummed, so what was actually installed can be audited. bun is used only to run the tests.
+      - name: Frontend - install (npm install, as production does), typecheck, test, build with the production values
+        working-directory: web
+        run: |
+          npm install --include=dev --no-audit --no-fund
+          npx tsc --noEmit
+          bun test tests
+          npm run build
+
+      - name: Refuse unexpected source changes (only the resolved web lockfile may differ from the pinned commit)
+        run: |
+          test "$(git rev-parse HEAD)" = "$BUILD_COMMIT"
+          changed="$(git status --porcelain --untracked-files=no | grep -v ' web/package-lock.json$' || true)"
+          test -z "$changed" || { echo "unexpected tracked changes during the build:"; echo "$changed"; exit 1; }
+          echo "web/package-lock.json changes resolved by npm install (audit trail):"
+          git diff --stat -- web/package-lock.json
+          git diff -- web/package-lock.json | grep -E '^[+-] +"(node_modules/[^"]+|version)"' | head -40 || true
+
+      - name: Verify the outputs before they are offered for download
+        run: |
+          set -e
+          test -f backend/dist/server.js
+          test -f web/build/server/index.mjs
+          # the production API address must be baked in; a staging or local value must not be
+          grep -rqF "$VITE_API_URL" web/build/public web/build/server
+          ! grep -rIlE 'localhost:4001|stg_hc_session' web/build/public || { echo "staging/local value found in frontend build"; exit 1; }
+          # no native binaries (the artifact must be platform-neutral JavaScript)
+          test -z "$(find backend/dist web/build -name '*.node' -print -quit)"
+          # no credential-shaped strings in anything that will be shipped. tsc also compiles the unit tests into
+          # dist/__tests__ (they hold dummy fixtures such as postgresql://x:y@127.0.0.1:1/z); those are excluded from
+          # the artifact below, so they are excluded here too. The patterns themselves stay strict.
+          ! grep -rIlE --exclude-dir=__tests__ 'postgresql://[^ ]+:[^ ]+@|BEGIN (RSA |EC )?PRIVATE KEY|sk_live_|AKIA[0-9A-Z]{16}' backend/dist web/build || { echo "credential-like string found"; exit 1; }
+
+      - name: Package with checksums and a per-file manifest
+        run: |
+          set -e
+          mkdir -p out
+          # compiled unit tests are not application files and are not shipped
+          tar -C backend --exclude=dist/__tests__ -czf out/backend-dist.tgz dist
+          tar -C web -czf out/web-build.tgz build
+          ! tar -tzf out/backend-dist.tgz | grep -q '__tests__' || { echo "tests leaked into the backend archive"; exit 1; }
+          ! tar -tzf out/web-build.tgz | grep -qE '(^|/)\.env' || { echo ".env file inside the frontend archive"; exit 1; }
+          printf 'commit=%s\nbuilt=%s\nnode=%s\n' "$BUILD_COMMIT" "$(date -u +%FT%TZ)" "$(node -v)" > out/RELEASE.txt
+          (cd backend && find dist -path dist/__tests__ -prune -o -type f -print0 | sort -z | xargs -0 sha256sum) > out/manifest-backend.txt
+          (cd web && find build -type f -print0 | sort -z | xargs -0 sha256sum) > out/manifest-web.txt
+          sha256sum backend/package-lock.json | sed 's#backend/##' > out/backend-package-lock.sha256
+          cp web/package-lock.json out/web-package-lock.resolved.json
+          git diff -- web/package-lock.json > out/web-package-lock.changes.diff
+          (cd out && sha256sum backend-dist.tgz web-build.tgz RELEASE.txt manifest-backend.txt manifest-web.txt backend-package-lock.sha256 web-package-lock.resolved.json web-package-lock.changes.diff > SHA256SUMS)
+          { echo '### Release artifact checksums (compare with the server before unpacking)'; echo '```'; cat out/SHA256SUMS; echo '```'; echo "Commit: \`$BUILD_COMMIT\`"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: razzo-release-${{ env.BUILD_COMMIT }}
+          path: out/
+          retention-days: 3
+          if-no-files-found: error
