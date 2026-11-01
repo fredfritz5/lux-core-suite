@@ -82,6 +82,17 @@ describe("WP-8C — role templates (catalogue integrity)", () => {
     expect(ROLE_TEMPLATES.find((t) => t.key === "OUTLET_CASHIER")!.grantsFinancialAuthority).toBe(true);
     expect(ROLE_TEMPLATES.find((t) => t.key === "WAITER")!.grantsFinancialAuthority).toBe(false);
   });
+
+  it("the Reservations Agent template can actually book (uses the real bookings key), is complete, and still takes no cash", () => {
+    const agent = ROLE_TEMPLATES.find((t) => t.key === "RESERVATIONS_AGENT")!;
+    // Before: it asked for reservations.create/amend/cancel, which do not exist, so only two view keys were granted.
+    expect(agent.pendingKeys).toEqual([]);
+    expect(agent.readiness).toBe("READY");
+    expect(agent.resources).toContain("reservations");
+    // No payment, refund or settlement authority comes with it.
+    expect(agent.grantsFinancialAuthority).toBe(false);
+    for (const money of ["payments", "payments.receive", "payments.refund", "finance", "accounting"]) expect(agent.resources).not.toContain(money);
+  });
 });
 
 describe("WP-8C — templates applied and own-work enforced (real Postgres, real middleware chain)", { timeout: 60_000 }, () => {

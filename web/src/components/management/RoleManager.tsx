@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { LayoutTemplate, Loader2, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { Panel } from "@/components/ops/OpsShell";
+import { RoleTemplatesDialog } from "@/components/management/RoleTemplatesDialog";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -48,6 +49,7 @@ export function RoleManager({ onShowHolders }: { onShowHolders?: (roleKey: strin
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<RoleAuthorityEntry | null>(null);
   const [deleting, setDeleting] = useState<RoleAuthorityEntry | null>(null);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["role-catalog"] });
@@ -70,9 +72,14 @@ export function RoleManager({ onShowHolders }: { onShowHolders?: (roleKey: strin
     <Panel
       title={`Roles · ${roles.length}`}
       action={
-        <button type="button" className="btn-primary text-xs" onClick={() => setCreating(true)}>
-          <Plus className="h-3.5 w-3.5" /> New custom role
-        </button>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className="btn-ghost text-xs" onClick={() => setTemplatesOpen(true)}>
+            <LayoutTemplate className="h-3.5 w-3.5" /> Role templates
+          </button>
+          <button type="button" className="btn-primary text-xs" onClick={() => setCreating(true)}>
+            <Plus className="h-3.5 w-3.5" /> New custom role
+          </button>
+        </div>
       }
     >
       <p className="border-b border-hairline px-5 py-3 text-xs leading-5 text-subtle">
@@ -149,6 +156,9 @@ export function RoleManager({ onShowHolders }: { onShowHolders?: (roleKey: strin
       )}
 
       {creating && <CreateRoleDialog roles={roles} onClose={() => setCreating(false)} onCreated={refresh} />}
+      {templatesOpen && (
+        <RoleTemplatesDialog existingKeys={new Set(roles.map((r) => r.key))} onChanged={refresh} onClose={() => setTemplatesOpen(false)} />
+      )}
       {renaming && <RenameRoleDialog role={renaming} onClose={() => setRenaming(null)} onSaved={refresh} />}
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
