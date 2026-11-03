@@ -40,6 +40,7 @@ export const AUDIT_ACTIONS = {
   "staff.employment_status.changed": { category: "staff_access", label: "Employment status changed" },
   "staff.access.granted": { category: "staff_access", label: "System access granted" },
   "staff.access.grant_denied": { category: "staff_access", label: "System access grant refused" },
+  "staff.removal.denied": { category: "staff_access", label: "Staff removal refused" },
   "staff.role.assigned": { category: "staff_access", label: "Additional role assigned" },
   "staff.role.revoked": { category: "staff_access", label: "Role assignment revoked" },
   "staff.role.primary_changed": { category: "staff_access", label: "Primary role changed" },

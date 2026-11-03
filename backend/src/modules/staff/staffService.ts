@@ -77,6 +77,28 @@ export class GrantorAuthorityChangedError extends Error {
     super("Your account's role has changed since you signed in. Sign in again and retry.");
   }
 }
+// Removing a person (employmentStatus TERMINATED) locks their login. These refuse the removals that would lock the
+// organization out of itself or leave money unaccounted for; each carries the sentence the screen shows.
+export class CannotRemoveSelfError extends Error {
+  constructor() {
+    super("You can't remove your own staff record. Ask another Owner or manager to do it.");
+  }
+}
+export class OwnerRemovalNotAllowedError extends Error {
+  constructor() {
+    super("Only an Owner can remove an Owner.");
+  }
+}
+export class LastOwnerError extends Error {
+  constructor() {
+    super("This is the organization's last active Owner. Make someone else an Owner first, then remove this person.");
+  }
+}
+export class OpenCashierSessionError extends Error {
+  constructor(public readonly staffName: string) {
+    super(`${staffName} still has a cashier session open. Close the session first, then remove them.`);
+  }
+}
 export class StaffNotEligibleForAccessError extends Error {
   constructor() {
     super("A terminated staff member can't be given system access.");
@@ -120,10 +142,19 @@ const staffInclude = {
 // Staff.primaryBusinessUnitId (already a real, populated field —
 // createStaff/updateStaff already accept it, just nothing filtered a
 // listing by it yet).
-export function listStaff(tenantId: string, propertyId?: string, businessUnitId?: string) {
+//
+// People who were removed (TERMINATED) are left out unless includeRemoved is set, so every picker (shift roster, task
+// and housekeeping assignment, therapists, drivers...) offers only people who still work here. The two staff
+// directories pass includeRemoved so a removed person can still be found and reactivated.
+export function listStaff(tenantId: string, propertyId?: string, businessUnitId?: string, includeRemoved = false) {
   return withTenant(tenantId, (tx) =>
     tx.staff.findMany({
-      where: { tenantId, primaryPropertyId: propertyId, primaryBusinessUnitId: businessUnitId },
+      where: {
+        tenantId,
+        primaryPropertyId: propertyId,
+        primaryBusinessUnitId: businessUnitId,
+        ...(includeRemoved ? {} : { employmentStatus: { not: "TERMINATED" as const } }),
+      },
       include: staffInclude,
       orderBy: { createdAt: "asc" },
     }),
@@ -244,18 +275,49 @@ export async function updateStaff(
 // Session rows at all: revoked sessions stay revoked forever (see the
 // WP-1 report's reactivation section) — the reactivated employee simply
 // logs in again and gets a brand-new one, the same as anyone else.
+// Refusals that must hold before anyone is removed. Runs inside the same transaction as the status write, so the
+// "last Owner" count and the open-session check can't go stale between the check and the change.
+async function assertRemovable(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  id: string,
+  existing: { fullName: string; userId: string | null; user: { role: string } | null },
+  actor?: { userId: string; role: string },
+) {
+  if (actor && existing.userId && existing.userId === actor.userId) throw new CannotRemoveSelfError();
+  if (existing.userId && existing.user?.role === "OWNER") {
+    if (actor && actor.role !== "OWNER") throw new OwnerRemovalNotAllowedError();
+    const otherActiveOwners = await tx.user.count({
+      where: {
+        tenantId,
+        role: "OWNER",
+        id: { not: existing.userId },
+        OR: [{ staff: { is: null } }, { staff: { is: { employmentStatus: { not: "TERMINATED" } } } }],
+      },
+    });
+    if (otherActiveOwners === 0) throw new LastOwnerError();
+  }
+  const openSessions = await tx.cashierSession.count({ where: { tenantId, openedByStaffId: id, status: "OPEN" } });
+  if (openSessions > 0) throw new OpenCashierSessionError(existing.fullName);
+}
+
 export async function updateStaffStatus(
   tenantId: string,
   id: string,
   employmentStatus: "ACTIVE" | "ON_LEAVE" | "TERMINATED",
   contextPropertyId?: string,
+  // Who is asking, resolved server-side by the route (never from the request body). Absent only for trusted internal callers.
+  actor?: { userId: string; role: string },
 ) {
   return withTenant(tenantId, async (tx) => {
     const existing = await tx.staff.findUniqueOrThrow({
       where: { id },
-      select: { primaryPropertyId: true, primaryBusinessUnitId: true, userId: true, employmentStatus: true },
+      select: { fullName: true, primaryPropertyId: true, primaryBusinessUnitId: true, userId: true, employmentStatus: true, user: { select: { role: true } } },
     });
     assertPropertyContextMatch(existing.primaryPropertyId, contextPropertyId);
+    if (employmentStatus === "TERMINATED" && existing.employmentStatus !== "TERMINATED") {
+      await assertRemovable(tx, tenantId, id, existing, actor);
+    }
     const updated = await tx.staff.update({ where: { id }, data: { employmentStatus }, include: staffInclude });
     const revokesAccess = employmentStatus === "TERMINATED" && Boolean(existing.userId);
     if (revokesAccess) {

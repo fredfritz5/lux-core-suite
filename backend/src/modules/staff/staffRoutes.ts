@@ -20,6 +20,10 @@ import {
   SelfGrantNotAllowedError,
   GrantorAuthorityChangedError,
   StaffNotEligibleForAccessError,
+  CannotRemoveSelfError,
+  OwnerRemovalNotAllowedError,
+  LastOwnerError,
+  OpenCashierSessionError,
   listStaffSkills,
   addStaffSkill,
   removeStaffSkill,
@@ -46,7 +50,7 @@ router.get(
   requirePermission("staff"),
   asyncHandler(async (req, res) => {
     const businessUnitId = typeof req.query.businessUnitId === "string" ? req.query.businessUnitId : undefined;
-    const staff = await listStaff(req.auth!.tenantId, req.propertyContext?.propertyId, businessUnitId);
+    const staff = await listStaff(req.auth!.tenantId, req.propertyContext?.propertyId, businessUnitId, req.query.includeRemoved === "true");
     res.json(staff);
   }),
 );
@@ -154,9 +158,35 @@ router.patch(
       return;
     }
     try {
-      const staff = await updateStaffStatus(req.auth!.tenantId, req.params.id, parsed.data.employmentStatus, req.propertyContext?.propertyId);
+      const staff = await updateStaffStatus(req.auth!.tenantId, req.params.id, parsed.data.employmentStatus, req.propertyContext?.propertyId, {
+        userId: req.auth!.userId,
+        role: req.auth!.role,
+      });
       res.json(staff);
     } catch (error) {
+      // Refused removals are security-relevant (someone tried to lock out an Owner, themselves, or leave a till open).
+      // The change rolled back, so the refusal is recorded on its own, like a refused access grant.
+      const removalRefusal =
+        error instanceof CannotRemoveSelfError
+          ? { reason: "self_removal", status: 403 }
+          : error instanceof OwnerRemovalNotAllowedError
+            ? { reason: "owner_removal_by_non_owner", status: 403 }
+            : error instanceof LastOwnerError
+              ? { reason: "last_owner", status: 409 }
+              : error instanceof OpenCashierSessionError
+                ? { reason: "open_cashier_session", status: 409 }
+                : undefined;
+      if (removalRefusal) {
+        await recordDeniedAuditEvent(req.auth!.tenantId, {
+          action: "staff.removal.denied",
+          resourceType: "staff",
+          resourceId: req.params.id,
+          propertyId: req.propertyContext?.propertyId ?? null,
+          metadata: { reason: removalRefusal.reason },
+        });
+        res.status(removalRefusal.status).json({ error: (error as Error).message, code: removalRefusal.reason });
+        return;
+      }
       if (isNotFoundError(error) || error instanceof PropertyMismatchError) {
         res.status(404).json({ error: "Staff member not found" });
         return;

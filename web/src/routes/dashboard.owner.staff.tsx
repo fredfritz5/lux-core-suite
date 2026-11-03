@@ -8,7 +8,10 @@ import { PermissionGrid } from "@/components/ops/PermissionGrid";
 import { RoleManager } from "@/components/management/RoleManager";
 import { StaffRoleAssignments } from "@/components/management/StaffRoleAssignments";
 import { EMPLOYMENT_LABEL, EMPLOYMENT_VARIANT, ManagementSection } from "@/components/management/ManagementKit";
-import { useRequireAuth } from "@/hooks/use-auth";
+import { RemoveStaffDialog, type RemoveStaffMode } from "@/components/management/RemoveStaffDialog";
+import { useAuth, useRequireAuth } from "@/hooks/use-auth";
+import { useCapabilities } from "@/hooks/use-capabilities";
+import { canPerform } from "@/lib/capabilities/actions";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -89,7 +92,9 @@ function OwnerStaffPage() {
   const navigate = Route.useNavigate();
   const tab: StaffTab = search.tab ?? "people";
 
-  const staff = useQuery({ queryKey: ["staff", "portfolio"], queryFn: () => listStaff(), enabled: isReady });
+  // The directory keeps removed people (with their history) so they can be reactivated; its own key, so it never mixes
+  // with the Owner dashboard's list, which leaves them out.
+  const staff = useQuery({ queryKey: ["staff", "portfolio", "with-removed"], queryFn: () => listStaff(undefined, undefined, true), enabled: isReady });
   const properties = useQuery({ queryKey: ["properties"], queryFn: listProperties, enabled: isReady });
   const catalog = useQuery({ queryKey: ["role-catalog"], queryFn: getRoleCatalog, enabled: isReady });
   const roles = useQuery({ queryKey: ["roles"], queryFn: listRoles, enabled: isReady, staleTime: 60_000 });
@@ -533,6 +538,10 @@ function StaffSheetBody({
   const activeUnits = unitIds ? new Set(unitIds) : null;
   const blocked = grantBlockedReason(staff, properties.length);
   const info = staff.user ? roleInfo.get(staff.user.role) : undefined;
+  // Removing someone who has left. Hidden on your own record (the server refuses that too) and for people without the staff permission.
+  const myUserId = useAuth().data?.user.id;
+  const canRemove = canPerform(useCapabilities(), "staff.remove") && staff.user?.id !== myUserId;
+  const [confirming, setConfirming] = useState<RemoveStaffMode | null>(null);
 
   return (
     <>
@@ -628,6 +637,27 @@ function StaffSheetBody({
           <p className="mt-2 text-sm">{(work.data ?? []).filter((a) => a.status === "PENDING" || a.status === "IN_PROGRESS").length} open · {(work.data ?? []).filter((a) => a.status === "COMPLETED").length} completed</p>
         )}
       </SheetSection>
+
+      {canRemove && (
+        <SheetSection title={staff.employmentStatus === "TERMINATED" ? "Employment" : "No longer working here?"}>
+          {staff.employmentStatus === "TERMINATED" ? (
+            <>
+              <p className="text-sm text-subtle">This person was removed from staff. They can't sign in, and they don't show in active lists. Their history is kept.</p>
+              <button type="button" className="btn-ghost mt-3 px-3 py-1.5 text-xs" onClick={() => setConfirming("reactivate")}>Reactivate</button>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-subtle">
+                Remove them when they have left. {staff.user ? "Their login stops working straight away. " : ""}Their payments, orders and records stay, so your history is not lost.
+              </p>
+              <button type="button" className="mt-3 inline-flex items-center rounded-md border border-destructive/50 px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destructive" onClick={() => setConfirming("remove")}>
+                Remove from staff
+              </button>
+            </>
+          )}
+        </SheetSection>
+      )}
+      {confirming && <RemoveStaffDialog staff={staff} mode={confirming} onClose={() => setConfirming(null)} onDone={onGranted} />}
     </>
   );
 }
@@ -916,9 +946,10 @@ function StaffFormDialog({ staff, properties, onClose, onSaved }: { staff?: Staf
               <Select value={status} onValueChange={(v) => setStatus(v as EmploymentStatus)}>
                 <SelectTrigger id="sf-status" className="mt-1.5"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {(Object.keys(EMPLOYMENT_LABEL) as EmploymentStatus[]).map((s) => <SelectItem key={s} value={s}>{EMPLOYMENT_LABEL[s]}</SelectItem>)}
+                  {(Object.keys(EMPLOYMENT_LABEL) as EmploymentStatus[]).map((s) => <SelectItem key={s} value={s} disabled={s === "TERMINATED" && staff.employmentStatus !== "TERMINATED"}>{EMPLOYMENT_LABEL[s]}</SelectItem>)}
                 </SelectContent>
               </Select>
+              <p className="mt-1.5 text-[11px] text-subtle">To remove someone who has left, open their profile and choose "Remove from staff". It asks you to confirm.</p>
             </div>
           )}
           {formError && <p role="alert" className="rounded-md border border-destructive/30 bg-error-bg p-3 text-sm text-destructive">{formError}</p>}

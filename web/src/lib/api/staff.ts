@@ -6,10 +6,13 @@ import type { EmploymentStatus, Staff } from "./types";
 // separately via grantStaffSystemAccess. See backend schema.prisma's
 // Staff model comment.
 
-export function listStaff(propertyId?: string, businessUnitId?: string) {
+// People who were removed (left the business) are not returned unless includeRemoved is true; only the staff
+// directories need them, to show their history and offer "Reactivate".
+export function listStaff(propertyId?: string, businessUnitId?: string, includeRemoved = false) {
   const params = new URLSearchParams();
   if (propertyId) params.set("propertyId", propertyId);
   if (businessUnitId) params.set("businessUnitId", businessUnitId);
+  if (includeRemoved) params.set("includeRemoved", "true");
   const qs = params.toString();
   return api.get<Staff[]>(qs ? `/staff?${qs}` : "/staff");
 }

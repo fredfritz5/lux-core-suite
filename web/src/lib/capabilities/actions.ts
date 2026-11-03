@@ -21,6 +21,9 @@ export const ACTIONS = {
   "guest.manage": { anyOf: ["guests.manage"] },
   // POST /staff, POST /staff/:id/grant-access -> `staff` (+ grant ceiling server-side)
   "staff.provision": { anyOf: ["staff"] },
+  // PATCH /staff/:id/status (remove someone who has left, or reactivate them) -> `staff`
+  // (+ server refusals: yourself, the last Owner, an Owner by a non-Owner, an open cashier session)
+  "staff.remove": { anyOf: ["staff"] },
   // PATCH /rooms/:id/assign -> housekeeping_assign
   "housekeeping.assign": { anyOf: ["housekeeping_assign"] },
   // PATCH /maintenance-tasks/:id/{assign,start,complete,cancel} -> maintenance_manage

@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { KeyRound, Pencil, Plus, Loader2, ShieldCheck } from "lucide-react";
+import { KeyRound, Pencil, Plus, Loader2, ShieldCheck, UserMinus } from "lucide-react";
+import { RemoveStaffDialog, type RemoveStaffMode } from "@/components/management/RemoveStaffDialog";
+import { useAuth } from "@/hooks/use-auth";
+import { useCapabilities } from "@/hooks/use-capabilities";
+import { canPerform } from "@/lib/capabilities/actions";
 import { Panel } from "@/components/ops/OpsShell";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -50,12 +54,16 @@ export function BusinessUnitStaffPanel({ businessUnitId, businessUnitLabel }: { 
   const { filterPropertyId } = usePropertyContext();
   const queryClient = useQueryClient();
   const staff = useQuery({
-    queryKey: ["staff", filterPropertyId, businessUnitId],
-    queryFn: () => listStaff(filterPropertyId, businessUnitId),
+    queryKey: ["staff", filterPropertyId, businessUnitId, "with-removed"],
+    queryFn: () => listStaff(filterPropertyId, businessUnitId, true),
   });
   const [editing, setEditing] = useState<Staff | null>(null);
   const [grantingAccess, setGrantingAccess] = useState<Staff | null>(null);
   const [managingRoles, setManagingRoles] = useState<Staff | null>(null);
+  const [removing, setRemoving] = useState<{ staff: Staff; mode: RemoveStaffMode } | null>(null);
+  // Removing someone who has left is only offered to people with the staff permission, and never on your own row.
+  const myUserId = useAuth().data?.user.id;
+  const canRemove = canPerform(useCapabilities(), "staff.remove");
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["staff"] });
   const rows = staff.data ?? [];
@@ -142,9 +150,22 @@ export function BusinessUnitStaffPanel({ businessUnitId, businessUnitLabel }: { 
                       <Badge variant={STATUS_VARIANT[s.employmentStatus]}>{STATUS_LABEL[s.employmentStatus]}</Badge>
                     </td>
                     <td className="px-6 py-3 text-right">
-                      <button onClick={() => setEditing(s)} className="text-subtle hover:text-foreground">
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="flex items-center justify-end gap-3">
+                        <button onClick={() => setEditing(s)} className="text-subtle hover:text-foreground" aria-label={`Edit ${s.fullName}`}>
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        {canRemove && s.user?.id !== myUserId && (
+                          s.employmentStatus === "TERMINATED" ? (
+                            <button onClick={() => setRemoving({ staff: s, mode: "reactivate" })} className="text-[11px] text-subtle underline hover:text-foreground">
+                              Reactivate
+                            </button>
+                          ) : (
+                            <button onClick={() => setRemoving({ staff: s, mode: "remove" })} className="text-subtle hover:text-destructive" aria-label={`Remove ${s.fullName} from staff`}>
+                              <UserMinus className="h-3.5 w-3.5" />
+                            </button>
+                          )
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -157,6 +178,7 @@ export function BusinessUnitStaffPanel({ businessUnitId, businessUnitLabel }: { 
       {editing && <EditStaffDialog staff={editing} onClose={() => setEditing(null)} onUpdated={invalidate} />}
       {grantingAccess && <GrantAccessDialog staff={grantingAccess} onClose={() => setGrantingAccess(null)} onGranted={invalidate} />}
       {managingRoles && <RolesDialog staff={managingRoles} onClose={() => setManagingRoles(null)} onChanged={invalidate} />}
+      {removing && <RemoveStaffDialog staff={removing.staff} mode={removing.mode} onClose={() => setRemoving(null)} onDone={invalidate} />}
     </div>
   );
 }
@@ -348,12 +370,13 @@ function EditStaffDialog({ staff, onClose, onUpdated }: { staff: Staff; onClose:
               </SelectTrigger>
               <SelectContent>
                 {(Object.keys(STATUS_LABEL) as EmploymentStatus[]).map((s) => (
-                  <SelectItem key={s} value={s}>
+                  <SelectItem key={s} value={s} disabled={s === "TERMINATED" && staff.employmentStatus !== "TERMINATED"}>
                     {STATUS_LABEL[s]}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            <p className="mt-1.5 text-[11px] text-subtle">To remove someone who has left, use the remove button on their row. It asks you to confirm.</p>
           </div>
           <button onClick={() => save.mutate()} disabled={save.isPending} className="btn-primary mt-2 justify-center">
             {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save changes"}

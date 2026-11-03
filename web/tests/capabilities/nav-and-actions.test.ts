@@ -101,13 +101,13 @@ describe("navigation", () => {
 describe("sensitive action visibility", () => {
   const matrix: Record<string, SensitiveAction[]> = {
     allowed_FRONT_DESK: ["reservation.manage", "reservation.collectPayment", "reservation.postCharge", "guest.manage"],
-    denied_FRONT_DESK: ["payment.refundAccommodation", "staff.provision", "permissions.administer", "branches.administer", "reports.view", "businessUnits.install"],
-    allowed_GM: ["reservation.manage", "reservation.collectPayment", "payment.refundAccommodation", "guest.manage", "staff.provision", "housekeeping.assign", "maintenance.manage", "reports.view"],
+    denied_FRONT_DESK: ["payment.refundAccommodation", "staff.provision", "staff.remove", "permissions.administer", "branches.administer", "reports.view", "businessUnits.install"],
+    allowed_GM: ["reservation.manage", "reservation.collectPayment", "payment.refundAccommodation", "guest.manage", "staff.provision", "staff.remove", "housekeeping.assign", "maintenance.manage", "reports.view"],
     denied_GM: ["permissions.administer", "branches.administer", "businessUnits.install", "settings.edit"],
     allowed_ACCOUNTING: ["reservation.collectPayment", "payment.refundAccommodation", "reports.view", "inventory.manage"],
-    denied_ACCOUNTING: ["reservation.manage", "guest.manage", "staff.provision"],
+    denied_ACCOUNTING: ["reservation.manage", "guest.manage", "staff.provision", "staff.remove"],
     allowed_HOUSEKEEPING: [],
-    denied_HOUSEKEEPING: ["reservation.manage", "reservation.collectPayment", "guest.manage", "housekeeping.assign", "maintenance.manage", "staff.provision"],
+    denied_HOUSEKEEPING: ["reservation.manage", "reservation.collectPayment", "guest.manage", "housekeeping.assign", "maintenance.manage", "staff.provision", "staff.remove"],
   };
 
   for (const [key, actions] of Object.entries(matrix)) {
